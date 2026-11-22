@@ -1,0 +1,796 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Second degré — Correction au tableau (v3 : une question à la fois)</title>
+<style>
+  :root{
+    --ink:#0f172a; --muted:#64748b; --bg:#f1f5f9; --card:#ffffff;
+    --p1:#2563eb; --p2:#7c3aed; --p3:#a21caf; --p4:#ea580c;
+    --green:#16a34a; --greenbg:#f0fdf4; --bluebg:#eff6ff;
+    font-family:"Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{font-size:20px}
+  body{margin:0;color:var(--ink);background:var(--bg)}
+
+  header.top{background:#0f172a;color:#fff;padding:.6rem 1rem;display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
+  header.top h1{font-size:1.05rem;margin:0;font-weight:700;flex:1 1 auto}
+  header.top .sub{font-size:.72rem;color:#94a3b8;width:100%;margin-top:.1rem}
+  .btn{border:0;border-radius:.5rem;padding:.42rem .8rem;font-size:.8rem;font-weight:600;cursor:pointer;background:#334155;color:#fff}
+  .btn:hover{background:#475569}
+  .btn.ghost{background:#1e293b;color:#cbd5e1}
+  .btn.ok{background:#059669;color:#fff}
+  .btn.warn{background:#b91c1c;color:#fff}
+  .btn.fs{background:#475569}
+
+  nav.side{display:flex;flex-wrap:wrap;gap:.4rem;padding:.6rem 1rem;background:#e2e8f0;border-bottom:1px solid #cbd5e1}
+  .chip{border:0;border-radius:999px;padding:.35rem .75rem;font-size:.75rem;font-weight:600;cursor:pointer;background:#fff;color:#334155;border:2px solid transparent}
+  .chip.part{cursor:default;background:transparent;font-weight:800;font-size:.72rem}
+  .chip.on{color:#fff}
+  .chip:not(.part).on{border-color:#0f172a}
+
+  main{max-width:1050px;margin:0 auto;padding:1rem 1rem 4rem}
+  .excard{background:var(--card);border-radius:1rem;box-shadow:0 4px 18px rgba(15,23,42,.08);padding:1.2rem 1.4rem 1.6rem}
+  .extitle{display:flex;align-items:center;gap:.7rem;margin:0 0 .9rem;font-size:1.25rem}
+  .exbadge{display:inline-flex;align-items:center;justify-content:center;min-width:2.3rem;height:2.3rem;border-radius:.6rem;color:#fff;font-size:1rem;font-weight:800}
+  .hint{font-size:.78rem;color:var(--muted);margin:-.6rem 0 .9rem;padding-left:.2rem}
+
+  .enonce{background:var(--bluebg);border-left:6px solid var(--acc,#2563eb);border-radius:.6rem;padding:.8rem 1rem;margin-bottom:1.2rem}
+  .enonce p{margin:.25rem 0}
+  .enonce .grand{font-size:1.12em;font-weight:600}
+
+  .q{margin-bottom:1.4rem}
+  .qhead{display:flex;gap:.6rem;align-items:baseline;margin-bottom:.45rem}
+  .qnum{background:var(--acc,#2563eb);color:#fff;font-weight:800;border-radius:.4rem;min-width:2rem;text-align:center;padding:.1rem .4rem;font-size:.9rem}
+  .qtext{font-size:1.05rem;line-height:1.45}
+  .opts{margin:.4rem 0 .2rem .3rem;color:#334155}
+  .opts div{margin:.15rem 0}
+
+  .fill{min-height:96px;border:2.5px dashed var(--acc,#2563eb);border-radius:.6rem;background:repeating-linear-gradient(#fff 0px,#fff 34px,#e2e8f0 34px,#e2e8f0 36px);line-height:36px;padding:.2rem .8rem;font-size:1.08rem;outline:none;overflow-wrap:break-word}
+  .fill:focus{border-style:solid;background-color:#fdfeff}
+  .fill:empty::before{content:attr(data-ph);color:#94a3b8;font-style:italic;font-size:.9rem}
+
+  .solwrap{margin-top:.5rem}
+  .solbtn{background:var(--green);color:#fff;border:0;border-radius:.5rem;padding:.4rem .9rem;font-size:.82rem;font-weight:700;cursor:pointer}
+  .solbtn.shown{background:#64748b}
+  .sol{display:none;margin-top:.55rem;border:2px solid var(--green);border-radius:.6rem;background:var(--greenbg);padding:.7rem 1rem;font-size:1rem;line-height:1.55}
+  .sol .tag{display:inline-block;background:var(--green);color:#fff;font-weight:800;font-size:.72rem;border-radius:.4rem;padding:.08rem .5rem;margin-bottom:.3rem}
+  .sol .step{display:block;margin:.35rem 0}
+  .sol b{color:#065f46}
+
+  .tblwrap{margin:.6rem 0}
+  table.tbl{border-collapse:collapse;background:#fff;font-size:1rem;margin:0 auto}
+  table.tbl th, table.tbl td{border:1px solid #94a3b8;padding:.4rem .8rem;text-align:center;min-width:3.4rem}
+  table.tbl th{background:#e2e8f0;font-weight:700}
+  table.tbl td.root{border-left:4px double #0f172a}
+  table.tbl td.cell-edit{border:1px dashed var(--p2);background:#faf5ff;min-width:7rem;color:#7c3aed}
+  table.tbl td.cell-edit:empty::before{content:"…";color:#c4b5fd}
+  table.tbl.cor td{background:var(--greenbg)}
+  table.tbl.cor b{color:#065f46}
+
+  .footnav{display:flex;justify-content:space-between;margin-top:1.6rem;gap:.6rem}
+  .footnav .btn{font-size:.9rem;padding:.6rem 1.1rem}
+  .usage{font-size:.8rem;color:var(--muted);text-align:center;margin:.8rem 0 0}
+  .fx{font-family:Georgia, "Times New Roman", serif}
+  i.v{font-family:Georgia, serif}
+  svg text{font-family:Georgia, serif;fill:#0f172a}
+  .fig{display:flex;justify-content:center;margin:.5rem 0 .8rem}
+
+  /* échafaudages : éléments essentiels à compléter au tableau */
+  .scaf{margin:.35rem 0 .65rem;padding:.5rem .7rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:.6rem}
+  .slbl{font-size:.72rem;font-weight:800;color:#475569;letter-spacing:.02em;margin:.05rem 0 .3rem}
+  .shint{font-size:.7rem;color:#94a3b8;margin-top:.3rem}
+  .blank{display:inline-block;min-width:3rem;border-bottom:2.5px solid var(--p2);color:#7c3aed;text-align:center;font-weight:700;outline:none;padding:0 .35rem}
+  .blank:empty::before{content:"…";color:#c4b5fd;font-weight:400}
+  .padwrap{display:inline-block;border:2.5px dashed var(--acc,#2563eb);border-radius:.6rem;background:#fff;overflow:hidden;max-width:100%;vertical-align:top}
+  canvas.pad{display:block;max-width:100%;height:auto;touch-action:none;cursor:crosshair}
+  .padtools{display:flex;justify-content:flex-end;margin:.25rem 0 0}
+  .mini{font-size:.68rem;font-weight:700;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;border-radius:.4rem;padding:.15rem .5rem;cursor:pointer}
+  .mini:hover{background:#e2e8f0}
+
+  /* interface v3 : menu vertical rétractable, sous-menus rétractables, une question à la fois */
+  #topbar{position:sticky;top:0;z-index:50}
+  .btn.navtoggle{order:-1}
+  #layout{display:flex;align-items:flex-start;gap:1rem;padding:1rem 1rem 4rem;max-width:1280px;margin:0 auto}
+  nav.side{display:block;width:262px;flex:0 0 262px;position:sticky;top:74px;max-height:calc(100vh - 94px);overflow-y:auto;background:#eef2f7;border:1px solid #cbd5e1;border-radius:1rem;padding:.6rem .55rem;box-shadow:0 4px 18px rgba(15,23,42,.08)}
+  body.nav-off nav.side{display:none}
+  #layout main{flex:1 1 auto;max-width:none;margin:0;padding:0;min-width:1px}
+  details.grp{margin:.25rem 0;border-radius:.6rem;background:#fff;overflow:hidden;border:1px solid #e2e8f0}
+  details.grp summary{cursor:pointer;padding:.45rem .6rem;font-weight:800;font-size:.72rem;color:#fff;background:var(--acc,var(--p1));list-style:none;display:flex;align-items:center;justify-content:space-between;user-select:none}
+  details.grp summary::-webkit-details-marker{display:none}
+  details.grp summary::after{content:"▾";font-size:.8rem}
+  details.grp:not([open]) summary::after{content:"▸"}
+  .grplist{display:flex;flex-direction:column;gap:.3rem;padding:.45rem .4rem}
+  .chip{width:100%;text-align:left;border-radius:.5rem;white-space:normal;line-height:1.25}
+  .qnav{display:flex;align-items:center;gap:.6rem;margin:0 0 1rem;padding:.5rem .7rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:.6rem;flex-wrap:wrap}
+  .qlabel{font-weight:800;font-size:.85rem;color:var(--acc,#2563eb);flex:0 0 auto}
+  .dots{display:flex;gap:.3rem;flex:1 1 auto;justify-content:center;flex-wrap:wrap;align-items:center}
+  button.dot{width:.55rem;height:.55rem;min-width:.55rem;border-radius:50%;background:#cbd5e1;cursor:pointer;border:0;padding:0}
+  button.dot:hover{background:#94a3b8}
+  button.dot.on{background:#0f172a;transform:scale(1.3)}
+  @media (max-width:820px){
+    #layout{flex-direction:column;padding:1rem .6rem 4rem}
+    nav.side{position:static;width:100%;flex:auto;max-height:none}
+  }
+
+  /* tableau de variations conforme : double barre, flèches dessinées, valeurs positionnées */
+  .varbox{width:min(430px,100%);border:2px solid #0f172a;background:#fff;border-radius:.4rem;overflow:hidden;font-family:Georgia,"Times New Roman",serif;margin:.1rem auto 0}
+  .vrow{display:flex}
+  .varx{border-bottom:2px solid #0f172a}
+  .varbox .vh{flex:0 0 2.1rem;display:flex;align-items:center;justify-content:center;font-style:italic;font-weight:600;font-size:1rem;border-right:4px double #0f172a;background:#f1f5f9}
+  .vval{flex:1 1 0;text-align:center;padding:.26rem .2rem;font-size:1rem;min-width:3rem}
+  .varf{height:112px}
+  .varms{flex:1 1 auto;position:relative}
+  .varms svg{position:absolute;top:0;left:0;width:100%;height:100%;display:block}
+  .varbox .cell-edit{color:#7c3aed;font-weight:700;outline:none;border-bottom:2.5px dotted #c4b5fd;min-width:2.6rem;display:inline-block;background:#faf5ff;border-radius:.3rem .3rem 0 0;padding:0 .3rem}
+  .varbox .cell-edit:empty::before{content:"…"}
+  .vv{position:absolute}
+  .dir-min .gmax{display:none}
+  .dir-max .gmin{display:none}
+  .dir-min .vvL{left:2%;top:3px}
+  .dir-min .vvR{right:2%;top:3px}
+  .dir-min .vvM{left:50%;transform:translateX(-50%);bottom:3px}
+  .dir-max .vvL{left:2%;bottom:3px}
+  .dir-max .vvR{right:2%;bottom:3px}
+  .dir-max .vvM{left:50%;transform:translateX(-50%);top:3px}
+  .vtools{display:flex;gap:.4rem;justify-content:center;margin:.35rem 0 0}
+  .mini.sel{background:#334155;color:#fff;border-color:#0f172a}
+</style>
+</head>
+<body>
+
+<header class="top" id="topbar">
+  <h1><span style="background:#7c3aed;color:#fff;border-radius:.4rem;padding:0 .45rem;font-size:.8rem">v3</span> Second degré — Correction au tableau <span style="font-weight:400;font-size:.75rem;color:#94a3b8">(exercices d'application)</span></h1>
+  <button class="btn ghost" id="btnAll">Afficher toutes les corrections</button>
+  <button class="btn fs" id="btnFs">⛶ Plein écran</button>
+  <button class="btn warn" id="btnReset">Tout effacer</button>
+  <div class="sub">✍️ Cliquez dans un cadre pour écrire la réponse au tableau (clavier, stylet ou tablette) · « Correction » révèle la réponse attendue question par question. Les saisies restent à l'écran pendant la séance · ◀ ▶ ou ← → pour changer de question · ☰ pour replier le menu.</div>
+</header>
+  <div id="layout">
+<nav class="side" id="side"></nav>
+<main id="main"></main>
+  </div>
+
+<script>
+"use strict";
+
+/* ---------- données ---------- */
+var PARTS = [
+ { nom:"Partie 1 · sans calcul", c:"p1", ex:[
+  {
+   id:1, acc:"var(--p1)", chip:"1. Parabole", t:"Exercice 1 · On part d'une parabole",
+   intro:'<p><span class="grand">La courbe ci-dessous représente une fonction <i class="v">f</i> polynôme du second degré. Toutes les questions se traitent par lecture graphique, sans aucun calcul.</span></p>'
+   + '<div class="fig"><svg viewBox="0 0 420 380" width="380" role="img" aria-label="Parabole de sommet S(2;-4) coupant l\u2019axe des abscisses en 1 et 3">'
+   + '<g stroke="#e2e8f0" stroke-width="1">'
+   + '<line x1="82" y1="40" x2="82" y2="334"/><line x1="124" y1="40" x2="124" y2="334"/><line x1="166" y1="40" x2="166" y2="334"/><line x1="208" y1="40" x2="208" y2="334"/><line x1="250" y1="40" x2="250" y2="334"/><line x1="292" y1="40" x2="292" y2="334"/><line x1="334" y1="40" x2="334" y2="334"/>'
+   + '<line x1="40" y1="82" x2="376" y2="82"/><line x1="40" y1="166" x2="376" y2="166"/><line x1="40" y1="208" x2="376" y2="208"/><line x1="40" y1="250" x2="376" y2="250"/><line x1="40" y1="292" x2="376" y2="292"/><line x1="40" y1="334" x2="376" y2="334"/>'
+   + '</g>'
+   + '<line x1="40" y1="124" x2="376" y2="124" stroke="#0f172a" stroke-width="2"/>'
+   + '<line x1="166" y1="40" x2="166" y2="334" stroke="#0f172a" stroke-width="2"/>'
+   + '<polygon points="376,124 366,119 366,129" fill="#0f172a"/>'
+   + '<polygon points="166,40 161,50 171,50" fill="#0f172a"/>'
+   + '<text x="368" y="112" font-size="17" font-style="italic">x</text>'
+   + '<text x="150" y="52" font-size="17" font-style="italic">y</text>'
+   + '<text x="203" y="142" font-size="14">1</text><text x="287" y="142" font-size="14">3</text><text x="246" y="142" font-size="14">2</text>'
+   + '<text x="176" y="297" font-size="14">−4</text>'
+   + '<path d="M198.8,40 Q250,544 301.2,40" fill="none" stroke="#2563eb" stroke-width="3"/>'
+   + '<text x="230" y="60" font-size="16" font-style="italic" fill="#1e40af">C</text>'
+   + '<circle cx="208" cy="124" r="6" fill="#2563eb" stroke="#fff" stroke-width="2"/>'
+   + '<circle cx="292" cy="124" r="6" fill="#2563eb" stroke="#fff" stroke-width="2"/>'
+   + '<circle cx="250" cy="292" r="6" fill="#dc2626" stroke="#fff" stroke-width="2"/>'
+   + '<text x="250" y="322" font-size="15" text-anchor="middle" font-weight="bold">S (2 ; −4)</text>'
+   + '</svg></div>',
+   qs:[
+    { q:"Donner, en justifiant par une phrase, le signe du coefficient <span class='fx'>a</span> : la parabole est-elle « en U » ou « en ∩ » ?",
+      s:"<b>a &gt; 0</b>. Phrase attendue : « La parabole est <b>en U</b> (branches tournées vers le haut), donc le coefficient a est positif, et f admet un <b>minimum</b> »." },
+    { q:"Lire les coordonnées du sommet <span class='fx'>S</span>, puis écrire la forme canonique de <span class='fx'><i class='v'>f</i></span> en utilisant le modèle du cours : <span class='fx'>a(x − α)² + β</span> (aucun calcul, aucune résolution).",
+      s:"Sommet lu sur la figure : <b>S(2 ; −4)</b>, donc α = 2 et β = −4.<span class='step'>Forme canonique : <b>f(x) = a(x − 2)² − 4</b>, avec a &gt; 0 (la valeur exacte de a ne se lit pas sur le graphique).</span>" },
+    { q:"Lire les solutions de l'équation <span class='fx'><i class='v'>f</i>(x) = 0</span>, puis écrire la forme factorisée de <span class='fx'><i class='v'>f</i></span>.",
+      s:"Les points bleus sont sur l'axe des abscisses : solutions <b>x = 1</b> et <b>x = 3</b>.<span class='step'>Forme factorisée : <b>f(x) = a(x − 1)(x − 3)</b>, avec a &gt; 0.</span>" },
+    { q:"Résoudre par lecture : <span class='fx'><i class='v'>f</i>(x) &gt; 0</span>, puis <span class='fx'><i class='v'>f</i>(x) ⩽ 0</span>, puis <span class='fx'><i class='v'>f</i>(x) = −4</span>.",
+      s:"<b>f(x) &gt; 0</b> : la courbe est au-dessus de l'axe en dehors des racines → <span class='fx'>]−∞ ; 1[ ∪ ]3 ; +∞[</span>.<span class='step'><b>f(x) ⩽ 0</b> : entre les racines → <span class='fx'>[1 ; 3]</span>.</span><span class='step'><b>f(x) = −4</b> : la droite horizontale y = −4 ne touche la parabole qu'au sommet → une seule solution, <b>x = 2</b>.</span>" },
+    { q:"Pour chacune des équations <span class='fx'><i class='v'>f</i>(x) = −5</span> puis <span class='fx'><i class='v'>f</i>(x) = 2</span>, donner le nombre de solutions par simple lecture. Pour celle qui en admet deux, peut-on espérer dire les valeurs exactes des solutions ? Vers quel outil faudra-t-il alors se tourner ?",
+      s:"<b>f(x) = −5</b> : la droite y = −5 passe sous le sommet (minimum = −4, il est atteint) : <b>aucune solution</b>.<span class='step'><b>f(x) = 2</b> : la droite y = 2 coupe la parabole en deux points : <b>deux solutions</b> (environ 0,8 et 3,3 par lecture).</span><span class='step'>Par lecture, on ne peut donner que des <b>valeurs approchées</b>. Pour les valeurs exactes, il faudra faire un calcul : <b>forme canonique</b> (partie B) ou <b>discriminant</b> (partie C) pour résoudre f(x) = 2.</span>" }
+   ]
+  },
+  {
+   id:2, acc:"var(--p1)", chip:"2. Tableau de variations", t:"Exercice 2 · On part d'un tableau de variations",
+   intro:'<p><span class="grand">Une fonction <i class="v">f</i> polynôme du second degré a le tableau de variations ci-dessous. Toutes les questions se traitent sans aucun calcul.</span></p>'
+   + '<div class="fig"><svg viewBox="0 0 430 125" width="430" role="img" aria-label="Tableau de variations: croît de moins l\u2019infini à 3 en x=-1 puis décroît">'
+   + '<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0f172a"/></marker></defs>'
+   + '<rect x="20" y="15" width="390" height="100" fill="none" stroke="#0f172a" stroke-width="2"/>'
+   + '<line x1="62" y1="15" x2="62" y2="115" stroke="#0f172a" stroke-width="2"/>'
+   + '<line x1="20" y1="58" x2="410" y2="58" stroke="#0f172a" stroke-width="2"/>'
+   + '<line x1="215" y1="15" x2="215" y2="58" stroke="#0f172a" stroke-width="2"/>'
+   + '<text x="41" y="40" font-size="16" text-anchor="middle" font-style="italic">x</text>'
+   + '<text x="74" y="40" font-size="15">−∞</text>'
+   + '<text x="215" y="40" font-size="16" text-anchor="middle">−1</text>'
+   + '<text x="398" y="40" font-size="15" text-anchor="end">+∞</text>'
+   + '<text x="41" y="92" font-size="16" text-anchor="middle" font-style="italic">f</text>'
+   + '<line x1="68" y1="108" x2="205" y2="72" stroke="#0f172a" stroke-width="2" marker-end="url(#ah)"/>'
+   + '<line x1="225" y1="72" x2="396" y2="108" stroke="#0f172a" stroke-width="2" marker-end="url(#ah)"/>'
+   + '<text x="215" y="70" font-size="16" text-anchor="middle" font-weight="bold">3</text>'
+   + '<text x="70" y="112" font-size="13" fill="#475569">−∞</text>'
+   + '<text x="402" y="112" font-size="13" text-anchor="end" fill="#475569">−∞</text>'
+   + '</svg></div>',
+   qs:[
+    { q:"Donner le signe de <span class='fx'>a</span> et l'allure de la parabole (« en U » ou « en ∩ »).",
+      s:"Les flèches <b>montent puis descendent</b> : f admet un <b>maximum</b>. La parabole est donc <b>« en ∩ »</b> et <b>a &lt; 0</b>." },
+    { q:"Donner les coordonnées du sommet, puis la forme canonique de <span class='fx'><i class='v'>f</i></span> sous la forme <span class='fx'>a(x + …)² + …</span> ; ici le réel <span class='fx'>a</span> reste inconnu. Le tableau permet-il de déterminer la valeur de <span class='fx'>a</span> ? Pourquoi ?",
+      s:"La charnière des flèches est à x = −1 et la valeur inscrite est 3 : sommet <b>S(−1 ; 3)</b>.<span class='step'>Forme canonique : <b>f(x) = a(x + 1)² + 3</b>, avec a &lt; 0.</span><span class='step'><b>Non</b> : le tableau ne dit rien de l'ouverture de la parabole. Une infinité de valeurs (a = −1, −2, −10, …) donnent exactement le même tableau : on ne connaît que le <b>signe</b> de a.</span>" },
+    { q:"Combien l'équation <span class='fx'><i class='v'>f</i>(x) = 0</span> admet-elle de solutions ? Justifier avec le seul tableau (penser à la valeur de l'extremum et au comportement aux deux bouts).",
+      s:"<b>Deux solutions.</b> Le maximum vaut 3 &gt; 0 et f tend vers −∞ aux deux bouts<span class='step'>la courbe monte de −∞ jusqu'à 3 : elle traverse donc l'axe des abscisses une première fois ;</span><span class='step'>elle redescend ensuite de 3 vers −∞ : elle le traverse une deuxième fois.</span>" },
+    { q:"Combien l'équation <span class='fx'><i class='v'>f</i>(x) = 3</span> admet-elle de solutions ? Et l'équation <span class='fx'><i class='v'>f</i>(x) = 5</span> ?",
+      s:"<b>f(x) = 3</b> : une seule solution, <b>x = −1</b>, atteinte au sommet (la droite y = 3 touche la parabole au sommet).<span class='step'><b>f(x) = 5</b> : aucune solution, car 5 &gt; 3 : aucune valeur de x ne donne 5.</span>" },
+    { q:"Peut-on, à partir de ce seul tableau, dresser le tableau de signes de <span class='fx'><i class='v'>f</i></span> ? Expliquer précisément ce qui manque.",
+      s:"<b>Non.</b> On sait seulement que f &gt; 0 entre ses racines et f &lt; 0 à l'extérieur (signe de −a entre les racines, signe de a ailleurs),<span class='step'>mais on ne sait <b>où</b> la courbe coupe l'axe : les <b>valeurs des racines</b> x₁ et x₂ manquent. Sans elles, impossible de placer les zéros sur l'axe des abscisses.</span>" }
+   ]
+  },
+  {
+   id:3, acc:"var(--p1)", chip:"3. Tableau de signes", t:"Exercice 3 · On part d'un tableau de signes",
+   intro:'<p><span class="grand">Une fonction <i class="v">f</i> polynôme du second degré a le tableau de signes ci-dessous. Toutes les questions se traitent sans aucun calcul.</span></p>'
+   + '<div class="tblwrap"><table class="tbl"><tr><th>x</th><td>−∞</td><td class="root">−2</td><td></td><td class="root">5</td><td>+∞</td></tr>'
+   + '<tr><th>f(x)</th><td>+</td><td>0</td><td>−</td><td>0</td><td>+</td></tr></table></div>',
+   qs:[
+    { q:"Donner les solutions de l'équation <span class='fx'><i class='v'>f</i>(x) = 0</span>.",
+      s:"Le tableau s'annule en −2 et en 5 : solutions <b>x = −2</b> et <b>x = 5</b>." },
+    { q:"Donner le signe de <span class='fx'>a</span> en construisant une phrase qui cite précisément une colonne de ce tableau.",
+      s:"Phrase attendue : « <b>Sur l'intervalle ]5 ; +∞[</b>, c'est-à-dire à l'extérieur des racines, le tableau indique que f(x) &gt; 0 ; or un trinôme est du <b>signe de a à l'extérieur des racines</b>, donc <b>a &gt; 0</b> » (la parabole est « en U »)." },
+    { q:"Écrire la forme factorisée de <span class='fx'><i class='v'>f</i></span> (le coefficient <span class='fx'>a</span> restera noté <span class='fx'>a</span>, on ne peut pas le connaître ici).",
+      s:"Racines −2 et 5 : <b>f(x) = a(x + 2)(x − 5)</b>, avec a &gt; 0." },
+    { q:"Résoudre par lecture : <span class='fx'><i class='v'>f</i>(x) ⩾ 0</span>, puis <span class='fx'><i class='v'>f</i>(x) &lt; 0</span>.",
+      s:"<b>f(x) ⩾ 0</b> : <span class='fx'>]−∞ ; −2] ∪ [5 ; +∞[</span> (lignes « + » du tableau, zéros compris).<span class='step'><b>f(x) &lt; 0</b> : <span class='fx'>]−2 ; 5[</span>.</span>" },
+    { q:"Sans aucun calcul, situer l'axe de symétrie de la parabole, puis tracer sur le cahier, à main levée, une parabole compatible avec ce tableau.",
+      s:"L'axe de symétrie d'une parabole passe par le <b>milieu des racines</b> : x = (−2 + 5)/2, donc la droite <b>x = 1,5</b>.<span class='step'>Sur le cahier : parabole « en U » coupant l'axe des abscisses en −2 et 5, avec son sommet sur la droite x = 1,5, <b>en dessous</b> de l'axe (car le tableau donne f(1,5) &lt; 0).</span>" }
+   ]
+  },
+  {
+   id:4, acc:"var(--p1)", chip:"4. Trois écritures", t:"Exercice 4 · Trois écritures, trois regards",
+   intro:'<p><span class="grand">On considère les trois écritures suivantes, chacune d\u2019une fonction polynôme du second degré :</span></p>'
+   + '<p style="text-align:center" class="fx"><b>A(x) = 2(x − 3)² − 8,&emsp; B(x) = 2x² − 12x + 10,&emsp; C(x) = 2(x − 1)(x − 5)</b></p>',
+   qs:[
+    { q:"Pour A, B et C, indiquer la forme concernée (développée, canonique, factorisée) et lister, pour chacune, tout ce que cette écriture donne directement (coefficient a, sommet, extremum, racines, signe…).",
+      s:"<b>A : forme canonique</b> → a = 2 &gt; 0 ; sommet <b>S(3 ; −8)</b> ; minimum <b>−8</b> en x = 3 ; axe de symétrie x = 3.<span class='step'><b>B : forme développée</b> → a = 2, b = −12, c = 10 ; on lit f(0) = 10 (ordonnée à l'origine). Pour le reste (sommet, racines…), il faut <b>calculer</b> : canonique ou discriminant.</span><span class='step'><b>C : forme factorisée</b> → a = 2 &gt; 0 ; racines <b>x = 1</b> et <b>x = 5</b> ; signe : positif à l'extérieur de [1 ; 5], négatif entre ; le sommet a pour abscisse le milieu des racines : α = 3.</span>" },
+    { q:"Conjecture : quelle remarque peut-on faire si l'on compare les racines de A, de B et de C ?",
+      s:"A : (x − 3)² = 4 donne x = 1 et x = 5. C : racines 1 et 5. B (avec Δ = 64, calcul non demandé) : racines 1 et 5 aussi.<span class='step'><b>Conjecture : les trois écritures donnent les mêmes racines</b> (1 et 5), ce qui suggère qu'il s'agit de la même fonction écrite sous trois formes.</span>" },
+    { q:"Vérifier la conjecture par un calcul : mettre <span class='fx'>B</span> sous forme canonique, conclure.",
+      s:"B(x) = 2x² − 12x + 10 = 2(x² − 6x) + 10 = 2[(x − 3)² − 9] + 10 = <b>2(x − 3)² − 8</b> = A(x).<span class='step'>Conjecture confirmée : <b>B = A</b>. On vérifie aussi A(x) = 2[(x − 3)² − 4] = 2(x − 1)(x − 5) = C(x) : <b>les trois lettres désignent la même fonction</b>.</span>" },
+    { q:"Choisir, pour chaque question, la forme la plus adaptée (et seulement elle) :<br>a) résoudre <span class='fx'><i class='v'>f</i>(x) = 0</span>&emsp; b) donner le minimum de <span class='fx'><i class='v'>f</i></span>&emsp; c) résoudre <span class='fx'><i class='v'>f</i>(x) = −8</span>&emsp; d) dresser le tableau de signes&emsp; e) étudier le signe de <span class='fx'><i class='v'>f</i></span> pour <span class='fx'>x</span> très grand.",
+      s:"a) <b>C</b> (factorisée) : les racines se lisent directement, x = 1 et x = 5.<span class='step'>b) <b>A</b> (canonique) : minimum −8 atteint en x = 3.</span><span class='step'>c) <b>A</b> : 2(x − 3)² − 8 = −8 ⇔ (x − 3)² = 0 ⇔ x = 3.</span><span class='step'>d) <b>C</b> : le signe de chaque facteur se lit immédiatement (signe de a à l'extérieur, de −a entre).</span><span class='step'>e) <b>B</b> (développée) : pour x très grand, le terme 2x² domine et 2 &gt; 0, donc f(x) &gt; 0.</span>" }
+   ]
+  },
+  {
+   id:5, acc:"var(--p1)", chip:"5. Vrai / Faux", t:"Exercice 5 · Vrai ou faux, en justifiant sans calcul",
+   intro:'<p><span class="grand">Pour chaque affirmation, répondre Vrai ou Faux et justifier par une propriété du cours ou un contre-exemple (dessin autorisé, calcul interdit).</span></p>',
+   qs:[
+    { q:"&nbsp;a) Si <span class='fx'>a &gt; 0</span>, alors <span class='fx'><i class='v'>f</i>(x) &gt; 0</span> pour tout réel <span class='fx'>x</span>.",
+      s:"<b>FAUX.</b> Contre-exemple : f(x) = x² − 1 (a = 1 &gt; 0) mais f(0) = −1 &lt; 0. Un dessin suffit : une parabole « en U » qui coupe l'axe est négative <b>entre ses racines</b>." },
+    { q:"&nbsp;b) Si le sommet de la parabole est situé sur l'axe des abscisses, alors <span class='fx'>Δ = 0</span>.",
+      s:"<b>VRAI.</b> Sommet sur l'axe ⇔ β = 0. Or <span class='fx'>Δ = (b)² − 4ac = −4aβ</span>, donc Δ = 0 : la parabole est tangente à l'axe au sommet (racine double α)." },
+    { q:"&nbsp;c) Si <span class='fx'>Δ &gt; 0</span>, la parabole coupe l'axe des abscisses en exactement deux points.",
+      s:"<b>VRAI.</b> Δ &gt; 0 ⇔ deux racines réelles distinctes x₁ et x₂ : ce sont exactement les abscisses des <b>deux points d'intersection</b> de la parabole avec l'axe." },
+    { q:"&nbsp;d) Si <span class='fx'><i class='v'>f</i>(2) = 0</span>, alors <span class='fx'><i class='v'>f</i>(x)</span> est factorisable par <span class='fx'>(x − 2)</span>.",
+      s:"<b>VRAI.</b> f(2) = 0 signifie que 2 est une racine ; d'après la partie C du cours, f(x) = <b>a(x − 2)(x − x₂)</b> pour l'autre racine x₂." },
+    { q:"&nbsp;e) Si <span class='fx'>a &lt; 0</span>, la fonction <span class='fx'><i class='v'>f</i></span> admet un minimum sur ℝ.",
+      s:"<b>FAUX.</b> a &lt; 0 ⇔ parabole « en ∩ » : f admet un <b>maximum</b> β et prend des valeurs aussi négatives que l'on veut (f tend vers −∞) : pas de minimum." },
+    { q:"&nbsp;f) Si le tableau de signes de <span class='fx'><i class='v'>f</i></span> ne comporte qu'un seul zéro, alors la parabole touche l'axe des abscisses sans le traverser.",
+      s:"<b>VRAI.</b> Un seul zéro ⇔ racine double (Δ = 0) : la parabole est <b>tangente</b> à l'axe en son sommet et garde le signe de a de part et d'autre (ex. : (x − 1)², nulle seulement en 1)." }
+   ]
+  }
+ ]},
+ { nom:"Partie 2 · avec calculs", c:"p2", ex:[
+  {
+   id:6, acc:"var(--p2)", chip:"6. Forme canonique", t:"Exercice 6 · De la forme développée à la forme canonique",
+   intro:'<p><span class="grand">Soit</span> <span class="fx grand"><i class="v">f</i>(x) = 2x² − 8x + 6</span><span class="grand">.</span></p>',
+   qs:[
+    { q:"Vérifier que <span class='fx'><i class='v'>f</i>(x) = 2(x − 2)² − 2</span> en faisant apparaître le début d'une identité remarquable dans <span class='fx'>x² − 4x</span>.",
+      s:"Dans x² − 4x, on fait apparaître le début de (x − 2)² = x² − 4x + 4 :<span class='step'>x² − 4x = (x − 2)² − 4.</span><span class='step'>f(x) = 2(x² − 4x + 3) = 2[(x − 2)² − 4 + 3] = 2[(x − 2)² − 1] = <b>2(x − 2)² − 2</b>.</span>" },
+    { q:"En déduire, sans discriminant, le tableau de variations de <span class='fx'><i class='v'>f</i></span> et le minimum de <span class='fx'><i class='v'>f</i></span>.",
+      s:"a = 2 &gt; 0 : f est <b>décroissante sur ]−∞ ; 2]</b> puis <b>croissante sur [2 ; +∞[</b>.<span class='step'>2(x − 2)² est un carré multiplié par 2 : toujours positif ou nul, nul seulement en x = 2.</span><span class='step'>Minimum : <b>−2</b>, atteint en <b>x = 2</b>.</span>" },
+    { q:"Résoudre l'équation <span class='fx'><i class='v'>f</i>(x) = −10</span> en une seule phrase, sans aucune formule.",
+      s:"« 2(x − 2)² − 2 = −10 donne (x − 2)² = −4, ce qui est impossible car un carré est toujours positif ou nul : <b>aucune solution</b> »." },
+    { q:"Pourquoi l'équation <span class='fx'><i class='v'>f</i>(x) = −2</span> a-t-elle exactement une solution ? Laquelle ? (toujours sans discriminant)",
+      s:"f(x) = −2 ⇔ 2(x − 2)² − 2 = −2 ⇔ (x − 2)² = 0.<span class='step'>Un carré ne s'annule que pour 0 : la solution est donc <b>unique</b>, c'est <b>x = 2</b> (l'abscisse du sommet, où f atteint son minimum −2).</span>" }
+   ]
+  },
+  {
+   id:7, acc:"var(--p2)", chip:"7. Discriminant complet", t:"Exercice 7 · De la forme développée : discriminant complet",
+   intro:'<p><span class="grand">Soit</span> <span class="fx grand"><i class="v">g</i>(x) = −2x² + 12x − 16</span><span class="grand">.</span></p>',
+   qs:[
+    { q:"Calculer le discriminant <span class='fx'>Δ</span>.",
+      s:"a = −2, b = 12, c = −16.<span class='step'>Δ = (12)² − 4 × (−2) × (−16) = 144 − 128 = <b>16</b>.</span>" },
+    { q:"En déduire le nombre de racines réelles de <span class='fx'><i class='v'>g</i></span>, sans encore les calculer.",
+      s:"Δ = 16 &gt; 0 : g admet <b>deux racines réelles distinctes</b> (la parabole coupe l'axe des abscisses en deux points)." },
+    { q:"Calculer les racines, puis factoriser <span class='fx'><i class='v'>g</i>(x)</span>.",
+      s:"x = [−12 ± √16] / [2 × (−2)], soit x = (−12 − 4)/(−4) = 4 et x = (−12 + 4)/(−4) = 2.<span class='step'>Racines : <b>x = 2</b> et <b>x = 4</b>.</span><span class='step'>Factorisation : <b>g(x) = −2(x − 2)(x − 4)</b>.</span>" },
+    { q:"Dresser le tableau de signes de <span class='fx'><i class='v'>g</i></span> et en déduire l'ensemble des solutions de <span class='fx'><i class='v'>g</i>(x) ⩾ 0</span>.",
+      s:"a = −2 &lt; 0 : g(x) est du <b>signe de −a (+) entre les racines</b>, du signe de a (−) à l'extérieur<table class='tbl' style='margin-top:.5rem'><tr><th>x</th><td>−∞</td><td class='root'>2</td><td></td><td class='root'>4</td><td>+∞</td></tr><tr><th>g(x)</th><td>−</td><td>0</td><td>+</td><td>0</td><td>−</td></tr></table><span class='step'><b>g(x) ⩾ 0 ⇔ x ∈ [2 ; 4]</b>.</span>" },
+    { q:"Retrouver le maximum de <span class='fx'><i class='v'>g</i></span> par la forme canonique (poser <span class='fx'>α = −b/(2a)</span>, puis <span class='fx'>β = <i class='v'>g</i>(α)</span>) et vérifier la cohérence avec le tableau du 4).",
+      s:"α = −b/(2a) = −12/−4 = <b>3</b>, puis β = g(3) = −2 × 9 + 36 − 16 = <b>2</b>.<span class='step'>Forme canonique : <b>g(x) = −2(x − 3)² + 2</b> : maximum <b>2</b> atteint en x = 3.</span><span class='step'>Cohérence : le maximum est positif et il est atteint entre les racines 2 et 4, exactement l'intervalle où le tableau du 4) donne g(x) ⩾ 0.</span>" }
+   ]
+  },
+  {
+   id:8, acc:"var(--p2)", chip:"8. Canonique → racines", t:"Exercice 8 · De la forme canonique : résolutions sans discriminant",
+   intro:'<p><span class="grand">Soit</span> <span class="fx grand"><i class="v">h</i>(x) = −3(x + 1)² + 12</span><span class="grand">.</span></p>',
+   qs:[
+    { q:"Donner, sans calcul, le sommet, le sens d'ouverture et le maximum de <span class='fx'><i class='v'>h</i></span>.",
+      s:"Forme canonique : α = −1 et β = 12 → sommet <b>S(−1 ; 12)</b>.<span class='step'>a = −3 &lt; 0 : parabole « <b>en ∩</b> », donc h admet un <b>maximum</b> : <b>12</b>, atteint en x = −1.</span>" },
+    { q:"Développer <span class='fx'><i class='v'>h</i>(x)</span> pour obtenir la forme développée.",
+      s:"h(x) = −3(x² + 2x + 1) + 12 = −3x² − 6x − 3 + 12 = <b>−3x² − 6x + 9</b>." },
+    { q:"Résoudre <span class='fx'><i class='v'>h</i>(x) = 0</span> sans discriminant : isoler le carré, puis utiliser la racine carrée (et ses deux valeurs).",
+      s:"−3(x + 1)² + 12 = 0 ⇔ (x + 1)² = 4.<span class='step'>x + 1 = √4 = 2 ou x + 1 = −√4 = −2 (la racine carrée donne deux valeurs).</span><span class='step'>D'où <b>x = 1</b> ou <b>x = −3</b>.</span>" },
+    { q:"En déduire la forme factorisée de <span class='fx'><i class='v'>h</i></span>, sans calculer Δ.",
+      s:"Deux racines −3 et 1 et coefficient a = −3, donc :<span class='step'>h(x) = −3[(x + 1)² − 4] = −3(x + 1 − 2)(x + 1 + 2) = <b>−3(x − 1)(x + 3)</b>.</span>" },
+    { q:"Vérifier, en développant la forme du 4), que l'on retrouve celle du 2). Dresser enfin le tableau de signes de <span class='fx'><i class='v'>h</i></span>.",
+      s:"−3(x − 1)(x + 3) = −3(x² + 3x − x − 3) = −3(x² + 2x − 3) = −3x² − 6x + 9 : on retrouve bien la forme du 2). ✓<table class='tbl' style='margin-top:.5rem'><tr><th>x</th><td>−∞</td><td class='root'>−3</td><td></td><td class='root'>1</td><td>+∞</td></tr><tr><th>h(x)</th><td>−</td><td>0</td><td>+</td><td>0</td><td>−</td></tr></table><span class='step'>h(x) &gt; 0 sur ]−3 ; 1[ (signe de −a entre les racines) et h(x) &lt; 0 ailleurs.</span>" }
+   ]
+  },
+  {
+   id:9, acc:"var(--p2)", chip:"9. Factorisée → sommet", t:"Exercice 9 · De la forme factorisée : symétrie de la parabole",
+   intro:'<p><span class="grand">Soit</span> <span class="fx grand"><i class="v">k</i>(x) = 0,5(x + 4)(x − 2)</span><span class="grand">.</span></p>',
+   qs:[
+    { q:"Donner, sans calcul, les racines et le signe de <span class='fx'><i class='v'>k</i>(x)</span> pour <span class='fx'>x</span> très grand.",
+      s:"Racines : <b>x = −4</b> et <b>x = 2</b> (chacun des facteurs s'annule).<span class='step'>Pour x très grand : x + 4 &gt; 0, x − 2 &gt; 0 et 0,5 &gt; 0, donc <b>k(x) &gt; 0</b> (signe de a à l'extérieur des racines).</span>" },
+    { q:"Développer <span class='fx'><i class='v'>k</i>(x)</span>.",
+      s:"k(x) = 0,5(x² + 2x − 8) = <b>0,5x² + x − 4</b>." },
+    { q:"Montrer que le sommet de la parabole a pour abscisse le milieu des racines (aucune formule de α dans cette question).",
+      s:"La parabole est <b>symétrique</b> par rapport à son axe, une droite verticale<span class='step'>les deux points d'intersection avec l'axe des abscisses (racines −4 et 2) sont symétriques par rapport à cet axe ;</span><span class='step'>l'axe passe donc par le <b>milieu</b> des racines : α = (−4 + 2)/2 = <b>−1</b>, et c'est l'abscisse du sommet.</span>" },
+    { q:"En une seule évaluation, calculer <span class='fx'>β = <i class='v'>k</i>(α)</span>, puis écrire la forme canonique de <span class='fx'><i class='v'>k</i></span>.",
+      s:"β = k(−1) = 0,5 × (−1 + 4) × (−1 − 2) = 0,5 × 3 × (−3) = <b>−4,5</b>.<span class='step'>Forme canonique : <b>k(x) = 0,5(x + 1)² − 4,5</b>.</span>" },
+    { q:"Dresser le tableau de variations et le tableau de signes de <span class='fx'><i class='v'>k</i></span>.",
+      s:"a = 0,5 &gt; 0 : <b>décroissante sur ]−∞ ; −1]</b>, <b>croissante sur [−1 ; +∞[</b> ; minimum <b>−4,5</b> en x = −1.<table class='tbl' style='margin-top:.5rem'><tr><th>x</th><td>−∞</td><td class='root'>−4</td><td></td><td class='root'>2</td><td>+∞</td></tr><tr><th>k(x)</th><td>+</td><td>0</td><td>−</td><td>0</td><td>+</td></tr></table>" }
+   ]
+  },
+  {
+   id:10, acc:"var(--p2)", chip:"10. Triangle des formes", t:"Exercice 10 · Le triangle des formes : tableau à compléter",
+   intro:'<p><span class="grand">Compléter les cases vides du tableau ci-dessous (cliquer directement dans une case pour l\u2019écrire au tableau). Parmi les quatre lignes, une réserve une surprise.</span></p>'
+   + '<div class="tblwrap"><table class="tbl"><tr><th></th><th>Forme développée</th><th>Forme canonique</th><th>Solutions de f(x) = 0</th><th>Forme factorisée</th></tr>'
+   + '<tr><th>f</th><td>x² − 6x + 8</td><td class="cell-edit" contenteditable="true" spellcheck="false" data-save="e10f1"></td><td class="cell-edit" contenteditable="true" spellcheck="false" data-save="e10f2"></td><td class="cell-edit" contenteditable="true" spellcheck="false" data-save="e10f3"></td></tr>'
+   + '<tr><th>g</th><td class="cell-edit" contenteditable="true" spellcheck="false" data-save="e10g1"></td><td>2(x + 1)² − 18</td><td class="cell-edit" contenteditable="true" spellcheck="false" data-save="e10g2"></td><td class="cell-edit" contenteditable="true" spellcheck="false" data-save="e10g3"></td></tr>'
+   + '<tr><th>h</th><td class="cell-edit" contenteditable="true" spellcheck="false" data-save="e10h1"></td><td class="cell-edit" contenteditable="true" spellcheck="false" data-save="e10h2"></td><td class="cell-edit" contenteditable="true" spellcheck="false" data-save="e10h3"></td><td>−(x − 4)(x + 1)</td></tr>'
+   + '<tr><th>p</th><td>x² + 2x + 5</td><td class="cell-edit" contenteditable="true" spellcheck="false" data-save="e10p1"></td><td class="cell-edit" contenteditable="true" spellcheck="false" data-save="e10p2"></td><td class="cell-edit" contenteditable="true" spellcheck="false" data-save="e10p3"></td></tr>'
+   + '</table></div>',
+   qs:[
+    { q:"Compléter chaque ligne en choisissant, ligne par ligne, la porte d'entrée la plus courte : identité remarquable pour <span class='fx'>f</span>, canonique « ± √ » pour <span class='fx'>g</span>, milieu des racines pour <span class='fx'>h</span>. Et pour <span class='fx'>p</span>… gardez en tête que la factorisation dans ℝ a une condition d'existence.",
+      s:"<table class='tbl cor'><tr><th></th><th>Forme développée</th><th>Forme canonique</th><th>Solutions de f(x) = 0</th><th>Forme factorisée</th></tr>"
+      + "<tr><th>f</th><td>x² − 6x + 8</td><td><b>(x − 3)² − 1</b></td><td><b>x = 2 et x = 4</b></td><td><b>(x − 2)(x − 4)</b></td></tr>"
+      + "<tr><th>g</th><td><b>2x² + 4x − 16</b></td><td>2(x + 1)² − 18</td><td><b>x = −4 et x = 2</b></td><td><b>2(x + 4)(x − 2)</b></td></tr>"
+      + "<tr><th>h</th><td><b>−x² + 3x + 4</b></td><td><b>−(x − 1,5)² + 6,25</b></td><td><b>x = −1 et x = 4</b></td><td>−(x − 4)(x + 1)</td></tr>"
+      + "<tr><th>p</th><td>x² + 2x + 5</td><td><b>(x + 1)² + 4</b></td><td><b>aucune solution</b></td><td><b>n'existe pas dans ℝ</b></td></tr></table>"
+      + "<span class='step'>Détails : f : α = 3, β = f(3) = −1, puis (x − 3)² = 1 donne 2 et 4.</span>"
+      + "<span class='step'>g : (x + 1)² = 9 donne x = −1 ± 3, soit −4 et 2 ; en développant 2(x² + 2x + 1) − 18.</span>"
+      + "<span class='step'>h : racines −1 et 4 → sommet α = 1,5, β = h(1,5) = 6,25 ; développée −(x² − 3x − 4).</span>"
+      + "<span class='step'><b>La ligne p est la surprise</b> : (x + 1)² + 4 avec β = 4 &gt; 0 et a = 1 &gt; 0 (soit Δ = 4 − 20 = −16 &lt; 0) : aucune racine réelle, donc <b>pas de forme factorisée dans ℝ</b>.</span>" }
+   ]
+  }
+ ]},
+ { nom:"Partie 3 · QCM", c:"p3", ex:[
+  {
+   id:11, acc:"var(--p3)", chip:"11. QCM", t:"Exercice 11 · QCM",
+   intro:'<p><span class="grand">Pour chaque question, une seule bonne réponse : la recopier et la justifier en une ligne.</span></p>',
+   qs:[
+    { q:"Le trinôme <span class='fx'><i class='v'>f</i>(x) = −3x² + 2x − 5</span> admet :", opts:"a) deux racines réelles<br>b) une seule racine réelle<br>c) aucune racine réelle",
+      s:"Réponse <b>c)</b>. Δ = (2)² − 4 × (−3) × (−5) = 4 − 60 = <b>−56 &lt; 0</b> : aucune racine réelle." },
+    { q:"La parabole d'équation <span class='fx'>y = 2(x − 4)² + 7</span> a pour sommet :", opts:"a) S(−4 ; 7)<br>b) S(4 ; 7)<br>c) S(4 ; −7)",
+      s:"Réponse <b>b)</b>. Forme canonique a(x − α)² + β avec a = 2 &gt; 0, α = 4, β = 7 : sommet <b>S(4 ; 7)</b>." },
+    { q:"L'ensemble des solutions de <span class='fx'>x² − 5x + 6 ⩽ 0</span> est :", opts:"a) ]−∞ ; 2] ∪ [3 ; +∞[<br>b) [2 ; 3]<br>c) {2 ; 3}",
+      s:"Réponse <b>b)</b>. Racines 2 et 3 ; a = 1 &gt; 0, donc le trinôme est négatif <b>entre</b> ses racines : S = <b>[2 ; 3]</b>.<span class='step'>({2 ; 3} serait la réponse de l'équation, pas de l'inéquation.)</span>" },
+    { q:"Si <span class='fx'><i class='v'>f</i>(x) = −5(x − 1)(x + 3)</span>, alors <span class='fx'><i class='v'>f</i></span> atteint :", opts:"a) un maximum en x = −1<br>b) un minimum en x = −1<br>c) un maximum en x = 1",
+      s:"Réponse <b>a)</b>. a = −5 &lt; 0 : f admet un <b>maximum</b>, à l'abscisse du sommet = <b>milieu des racines</b> : α = (1 + (−3))/2 = <b>−1</b>." },
+    { q:"Un trinôme <span class='fx'><i class='v'>f</i></span> vérifie <span class='fx'>a &lt; 0</span> et un maximum égal à 3. L'équation <span class='fx'><i class='v'>f</i>(x) = k</span> admet deux solutions si et seulement si :", opts:"a) k &lt; 3<br>b) k &gt; 3<br>c) k ⩽ 3",
+      s:"Réponse <b>a)</b>. La droite horizontale y = k doit passer <b>strictement sous le sommet</b> (k &lt; 3) pour couper les deux branches de la parabole « en ∩ ».<span class='step'>k = 3 : une seule solution (le sommet) ; k &gt; 3 : aucune.</span>" }
+   ]
+  }
+ ]},
+ { nom:"Partie 4 · problèmes", c:"p4", ex:[
+  {
+   id:12, acc:"var(--p4)", chip:"12. Le potager", t:"Exercice 12 · Le potager adossé au mur",
+   intro:'<p><span class="grand">On dispose de 40 m de grillage pour clôturer un potager rectangulaire adossé à un mur : le mur remplace l\u2019un des côtés et n\u2019a pas besoin de grillage. On note <i class="v">x</i> la profondeur (perpendiculaire au mur) et <i class="v">y</i> la longueur parallèle au mur.</span></p>',
+   qs:[
+    { q:"Faire un schéma. Traduire la contrainte « 40 m de grillage » par une relation entre <span class='fx'>x</span> et <span class='fx'>y</span>, exprimer <span class='fx'>y</span> en fonction de <span class='fx'>x</span>, puis l'aire <span class='fx'><i class='v'>A</i>(x)</span> du potager en fonction de <span class='fx'>x</span>. Quelles valeurs de <span class='fx'>x</span> ont un sens ici ?",
+      s:"Schéma : le mur ferme un grand côté ; on clôture les deux profondeurs x et la longueur y : <b>2x + y = 40</b>.<span class='step'>D'où <b>y = 40 − 2x</b>.</span><span class='step'>Aire : <b>A(x) = x · y = x(40 − 2x) = −2x² + 40x</b>.</span><span class='step'>Valeurs possibles : <b>0 &lt; x &lt; 20</b> (il faut x &gt; 0 et y = 40 − 2x &gt; 0).</span>" },
+    { q:"Vérifier que <span class='fx'><i class='v'>A</i>(x) = −2(x − 10)² + 200</span>.",
+      s:"−2(x − 10)² + 200 = −2(x² − 20x + 100) + 200 = −2x² + 40x − 200 + 200 = <b>−2x² + 40x</b> ✓." },
+    { q:"En déduire, sans tableau de variations, les dimensions du potager d'aire maximale et la valeur de cette aire.",
+      s:"−2(x − 10)² ⩽ 0, donc <b>A(x) ⩽ 200</b>, avec égalité lorsque (x − 10)² = 0, c'est-à-dire x = 10.<span class='step'>Aire maximale : <b>200 m²</b>, pour <b>x = 10 m</b> de profondeur et <b>y = 40 − 2 × 10 = 20 m</b>.</span>" },
+    { q:"Quelles sont les dimensions pour lesquelles l'aire vaut exactement 150 m² ? Y a-t-il plusieurs réponses ? Comparer le grillage utilisé par les deux potagers obtenus : expliquer ce résultat par une propriété de la partie B du cours.",
+      s:"−2(x − 10)² + 200 = 150 ⇔ (x − 10)² = 25 ⇔ x − 10 = ±5 ⇔ <b>x = 5</b> ou <b>x = 15</b>.<span class='step'>Deux réponses : (x ; y) = (5 ; 30) et (15 ; 10). Dans les deux cas, 2x + y = 40 m de grillage : même périmètre clôturé, même aire.</span><span class='step'>Explication (partie B) : les deux valeurs de x sont <b>symétriques par rapport à l'axe de symétrie x = α = 10</b> de la parabole : deux points de la parabole qui ont la même image (150) ont des abscisses symétriques par rapport à α.</span>" }
+   ]
+  },
+  {
+   id:13, acc:"var(--p4)", chip:"13. La balle lancée", t:"Exercice 13 · La balle lancée",
+   intro:'<p><span class="grand">Une balle est lancée vers le haut ; sa hauteur (en mètres) à l\u2019instant <i class="v">t</i> (en secondes) est donnée par</span></p><p style="text-align:center" class="fx grand"><i class="v">h</i>(t) = −5t² + 20t &emsp; pour 0 ⩽ t ⩽ 4.</p>',
+   qs:[
+    { q:"Factoriser <span class='fx'><i class='v'>h</i>(t)</span> et interpréter chacun des facteurs par rapport à la situation.",
+      s:"<b>h(t) = −5t(t − 4)</b>.<span class='step'>Facteur t : la hauteur est nulle à <b>t = 0</b>, instant du lancer (balle au sol, départ).</span><span class='step'>Facteur (t − 4) : la hauteur est de nouveau nulle à <b>t = 4 s</b> : la balle retombe au sol.</span>" },
+    { q:"Vérifier que <span class='fx'><i class='v'>h</i>(t) = −5(t − 2)² + 20</span>.",
+      s:"−5(t − 2)² + 20 = −5(t² − 4t + 4) + 20 = −5t² + 20t − 20 + 20 = <b>−5t² + 20t</b> ✓." },
+    { q:"En déduire la hauteur maximale atteinte et l'instant correspondant.",
+      s:"−5(t − 2)² ⩽ 0, donc <b>h(t) ⩽ 20</b>, avec égalité en t = 2.<span class='step'>Hauteur maximale : <b>20 m</b>, atteinte à <b>t = 2 s</b>.</span>" },
+    { q:"À quel(s) instant(s) la balle est-elle à 15 m de haut ? (on obtient une équation du second degré en <span class='fx'>t</span>)",
+      s:"−5(t − 2)² + 20 = 15 ⇔ (t − 2)² = 1 ⇔ t − 2 = ±1.<span class='step'>D'où <b>t = 1 s</b> ou <b>t = 3 s</b> : la balle passe à 15 m en montant, puis en descendant.</span>" },
+    { q:"Sans aucun calcul, expliquer pourquoi les deux instants trouvés sont symétriques par rapport à 2 s.",
+      s:"La trajectoire est une parabole de sommet (2 ; 20) : son <b>axe de symétrie</b> est la droite t = 2.<span class='step'>Les deux instants où la balle est à la même hauteur (15 m) correspondent à deux points de la parabole de même image : leurs abscisses sont <b>symétriques par rapport à l'axe</b>, d'où 1 et 3, symétriques autour de 2.</span>" }
+   ]
+  },
+  {
+   id:14, acc:"var(--p4)", chip:"14. Somme et produit", t:"Exercice 14 · Somme et produit",
+   intro:'<p><span class="grand">Deux nombres réels ont pour somme 8 et pour produit 12. L\u2019objectif est de les déterminer tous les deux.</span></p>',
+   qs:[
+    { q:"Poser <span class='fx'>x</span> pour l'un des deux nombres et traduire la phrase « leur produit vaut 12 » par une équation d'inconnue <span class='fx'>x</span>.",
+      s:"Si l'un des nombres est x, l'autre vaut <b>8 − x</b> (leur somme est 8).<span class='step'>« Leur produit vaut 12 » : <b>x(8 − x) = 12</b>, soit 8x − x² = 12, ou encore <b>x² − 8x + 12 = 0</b>.</span>" },
+    { q:"Résoudre cette équation (penser à l'exercice 10 pour choisir la porte d'entrée), puis conclure.",
+      s:"Porte d'entrée : la forme canonique, comme pour la ligne p de l'exercice 10 :<span class='step'>x² − 8x + 12 = (x − 4)² − 4, donc (x − 4)² − 4 = 0 ⇔ (x − 4)² = 4 ⇔ x − 4 = ±2.</span><span class='step'>D'où <b>x = 2</b> ou <b>x = 6</b>. Le couple cherché est donc <b>2 et 6</b> : si x = 2, l'autre vaut 8 − 2 = 6 ; si x = 6, l'autre vaut 2. Même couple.</span>" },
+    { q:"Vérification éclair : la somme et le produit des deux nombres trouvés sont-ils bien les bons ?",
+      s:"Somme : 2 + 6 = <b>8</b> ✓ &emsp; Produit : 2 × 6 = <b>12</b> ✓" }
+   ]
+  }
+ ]}
+];
+
+/* ---------- persistance ---------- */
+var MEM = {};
+function storeGet(k){ try { return localStorage.getItem(k); } catch(e){ return MEM[k] || null; } }
+function storeSet(k,v){ try { localStorage.setItem(k,v); } catch(e){ MEM[k]=v; } }
+function storeClear(){ try { localStorage.clear(); } catch(e){ MEM={}; } }
+
+/* ---------- aplatissement ---------- */
+var FLAT = [];
+PARTS.forEach(function(p){ p.ex.forEach(function(ex){ ex.part = p; FLAT.push(ex); }); });
+
+/* ---------- échafaudages : éléments essentiels à compléter au tableau ---------- */
+var PADS = {};
+function scafLbl(t){ return "<div class='slbl'>✏️ " + t + "</div>"; }
+function blank(id){ return "<span class='blank' contenteditable='true' spellcheck='false' data-save='" + id + "'></span>"; }
+function ced(id){ return "class='cell-edit' contenteditable='true' spellcheck='false' data-save='" + id + "'"; }
+
+/* tableau de signes à compléter (racines + signes) */
+function scafSign(pfx, name){
+  name = name || "f";
+  return scafLbl("Tableau de signes à compléter :")
+   + "<div class='tblwrap'><table class='tbl' style='margin:.2rem auto'><tr><th>x</th><td>−∞</td>"
+   + "<td " + ced(pfx+"x1") + "></td><td></td>"
+   + "<td " + ced(pfx+"x2") + "></td><td>+∞</td></tr>"
+   + "<tr><th>" + name + "(x)</th>"
+   + "<td " + ced(pfx+"s0") + "></td><td>0</td>"
+   + "<td " + ced(pfx+"s1") + "></td><td>0</td>"
+   + "<td " + ced(pfx+"s2") + "></td></tr></table></div>"
+   + "<div class='shint'>Écrire les racines sur la ligne x, puis le signe de " + name + "(x) sur la seconde ligne.</div>";
+}
+
+/* tableau de variations à compléter (conforme : double barre, flèches dessinées, allure commutable) */
+function bindVarTools(){
+  document.querySelectorAll("[data-vdir]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var box = b.closest ? b.closest(".varbox") : null;
+      if (!box) return;
+      box.classList.remove("dir-min", "dir-max");
+      box.classList.add("dir-" + b.dataset.vdir);
+      box.querySelectorAll("[data-vdir]").forEach(function(x){ x.classList.remove("sel"); });
+      b.classList.add("sel");
+    });
+  });
+}
+
+function scafVar(pfx, name, dir){
+  name = name || "f";
+  var d = dir === "max" ? "max" : "min";
+  var mk = "va--" + pfx;
+  return scafLbl("Tableau de variations à compléter :")
+   + "<div class='varbox dir-" + d + "'>"
+   + "<div class='vrow varx'><span class='vh'>x</span><span class='vval'>−∞</span>"
+   + "<span class='vval cell-edit' contenteditable='true' spellcheck='false' data-save='" + pfx + "a'></span>"
+   + "<span class='vval'>+∞</span></div>"
+   + "<div class='vrow varf'><span class='vh'>" + name + "</span>"
+   + "<div class='varms'>"
+   + "<svg viewBox='0 0 300 110' preserveAspectRatio='none' aria-hidden='true'>"
+   + "<defs><marker id='" + mk + "' viewBox='0 0 10 10' refX='8.5' refY='5' markerWidth='6.5' markerHeight='6.5' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#0f172a'/></marker></defs>"
+   + "<g class='gmin'><line x1='10' y1='16' x2='132' y2='92' stroke='#0f172a' stroke-width='2' marker-end='url(#" + mk + ")'/><line x1='168' y1='92' x2='290' y2='16' stroke='#0f172a' stroke-width='2' marker-end='url(#" + mk + ")'/></g>"
+   + "<g class='gmax'><line x1='10' y1='94' x2='132' y2='18' stroke='#0f172a' stroke-width='2' marker-end='url(#" + mk + ")'/><line x1='168' y1='18' x2='290' y2='94' stroke='#0f172a' stroke-width='2' marker-end='url(#" + mk + ")'/></g>"
+   + "</svg>"
+   + "<span class='vv vvL cell-edit' contenteditable='true' spellcheck='false' data-save='" + pfx + "L'></span>"
+   + "<span class='vv vvM cell-edit' contenteditable='true' spellcheck='false' data-save='" + pfx + "M'></span>"
+   + "<span class='vv vvR cell-edit' contenteditable='true' spellcheck='false' data-save='" + pfx + "R'></span>"
+   + "</div></div>"
+   + "<div class='vtools'>"
+   + "<button class='mini" + (d === "min" ? " sel" : "") + "' data-vdir='min'>↘ ↗ minimum</button>"
+   + "<button class='mini" + (d === "max" ? " sel" : "") + "' data-vdir='max'>↗ ↘ maximum</button>"
+   + "</div>"
+   + "<div class='shint'>Écrire la charnière sur la ligne x, les limites aux deux extrémités et l'extremum ; l'allure se change d'un clic.</div>";
+}
+/* croquis à compléter (grille tracée au stylet ou au doigt) */
+function scafPad(id, w, h, lbl){
+  return scafLbl(lbl || "Croquis à compléter :")
+   + "<div class='padwrap'><canvas class='pad' data-pad='" + id + "' width='" + (w||460) + "' height='" + (h||280) + "'></canvas></div>"
+   + "<div class='padtools'><button class='mini' data-pclear='" + id + "'>✕ Effacer ce croquis</button></div>";
+}
+
+/* tableau comparatif à compléter (trois écritures) */
+function scafCompare(pfx){
+  var cols = ["forme", "signe de a / allure", "sommet", "extremum", "racines et signe"];
+  var head = "<tr><th></th>" + cols.map(function(t){ return "<th>" + t + "</th>"; }).join("") + "</tr>";
+  var rows = ["A","B","C"].map(function(r){
+    return "<tr><th>" + r + "(x)</th>" + cols.map(function(_, c){
+      return "<td " + ced(pfx+r+c) + "></td>";
+    }).join("") + "</tr>";
+  }).join("");
+  return scafLbl("Ce que chaque écriture donne directement (à compléter) :")
+   + "<div class='tblwrap'><table class='tbl' style='margin:.2rem auto'>" + head + rows + "</table></div>";
+}
+
+/* persistance et tracé des croquis */
+function padStrokes(id){
+  var raw = storeGet("s2d-pad-" + id);
+  if (raw) { try { return JSON.parse(raw); } catch(e){} }
+  return PADS[id] || [];
+}
+function padSave(id, st){ PADS[id] = st || []; storeSet("s2d-pad-" + id, JSON.stringify(PADS[id])); }
+function padGrid(cv){
+  var ctx = cv.getContext("2d"), w = cv.width, h = cv.height, g = 28;
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 1;
+  var x, y;
+  for (x = g; x < w; x += g){ ctx.beginPath(); ctx.moveTo(x+.5, 0); ctx.lineTo(x+.5, h); ctx.stroke(); }
+  for (y = g; y < h; y += g){ ctx.beginPath(); ctx.moveTo(0, y+.5); ctx.lineTo(w, y+.5); ctx.stroke(); }
+  var x0 = g * 2, y0 = h - g * 2;
+  ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(2, y0); ctx.lineTo(w - 10, y0); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x0, h - 2); ctx.lineTo(x0, 10); ctx.stroke();
+  ctx.fillStyle = "#0f172a";
+  ctx.beginPath(); ctx.moveTo(w - 3, y0); ctx.lineTo(w - 13, y0 - 5); ctx.lineTo(w - 13, y0 + 5); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x0, 3); ctx.lineTo(x0 - 5, 13); ctx.lineTo(x0 + 5, 13); ctx.closePath(); ctx.fill();
+  ctx.font = "italic 18px Georgia, serif";
+  ctx.fillText("x", w - 20, y0 + 22);
+  ctx.fillText("y", x0 + 8, 16);
+}
+function padRedraw(cv){
+  padGrid(cv);
+  var ctx = cv.getContext("2d");
+  padStrokes(cv.dataset.pad).forEach(function(st){
+    ctx.strokeStyle = st.c || "#2563eb"; ctx.lineWidth = st.w || 2.5;
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.beginPath();
+    st.pts.forEach(function(p, i){ if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); });
+    ctx.stroke();
+  });
+}
+function padBindAll(){
+  document.querySelectorAll("canvas.pad").forEach(function(cv){
+    var id = cv.dataset.pad;
+    padRedraw(cv);
+    var cur = null;
+    var pos = function(ev){
+      var r = cv.getBoundingClientRect();
+      return [ (ev.clientX - r.left) * cv.width / r.width, (ev.clientY - r.top) * cv.height / r.height ];
+    };
+    cv.addEventListener("pointerdown", function(ev){
+      ev.preventDefault();
+      try { cv.setPointerCapture(ev.pointerId); } catch(e){}
+      cur = { c: "#2563eb", w: 2.5, pts: [pos(ev)] };
+    });
+    cv.addEventListener("pointermove", function(ev){
+      if (!cur) return;
+      var p = pos(ev), q = cur.pts[cur.pts.length - 1];
+      if ((p[0]-q[0])*(p[0]-q[0]) + (p[1]-q[1])*(p[1]-q[1]) < 4) return;
+      cur.pts.push(p);
+      var ctx = cv.getContext("2d");
+      ctx.strokeStyle = cur.c; ctx.lineWidth = cur.w; ctx.lineCap = "round"; ctx.lineJoin = "round";
+      ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(p[0], p[1]); ctx.stroke();
+    });
+    var stop = function(){
+      if (!cur) return;
+      if (cur.pts.length === 1) cur.pts.push([cur.pts[0][0] + 0.5, cur.pts[0][1] + 0.5]);
+      padSave(id, padStrokes(id).concat([cur]));
+      cur = null;
+    };
+    cv.addEventListener("pointerup", stop);
+    cv.addEventListener("pointercancel", stop);
+  });
+  document.querySelectorAll("[data-pclear]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var id = b.dataset.pclear;
+      padSave(id, []);
+      document.querySelectorAll("canvas.pad").forEach(function(cv){ if (cv.dataset.pad === id) padRedraw(cv); });
+    });
+  });
+}
+
+/* échafaudage attaché à chaque question (clé = identifiant de la question) */
+var S2DSCAF = {
+  "e1q2": scafLbl("À compléter :")
+   + "<p style='margin:.15rem 0;font-size:1.05rem'>Sommet lu : S( " + blank("e1q2x") + " ; " + blank("e1q2y") + " )</p>"
+   + "<p class='fx' style='font-size:1.1rem;margin:.3rem 0 .1rem'>f(x) = " + blank("e1q2a") + " (x − " + blank("e1q2b") + ")² + " + blank("e1q2c") + "</p>",
+  "e1q4": scafSign("e1q4", "f"),
+  "e1q5": scafPad("e1q5", 430, 240, "Croquis : reporter les droites y = −5 et y = 2 face à la parabole :"),
+  "e2q1": scafPad("e2q1", 420, 250, "Croquis : tracer l'allure de la parabole « en ∩ » :"),
+  "e2q3": scafPad("e2q3", 420, 230, "Croquis : la courbe et ses rencontres avec l'axe des abscisses :"),
+  "e2q5": scafSign("e2q5", "f"),
+  "e3q5": scafPad("e3q5", 440, 260, "Tracer une parabole compatible (racines −2 et 5), sommet sous l'axe :"),
+  "e4q1": scafCompare("e4q1"),
+  "e5q1": scafPad("e5q1", 340, 200, "Croquis de justification :"),
+  "e5q2": scafPad("e5q2", 340, 200, "Croquis de justification :"),
+  "e5q3": scafPad("e5q3", 340, 200, "Croquis de justification :"),
+  "e5q4": scafPad("e5q4", 340, 200, "Croquis (facultatif) :"),
+  "e5q5": scafPad("e5q5", 340, 200, "Croquis de justification :"),
+  "e5q6": scafPad("e5q6", 340, 200, "Croquis de justification :"),
+  "e6q2": scafVar("e6q2", "f", "min"),
+  "e7q4": scafSign("e7q4", "g"),
+  "e7q5": scafVar("e7q5", "g", "max"),
+  "e8q5": scafSign("e8q5", "h"),
+  "e9q5": scafVar("e9q5v", "k", "min") + scafSign("e9q5s", "k"),
+  "e12q1": scafPad("e12q1", 480, 300, "Schéma du potager adossé au mur, à compléter (mur, grillage, x, y) :"),
+  "e13q5": scafPad("e13q5", 440, 260, "Croquis : la trajectoire de la balle et son axe de symétrie :")
+};
+
+/* ---------- interface v3 : menu vertical rétractable, sous-menus, une question à la fois ---------- */
+var side = document.getElementById("side");
+var main = document.getElementById("main");
+var cur = Math.max(0, Math.min(FLAT.length - 1, parseInt(storeGet("s2d-cur") || "0", 10) || 0));
+
+/* question courante, mémorisée par exercice */
+function qGet(ix){
+  ix = (ix === undefined ? cur : ix);
+  var n = parseInt(storeGet("s2d-q-" + FLAT[ix].id) || "0", 10) || 0;
+  return Math.max(0, Math.min(FLAT[ix].qs.length - 1, n));
+}
+function qSet(ix, n){ storeSet("s2d-q-" + FLAT[ix].id, String(n)); }
+
+/* barre latérale rétractable */
+var navOn = storeGet("s2d-nav") === "1";
+function navApply(){ document.body.classList[navOn ? "remove" : "add"]("nav-off"); }
+(function(){
+  var tb = document.createElement("button");
+  tb.className = "btn ghost navtoggle";
+  tb.innerHTML = "☰ Menu";
+  tb.addEventListener("click", function(){ navOn = !navOn; storeSet("s2d-nav", navOn ? "1" : "0"); navApply(); });
+  var top = document.getElementById("topbar");
+  top.insertBefore(tb, top.firstChild);
+})();
+navApply();
+
+function buildSide(){
+  var html = "";
+  PARTS.forEach(function(p){
+    var on = p.ex.indexOf(FLAT[cur]) > -1;
+    html += "<details class='grp'" + (on ? " open" : "") + " style='--acc:" + (p.c === "p1" ? "var(--p1)" : p.c === "p2" ? "var(--p2)" : p.c === "p3" ? "var(--p3)" : "var(--p4)") + "'>"
+      + "<summary>" + p.nom + "</summary><div class='grplist'>";
+    p.ex.forEach(function(ex){
+      var i = FLAT.indexOf(ex);
+      html += "<button class='chip' data-i='" + i + "' id='chip" + i + "' onclick='pickEx(" + i + ")'>" + ex.chip + "</button>";
+    });
+    html += "</div></details>";
+  });
+  side.innerHTML = html;
+}
+
+function render(){
+  buildSide();
+  var ex = FLAT[cur];
+  document.querySelectorAll(".chip").forEach(function(c){ c.classList.remove("on"); c.style.background = ""; });
+  var chip = document.getElementById("chip" + cur);
+  if (chip){ chip.classList.add("on"); chip.style.background = ex.acc; }
+
+  var nq = qGet();
+  var qi = ex.qs[nq];
+  var qid = "e" + ex.id + "q" + (nq + 1);
+
+  var h = "<section class='excard' style='--acc:" + ex.acc + "'>";
+  h += "<h2 class='extitle'><span class='exbadge' style='background:" + ex.acc + "'>" + ex.id + "</span>" + ex.t + "</h2>";
+  h += "<div class='enonce'>" + ex.intro + "</div>";
+
+  var dots = "";
+  ex.qs.forEach(function(_, k){ dots += "<button class='dot" + (k === nq ? " on" : "") + "' onclick='qq(" + k + ")'></button>"; });
+  h += "<div class='qnav'>"
+     + "<button class='btn' onclick='qq(" + (nq - 1) + ")'>◀</button>"
+     + "<span class='qlabel'>Question " + (nq + 1) + " / " + ex.qs.length + "</span>"
+     + "<span class='dots'>" + dots + "</span>"
+     + "<button class='btn' onclick='qq(" + (nq + 1) + ")'>▶</button></div>";
+
+  h += "<div class='q'>";
+  h += "<div class='qhead'><span class='qnum'>" + (ex.id === 5 ? String.fromCharCode(97 + nq) + ")" : (nq + 1) + ")") + "</span>";
+  h += "<span class='qtext'>" + qi.q + (qi.opts ? "<div class='opts'>" + qi.opts + "</div>" : "") + "</span></div>";
+  h += (S2DSCAF[qid] ? "<div class='scaf'>" + S2DSCAF[qid] + "</div>" : "");
+  h += "<div class='fill' contenteditable='true' spellcheck='false' data-save='" + qid + "' data-ph=\"✍️ Réponse à écrire au tableau…\"></div>";
+  h += "<div class='solwrap'><button class='solbtn' data-sol='" + qid + "'>Correction</button>";
+  h += "<div class='sol' id='sol-" + qid + "'><span class='tag'>CORRECTION</span>" + qi.s + "</div></div>";
+  h += "</div>";
+
+  h += "<div class='footnav'><button class='btn' onclick='go(" + (cur - 1) + ")' " + (cur === 0 ? "disabled" : "") + ">◀ Exercice précédent</button>";
+  h += "<span style='align-self:center;color:#64748b;font-size:.8rem'>Exercice " + ex.id + " / 14</span>";
+  h += "<button class='btn' onclick='go(" + (cur + 1) + ")' " + (cur === FLAT.length - 1 ? "disabled" : "") + ">Exercice suivant ▶</button></div>";
+  h += "</section>";
+  main.innerHTML = h;
+
+  /* restauration de la saisie */
+  document.querySelectorAll("[data-save]").forEach(function(el){
+    var v = storeGet("s2d-fill-" + el.dataset.save);
+    if (v) el.innerHTML = v;
+    el.addEventListener("input", function(){ storeSet("s2d-fill-" + el.dataset.save, el.innerHTML); });
+  });
+
+  /* croquis + corrections */
+  padBindAll();
+  bindVarTools();
+  document.querySelectorAll("[data-sol]").forEach(function(btn){
+    var id = btn.dataset.sol;
+    if (storeGet("s2d-sol-" + id) === "1") showSol(btn, true);
+    btn.addEventListener("click", function(){
+      var sol = document.getElementById("sol-" + id);
+      var on = sol.style.display === "block";
+      showSol(btn, !on);
+      storeSet("s2d-sol-" + id, !on ? "1" : "0");
+      document.getElementById("btnAll").textContent = !on ? "Masquer la correction" : "Afficher la correction";
+    });
+  });
+  document.getElementById("btnAll").textContent = storeGet("s2d-sol-" + qid) === "1" ? "Masquer la correction" : "Afficher la correction";
+  window.scrollTo(0, 0);
+}
+
+function showSol(btn, on){
+  var sol = document.getElementById("sol-" + btn.dataset.sol);
+  sol.style.display = on ? "block" : "none";
+  btn.textContent = on ? "Masquer la correction" : "Correction";
+  btn.classList.toggle("shown", on);
+}
+
+/* choisir un exercice depuis le menu : navigation puis repli automatique du menu */
+function pickEx(i){ go(i); if (navOn){ navOn = false; storeSet("s2d-nav", "0"); navApply(); } }
+
+function go(i, last){
+  if (i < 0 || i > FLAT.length - 1) return;
+  cur = i;
+  storeSet("s2d-cur", String(i));
+  if (last === true) qSet(cur, FLAT[cur].qs.length - 1);
+  else if (storeGet("s2d-q-" + FLAT[i].id) === null) qSet(cur, 0);
+  render();
+  var chip = document.getElementById("chip" + i);
+  if (chip) chip.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+function qq(k){
+  var ex = FLAT[cur];
+  if (k < 0){ if (cur > 0) go(cur - 1, true); return; }
+  if (k > ex.qs.length - 1){ if (cur < FLAT.length - 1) go(cur + 1); return; }
+  qSet(cur, k);
+  render();
+}
+
+/* clavier : ← et → pour changer de question */
+document.addEventListener("keydown", function(ev){
+  if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
+  var ae = document.activeElement;
+  if (ae && (ae.isContentEditable || ae.tagName === "INPUT" || ae.tagName === "TEXTAREA")) return;
+  ev.preventDefault();
+  if (ev.key === "ArrowLeft") qq(qGet() - 1); else qq(qGet() + 1);
+});
+
+document.getElementById("btnAll").addEventListener("click", function(){
+  var qid = "e" + FLAT[cur].id + "q" + (qGet() + 1);
+  var btn = document.querySelector("[data-sol='" + qid + "']");
+  if (!btn) return;
+  var sol = document.getElementById("sol-" + qid);
+  var on = sol.style.display === "block";
+  showSol(btn, !on);
+  storeSet("s2d-sol-" + qid, !on ? "1" : "0");
+  this.textContent = !on ? "Masquer la correction" : "Afficher la correction";
+});
+
+document.getElementById("btnFs").addEventListener("click", function(){
+  try {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen();
+  } catch(e){}
+});
+
+document.getElementById("btnReset").addEventListener("click", function(){
+  if (confirm("Effacer toutes les réponses saisies dans la page ?")) {
+    location.reload();
+  }
+});
+
+render();
+</script>
+</body>
+</html>

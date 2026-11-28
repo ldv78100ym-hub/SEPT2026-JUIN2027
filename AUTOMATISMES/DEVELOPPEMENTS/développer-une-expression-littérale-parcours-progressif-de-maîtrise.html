@@ -1542,7 +1542,7 @@ LEVELS.forEach(id=>{
 ============================================================ */
 const solved={};
 const sessions={};
-const state={validated:0,surprise:{active:false,count:0},stats:{},identity:{}};
+const state={validated:0,surprise:{active:false,count:0},stats:{},identity:{},history:[]};
 try{
   const save=localStorage.getItem("devlit5");
   if(save){
@@ -1552,6 +1552,8 @@ try{
     state.validated=Math.max(0,Math.min(7,data.validated||0));
     if(data.stats&&typeof data.stats==="object")state.stats=data.stats;
     if(data.identity&&typeof data.identity==="object")state.identity=data.identity;
+  if(Array.isArray(data.history))state.history=data.history.filter(r=>r&&typeof r.start==="number"&&r.z);
+  if(state.history.length>300)state.history=state.history.slice(-300);
     if(data.surprise&&data.surprise.active&&state.validated>=1){
       state.surprise={active:true,count:Math.max(1,Math.min(5,data.surprise.count||R(1,5)))};
     }
@@ -1562,13 +1564,22 @@ function persist(){
     const s={};
     LEVELS.forEach(id=>{if(sessions[id])s[id]=sessions[id];});
     if(sessions[SUR])s[SUR]=sessions[SUR];
-    localStorage.setItem("devlit5",JSON.stringify({solved:solved,sessionsSaved:s,validated:state.validated,surprise:state.surprise,stats:state.stats,identity:state.identity}));
+    localStorage.setItem("devlit5",JSON.stringify({solved:solved,sessionsSaved:s,validated:state.validated,surprise:state.surprise,stats:state.stats,identity:state.identity,history:state.history}));
   }catch(e){}
 }
 function solvedCount(zid){return (sessions[zid]||[]).filter((_,i)=>solved[zid+"-"+i]).length;}
 function zoneComplete(zid){return !!sessions[zid]&&solvedCount(zid)===sessions[zid].length;}
 function identityConfirmed(){
   return !!(state.identity&&String(state.identity.nom||"").trim()&&String(state.identity.prenoms||"").trim()&&String(state.identity.classe||"").trim());
+}
+/* Historique des sessions de travail : date, horaire, durée d'activité et
+   points abordés, restitués en dernière page du bilan PDF. */
+const sessionLog={};
+state.history.forEach(r=>{if(!r.closed)sessionLog[r.z]=r;});
+function closeSessionLog(zid){
+  const r=sessionLog[zid];
+  if(r)r.closed=true;
+  sessionLog[zid]=null;
 }
 
 /* ============================================================
@@ -1632,6 +1643,7 @@ function makeQuestion(zid,i,item){
     okFeedback();
     solved[key]=true;
     recordStat(zid,item,true);
+    logAnswer(zid,item);
     persist();
     refresh();
     if(zoneComplete(zid)){
@@ -1644,6 +1656,7 @@ function makeQuestion(zid,i,item){
     if(!identityConfirmed()){toast("🔒 Valide d'abord ton identification en haut de la page.");return;}
     el.classList.add("shake");
     recordStat(zid,item,false);
+    logAnswer(zid,item);
     persist();
     const banner=document.createElement("div");
     banner.className="reset-banner";
@@ -1801,6 +1814,7 @@ function resetZone(zid){
   (sessions[zid]||[]).forEach((_,i)=>{delete solved[zid+"-"+i];});
   if(zid===SUR)sessions[SUR]=drawFrom(surPool(),state.surprise.count);
   else sessions[zid]=drawFrom(bankEntries(zid),SESSION_SIZE);
+  closeSessionLog(zid);
   persist();
   buildZone(zid);
   refresh();
@@ -1819,6 +1833,7 @@ function spawnSurprise(){
   state.surprise={active:true,count:n};
   Object.keys(solved).forEach(k=>{if(k.indexOf(SUR+"-")===0)delete solved[k];});
   sessions[SUR]=drawFrom(surPool(),n);
+  closeSessionLog(SUR);
   persist();
   buildZone(SUR);
   toast("⚡ Révision surprise : "+n+" exercice"+(n>1?"s":"")+" croisé"+(n>1?"s":"")+" sur les paliers validés. Tout est bloqué jusqu'à réussite !");
@@ -1829,6 +1844,7 @@ function spawnSurprise(){
 function clearSurprise(){
   state.surprise={active:false,count:0};
   sessions[SUR]=null;
+  closeSessionLog(SUR);
   persist();
   toast("⚡ Révision surprise réussie : la progression est débloquée !");
   refresh();
@@ -1995,6 +2011,27 @@ function recordStat(zid,item,ok){
   if(!state.stats[k])state.stats[k]={ok:0,err:0};
   state.stats[k][ok?"ok":"err"]++;
 }
+/* journalise chaque réponse dans la session en cours : crée l'entrée à la
+   première activité (date + horaire de début), cumule la durée d'activité
+   (pauses > 10 min non comptées) et collecte les points abordés */
+function logAnswer(zid,item){
+  const now=Date.now();
+  let rec=sessionLog[zid];
+  if(!rec||rec.closed){
+    rec={z:zid,start:now,last:now,dur:0,points:[],closed:false};
+    state.history.push(rec);
+    if(state.history.length>300)state.history=state.history.slice(-300);
+    sessionLog[zid]=rec;
+  }else{
+    if(rec.last)rec.dur+=Math.max(0,Math.min(now-rec.last,600000));
+    rec.last=now;
+  }
+  const k=notionOf(item);
+  if(k){
+    const parts=k.split(":"),lbl=(NOTIONS[parts[0]]&&NOTIONS[parts[0]][+parts[1]]&&NOTIONS[parts[0]][+parts[1]][0])||null;
+    if(lbl&&rec.points.indexOf(lbl)<0)rec.points.push(lbl);
+  }
+}
 function notionInfo(zid,ni){
   const st=state.stats[zid+":"+ni]||{ok:0,err:0};
   const tot=st.ok+st.err;
@@ -2032,6 +2069,17 @@ function pdfFileName(){
     return parts.join("-")+"_"+date+"Developpement_Expression_Litterale.pdf";
   }
   return date+"Developpement_Expression_Litterale.pdf";
+}
+/* formats date, horaire et durée pour le tableau des sessions */
+function fmtDateFR(ts){const d=new Date(ts);return ("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+"/"+d.getFullYear();}
+function fmtTimeFR(ts){const d=new Date(ts);return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);}
+function fmtDur(ms){
+  const s=Math.max(0,Math.round(ms/1000));
+  if(s<60)return s+" s";
+  const m=Math.floor(s/60);
+  if(m<60)return m+" min"+(s%60?(" "+(s%60)+" s"):"");
+  const h=Math.floor(m/60);
+  return h+" h "+(m%60)+" min";
 }
 function buildPDFdoc(pages){
   const objs=[];
@@ -2138,6 +2186,36 @@ function bilanPDF(){
     y-=8;
     ensure(4);rect(MG,y-2,PW-2*MG,0.7,"0.75 0.78 0.88");y-=12;
   });
+  /* dernière page : tableau des sessions — date, horaire, durée d'activité
+     et points abordés, dans l'ordre chronologique */
+  const hist=(state.history||[]).filter(r=>r&&((r.points&&r.points.length)||r.dur>0));
+  if(hist.length){
+    newPage();
+    center("HISTORIQUE DES SESSIONS DE TRAVAIL",15,true,"0.15 0.18 0.45");
+    line1("Dates, horaires de début et durées d'activité, avec les points abordés à chaque session.",9,false,"0.4 0.4 0.5");
+    y-=2;
+    ensure(16);
+    rect(MG,y-14,PW-2*MG,14,"0.23 0.31 0.85");
+    txt("DATE",MG+5,y-10.5,8,true,"1 1 1");
+    txt("HEURE",MG+62,y-10.5,8,true,"1 1 1");
+    txt("DURÉE",MG+116,y-10.5,8,true,"1 1 1");
+    txt("SESSION",MG+178,y-10.5,8,true,"1 1 1");
+    txt("POINTS ABORDÉS",MG+255,y-10.5,8,true,"1 1 1");
+    y-=14;
+    hist.forEach((r,ri)=>{
+      ensure(15);
+      if(ri%2===0)rect(MG,y-13,PW-2*MG,13,"0.93 0.94 0.97");
+      const lbl=r.z===SUR?"Révision surprise":"Palier "+(LEVELS.indexOf(r.z)+1);
+      txt(fmtDateFR(r.start),MG+5,y-9.5,8,false,"0.15 0.15 0.2");
+      txt(fmtTimeFR(r.start),MG+62,y-9.5,8,false,"0.15 0.15 0.2");
+      txt(fmtDur(r.dur),MG+116,y-9.5,8,false,"0.15 0.15 0.2");
+      txt(lbl,MG+178,y-9.5,8,false,"0.15 0.15 0.2");
+      let pts=(r.points||[]).join(", ");
+      if(pts.length>68)pts=pts.slice(0,67)+"...";
+      txt(pts,MG+255,y-9.5,7.5,false,"0.15 0.15 0.2");
+      y-=13.5;
+    });
+  }
   pages.forEach((ops,k)=>{
     ops.push("0.45 0.45 0.5 rg BT /F1 8 Tf "+((PW/2)-22)+" "+(MG-24)+" Td (Page "+(k+1)+" / "+pages.length+") Tj ET");
   });

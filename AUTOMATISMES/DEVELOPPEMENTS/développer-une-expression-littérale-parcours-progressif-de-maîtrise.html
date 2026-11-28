@@ -2007,6 +2007,19 @@ function fmtPrenoms(s){
   return String(s||"").trim().split(/\s+/).filter(Boolean)
     .map(w=>w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()).join(" ");
 }
+/* Nom du fichier PDF : <NOM>-<Prénoms>-<CLASSE>_<jj-mm-aaaa>Developpement_Expression_Litterale.pdf
+   (identification initiale mise en forme ; espaces internes remplacés par _ ;
+   sans identification, seul le préfixe <jj-mm-aaaa> est utilisé). */
+function pdfFileName(){
+  const d=new Date();
+  const date=("0"+d.getDate()).slice(-2)+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+d.getFullYear();
+  function clean(s){return String(s||"").trim().replace(/\s+/g,"_").replace(/[\\\/:*?"<>|]/g,"");}
+  if(identityConfirmed()){
+    const parts=[clean(fmtNom(state.identity.nom)),clean(fmtPrenoms(state.identity.prenoms)),clean(fmtClasse(state.identity.classe))].filter(Boolean);
+    return parts.join("-")+"_"+date+"Developpement_Expression_Litterale.pdf";
+  }
+  return date+"Developpement_Expression_Litterale.pdf";
+}
 function buildPDFdoc(pages){
   const objs=[];
   objs.push("<< /Type /Catalog /Pages 2 0 R >>");
@@ -2124,7 +2137,7 @@ function bilanPDF(){
     const url=URL.createObjectURL(blob);
     const a=document.createElement("a");
     a.href=url;
-    a.download="bilan-developpement-expressions-litterales.pdf";
+    a.download=pdfFileName();
     if(document.body)document.body.appendChild(a);
     a.click();
     setTimeout(()=>{try{a.remove();URL.revokeObjectURL(url);}catch(e){}},4000);

@@ -1,0 +1,1968 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Résoudre une équation - Premier et second degré</title>
+<style>
+  :root{
+    --bg:#f4f6fb; --card:#ffffff; --ink:#16213e; --muted:#5b6b8c;
+    --primary:#3b4fd8; --primary-soft:#e8ebfd; --accent:#e0533d; --gold:#c99700;
+    --ok:#1a9e5c; --ok-soft:#e2f6ec; --bad:#d64545; --bad-soft:#fce8e8;
+    --line:#dde3f0; --radius:14px; --lock:#aab4c8;
+    font-family:'Segoe UI', Inter, system-ui, sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);line-height:1.65}
+  header{background:linear-gradient(135deg,#3b4fd8,#6a3fd8);color:#fff;padding:38px 20px 54px;text-align:center}
+  header h1{margin:0 0 8px;font-size:1.9rem}
+  header p{margin:0;opacity:.92;max-width:760px;margin-inline:auto}
+  .progress-wrap{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:10px 14px}
+  .progress-inner{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .pbar{flex:1;min-width:160px;height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+  .pbar>div{height:100%;width:0%;background:linear-gradient(90deg,#3b4fd8,#1a9e5c);transition:width .5s}
+  .ptxt{font-weight:700;font-size:.9rem;color:var(--primary);white-space:nowrap}
+  main#content{flex:1;min-width:0}
+  section.palier{background:var(--card);border-radius:var(--radius);box-shadow:0 2px 12px rgba(30,40,90,.08);padding:26px 28px;margin-bottom:26px;position:relative;overflow:hidden}
+  .locked{filter:grayscale(1);opacity:.55}
+  .lockover{position:absolute;inset:0;background:rgba(244,246,251,.75);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:5;padding:20px}
+  .lockover .pad{background:#fff;border:2px solid var(--line);border-radius:16px;padding:18px 26px;box-shadow:0 4px 18px rgba(30,40,90,.15);max-width:440px}
+  .lockover h3{margin:6px 0;color:var(--ink)}
+  .lockover p{margin:0;color:var(--muted);font-size:.95rem}
+  .badge{display:inline-block;font-size:.75rem;font-weight:800;border-radius:14px;padding:3px 12px;margin-left:10px;vertical-align:middle}
+  .badge.free{background:var(--ok-soft);color:var(--ok)}
+  .badge.open{background:var(--primary-soft);color:var(--primary)}
+  .badge.lock{background:#eef0f5;color:#77819a}
+  .badge.done{background:var(--ok-soft);color:var(--ok)}
+  h2{margin-top:0;color:var(--primary);font-size:1.3rem;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  h2 .num{background:var(--primary);color:#fff;width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:1rem;flex:none}
+  h3{color:var(--ink);margin:22px 0 6px}
+  h4{margin:16px 0 6px;color:var(--primary)}
+  .def{border-left:4px solid var(--primary);background:var(--primary-soft);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .warn{border-left:4px solid var(--accent);background:#fdeee9;padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .formula{background:linear-gradient(135deg,#f0f2ff,#faf0ff);border:1px dashed #b9c2ee;border-radius:10px;padding:12px 16px;margin:12px 0;font-size:1.12rem;text-align:center}
+  .formula b{color:var(--primary)}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.93rem}
+  th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+  th{background:var(--primary-soft)}
+  code,.m{font-family:'Cambria Math',Georgia,serif;background:#eef1fa;padding:1px 6px;border-radius:6px;font-size:1.05em}
+  .ex{background:#fafbff;border:1px solid var(--line);border-radius:10px;padding:12px 15px;margin:12px 0}
+  .ex .steps{margin:6px 0 0;padding-left:0;list-style:none}
+  .ex .steps li{padding:4px 0;border-bottom:1px dashed var(--line)}
+  .ex .steps li:last-child{border-bottom:none}
+  details.angle{border:1px solid var(--line);border-radius:10px;margin:10px 0;background:#fff}
+  details.angle summary{cursor:pointer;font-weight:700;padding:11px 14px;color:var(--primary);list-style:none;display:flex;gap:8px;align-items:center}
+  details.angle summary::before{content:"▸";transition:transform .2s}
+  details.angle[open] summary::before{transform:rotate(90deg)}
+  details.angle .body{padding:2px 16px 14px}
+  .quiz{margin-top:18px;border-top:2px solid var(--primary-soft);padding-top:14px}
+  /* paliers masqués par défaut : seul le palier 1 est affiché au chargement */
+  #p2,#p3,#p4,#p5,#p6,#p7{display:none}
+  .quiz-head{background:var(--primary);color:#fff;border-radius:10px;padding:11px 16px;font-weight:700;margin-bottom:6px}
+  .announce{display:none;border:2px dashed var(--line);border-radius:var(--radius);background:#fff;color:var(--muted);text-align:center;padding:22px;margin-bottom:26px;font-size:.95rem}
+  .id-card{border:2px solid var(--line);border-radius:var(--radius);background:#fff;padding:14px 18px;margin-bottom:24px}
+  .id-title{font-weight:800;font-size:.9rem;margin-bottom:10px;color:var(--primary)}
+  .id-row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+  .id-row label{display:flex;flex-direction:column;gap:4px;font-size:.75rem;font-weight:700;color:var(--muted);flex:1;min-width:150px}
+  .id-row input{padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;font-family:'Cambria Math',Georgia,serif;font-size:1em}
+  .id-row input:disabled{background:#f2f3f7;color:#5a5a66;border-style:dashed}
+  .id-note{font-size:.78rem;color:var(--muted);margin-top:8px}
+  .lockzone{border:2px dashed var(--bad);border-radius:var(--radius);background:#fff;padding:18px;text-align:center;color:var(--muted);margin-top:12px;font-size:.95rem}
+  .quiz-q{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}
+  .quiz-q .qtxt{font-weight:600;margin:0 0 10px}
+  .qstate{font-size:.72rem;font-weight:800;margin-left:6px}
+  .qstate.done{color:var(--ok)}
+  .opts{display:flex;flex-direction:column;gap:8px}
+  .opts button{text-align:left;padding:9px 14px;border:1.5px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;font-family:'Cambria Math',Georgia,serif;font-size:1.02em}
+  .opts button:hover:not(:disabled){border-color:var(--primary);background:var(--primary-soft)}
+  .opts button.good{background:var(--ok-soft);border-color:var(--ok);font-weight:700}
+  .opts button.badd{background:var(--bad-soft);border-color:var(--bad)}
+  .opts button:disabled{cursor:default;opacity:.85}
+  .quiz-q input{width:100%;padding:9px 12px;border:1.5px solid var(--line);border-radius:8px;font-family:'Cambria Math',Georgia,serif;font-size:1.05em}
+  .quiz-q .checkbtn{margin-top:10px;background:var(--primary);color:#fff;border:none;border-radius:8px;padding:8px 18px;cursor:pointer;font-weight:600}
+  .feedback{margin-top:10px;padding:10px 14px;border-radius:8px;display:none;font-size:.95rem}
+  .feedback.ok{display:block;background:var(--ok-soft);color:var(--ok)}
+  .feedback.bad{display:block;background:var(--bad-soft);color:var(--bad)}
+  .feedback .why{display:block;margin-top:4px;color:var(--ink);font-weight:400}
+  .level-status{margin-top:14px;padding:12px 16px;border-radius:10px;font-weight:700;display:none;text-align:center}
+  .level-status.next{display:block;background:var(--ok-soft);color:var(--ok)}
+  .level-status.wait{display:block;background:#eef0f5;color:#77819a}
+  .cert{display:none;background:linear-gradient(135deg,#1a9e5c,#157a45);color:#fff;border-radius:var(--radius);padding:30px;text-align:center;margin-bottom:26px}
+  .cert h2{color:#fff;justify-content:center}
+  .cert .medal{font-size:3rem}
+  footer{text-align:center;color:var(--muted);padding:20px;font-size:.85rem}
+  .copy-btn{background:var(--primary-soft);color:var(--primary);border:1px solid var(--primary);border-radius:22px;padding:9px 22px;font-size:.85rem;font-weight:600;cursor:pointer;margin-bottom:12px}
+  .copy-btn:hover{background:var(--primary);color:#fff}
+  .copy-note{display:none;background:#fff;border:1px dashed var(--line);border-radius:var(--radius);padding:16px;max-width:640px;margin:12px auto 0;color:var(--muted);font-size:.85rem;line-height:1.55}
+  .copy-note.on{display:block}
+  .copy-note a{color:var(--primary);font-weight:600}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 20px;border-radius:24px;font-size:.9rem;opacity:0;transition:opacity .3s;pointer-events:none;z-index:50}
+  .toast.show{opacity:.95}
+  /* ---- Animations et nouveaux types de questions ---- */
+  @keyframes shake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-7px)}40%,60%{transform:translateX(7px)}}
+  .shake{animation:shake .5s}
+  @keyframes pop{0%{transform:scale(.98)}45%{transform:scale(1.02)}100%{transform:scale(1)}}
+  .pop{animation:pop .45s}
+  @keyframes confall{0%{transform:translateY(0) rotate(0deg);opacity:1}100%{transform:translateY(320px) rotate(360deg);opacity:0}}
+  .confetti{position:absolute;top:-4px;width:9px;height:14px;border-radius:2px;z-index:9;animation-name:confall;animation-timing-function:linear;animation-fill-mode:forwards;pointer-events:none}
+  @keyframes trapglow{from{box-shadow:0 0 0 rgba(224,83,61,0)}to{box-shadow:0 0 9px rgba(224,83,61,.6)}}
+  .trapbadge{display:inline-block;background:#fdeee9;color:var(--accent);border:1.5px solid var(--accent);border-radius:12px;padding:1px 10px;font-size:.75rem;font-weight:800;margin-left:8px;animation:trapglow 1.1s infinite alternate}
+  .qzone.frozen{pointer-events:none;opacity:.65}
+  .reset-banner{background:var(--bad-soft);border:2px solid var(--bad);color:#8f2222;border-radius:12px;padding:12px 16px;margin:12px 0;font-weight:600;animation:shake .5s}
+  .seq-wrap{display:flex;gap:14px;flex-wrap:wrap;margin-top:4px}
+  .seq-pool,.seq-done{flex:1;min-width:230px;border:1.5px dashed var(--line);border-radius:10px;padding:10px}
+  .seq-pool>b,.seq-done>b{font-size:.8rem;color:var(--muted)}
+  .stepbtn{display:block;width:100%;text-align:left;margin:6px 0;padding:8px 13px;border:1.5px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;font-family:'Cambria Math',Georgia,serif;font-size:1em}
+  .stepbtn:hover:not(:disabled){border-color:var(--primary);background:var(--primary-soft)}
+  .seq-done ol{margin:6px 0 0;padding-left:22px}
+  .seq-done li{margin:5px 0;font-family:'Cambria Math',Georgia,serif}
+  .fillline{display:inline-flex;gap:6px;align-items:center;margin:0 4px;vertical-align:middle}
+  .mcqin-row{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap;font-weight:600;color:var(--primary)}
+  .fillline input{width:110px;padding:6px 10px;border:1.5px solid var(--line);border-radius:8px;font-family:'Cambria Math',Georgia,serif;font-size:1.05em}
+  .checkbtn.small{padding:6px 14px}
+
+  /* ---- Layout avec menu vertical ---- */
+  .layout{display:flex;align-items:flex-start;gap:22px;max-width:1180px;margin:-24px auto 50px;padding:0 16px}
+  main#content{flex:1;min-width:0}
+  #menu{position:sticky;top:64px;width:240px;flex:none;background:#fff;border-radius:14px;box-shadow:0 2px 12px rgba(30,40,90,.08);padding:16px 12px;max-height:calc(100vh - 92px);overflow:auto}
+  #menu .menu-title{font-weight:800;color:var(--primary);padding:0 8px 8px;border-bottom:1px solid var(--line);margin-bottom:6px}
+  #menu .grp{font-weight:800;color:var(--muted);margin:12px 8px 4px;text-transform:uppercase;font-size:.7rem;letter-spacing:.06em}
+  #menu button{display:block;width:100%;text-align:left;background:none;border:none;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:.86rem;color:var(--ink);font-family:inherit}
+  #menu button:hover:not(:disabled){background:var(--primary-soft)}
+  #menu button:disabled{opacity:.38;cursor:default}
+  #menu .st{font-size:.7rem;font-weight:800;margin-left:6px;color:var(--muted)}
+  #menu .st-bad{color:var(--accent)}
+  /* ---- Révision surprise ---- */
+  #sur-sec{display:none;border:2px solid var(--accent)}
+  #sur-sec.on{display:block;animation:flashsec 1.1s infinite alternate}
+  #sur-sec h2{color:var(--accent)}
+  #sur-sec .num{background:var(--accent)}
+  /* ---- Vis sans fin ---- */
+  #vis-sec{display:none;border:2px solid var(--primary)}
+  #vis-sec h2{color:var(--primary)}
+  #vis-sec .num{background:var(--primary)}
+  @keyframes flashsec{from{box-shadow:0 0 0 rgba(224,83,61,0)}to{box-shadow:0 0 26px rgba(224,83,61,.55)}}
+  @media (max-width:860px){.layout{flex-direction:column}#menu{position:static;width:100%;max-height:none}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🔎 Résoudre une équation du premier ou du second degré</h1>
+  <p>Parcours <b>progressif de maîtrise totale</b>, niveau Première, avec menu vertical : <b>Cours</b> et <b>Exercices</b>. Chaque palier possède une <b>banque de plus de 20 exercices différents</b> dont les valeurs sont tirées au hasard : jamais deux fois le même exercice. Dès qu'un palier est validé, une <b>révision surprise</b> de 1 à 5 exercices croisés sur les paliers validés apparaît et <b>bloque toute progression</b> jusqu'à sa réussite. Au palier 8, des <b>clés</b> élémentaires du raisonnement sont proposées dans le désordre, mêlées à des <b>clés étrangères</b> qu'il faut écarter. Une fois les 8 paliers validés, la <b>vis sans fin</b> propose indéfiniment des exercices d'ancrage et d'approfondissement sur toutes les notions du document.</p>
+</header>
+
+<div class="progress-wrap">
+  <div class="progress-inner">
+    <span class="ptxt" id="ptxt">Palier 1 / 8</span>
+    <div class="pbar"><div id="pfill"></div></div>
+    <span class="ptxt" id="pq">0 % maîtrisé</span>
+  </div>
+</div>
+
+<div class="id-card">
+  <div class="id-title" id="id-title">👤 Élève — saisis ton identification initiale (elle figurera sur le bilan PDF)</div>
+  <div class="id-row">
+    <label>Nom<input type="text" id="id-nom" placeholder="Nom" autocomplete="off"></label>
+    <label>Prénoms<input type="text" id="id-prenoms" placeholder="Prénoms" autocomplete="off"></label>
+    <label>Classe<input type="text" id="id-classe" placeholder="Classe" autocomplete="off"></label>
+    <button class="checkbtn" id="id-save">Valider mon identité</button>
+  </div>
+  <div class="id-note" id="id-note">Saisie unique : sur le bilan, le nom sera converti en <b>majuscules</b>, les prénoms en <b>minuscules sauf les initiales</b> et la classe en <b>majuscules</b>. Une fois validée, l'identification ne pourra plus être modifiée.</div>
+</div>
+
+<div class="layout">
+  <nav id="menu">
+    <div class="menu-title">🧭 Sommaire</div>
+    <div id="menu-list"></div>
+  </nav>
+
+  <main id="content">
+<!-- ============================================================ PALIER 1 -->
+<section class="palier" id="p1">
+  <h2><span class="num">1</span>Le principe : qu'est-ce qu'une équation, qu'est-ce qu'une solution ? <span class="badge free">accessible dès l'arrivée</span></h2>
+
+  <div class="def">Une <b>équation</b> est une <b>égalité contenant une inconnue</b> (souvent notée <code>x</code>) qui n'est vraie que pour <b>certaines valeurs</b> de cette inconnue. Résoudre l'équation, c'est trouver <b>toutes</b> ces valeurs : les <b>solutions</b>.</div>
+
+  <div class="formula"><b>équation</b> : membre de gauche &nbsp;=&nbsp; membre de droite<br>2x + 3 &nbsp;=&nbsp; 11 &nbsp;&nbsp;⟶&nbsp;&nbsp; x = 4, car 2 × 4 + 3 = 11</div>
+
+  <h3>Vocabulaire indispensable (chaque mot compte)</h3>
+  <table>
+    <tr><th>Mot</th><th>Sens</th><th>Exemple dans <code>3x² + 2x = 5</code></th></tr>
+    <tr><td><b>Membre</b></td><td>Expression située de chaque côté du signe =</td><td><code>3x² + 2x</code> et <code>5</code></td></tr>
+    <tr><td><b>Degré</b></td><td>Puissance la plus haute de l'inconnue</td><td>2 : équation du <b>second</b> degré</td></tr>
+    <tr><td><b>Solution</b></td><td>Valeur de x qui rend l'égalité vraie</td><td>x = 1 : 3 + 2 = 5 ✓</td></tr>
+    <tr><td><b>Résoudre</b></td><td>Trouver <b>toutes</b> les solutions</td><td>ici : x = 1 et x = −5/3</td></tr>
+  </table>
+  <div class="warn">Une équation du <b>premier degré</b> (x sans puissance) a <b>au plus une solution</b>. Une équation du <b>second degré</b> (avec x²) en a <b>au plus deux</b> — mais parfois une seule, parfois aucune !</div>
+
+  <h3>L'outil roi : la vérification par substitution</h3>
+  <div class="ex">Pour savoir si un nombre est solution, on <b>remplace x par ce nombre</b> dans <b>les deux membres</b> et on compare : les deux valeurs obtenues doivent être <b>égales</b>.<br>
+  Exemple : x = 4 est-il solution de <code>2x + 3 = 11</code> ? &nbsp; Gauche : 2 × 4 + 3 = 11. Droite : 11. <b>11 = 11 ✓</b></div>
+  <div class="warn">La substitution ne teste qu'UN candidat : elle confirme qu'une valeur est solution, elle ne prouve pas que c'est la seule. En revanche, si les deux membres diffèrent, la valeur n'est PAS solution — un seul contre-exemple suffit pour dire non.</div>
+
+  <h3>Les transformations qui préservent les solutions</h3>
+  <table>
+    <tr><th>Transformation</th><th>Autorisée ?</th><th>Exemple équivalent</th></tr>
+    <tr><td>Ajouter ou retrancher un même nombre</td><td>✔ toujours</td><td>x + 7 = 3 ⟶ x = 3 − 7</td></tr>
+    <tr><td>Multiplier ou diviser par un nombre non nul</td><td>✔ toujours</td><td>2x = 10 ⟶ x = 5</td></tr>
+    <tr><td>Multiplier les deux membres par 0</td><td>✘ jamais</td><td>tout devient 0 = 0</td></tr>
+    <tr><td>Diviser par une expression contenant x</td><td>✘ danger : solutions perdues</td><td>x² = x : diviser par x perd x = 0</td></tr>
+  </table>
+
+  <div class="ex">Convention de saisie pour les exercices : une solution s'écrit <code>5</code> ou <code>x=5</code> ; deux solutions se séparent par <b>;</b> dans l'ordre croissant, par exemple <code>-2;5</code> (ou <code>x=-2;x=5</code>).</div>
+  <div class="quiz" id="quiz-p1" data-p="1"></div>
+  <div class="level-status"></div>
+</section>
+
+<!-- ============================================================ PALIER 2 -->
+<section class="palier" id="p2">
+  <h2><span class="num">2</span>Équations du premier degré : isoler x <span class="badge open">palier en cours</span></h2>
+
+  <div class="def">Une équation du premier degré se résout en <b>isolant x</b> d'un côté : on enchaîne des opérations réversibles (ajouter, retrancher, multiplier, diviser par un non-nul) jusqu'à obtenir <code>x = ...</code>.</div>
+
+  <div class="formula"><b>ax + b = c</b> &nbsp;⟶&nbsp; ax = c − b &nbsp;⟶&nbsp; <b>x = (c − b) / a</b> &nbsp;&nbsp;(a ≠ 0)<br>5x + 4 = 19 ⟶ 5x = 15 ⟶ x = 3</div>
+
+  <h3>Le cas général ax + b = cx + d</h3>
+  <div class="ex">On regroupe les x à gauche et les nombres à droite :<br>
+  <code>7x + 3 = 4x + 18</code> ⟶ retrancher 4x : <code>3x + 3 = 18</code> ⟶ retrancher 3 : <code>3x = 15</code> ⟶ diviser par 3 : <code>x = 5</code>.</div>
+  <div class="warn">Le piège classique est le <b>signe</b> : <code>−2x = 6</code> donne <code>x = −3</code>, pas x = 3. Et <code>x + 7 = 3</code> donne <code>x = −4</code> : soustraire n'est pas additionner !</div>
+
+  <h3>Fractions et parenthèses</h3>
+  <table>
+    <tr><th>Situation</th><th>Réflexe</th><th>Exemple</th></tr>
+    <tr><td><code>x/a + b = c</code></td><td>Retrancher b puis multiplier par a</td><td>x/3 + 2 = 5 ⟶ x/3 = 3 ⟶ x = 9</td></tr>
+    <tr><td><code>a(x + k) = m</code></td><td>Diviser par a (ou développer) puis isoler</td><td>2(x + 3) = 14 ⟶ x + 3 = 7 ⟶ x = 4</td></tr>
+    <tr><td>Fractions des deux côtés</td><td>Multiplication par le dénominateur commun</td><td>x/2 = (x − 1)/4 ⟶ 4x = 2(x−1)</td></tr>
+  </table>
+
+  <h3>Cas particuliers à reconnaître</h3>
+  <div class="ex">• <code>2x + 3 = 2x + 5</code> : les x s'éliminent et l'égalité est <b>fausse</b> ⟶ <b>aucune solution</b>.<br>
+  • <code>3x + 6 = 3(x + 2)</code> : les x s'éliminent et l'égalité est <b>toujours vraie</b> ⟶ <b>une infinité de solutions</b> (tout nombre convient).</div>
+  <div class="warn">Toujours <b>vérifier sa solution par substitution</b> : c'est l'assurance-vie du premier degré, et le réflexe qui servira dans tous les paliers suivants.</div>
+  <div class="quiz" id="quiz-p2" data-p="2"></div>
+  <div class="level-status"></div>
+</section>
+
+<!-- ============================================================ PALIER 3 -->
+<section class="palier" id="p3">
+  <h2><span class="num">3</span>L'équation produit nul : A × B = 0 <span class="badge open">palier en cours</span></h2>
+
+  <div class="def">Le <b>théorème du produit nul</b> : un produit de facteurs est nul si et seulement si <b>au moins un de ses facteurs est nul</b>.<br>Si <code>A × B = 0</code>, alors <code>A = 0</code> ou <code>B = 0</code>.</div>
+
+  <div class="formula">(x − 3)(x + 2) = 0 &nbsp;⟺&nbsp; x − 3 = 0 &nbsp;ou&nbsp; x + 2 = 0 &nbsp;⟺&nbsp; <b>x = 3 ou x = −2</b></div>
+
+  <h3>Conditions d'application</h3>
+  <table>
+    <tr><th>Équation</th><th>Produit nul ?</th><th>Pourquoi</th></tr>
+    <tr><td><code>(x − 1)(x + 4) = 0</code></td><td>✔ oui</td><td>forme A × B = 0 exactement</td></tr>
+    <tr><td><code>(x − 1)(x + 4) = 6</code></td><td>✘ non</td><td>le membre de droite vaut 6, pas 0</td></tr>
+    <tr><td><code>x(x − 5) = 0</code></td><td>✔ oui</td><td>trois facteurs ? non, deux : x et (x−5)</td></tr>
+  </table>
+  <div class="warn">Pour appliquer le théorème, il faut que <b>le second membre soit 0</b>. Si l'équation est <code>(x − 1)(x + 4) = 6</code>, on <b>retranche 6</b> d'abord, puis on factorise (palier 6).</div>
+
+  <h3>Le piège de la solution perdue</h3>
+  <div class="ex"><code>x(x − 5) = 0</code> a <b>deux</b> solutions : x = 0 et x = 5. L'élève qui « simplifie par x » (division par x !) ne garde que x = 5 : il <b>perd la solution x = 0</b>. Ne jamais diviser par l'inconnue : <b>factoriser</b> à la place.</div>
+
+  <h3>Combien de solutions ?</h3>
+  <div class="ex">Un produit de <b>n facteurs</b> égaux à 0 donne <b>au plus n solutions</b> : (x − 2)(x + 5)(x − 7) = 0 a trois solutions (2, −5, 7). Et (x + 3)² = 0 est un produit nul « déguisé » : (x + 3)(x + 3) = 0, donc <b>une seule solution</b>, x = −3 (répétée deux fois).</div>
+  <div class="quiz" id="quiz-p3" data-p="3"></div>
+  <div class="level-status"></div>
+</section>
+
+<!-- ============================================================ PALIER 4 -->
+<section class="palier" id="p4">
+  <h2><span class="num">4</span>Factoriser pour résoudre <span class="badge open">palier en cours</span></h2>
+
+  <div class="def">La stratégie reine du second degré : <b>ramener tous les termes à gauche</b> pour obtenir <code>... = 0</code>, puis <b>factoriser</b> le membre de gauche, puis appliquer le <b>produit nul</b>.</div>
+
+  <div class="formula">équation &nbsp;⟶&nbsp; <b>... = 0</b> &nbsp;⟶&nbsp; <b>factoriser</b> &nbsp;⟶&nbsp; <b>produit nul</b><br>x² − 16 = 0 ⟶ (x − 4)(x + 4) = 0 ⟶ x = 4 ou x = −4</div>
+
+  <h3>Les réflexes de factorisation</h3>
+  <table>
+    <tr><th>Forme rencontrée</th><th>Factorisation</th><th>Solutions</th></tr>
+    <tr><td><code>x² − a² = 0</code></td><td><code>(x − a)(x + a) = 0</code></td><td>a et −a</td></tr>
+    <tr><td><code>x² − ax = 0</code></td><td><code>x(x − a) = 0</code></td><td>0 et a</td></tr>
+    <tr><td><code>ax² + abx = 0</code></td><td><code>ax(x + b) = 0</code></td><td>0 et −b</td></tr>
+    <tr><td><code>(x+k)² − (x+k) = 0</code></td><td><code>(x+k)(x+k−1) = 0</code></td><td>−k et 1−k</td></tr>
+  </table>
+
+  <h3>Facteur commun composé</h3>
+  <div class="ex">Quand une même parenthèse apparaît des deux côtés, on la met en facteur :<br>
+  <code>(x + 3)(x − 2) − (x + 3)(x − 5) = 0</code> ⟶ <code>(x + 3)[(x − 2) − (x − 5)] = 0</code> ⟶ <code>(x + 3) × 3 = 0</code> ⟶ x = −3.</div>
+
+  <div class="warn">Jamais de division par x ou par une parenthèse : <code>3x² = 12x</code> ne donne pas « x = 4 » tout seul ! En factorisant, <code>3x(x − 4) = 0</code> : les solutions sont <b>0 et 4</b>.</div>
+  <div class="ex">Les équations à étages se traitent <b>facteur par facteur</b> : <code>(x² − 9)(x − 2) = 0</code> ⟶ x² − 9 = 0 <b>ou</b> x − 2 = 0 ⟶ solutions <b>−3, 3 et 2</b> (trois solutions !).</div>
+  <div class="quiz" id="quiz-p4" data-p="4"></div>
+  <div class="level-status"></div>
+</section>
+
+<!-- ============================================================ PALIER 5 -->
+<section class="palier" id="p5">
+  <h2><span class="num">5</span>Carrés et racines carrées : x² = k <span class="badge open">palier en cours</span></h2>
+
+  <div class="def">Un carré est toujours <b>positif ou nul</b>. L'équation <code>x² = k</code> se lit donc ainsi :</div>
+
+  <table>
+    <tr><th>Équation</th><th>Solutions</th><th>Exemple</th></tr>
+    <tr><td><code>x² = k</code> avec k &gt; 0</td><td><b>deux</b> : √k et −√k</td><td>x² = 25 ⟶ x = 5 ou x = −5</td></tr>
+    <tr><td><code>x² = 0</code></td><td><b>une seule</b> : 0</td><td>x² = 0 ⟶ x = 0</td></tr>
+    <tr><td><code>x² = k</code> avec k &lt; 0</td><td><b>aucune</b> solution réelle</td><td>x² = −9 : impossible</td></tr>
+  </table>
+
+  <div class="warn">La notation <code>√k</code> désigne la <b>racine carrée positive</b> : √25 = 5, <b>pas</b> −5 et pas « ±5 ». Les deux solutions de x² = 25 viennent du fait que <code>5² = 25</code> et <code>(−5)² = 25</code>.</div>
+
+  <h3>Les carrés parfaits à connaître</h3>
+  <div class="ex">1, 4, 9, 16, 25, 36, 49, 64, 81, 100, 121, 144, 169, 196, 225 — et leurs racines : √49 = 7, √144 = 12, √169 = 13... Si k n'est pas un carré parfait, la solution reste exacte : x² = 7 ⟶ x = √7 ou x = −√7.</div>
+
+  <h3>Le carré décalé : (x + a)² = k</h3>
+  <div class="formula">(x + a)² = k ⟶ <b>x + a = √k ou x + a = −√k</b> ⟶ x = −a + √k ou x = −a − √k<br>(x + 2)² = 49 ⟶ x + 2 = 7 ou x + 2 = −7 ⟶ x = 5 ou x = −9</div>
+  <div class="ex">On peut aussi factoriser en différence de carrés : <code>(x + 2)² − 49 = 0</code> ⟶ <code>(x + 2 − 7)(x + 2 + 7) = 0</code> ⟶ <code>(x − 5)(x + 9) = 0</code> : les mêmes solutions, par une autre voie.</div>
+  <div class="quiz" id="quiz-p5" data-p="5"></div>
+  <div class="level-status"></div>
+</section>
+
+<!-- ============================================================ PALIER 6 -->
+<section class="palier" id="p6">
+  <h2><span class="num">6</span>Trinômes du second degré : la méthode somme × produit <span class="badge open">palier en cours</span></h2>
+
+  <div class="def">Un <b>trinôme</b> <code>x² + bx + c</code> se factorise en cherchant deux nombres <b>u</b> et <b>v</b> dont la <b>somme</b> vaut −b et le <b>produit</b> vaut c : alors <code>x² + bx + c = (x − u)(x − v)</code>.</div>
+
+  <div class="formula"><b>u + v = −b</b> &nbsp;et&nbsp; <b>u × v = c</b> &nbsp;⟶&nbsp; x² + bx + c = (x − u)(x − v)<br>x² − 7x + 12 : u + v = 7, u × v = 12 ⟶ u = 3, v = 4 ⟶ (x − 3)(x − 4) = 0 ⟶ x = 3 ou x = 4</div>
+
+  <h3>La méthode en quatre étapes</h3>
+  <table>
+    <tr><th>Étape</th><th>Sur x² − 5x + 6 = 0</th></tr>
+    <tr><td>1. Vérifier la forme ... = 0</td><td>x² − 5x + 6 = 0 ✓</td></tr>
+    <tr><td>2. Lire la somme et le produit cherchés</td><td>u + v = 5, u × v = 6</td></tr>
+    <tr><td>3. Trouver u et v (entiers voisins)</td><td>2 et 3 (2 + 3 = 5, 2 × 3 = 6)</td></tr>
+    <tr><td>4. Factoriser puis produit nul</td><td>(x − 2)(x − 3) = 0 ⟶ x = 2 ou x = 3</td></tr>
+  </table>
+
+  <h3>Signes des racines : le réflexe utile</h3>
+  <div class="ex">• Somme <b>positive</b>, produit <b>positif</b> ⟶ deux racines <b>positives</b> : x² − 9x + 20 ⟶ 4 et 5.<br>
+  • Somme <b>négative</b>, produit <b>positif</b> ⟶ deux racines <b>négatives</b> : x² + 7x + 10 ⟶ −2 et −5.<br>
+  • Produit <b>négatif</b> ⟶ une racine de chaque signe : x² − 3x − 10 ⟶ 5 et −2.</div>
+
+  <div class="warn">Toujours <b>ramener l'équation à ... = 0 d'abord</b> : « x² − 3x = 10 » devient « x² − 3x − 10 = 0 » avant de chercher u et v. Et si le trinôme est un <b>carré parfait</b> comme x² − 6x + 9, la factorisation est (x − 3)² : <b>une seule solution</b>, x = 3.</div>
+  <div class="ex">Vérification finale par substitution : pour x = 4 dans x² − 7x + 12 : 16 − 28 + 12 = 0 ✓. Chaque solution doit annuler le trinôme entier.</div>
+  <div class="quiz" id="quiz-p6" data-p="6"></div>
+  <div class="level-status"></div>
+</section>
+
+<!-- ============================================================ PALIER 7 -->
+<section class="palier" id="p7">
+  <h2><span class="num">7</span>Maîtrise totale : cas combinés et pièges <span class="badge open">palier en cours</span></h2>
+
+  <div class="def">Les pièges classiques du second degré, à reconnaître en une seconde :</div>
+
+  <table>
+    <tr><th>Piège</th><th>Exemple</th><th>Erreur</th><th>Bonne réponse</th></tr>
+    <tr><td>Diviser par x</td><td>x² = x</td><td>x = 1</td><td>x² − x = 0 ⟶ x(x−1)=0 ⟶ <b>0 et 1</b></td></tr>
+    <tr><td>Oublier le « − »</td><td>x² = 49</td><td>x = 7</td><td><b>7 et −7</b></td></tr>
+    <tr><td>Produit nul sans = 0</td><td>(x−1)(x+2) = 4</td><td>x = 1 ou −2</td><td>retrancher 4 <b>d'abord</b></td></tr>
+    <tr><td>Branches impossibles</td><td>(x² − 9)(x² + 4) = 0</td><td>4 solutions</td><td>x² + 4 &gt; 0 : <b>seulement 3 et −3</b></td></tr>
+    <tr><td>Solution perdue</td><td>x(2x − 8) = 0</td><td>x = 4</td><td><b>0 et 4</b></td></tr>
+  </table>
+
+  <h3>La méthode générale, valable pour tout</h3>
+  <div class="formula">1. Repérer le type (premier degré ? produit nul ? x² = k ? trinôme ?)<br>
+  2. Ramener tous les termes à gauche : <b>... = 0</b><br>
+  3. Factoriser le membre de gauche (facteur commun, identité, somme × produit)<br>
+  4. Appliquer le <b>produit nul</b><br>
+  5. Vérifier <b>chaque</b> solution par substitution dans l'équation de départ</div>
+
+  <div class="ex">Exemple complet : (x + 1)² = 4 ⟶ (x + 1)² − 4 = 0 ⟶ (x + 1 − 2)(x + 1 + 2) = 0 ⟶ (x − 1)(x + 3) = 0 ⟶ x = 1 ou x = −3. Vérification : x = 1 ⟶ (2)² = 4 ✓ ; x = −3 ⟶ (−2)² = 4 ✓.</div>
+  <div class="warn">Une équation du second degré peut avoir <b>deux, une ou zéro</b> solution réelle : x² + 9 = 0 n'en a aucune, car un carré ne peut pas valoir −9. Conclure « aucune solution » est une vraie réponse, pas un échec !</div>
+  <div class="quiz" id="quiz-p7" data-p="7"></div>
+  <div class="level-status"></div>
+</section>
+
+<!-- ============================================================ PALIER 8 -->
+<section class="palier" id="p8">
+  <h2><span class="num">8</span>Les clés du raisonnement <span class="badge open">palier final</span></h2>
+
+  <div class="def">Chaque résolution est une <b>chaîne de clés</b> : observer, transformer, conclure, vérifier. Ce palier entraîne à reconstituer ces chaînes dans l'ordre, en écartant les <b>clés étrangères</b> venues d'autres chapitres.</div>
+
+  <table>
+    <tr><th>Type d'équation</th><th>Clé n°1</th><th>Clé n°2</th><th>Clé n°3</th></tr>
+    <tr><td>premier degré</td><td>isoler les x</td><td>diviser par le coefficient</td><td>vérifier</td></tr>
+    <tr><td>x² = k</td><td>k &gt; 0 ?</td><td>x = √k ou −√k</td><td>vérifier</td></tr>
+    <tr><td>produit nul</td><td>chaque facteur = 0</td><td>petites équations</td><td>vérifier</td></tr>
+    <tr><td>trinôme</td><td>... = 0</td><td>u + v et u × v</td><td>produit nul</td></tr>
+  </table>
+
+  <div class="warn">La clé « vérifier par substitution » n'est jamais optionnelle : c'est elle qui distingue une solution trouvée d'une solution prouvée.</div>
+  <div class="quiz" id="quiz-p8" data-p="8"></div>
+  <div class="level-status"></div>
+</section>
+<section class="palier" id="sur-sec">
+  <h2><span class="num">⚡</span>Révision surprise <span class="badge open">bloquant</span></h2>
+  <div class="warn">Des exercices croisés tirés au hasard dans <b>tous les paliers déjà validés</b> viennent d'apparaître. <b>Aucune progression n'est possible tant qu'ils ne sont pas tous réussis.</b> La moindre erreur réinitialise la révision avec de nouveaux exercices.</div>
+  <div class="quiz" id="sur-quiz"></div>
+  <div class="level-status"></div>
+</section>
+
+<!-- ============================================================ VIS SANS FIN -->
+<section class="palier" id="vis-sec">
+  <h2><span class="num">🌀</span>Vis sans fin : ancrage et approfondissement <span class="badge open">sans fin</span></h2>
+  <div class="warn">Tous les paliers sont validés ! La <b>vis sans fin</b> propose indéfiniment des sessions de <b>10 exercices tirés au hasard parmi toutes les notions du document</b> : ancrage des bases et approfondissement des cas combinés, clés du raisonnement comprises. Chaque spire réussie enchaîne aussitôt sur la suivante ; chaque erreur relance une nouvelle spire.</div>
+  <div class="quiz" id="vis-quiz"></div>
+  <div class="level-status"></div>
+</section>
+
+<section class="cert" id="cert">
+  <div class="medal">🏆</div>
+  <h2>Certificat de maîtrise totale</h2>
+  <p id="cert-txt">Les 8 paliers sont validés, révisions surprises comprises : principe et vocabulaire, équations du premier degré, produit nul, factorisation préalable, carrés et racines, trinômes, pièges et maîtrise totale, et clés du raisonnement. La vis sans fin reste disponible pour ancrer durablement chaque notion. La résolution d'une équation n'a plus aucun secret pour toi.</p>
+</section>
+
+<div class="announce" id="announce"></div>
+<footer>
+  <button id="copy-btn" class="copy-btn">© Droits d'auteur</button>
+  <div id="copy-note" class="copy-note">
+    <b>© Yann Merdy — Tous droits réservés.</b><br>
+    Le contenu pédagogique et le code de cette page sont protégés : toute commercialisation, partielle ou complète, du contenu ou du code est <b>strictement interdite</b> sans autorisation écrite préalable de l'auteur.<br>
+    Toute demande d'autorisation ou de contact : <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a>
+  </div>
+  <br>Résoudre une équation du premier et du second degré • Niveau Première • Parcours progressif de maîtrise
+</footer>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+/* ============================================================
+   OUTILS ALÉATOIRES
+============================================================ */
+function R(a,b){return a+Math.floor(Math.random()*(b-a+1));}
+function pick(arr){return arr[R(0,arr.length-1)];}
+function nz(a,b){let v=R(a,b);while(v===0)v=R(a,b);return v;}
+function shuffle(arr){
+  const a=arr.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    const t=a[i];a[i]=a[j];a[j]=t;
+  }
+  return a;
+}
+/* options qcm sans doublon : la bonne réponse + 3 distracteurs distincts */
+function mcqOpts(correct,cands){
+  const out=[String(correct)];
+  for(const c of cands){ const s=String(c); if(!out.includes(s)&&out.length<4)out.push(s); }
+  return out;
+}
+
+/* ============================================================
+   MOTEUR POLYNOMIAL  (termes [coef, exposant])
+============================================================ */
+function pNorm(P){
+  const m=new Map();
+  P.forEach(t=>{m.set(t[1],(m.get(t[1])||0)+t[0]);});
+  const out=[];
+  [...m.keys()].sort((a,b)=>b-a).forEach(e=>{
+    const c=m.get(e);
+    if(c!==0)out.push([c,e]);
+  });
+  if(!out.length)out.push([0,0]);
+  return out;
+}
+function pAdd(A,B){return pNorm(A.concat(B||[]));}
+function pScale(k,A){return pNorm(A.map(t=>[k*t[0],t[1]]));}
+function pMul(A,B){
+  const Rr=[];
+  A.forEach(a=>B.forEach(b=>{Rr.push([a[0]*b[0],a[1]+b[1]]);}));
+  return pNorm(Rr);
+}
+function pEval(P,x){return pNorm(P).reduce((s,t)=>s+t[0]*Math.pow(x,t[1]),0);}
+const SUPD={"0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹"};
+function supDigits(n){return String(n).split("").map(d=>SUPD[d]||d).join("");}
+function eStr(e){return e===1?"x":"x"+supDigits(e);}
+function mono(c,e){
+  const a=Math.abs(c),sign=c<0?"−":"";
+  if(e===0)return sign+String(a);
+  return sign+(a===1?"":String(a))+eStr(e);
+}
+function pPolyOrdered(T){
+  if(!T.length)return "0";
+  let s=mono(T[0][0],T[0][1]);
+  for(let i=1;i<T.length;i++)s+=(T[i][0]<0?" − ":" + ")+mono(Math.abs(T[i][0]),T[i][1]);
+  return s;
+}
+function pPoly(P){return pPolyOrdered(pNorm(P));}
+function pStr(P){
+  const T=pNorm(P);
+  if(T.length===1&&T[0][1]===0)return String(T[0][0]);
+  let s="";
+  T.forEach((t,i)=>{
+    const c=t[0],e=t[1],a=Math.abs(c);
+    s+=c<0?"-":(i>0?"+":"");
+    if(e===0)s+=a;
+    else s+=(a===1?"":a)+"x"+(e===1?"":"^"+e);
+  });
+  return s;
+}
+function rPoly(exps,cMax){return exps.map(e=>[nz(1,cMax)*pick([1,-1]),e]);}
+/* variante d'un polynôme : inverse le signe du i-ème terme */
+function flipT(P,i){
+  const T=pNorm(P).slice();
+  if(T.length>i&&T[i][1]!==0)T[i]=[ -T[i][0],T[i][1]];
+  return pPolyOrdered(T);
+}
+
+/* ============================================================
+   BANQUES DE GÉNÉRATEURS (20+ exercices différents par palier)
+   Chaque générateur tire des valeurs aléatoires : jamais deux
+   fois le même exercice, seul l'esprit est répliqué.
+============================================================ */
+const SQ=[2,3,5,6,7,10];
+function cs(n){return n>=0?"+ "+n:"− "+Math.abs(n);}
+function csx(c){return "(x "+(c>=0?"+ ":"− ")+Math.abs(c)+")";}
+function disp(n){return n<0?"− "+Math.abs(n):String(n);}
+function dsol(n){return "x = "+disp(n);}
+function acc1(n){if(n>=0)return [String(n),"x="+n];return [String(n),"x="+n,"(-"+Math.abs(n)+")","x=(-"+Math.abs(n)+")"];}
+function acc2(u,v){const lo=Math.min(u,v),hi=Math.max(u,v);
+  return [lo+";"+hi,hi+";"+lo,"x="+lo+";x="+hi,"x="+hi+";x="+lo];}
+function acc3(r,s,t){const a=[r,s,t].sort((m,n)=>m-n);
+  return [a[0]+";"+a[1]+";"+a[2],"x="+a[0]+";x="+a[1]+";x="+a[2]];}
+function in2(u,v){return {lo:Math.min(u,v),hi:Math.max(u,v)};}
+const BANKS={
+/* ---------- PALIER 1 : principe, vocabulaire, vérification ---------- */
+p1:[
+ ()=>{return {t:"mcq",q:"Qu'est-ce qu'une équation ?",opts:mcqOpts("Une égalité vraie seulement pour certaines valeurs de l'inconnue",["Une expression sans inconnue","Une égalité toujours vraie, quel que soit x","Un produit de facteurs"]),ans:0,
+   why:"L'égalité n'est vraie que pour les solutions : c'est ce qu'on cherche."};},
+ ()=>{return {t:"fill",q:"Complète : résoudre une équation, c'est trouver toutes les ___ de cette équation.",acc:["solutions","solution","lessolutions"],
+   why:"Trouver UNE valeur ne suffit pas : il faut les TOUTES."};},
+ ()=>{return {t:"mcq",q:"Dans l'équation 3x + 2 = x − 4, que désigne « le membre de gauche » ?",opts:mcqOpts("3x + 2",["x − 4","3x","2"]),ans:0,
+   why:"Le membre de gauche est ce qui est à gauche du signe =."};},
+ ()=>{return {t:"tf",q:"x = 3 est toujours une solution de 2x = 7.",ans:false,trap:true,
+   why:"Faux : 2 × 3 = 6 ≠ 7. La seule solution est x = 3,5."};},
+ ()=>{const a=R(2,9),s=R(2,9),b=R(1,9),c=a*s+b;
+   return {t:"mcq",q:"En remplaçant x par "+s+" dans l'équation "+a+"x + "+b+" = "+c+", qu'obtient-on ?",opts:mcqOpts("L'égalité vraie "+(a*s)+" + "+b+" = "+c+", donc "+s+" est solution",["L'égalité fausse "+(a*s)+" + "+b+" ≠ "+c,"Un produit nul","Une équation du second degré"]),ans:0,
+     why:"Substitution : "+a+" × "+s+" + "+b+" = "+(a*s+b)+" = "+c+" ✓"};},
+ ()=>{return {t:"fill",q:"La valeur de x qui vérifie 2x + 6 = 14 vaut ___",acc:["4","x=4"],
+   why:"2x = 14 − 6 = 8, donc x = 4."};},
+ ()=>{return {t:"mcq",q:"Quelle est la solution de x + 5 = 12 ?",opts:mcqOpts("x = 7",["x = 17","x = 60","x = 5"]),ans:0,
+   why:"On retranche 5 : x = 12 − 5 = 7."};},
+ ()=>{return {t:"tf",q:"Ajouter 3 aux deux membres d'une équation ne change pas ses solutions.",ans:true,
+   why:"Vrai : ajouter un même nombre est une transformation réversible, les solutions sont inchangées."};},
+ ()=>{return {t:"mcq",q:"Quelle transformation ne conserve PAS les solutions ?",opts:mcqOpts("Multiplier les deux membres par une expression qui peut s'annuler, comme x",["Ajouter 5 aux deux membres","Soustraire x aux deux membres","Multiplier les deux membres par 3"]),ans:0,
+   why:"Si l'expression vaut 0 pour une solution, l'équation dégénère : on peut perdre ou créer des solutions."};},
+ ()=>{return {t:"fill",q:"Complète : dans l'équation 2x + 1 = 3x − 4, le membre de gauche est ___",acc:["2x+1"],
+   why:"À gauche du signe = : 2x + 1."};},
+ ()=>{const a=R(2,9),s=R(2,9),b=R(1,9),c=a*s+b;
+   return {t:"mcq",q:s+" est-il solution de l'équation "+a+"x + "+b+" = "+c+" ?",opts:mcqOpts("Oui : "+a+" × "+s+" + "+b+" = "+c+", l'égalité est vraie",["Non : en remplaçant on obtient "+(a*s+b)+" ≠ "+c,"Non : une équation n'a jamais de solution entière","Oui : toute valeur vérifie cette équation"]),ans:0,
+     why:a+" × "+s+" + "+b+" = "+c+" ✓ : la substitution le prouve."};},
+ ()=>{const a=R(2,9),s=R(2,9),b=R(1,9),c=a*s+b;
+   return {t:"tf",q:(s+1)+" est solution de l'équation "+a+"x + "+b+" = "+c+".",ans:false,trap:true,
+     why:"Faux : "+a+" × "+(s+1)+" + "+b+" = "+(c+a)+" ≠ "+c+"."};},
+ ()=>{return {t:"mcq",q:"Quel est le degré de l'équation 3x² + 2x = 5 ?",opts:mcqOpts("2",["3","1","5"]),ans:0,
+   why:"La plus haute puissance de x est x² : degré 2, second degré."};},
+ ()=>{return {t:"fill",q:"Complète : une équation du premier degré a au plus ___ solution (réponds par un nombre).",acc:["1","une"],
+   why:"En isolant x on obtient une seule valeur (parfois aucune si les x s'éliminent)."};},
+ ()=>{return {t:"mcq",q:"Combien de solutions une équation du second degré peut-elle avoir au maximum ?",opts:mcqOpts("2",["1","3","une infinité"]),ans:0,
+   why:"Au plus deux : penser à x² = 25, qui donne 5 et −5."};},
+ ()=>{return {t:"tf",q:"L'équation x² = −9 possède au moins une solution.",ans:false,trap:true,
+   why:"Faux : un carré n'est jamais négatif, aucune valeur de x ne convient."};},
+ ()=>{return {t:"fill",q:"Vérification : en remplaçant x par 2 dans 3x + 1, on obtient ___ (écris uniquement le nombre).",acc:["7"],
+   why:"3 × 2 + 1 = 7 : à comparer au membre de droite."};},
+ ()=>{return {t:"mcq",q:"x = 4 est solution de laquelle de ces équations ?",opts:mcqOpts("2x − 8 = 0",["2x + 8 = 0","x − 2 = 0","x + 4 = 0"]),ans:0,
+   why:"2 × 4 − 8 = 0 ✓ ; pour les autres, la substitution échoue."};},
+ ()=>{return {t:"seq",q:"Remets dans l'ordre la démarche générale de résolution.",
+   steps:["Lire l'équation et repérer son type","Choisir la stratégie : isoler x ou factoriser","Résoudre complètement","Vérifier chaque solution par substitution"],
+   why:"Observer, choisir, résoudre, vérifier : toujours la même boucle."};},
+ ()=>{return {t:"tf",q:"Deux équations différentes peuvent avoir exactement les mêmes solutions.",ans:true,
+   why:"Vrai : x + 1 = 2 et 2x = 2 ont toutes deux pour unique solution x = 1."};},
+ ()=>{return {t:"tf",q:"L'équation 2x + 6 = 10 a la même solution que x + 3 = 5.",ans:true,
+   why:"Vrai : on a multiplié les deux membres par 2, les solutions sont inchangées (x = 2)."};}
+],
+/* ---------- PALIER 2 : équations du premier degré ---------- */
+p2:[
+ ()=>{const b=R(1,9),s=R(1,9),c=b+s;
+   return {t:"in",q:"Résous : x + "+b+" = "+c,acc:acc1(s),
+     why:"On retranche "+b+" : x = "+c+" − "+b+" = "+s+"."};},
+ ()=>{const b=R(1,8),s=R(b+1,9),c=s-b;
+   return {t:"in",q:"Résous : x − "+b+" = "+c,acc:acc1(s),
+     why:"On ajoute "+b+" : x = "+c+" + "+b+" = "+s+"."};},
+ ()=>{const a=R(2,9),s=R(1,9),c=a*s;
+   return {t:"in",q:"Résous : "+a+"x = "+c,acc:acc1(s),
+     why:"On divise par "+a+" : x = "+c+" ÷ "+a+" = "+s+"."};},
+ ()=>{const a=R(2,9),b=R(1,9),s=R(1,9),c=a*s+b;
+   return {t:"in",q:"Résous : "+a+"x + "+b+" = "+c,acc:acc1(s),
+     why:"D'abord retrancher "+b+" : "+a+"x = "+(c-b)+" ; puis diviser par "+a+" : x = "+s+"."};},
+ ()=>{const a=R(3,9),k=R(2,a-1),b=R(1,9),s=R(1,9),d=b+k*s,c=a*s+b;
+   return {t:"in",q:"Résous : "+a+"x + "+b+" = "+(a-k)+"x + "+d,acc:acc1(s),
+     why:"Les x à gauche, les nombres à droite : "+k+"x = "+k*s+", donc x = "+s+"."};},
+ ()=>{const a=R(2,9),s=R(-9,-2),c=-a*s;
+   return {t:"mcq",q:"Résous : −"+a+"x = "+c,opts:mcqOpts(dsol(s),[dsol(-s),dsol(c),dsol(c-a)]),ans:0,
+     why:"On divise par −"+a+" : x = "+c+" ÷ (−"+a+") = "+disp(s)+". Attention au signe !"};},
+ ()=>{const a=R(2,5),k=R(1,9),s=R(1,9),m=a*(s+k);
+   return {t:"in",q:"Résous : "+a+"(x + "+k+") = "+m,acc:acc1(s),
+     why:"On divise par "+a+" : x + "+k+" = "+(m/a)+" ; puis on retranche "+k+" : x = "+s+"."};},
+ ()=>{return {t:"fill",q:"Complète : si 2x = 10, alors x = ___",acc:["5","x=5"],
+   why:"On divise les deux membres par 2."};},
+ ()=>{const b=R(2,9),c=R(1,b-1),s=c-b;
+   return {t:"mcq",q:"Résous : x + "+b+" = "+c,opts:mcqOpts(dsol(s),[dsol(c+b),dsol(b-c),dsol(b*c)]),ans:0,
+     why:"On retranche "+b+" : x = "+c+" − "+b+" = "+disp(s)+". Le résultat peut être négatif !"};},
+ ()=>{const a=R(2,5),t=R(1,5),s=a*t,b=R(1,9),c=b+t;
+   return {t:"in",q:"Résous : x/"+a+" + "+b+" = "+c,acc:acc1(s),
+     why:"Retrancher "+b+" : x/"+a+" = "+t+" ; multiplier par "+a+" : x = "+s+"."};},
+ ()=>{const a=R(2,5),k=R(1,6),m=R(1,9),x=a*m-k;
+   return {t:"in",q:"Résous : (x + "+k+")/"+a+" = "+m,acc:acc1(x),
+     why:"Multiplier par "+a+" : x + "+k+" = "+(a*m)+" ; retrancher "+k+" : x = "+x+"."};},
+ ()=>{return {t:"mcq",q:"Pour résoudre 3x + 5 = 20, quelle est la première étape la plus utile ?",opts:mcqOpts("Retrancher 5 aux deux membres",["Diviser par 5","Multiplier par 3","Retrancher 3x aux deux membres"]),ans:0,
+   why:"Se débarrasser d'abord du +5 isole le terme en x : 3x = 15, puis x = 5."};},
+ ()=>{const a=R(2,9),b=R(1,9),s=R(1,9),c=a*s+b;
+   let d3=s+1;while(d3===a*s||d3===c+b||d3===s)d3++;
+   const good=dsol(s),ds=[dsol(a*s),dsol(c+b),dsol(d3)];
+   const inc=Math.random()<0.5;
+   const opts=inc?[good].concat(ds):ds.slice(0,3);
+   return {t:"mcqin",q:"Résous : "+a+"x + "+b+" = "+c,opts:opts,ans:inc?0:-1,acc:[String(s)],
+     why:"3 étapes utiles : retrancher "+b+", diviser par "+a+", vérifier : x = "+s+"."};},
+ ()=>{return {t:"tf",q:"Diviser les deux membres d'une équation par x est une méthode sûre.",ans:false,trap:true,
+   why:"Faux : x peut valoir 0, et l'on perd la solution x = 0. On factorise à la place."};},
+ ()=>{const a=R(3,9),b=R(2,a-1),d=R(1,9),c=(a-b)*d;
+   return {t:"in",q:"Résous : "+a+"x = "+b+"x + "+c,acc:acc1(d),
+     why:"Retrancher "+b+"x : "+(a-b)+"x = "+c+", donc x = "+d+"."};},
+ ()=>{return {t:"fill",q:"Complète : 5x − 4 = 2x + 8 équivaut à 3x = ___",acc:["12"],
+   why:"On retranche 2x puis on ajoute 4 : 3x = 12, donc x = 4."};},
+ ()=>{const c=R(1,9),a=R(c+1,15),x=a-c;
+   return {t:"in",q:"Résous : "+a+" − x = "+c,acc:acc1(x),
+     why:"Ajouter x et retrancher "+c+" : x = "+a+" − "+c+" = "+x+"."};},
+ ()=>{const a=R(2,9),b=R(1,9),d=b+R(1,6);
+   return {t:"mcq",q:"Résous : "+a+"x + "+b+" = "+a+"x + "+d,opts:mcqOpts("Aucune solution",[dsol(d),dsol(b),dsol(0)]),ans:0,
+     why:"Les "+a+"x s'éliminent et "+b+" ≠ "+d+" : l'égalité est fausse pour tout x."};},
+ ()=>{return {t:"mcq",q:"Résous : 3(x + 2) = 3x + 6",opts:mcqOpts("Une infinité de solutions : l'égalité est toujours vraie",["Aucune solution","x = 2","x = −2"]),ans:0,
+     why:"En développant, les deux membres sont identiques : tout nombre x convient."};},
+ ()=>{const a=R(2,9);
+   return {t:"in",q:"Résous : "+a+"x = "+a,acc:acc1(1),
+     why:"Diviser par "+a+" (non nul) : x = 1."};},
+ ()=>{return {t:"mcq",q:"Quelle est la solution de 4x − 3 = 2x + 5 ?",opts:mcqOpts("x = 4, car 16 − 3 = 8 + 5",[dsol(1),dsol(2),dsol(8)]),ans:0,
+     why:"Retrancher 2x puis ajouter 3 : 2x = 8, x = 4. La substitution confirme : 13 = 13."};},
+ ()=>{return {t:"seq",q:"Remets dans l'ordre la résolution de 7x + 3 = 4x + 18.",
+   steps:["Faire passer les x à gauche et les nombres à droite","Réduire chaque membre","Diviser les deux membres par le coefficient de x","Vérifier la solution par substitution"],
+   why:"Regrouper, réduire, diviser, vérifier : x = 5 ici."};}
+],
+/* ---------- PALIER 3 : équations produit nul ---------- */
+p3:[
+ ()=>{return {t:"mcq",q:"Un produit de facteurs est nul si et seulement si...",opts:mcqOpts("au moins un des facteurs est nul",["tous les facteurs sont nuls","le produit vaut 1","aucun facteur n'est nul"]),ans:0,
+   why:"C'est le théorème du produit nul : A × B = 0 ⟺ A = 0 ou B = 0."};},
+ ()=>{const a=R(1,9);let b=R(1,9);while(b===a)b=R(1,9);
+   return {t:"mcq",q:"Résous : (x − "+a+")(x − "+b+") = 0",opts:mcqOpts(dsol(a)+" ou "+dsol(b),[dsol(-a)+" ou "+dsol(-b),dsol(a)+" seulement",dsol(a)+" ou "+dsol(-b)]),ans:0,
+     why:"Chaque facteur s'annule : x = "+a+" ou x = "+b+"."};},
+ ()=>{const a=R(2,9);
+   return {t:"in",q:"Résous : x(x − "+a+") = 0 (deux solutions, séparées par ;)",acc:acc2(0,a),
+     why:"x = 0 ou x − "+a+" = 0 : les solutions sont 0 et "+a+"."};},
+ ()=>{return {t:"mcq",q:"Pourquoi (x − 3)(x + 2) = 6 n'est-elle pas une équation produit nul ?",opts:mcqOpts("Le second membre vaut 6, pas 0",["Les facteurs sont trop grands","Il y a un signe −","Le premier membre n'est pas un produit"]),ans:0,
+     why:"Le théorème exige la forme A × B = 0 exactement."};},
+ ()=>{return {t:"mcq",q:"Combien de solutions a l'équation (x − 2)(x + 5)(x − 7) = 0 ?",opts:mcqOpts("3",["1","2","0"]),ans:0,
+     why:"Trois facteurs, trois annulations possibles : 2, −5 et 7."};},
+ ()=>{const m=R(1,4),b=R(1,9),a=2*m;
+   return {t:"in",q:"Résous : (2x − "+a+")(x + "+b+") = 0 (deux solutions, séparées par ;)",acc:acc2(m,-b),
+     why:"2x − "+a+" = 0 donne x = "+m+" ; x + "+b+" = 0 donne x = "+disp(-b)+"."};},
+ ()=>{return {t:"tf",q:"3 est solution de (x − 3)(x + 1) = 0.",ans:true,
+   why:"Vrai : le facteur (x − 3) s'annule en x = 3."};},
+ ()=>{return {t:"tf",q:"−1 est solution de (x − 3)(x + 1) = 0.",ans:true,
+   why:"Vrai : le facteur (x + 1) s'annule en x = −1."};},
+ ()=>{return {t:"fill",q:"Complète : pour appliquer le produit nul, l'équation doit d'abord être écrite sous la forme ... = ___",acc:["0","zéro","zero"],
+   why:"A × B = 0 : c'est la seule forme où le théorème s'applique."};},
+ ()=>{const a=R(2,9);
+   return {t:"mcq",q:"Résous : (x + "+a+")² = 0",opts:mcqOpts("une seule solution : "+dsol(-a),["deux solutions : "+disp(-a)+" et "+disp(a),"aucune solution","une seule solution : "+dsol(a)]),ans:0,
+     why:"(x + "+a+")² = 0 signifie que le facteur (x + "+a+") s'annule : une seule solution, "+disp(-a)+"."};},
+ ()=>{const a=R(2,9);
+   return {t:"in",q:"Résous : (x − "+a+")(x − "+a+") = 0",acc:acc1(a),
+     why:"Le même facteur répété deux fois ne donne qu'une solution : x = "+a+"."};},
+ ()=>{const b=R(2,9);
+   return {t:"mcq",q:"Résous : x(x + "+b+") = 0",opts:mcqOpts(dsol(0)+" ou "+dsol(-b),[dsol(-b)+" seulement",dsol(0)+" seulement",dsol(b)+" seulement"]),ans:0,
+     why:"Ne jamais « simplifier par x » : les deux facteurs comptent, 0 et "+disp(-b)+"."};},
+ ()=>{return {t:"tf",q:"L'équation (x − 4)(x + 4) = 0 a exactement deux solutions.",ans:true,
+   why:"Vrai : x = 4 et x = −4 annulent chacune un facteur."};},
+ ()=>{return {t:"mcq",q:"Un élève résout x(x − 5) = 0 en simplifiant par x et trouve x = 5. Quelle solution manque-t-il ?",opts:mcqOpts("x = 0",["x = −5","x = 1","Aucune, il a raison"]),ans:0,trap:true,
+     why:"Diviser par x est interdit : la solution x = 0 a été perdue en route."};},
+ ()=>{const m=R(1,3),a=3*m;
+   return {t:"in",q:"Résous : x(3x − "+a+") = 0 (deux solutions, séparées par ;)",acc:acc2(0,m),
+     why:"x = 0 ou 3x = "+a+", donc x = "+m+" : solutions 0 et "+m+"."};},
+ ()=>{return {t:"mcq",q:"Si A × B = 0, alors...",opts:mcqOpts("A = 0 ou B = 0",["A = 0 et B = 0","A × B = 1","A + B = 0"]),ans:0,
+   why:"Il suffit qu'UN facteur s'annule : c'est « ou », pas « et »."};},
+ ()=>{return {t:"seq",q:"Remets dans l'ordre la méthode du produit nul.",
+   steps:["Ramener tous les termes dans le membre de gauche","Factoriser le membre de gauche si nécessaire","Écrire que chaque facteur peut s'annuler","Résoudre chaque petite équation et conclure"],
+   why:"Ramener à ... = 0, factoriser, distribuer le « ou », conclure."};},
+ ()=>{const a=R(1,8),b=R(a+1,9);
+   return {t:"mcq",q:"Résous : (x − "+a+")(x − "+b+") = 0. Quelle est la plus petite solution ?",opts:mcqOpts(dsol(a),[dsol(b),dsol(-a),dsol(0)]),ans:0,
+     why:"Les solutions sont "+a+" et "+b+" : la plus petite est "+a+"."};},
+ ()=>{return {t:"tf",q:"(x − 2)(x + 6) = 0 et x² + 4x − 12 = 0 ont exactement les mêmes solutions.",ans:true,
+   why:"Vrai : en développant (x − 2)(x + 6) on retrouve le trinôme x² + 4x − 12."};},
+ ()=>{const a=R(1,9);let b=R(1,9);while(b===a)b=R(1,9);
+   const good=dsol(-a)+" ou "+dsol(b),ds=[dsol(a)+" ou "+dsol(b),dsol(-a)+" ou "+dsol(-b),dsol(-a)+" seulement"];
+   const inc=Math.random()<0.5;
+   const opts=inc?[good].concat(ds):ds.slice(0,3);
+   return {t:"mcqin",q:"Résous : (x + "+a+")(x − "+b+") = 0",opts:opts,ans:inc?0:-1,acc:acc2(-a,b),
+     why:"x + "+a+" = 0 ou x − "+b+" = 0 : "+disp(-a)+" et "+b+"."};},
+ ()=>{return {t:"mcq",q:"À laquelle de ces équations le théorème du produit nul s'applique-t-il directement ?",opts:mcqOpts("(x − 1)(x + 4) = 0",["x(x − 3) = 5","(x + 2)² = 4","x + 3 = 7"]),ans:0,
+     why:"Une seule a la forme A × B = 0 : les autres demandent un travail préalable."};}
+],
+/* ---------- PALIER 4 : factoriser pour résoudre ---------- */
+p4:[
+ ()=>{const a=R(2,9);
+   return {t:"in",q:"Résous : x² − "+(a*a)+" = 0 (deux solutions, séparées par ;)",acc:acc2(-a,a),
+     why:"Différence de carrés : (x − "+a+")(x + "+a+") = 0, donc x = "+disp(-a)+" ou x = "+a+"."};},
+ ()=>{const a=R(2,9);
+   return {t:"mcq",q:"Quelle écriture est une étape correcte pour résoudre x² − "+(a*a)+" = 0 ?",opts:mcqOpts("(x − "+a+")(x + "+a+") = 0",["(x − "+a+")² = 0","(x + "+a+")² = 0","x(x − "+(a*a)+") = 0"]),ans:0,
+     why:"a² − b² = (a − b)(a + b) : ici x² − "+a*a+" se factorise en (x − "+a+")(x + "+a+")."};},
+ ()=>{const a=R(2,9);
+   return {t:"in",q:"Résous : x² − "+a+"x = 0 (deux solutions, séparées par ;)",acc:acc2(0,a),
+     why:"Facteur commun x : x(x − "+a+") = 0, donc x = 0 ou x = "+a+"."};},
+ ()=>{const k=R(2,4),m=R(2,9),km=k*m;
+   return {t:"mcq",q:"Résous : "+k+"x² = "+km+"x",opts:mcqOpts(dsol(0)+" ou "+dsol(m),[dsol(m)+" seulement",dsol(km),dsol(-m)+" ou "+dsol(m)]),ans:0,trap:true,
+     why:"Ne pas diviser par x ! On factorise : "+k+"x(x − "+m+") = 0, d'où 0 et "+m+"."};},
+ ()=>{return {t:"tf",q:"Pour résoudre x² − 6x = 0, on peut diviser les deux membres par x.",ans:false,trap:true,
+     why:"Faux : la solution x = 0 serait perdue. On factorise : x(x − 6) = 0."};},
+ ()=>{const k=R(2,9);
+   return {t:"in",q:"Résous : (x + "+k+")² − (x + "+k+") = 0 (deux solutions, séparées par ;)",acc:acc2(-k,1-k),
+     why:"Facteur commun (x + "+k+") : (x + "+k+")(x + "+(k-1)+") = 0, donc x = "+disp(-k)+" ou x = "+disp(1-k)+"."};},
+ ()=>{return {t:"fill",q:"Complète : x² − 5x = 0 équivaut à x(___ ) = 0",acc:["x-5","(x-5)"],
+   why:"Le facteur commun x sort : x(x − 5) = 0."};},
+ ()=>{const a=R(2,9);let b=R(1,9),c=R(1,9);while(c===b)c=R(1,9);
+   return {t:"in",q:"Résous : (x + "+a+")(x − "+b+") − (x + "+a+")(x − "+c+") = 0",acc:acc1(-a),
+     why:"Facteur commun (x + "+a+") : il reste "+disp(b-c)+", donc (x + "+a+") × "+disp(b-c)+" = 0 : x = "+disp(-a)+"."};},
+ ()=>{const a=R(2,5),m=R(2,9),am=a*m;
+   return {t:"mcq",q:"Résous : "+a+"x² + "+am+"x = 0",opts:mcqOpts(dsol(0)+" ou "+dsol(-m),[dsol(-m)+" seulement",dsol(0)+" ou "+dsol(m),dsol(am)]),ans:0,
+     why:"Facteur commun "+a+"x : "+a+"x(x + "+m+") = 0, d'où 0 et "+disp(-m)+"."};},
+ ()=>{return {t:"tf",q:"Résoudre x² = 4 revient à résoudre (x − 2)(x + 2) = 0.",ans:true,
+   why:"Vrai : x² − 4 = (x − 2)(x + 2), et ... = 0 est équivalent."};},
+ ()=>{return {t:"mcq",q:"Quel est le facteur commun dans x² + x ?",opts:mcqOpts("x",["x²","1","x + 1"]),ans:0,
+   why:"x est présent dans les deux termes : x² + x = x(x + 1)."};},
+ ()=>{const a=R(2,9);
+   return {t:"in",q:"Résous : x² + "+a+"x = 0 (deux solutions, séparées par ;)",acc:acc2(-a,0),
+     why:"x(x + "+a+") = 0 : les solutions sont "+disp(-a)+" et 0."};},
+ ()=>{return {t:"mcq",q:"Combien de solutions a l'équation x(x + 1)(x − 3)(x + 5) = 0 ?",opts:mcqOpts("4",["3","2","1"]),ans:0,
+     why:"Quatre facteurs, quatre annulations : 0, −1, 3 et −5."};},
+ ()=>{return {t:"fill",q:"Complète : x² − 25 = (x − 5)(x + ___)",acc:["5"],
+   why:"Différence de carrés avec a = 5 : (x − 5)(x + 5)."};},
+ ()=>{const a=R(2,9);let b=R(2,9);while(b===a)b=R(2,9);
+   return {t:"mcq",q:"Combien de solutions a l'équation (x² − "+(a*a)+")(x − "+b+") = 0 ?",opts:mcqOpts("3",["2","1","0"]),ans:0,
+     why:"x² − "+(a*a)+" = 0 donne deux solutions (±"+a+"), et x = "+b+" en ajoute une troisième."};},
+ ()=>{const a=R(2,9);let b=R(2,9);while(b===a)b=R(2,9);
+   return {t:"in",q:"Résous : (x − "+a+")(x² − "+(b*b)+") = 0 (trois solutions, séparées par ; et rangées dans l'ordre croissant)",acc:acc3(a,b,-b),
+     why:"Trois facteurs s'annulent : x = "+a+", x = "+b+" et x = "+disp(-b)+"."};},
+ ()=>{return {t:"tf",q:"L'équation x(x − 7) = 0 a exactement deux solutions.",ans:true,
+   why:"Vrai : x = 0 et x = 7."};},
+ ()=>{const a=R(2,9);
+   return {t:"mcq",q:"Un élève résout x² + "+a+"x = 0 et écrit « x = 0 ». Que manque-t-il ?",opts:mcqOpts("La solution x = "+disp(-a),["La solution x = "+disp(a),"Rien, c'est juste","La solution x = "+disp(-(a*a))]),ans:0,trap:true,
+     why:"x(x + "+a+") = 0 : la parenthèse donne aussi x = "+disp(-a)+"."};},
+ ()=>{return {t:"seq",q:"Remets dans l'ordre la résolution de x² − 8x = 0.",
+   steps:["Sortir le facteur commun x : x(x − 8) = 0","Écrire x = 0 ou x − 8 = 0","Conclure : x = 0 ou x = 8","Vérifier les deux solutions par substitution"],
+   why:"Factoriser, distribuer le « ou », conclure, vérifier."};},
+ ()=>{return {t:"mcq",q:"Pour résoudre x² = 49 en factorisant, quelle factorisation est correcte ?",opts:mcqOpts("(x − 7)(x + 7) = 0",["(x − 7)² = 0","(x + 7)² = 0","x(x − 49) = 0"]),ans:0,
+     why:"x² − 49 = (x − 7)(x + 7) : les solutions sont 7 et −7."};},
+ ()=>{const a=R(1,9);let b=R(1,9);while(b===a)b=R(1,9);
+   return {t:"in",q:"Résous : x(x − "+a+")(x + "+b+") = 0 (trois solutions, séparées par ; et rangées dans l'ordre croissant)",acc:acc3(0,a,-b),
+     why:"Trois facteurs : x = 0, x = "+a+" et x = "+disp(-b)+"."};}
+],
+/* ---------- PALIER 5 : carrés et racines carrées ---------- */
+p5:[
+ ()=>{const a=R(2,9);
+   return {t:"mcq",q:"Résous : x² = "+(a*a),opts:mcqOpts(dsol(a)+" ou "+dsol(-a),[dsol(a)+" seulement",dsol(-a)+" seulement",dsol(a*a)]),ans:0,
+     why:a+"² = "+(a*a)+" et (−"+a+")² = "+(a*a)+" : deux solutions."};},
+ ()=>{const a=R(2,9);
+   return {t:"in",q:"Résous : x² = "+(a*a)+" (deux solutions, séparées par ;)",acc:acc2(-a,a),
+     why:"Un carré vaut "+(a*a)+" pour x = "+a+" et x = "+disp(-a)+"."};},
+ ()=>{return {t:"mcq",q:"Résous : x² = 0",opts:mcqOpts("une seule solution : x = 0",["aucune solution","deux solutions : 0 et 1","x = 1"]),ans:0,
+     why:"Seul 0 a pour carré 0 : une solution unique."};},
+ ()=>{return {t:"tf",q:"L'équation x² = −9 n'a aucune solution réelle.",ans:true,
+   why:"Vrai : un carré n'est jamais strictement négatif."};},
+ ()=>{const k=R(2,9);
+   return {t:"mcq",q:"Résous : x² + "+k+" = 0",opts:mcqOpts("aucune solution réelle",[dsol(k),dsol(-k),dsol(0)]),ans:0,
+     why:"x² = −"+k+" : impossible, un carré est positif ou nul."};},
+ ()=>{const a=R(2,6),b=R(2,9-a);
+   return {t:"in",q:"Résous : (x + "+a+")² = "+(b*b)+" (deux solutions, séparées par ;)",acc:acc2(-a-b,b-a),
+     why:"x + "+a+" = "+b+" ou x + "+a+" = "+disp(-b)+" : x = "+disp(b-a)+" ou x = "+disp(-a-b)+"."};},
+ ()=>{const a=R(2,6),b=R(2,9-a);
+   return {t:"mcq",q:"Résous : (x − "+a+")² = "+(b*b),opts:mcqOpts(dsol(a+b)+" ou "+dsol(a-b),[dsol(a+b)+" ou "+dsol(b-a),dsol(a-b)+" seulement",dsol(b)+" ou "+dsol(-b)]),ans:0,
+     why:"x − "+a+" = ±"+b+" : x = "+(a+b)+" ou x = "+disp(a-b)+"."};},
+ ()=>{return {t:"fill",q:"Complète : si x² = 36, alors x = 6 ou x = ___",acc:["-6","x=-6"],
+   why:"Les deux opposés conviennent : 6 et −6."};},
+ ()=>{return {t:"tf",q:"√25 = ±5.",ans:false,trap:true,
+   why:"Faux : √25 = 5 uniquement. Le symbole √ désigne la racine POSITIVE."};},
+ ()=>{return {t:"mcq",q:"La racine carrée de 64 vaut...",opts:mcqOpts("8",["±8","−8","32"]),ans:0,
+   why:"√64 = 8 : la notation désigne la valeur positive."};},
+ ()=>{return {t:"mcq",q:"Pourquoi l'équation x² = 16 a-t-elle deux solutions ?",opts:mcqOpts("car 4² = 16 et (−4)² = 16",["car 16 = 4 × 4","car √16 = ±4","car x² est toujours positif"]),ans:0,
+     why:"Deux nombres opposés ont le même carré : 4 et −4."};},
+ ()=>{const a=R(2,4),m=R(2,5),k=a*a,c=(a*m)*(a*m);
+   return {t:"in",q:"Résous : "+k+"x² = "+c+" (deux solutions, séparées par ;)",acc:acc2(-m,m),
+     why:"On divise par "+k+" : x² = "+(m*m)+", donc x = "+m+" ou x = "+disp(-m)+"."};},
+ ()=>{const a=R(2,6),b=R(2,9-a);
+   return {t:"mcq",q:"Résous : (x + "+a+")² − "+(b*b)+" = 0",opts:mcqOpts(dsol(-a-b)+" ou "+dsol(b-a),[dsol(a+b)+" ou "+dsol(a-b),dsol(-a-b)+" seulement",dsol(b-a)+" seulement"]),ans:0,
+     why:"Différence de carrés : (x + "+a+" − "+b+")(x + "+a+" + "+b+") = 0."};},
+ ()=>{return {t:"tf",q:"(x − 5)² = 0 a une unique solution : x = 5.",ans:true,
+   why:"Vrai : seul x = 5 annule le carré."};},
+ ()=>{return {t:"mcq",q:"Résous : x² = 7",opts:mcqOpts("x = √7 ou x = −√7",["x = 7 ou x = −7","x = 3,5","x = 1"]),ans:0,
+     why:"7 n'est pas un carré parfait : les solutions exactes sont √7 et −√7."};},
+ ()=>{const a=R(2,6),b=R(2,9-a);
+   return {t:"in",q:"Résous : (x − "+a+")² = "+(b*b)+" (deux solutions, séparées par ;)",acc:acc2(a-b,a+b),
+     why:"x − "+a+" = ±"+b+" : x = "+disp(a-b)+" ou x = "+(a+b)+"."};},
+ ()=>{const k=R(2,9);
+   return {t:"mcq",q:"Combien de solutions réelles a l'équation x² + "+k+" = 0 ?",opts:mcqOpts("aucune",["une","deux","trois"]),ans:0,
+     why:"x² = −"+k+" est impossible : aucune solution réelle."};},
+ ()=>{return {t:"fill",q:"Complète : (x + 3)² = 25 donne x + 3 = 5 ou x + 3 = ___",acc:["-5","x=-5"],
+   why:"Le carré s'annule des deux côtés : +5 ou −5."};},
+ ()=>{return {t:"tf",q:"Les solutions de x² = 7 sont √7 et −√7.",ans:true,
+   why:"Vrai : (√7)² = 7 et (−√7)² = 7."};},
+ ()=>{return {t:"mcq",q:"Résous : 2x² = 18",opts:mcqOpts("x = 3 ou x = −3",["x = 9 ou x = −9","x = 3 seulement","x = √18"]),ans:0,
+     why:"On divise par 2 : x² = 9, donc x = 3 ou x = −3."};},
+ ()=>{const k=pick([16,25,36,49,64,81,100]),a=Math.sqrt(k);
+   return {t:"in",q:"Résous : x² = "+k+" (deux solutions, séparées par ;)",acc:acc2(-a,a),
+     why:a+"² = "+k+" et (−"+a+")² = "+k+" : solutions "+disp(-a)+" et "+a+"."};},
+ ()=>{return {t:"seq",q:"Remets dans l'ordre la résolution de (x + 2)² = 49.",
+   steps:["Écrire x + 2 = 7 ou x + 2 = −7","Isoler x dans chaque cas","Conclure : x = 5 ou x = −9","Vérifier les deux solutions par substitution"],
+   why:"Un carré égale 49 pour +7 et −7 : puis on isole x."};}
+],
+/* ---------- PALIER 6 : trinômes, méthode somme × produit ---------- */
+p6:[
+ ()=>{return {t:"mcq",q:"Pour factoriser x² − 7x + 12, on cherche deux nombres u et v tels que...",opts:mcqOpts("u + v = 7 et u × v = 12",["u + v = 12 et u × v = 7","u + v = −7 et u × v = 12","u − v = 7 et u × v = 12"]),ans:0,
+     why:"x² − 7x + 12 = (x − u)(x − v) avec u + v = 7 et uv = 12 : u = 3, v = 4."};},
+ ()=>{const u=R(2,9);let v=R(2,9);while(v===u)v=R(2,9);const S=u+v,P=u*v;
+   return {t:"in",q:"Résous : x² − "+S+"x + "+P+" = 0 (deux solutions, séparées par ;)",acc:acc2(u,v),
+     why:"Somme "+S+", produit "+P+" : u = "+u+", v = "+v+", donc (x − "+u+")(x − "+v+") = 0."};},
+ ()=>{const u=R(1,9);let v=R(1,9);while(v===u)v=R(1,9);const S=u+v,P=u*v;
+   return {t:"mcq",q:"Résous : x² + "+S+"x + "+P+" = 0",opts:mcqOpts(dsol(-u)+" ou "+dsol(-v),[dsol(u)+" ou "+dsol(v),dsol(-u)+" ou "+dsol(v),dsol(u)+" ou "+dsol(-v)]),ans:0,
+     why:"Somme −"+S+", produit "+P+" : (x + "+u+")(x + "+v+") = 0, donc "+disp(-u)+" et "+disp(-v)+"."};},
+ ()=>{const u=R(2,9),v=R(2,9);
+   return {t:"in",q:"Résous : x² "+cs(v-u)+"x − "+(u*v)+" = 0 (deux solutions, séparées par ;)",acc:acc2(u,-v),
+     why:"(x − "+u+")(x + "+v+") = x² "+cs(v-u)+"x − "+(u*v)+" : solutions "+u+" et "+disp(-v)+"."};},
+ ()=>{const u=R(2,9);let v=R(2,9);while(v===u)v=R(2,9);const S=u+v,P=u*v;
+   return {t:"fill",q:"Complète : x² − "+S+"x + "+P+" = (x − "+u+")(x − ___)",acc:[String(v)],
+   why:"Le second nombre a même somme "+S+" et même produit "+P+" : c'est "+v+"."};},
+ ()=>{const u=R(2,9);let v=R(2,9);while(v===u)v=R(2,9);const S=u+v,P=u*v;
+   return {t:"mcq",q:"Quels nombres ont pour somme "+S+" et pour produit "+P+" ?",opts:mcqOpts(u+" et "+v,[(2*u)+" et "+v,"1 et "+P,"−"+u+" et −"+v]),ans:0,
+     why:u+" + "+v+" = "+S+" et "+u+" × "+v+" = "+P+" ✓"};},
+ ()=>{return {t:"tf",q:"L'équation x² + x − 12 = 0 a pour solutions 3 et −4.",ans:true,
+   why:"Vrai : (x − 3)(x + 4) = x² + x − 12, et le produit nul donne 3 et −4."};},
+ ()=>{const u=R(2,9);let v=R(2,9);while(v===u)v=R(2,9);const S=u+v,P=u*v;
+   return {t:"in",q:"Résous : x² + "+S+"x + "+P+" = 0 (deux solutions, séparées par ;)",acc:acc2(-u,-v),
+     why:"u + v = "+S+" et u × v = "+P+" : (x + "+u+")(x + "+v+") = 0, donc x = "+disp(-u)+" ou x = "+disp(-v)+"."};},
+ ()=>{const m=R(2,9);
+   return {t:"mcq",q:"Résous : x² − "+(2*m)+"x + "+(m*m)+" = 0",opts:mcqOpts("une seule solution : "+dsol(m),[dsol(m)+" ou "+dsol(-m),dsol(m*m),"aucune solution"]),ans:0,
+     why:"x² − "+(2*m)+"x + "+(m*m)+" = (x − "+m+")² : une seule solution, "+m+"."};},
+ ()=>{const k=R(2,9);
+   return {t:"tf",q:"L'équation x² + "+(2*k)+"x + "+(k*k)+" = 0 a exactement une solution.",ans:true,
+   why:"Vrai : c'est (x + "+k+")² = 0, donc x = "+disp(-k)+" uniquement."};},
+ ()=>{const u=R(2,9);let v=R(2,9);while(v===u)v=R(2,9);const S=u+v,P=u*v;
+   return {t:"mcq",q:"Le trinôme x² + "+S+"x + "+P+" se factorise en...",opts:mcqOpts("(x + "+u+")(x + "+v+")",["(x − "+u+")(x − "+v+")","(x + 1)(x + "+P+")","(x + "+S+")(x + 1)"]),ans:0,
+     why:"(x + "+u+")(x + "+v+") = x² + "+S+"x + "+P+" ✓"};},
+ ()=>{const p=R(2,9),m=R(1,9),q=m*(p+m);
+   return {t:"in",q:"Résous : x(x − "+p+") = "+q+" (deux solutions, séparées par ;)",acc:acc2(p+m,-m),
+     why:"x² − "+p+"x − "+q+" = (x − "+(p+m)+")(x + "+m+") : solutions "+(p+m)+" et "+disp(-m)+"."};},
+ ()=>{return {t:"mcq",q:"Quelle est la première étape pour résoudre x² + 3x = 10 ?",opts:mcqOpts("Retrancher 10 aux deux membres",["Diviser par x","Prendre la racine carrée","Factoriser par x"]),ans:0,
+     why:"On ramène tout à gauche : x² + 3x − 10 = 0, puis on factorise."};},
+ ()=>{const u=R(2,9);let v=R(2,9);while(v===u)v=R(2,9);const S=u+v,P=u*v;
+   return {t:"fill",q:"Complète : x² − "+S+"x + "+P+" = (x − ___)(x − "+v+")",acc:[String(u)],
+   why:"Le premier nombre cherché a somme "+S+" et produit "+P+" avec "+v+" : c'est "+u+"."};},
+ ()=>{const u=R(2,9);let v=R(2,9);while(v===u)v=R(2,9);const S=u+v,P=u*v;
+   return {t:"in",q:"Résous : x² = "+S+"x − "+P+" (deux solutions, séparées par ;)",acc:acc2(u,v),
+     why:"Tout à gauche : x² − "+S+"x + "+P+" = 0, donc (x − "+u+")(x − "+v+") = 0."};},
+ ()=>{const u=R(1,9);let v=R(1,9);while(v===u)v=R(1,9);const S=u+v,P=u*v;
+   return {t:"mcq",q:"Les solutions de x² + "+S+"x + "+P+" = 0 sont...",opts:mcqOpts(disp(-u)+" et "+disp(-v),[disp(u)+" et "+disp(v),disp(-u)+" et "+disp(v),disp(u)+" et "+disp(-v)]),ans:0,
+     why:"u + v = "+S+" > 0 et uv = "+P+" > 0 : deux racines négatives, "+disp(-u)+" et "+disp(-v)+"."};},
+ ()=>{const u=R(2,9);let v=R(2,9);while(v===u)v=R(2,9);const S=u+v,P=u*v;
+   return {t:"tf",q:u+" est solution de l'équation x² − "+S+"x + "+P+" = 0.",ans:true,
+   why:"Vrai : "+(u*u)+" − "+(S*u)+" + "+P+" = 0 ✓ (l'autre solution est "+v+")."};},
+ ()=>{return {t:"tf",q:"Résoudre une équation du second degré ne nécessite jamais de factoriser.",ans:false,trap:true,
+     why:"Faux : après avoir ramené à ... = 0, la factorisation est le cœur de la méthode."};},
+ ()=>{return {t:"seq",q:"Remets dans l'ordre la méthode somme × produit pour x² − 9x + 20 = 0.",
+   steps:["Lire la somme attendue : u + v = 9","Lire le produit attendu : u × v = 20","Trouver u = 4 et v = 5","Écrire (x − 4)(x − 5) = 0 et conclure"],
+   why:"Somme, produit, nombres, factorisation : la boucle complète."};},
+ ()=>{const u=R(2,9);let v=R(2,9);while(v===u)v=R(2,9);const S=u+v,P=u*v;
+   const good=dsol(u)+" ou "+dsol(v),ds=[dsol(-u)+" ou "+dsol(v),dsol(u)+" ou "+dsol(-v),dsol(u)+" seulement"];
+   const inc=Math.random()<0.5;
+   const opts=inc?[good].concat(ds):ds.slice(0,3);
+   return {t:"mcqin",q:"Résous : x² − "+S+"x + "+P+" = 0",opts:opts,ans:inc?0:-1,acc:acc2(u,v),
+     why:"u + v = "+S+", uv = "+P+" : "+u+" et "+v+"."};},
+ ()=>{const r=R(2,9),m=R(1,9);
+   return {t:"in",q:"Résous : x² "+cs(m-r)+"x = "+(r*m)+" (deux solutions, séparées par ;)",acc:acc2(r,-m),
+     why:"Tout à gauche : (x − "+r+")(x + "+m+") = 0 : solutions "+r+" et "+disp(-m)+"."};},
+ ()=>{return {t:"tf",q:"(x + 4)(x − 6) = 0 et x² − 2x − 24 = 0 ont les mêmes solutions.",ans:true,
+   why:"Vrai : (x + 4)(x − 6) = x² − 2x − 24 après développement."};}
+],
+/* ---------- PALIER 7 : maîtrise totale, pièges et cas combinés ---------- */
+p7:[
+ ()=>{return {t:"in",q:"Résous : x² = x (deux solutions, séparées par ;)",acc:acc2(0,1),
+     why:"Ne pas diviser par x ! x² − x = x(x − 1) = 0 : solutions 0 et 1."};},
+ ()=>{return {t:"mcq",q:"Un élève résout x² = x en divisant par x et trouve x = 1. Quelle solution manque-t-il ?",opts:mcqOpts("x = 0",["x = −1","Aucune, il a raison","x = 2"]),ans:0,trap:true,
+     why:"La division par x a fait disparaître la solution x = 0."};},
+ ()=>{const k=R(1,4),a=2*k,b=R(2,9);
+   return {t:"in",q:"Résous : (2x − "+a+")(x² − "+(b*b)+") = 0 (trois solutions, séparées par ; et rangées dans l'ordre croissant)",acc:acc3(k,b,-b),
+     why:"2x − "+a+" = 0 donne "+k+", et x² = "+(b*b)+" donne "+b+" et "+disp(-b)+"."};},
+ ()=>{return {t:"mcq",q:"Combien de solutions a l'équation (x − 1)(x + 2)(x − 3) = 0 ?",opts:mcqOpts("3",["1","2","0"]),ans:0,
+     why:"Trois facteurs : 1, −2 et 3."};},
+ ()=>{const k=R(2,9);
+   return {t:"mcq",q:"Résous : x² = −"+(k*k),opts:mcqOpts("aucune solution réelle",[dsol(k),dsol(-k),dsol(0)]),ans:0,
+     why:"Un carré ne vaut jamais un nombre négatif."};},
+ ()=>{return {t:"tf",q:"L'équation x² − 4 = 0 a exactement deux solutions.",ans:true,
+   why:"Vrai : x² = 4, donc x = 2 ou x = −2."};},
+ ()=>{const a=R(2,6),b=R(2,9-a);
+   return {t:"in",q:"Résous : (x − "+a+")² − "+(b*b)+" = 0 (deux solutions, séparées par ;)",acc:acc2(a-b,a+b),
+     why:"(x − "+a+" − "+b+")(x − "+a+" + "+b+") = 0 : "+disp(a-b)+" et "+(a+b)+"."};},
+ ()=>{return {t:"mcq",q:"Quelle équation a exactement une seule solution ?",opts:mcqOpts("(x − 2)² = 0",["(x − 1)(x + 5) = 0","x² = 4","x² + 1 = 0"]),ans:0,
+     why:"Le carré parfait ne s'annule qu'une fois : x = 2. Les autres en ont deux ou aucune."};},
+ ()=>{return {t:"fill",q:"Complète : x² − 10x + 21 = 0 a pour solutions x = 3 ou x = ___",acc:["7","x=7"],
+   why:"Somme 10, produit 21 : 3 et 7."};},
+ ()=>{return {t:"mcq",q:"Résous : (x² − 9)(x² + 4) = 0",opts:mcqOpts("3 et −3 seulement",["3, −3, 2 et −2","3 seulement","aucune solution"]),ans:0,trap:true,
+     why:"x² − 9 = 0 donne ±3, mais x² + 4 = 0 est impossible : un facteur ne s'annule jamais."};},
+ ()=>{const u=R(2,9),v=R(2,9);
+   return {t:"in",q:"Résous : x² "+cs(v-u)+"x = "+(u*v)+" (deux solutions, séparées par ;)",acc:acc2(u,-v),
+     why:"(x − "+u+")(x + "+v+") = 0 : solutions "+u+" et "+disp(-v)+"."};},
+ ()=>{return {t:"tf",q:"Toute équation produit se présente d'emblée sous la forme A × B = 0.",ans:false,trap:true,
+     why:"Faux : souvent il faut d'abord tout ramener à gauche et factoriser."};},
+ ()=>{return {t:"mcq",q:"Quelle est la stratégie générale pour résoudre une équation du second degré ?",opts:mcqOpts("Ramener à ... = 0, factoriser, puis appliquer le produit nul",["Isoler x² et prendre la racine carrée dans tous les cas","Tout développer et réduire","Diviser par x pour simplifier"]),ans:0,
+     why:"La chaîne ... = 0 → factoriser → produit nul → vérifier résout tous les cas de ce document."};},
+ ()=>{const a=R(2,5),c=R(1,4),s=R(1,9),b=R(1,9),d=b+(a-c)*s;
+   return {t:"in",q:"Résous : "+a+"x + "+b+" = "+c+"x + "+d,acc:acc1(s),
+     why:"("+(a-c)+")x = "+((a-c)*s)+", donc x = "+s+"."};},
+ ()=>{return {t:"mcq",q:"Résous : (3x − 6)(x + 4) = 0",opts:mcqOpts("2 et −4",["−2 et 4","6 et −4","2 et 4"]),ans:0,
+     why:"3x − 6 = 0 donne x = 2 ; x + 4 = 0 donne x = −4."};},
+ ()=>{const a=R(2,9),k=R(1,9);
+   return {t:"tf",q:a+" est solution de (x − "+a+")("+k+"x + 1) = 0.",ans:true,
+   why:"Vrai : le facteur (x − "+a+") s'annule exactement pour x = "+a+"."};},
+ ()=>{const k=pick([4,9,16,25,36,49]),a=Math.sqrt(k);
+   return {t:"in",q:"Résous : x² − "+k+" = 0 (deux solutions, séparées par ;)",acc:acc2(-a,a),
+     why:"x² = "+k+" : x = "+a+" ou x = "+disp(-a)+"."};},
+ ()=>{return {t:"mcq",q:"Quelle transformation de 2x² = 8x est interdite ?",opts:mcqOpts("Diviser les deux membres par x",["Retrancher 8x aux deux membres","Factoriser par 2x","Écrire 2x(x − 4) = 0"]),ans:0,trap:true,
+     why:"Diviser par x perd la solution x = 0. Les trois autres transformations sont correctes."};},
+ ()=>{return {t:"fill",q:"Complète : l'équation x(2x − 8) = 0 a pour solutions 0 et ___",acc:["4","x=4"],
+   why:"2x − 8 = 0 donne x = 4 ; et le facteur x donne x = 0."};},
+ ()=>{const a=R(2,6),b=R(2,9-a);
+   return {t:"mcq",q:"L'équation (x + "+a+")² = "+(b*b)+" a pour solutions...",opts:mcqOpts(dsol(-a-b)+" ou "+dsol(b-a),[dsol(a+b)+" ou "+dsol(a-b),dsol(a)+" ou "+dsol(-b),dsol(b)+" ou "+dsol(-b)]),ans:0,
+     why:"x + "+a+" = ±"+b+" : "+disp(-a-b)+" et "+disp(b-a)+"."};},
+ ()=>{return {t:"seq",q:"Remets dans l'ordre la stratégie générale du second degré.",
+   steps:["Repérer le type de l'équation","Ramener tous les termes à gauche : ... = 0","Factoriser le membre de gauche","Appliquer le produit nul","Vérifier chaque solution par substitution"],
+   why:"Observer, ramener, factoriser, conclure, vérifier."};},
+ ()=>{const u=R(2,9);let v=R(2,9);while(v===u)v=R(2,9);const S=u+v,P=u*v;
+   return {t:"in",q:"Résous : x(x + "+S+") + "+P+" = 0 (deux solutions, séparées par ;)",acc:acc2(-u,-v),
+     why:"x² + "+S+"x + "+P+" = (x + "+u+")(x + "+v+"), donc x = "+disp(-u)+" ou x = "+disp(-v)+"."};}
+]
+};
+
+const DECOYS=["Théorème de Pythagore : a² + b² = c²","Aire du disque : πr²","Périmètre du cercle : 2πr","sin(90°) = 1","cos(60°) = 0,5","La somme des angles d'un triangle vaut 180°","1 km = 1000 m","Vitesse moyenne = distance ÷ temps","PGCD(12, 18) = 6","3/4 = 75 %","Volume du cylindre : πr²h","Médiane : valeur centrale d'une série ordonnée","Taux d'évolution = (variation ÷ valeur initiale) × 100","√2 ≈ 1,414","Effectif total = somme des effectifs","Coefficient directeur = Δy ÷ Δx"];
+function decoysOf(n,keys){return shuffle(DECOYS.filter(d=>keys.indexOf(d)<0)).slice(0,n);}
+function keysEx(q,keys,why){return {t:"keys",q:q,keys:keys,decoys:decoysOf(R(2,3),keys),why:why};}
+/* ---------- PALIER 8 : les clés du raisonnement, avec clés étrangères ---------- */
+BANKS.p8=[
+ ()=>{const a=R(2,9),b=R(1,9),s=R(1,9),c=a*s+b;
+   return keysEx("Remets dans l'ordre les clés qui résolvent "+a+"x + "+b+" = "+c+". Écarte les clés étrangères ⚠️.",
+     [a+"x + "+b+" = "+c,"Retrancher "+b+" aux deux membres","Diviser par "+a+" : x = "+s,"Vérifier par substitution"],
+     "Retrancher, diviser, vérifier : x = "+s+".");},
+ ()=>{const a=R(3,9),k=R(2,a-1),b=R(1,9),s=R(1,9),d=b+k*s,c=a*s+b;
+   return keysEx("Remets dans l'ordre les clés qui résolvent "+a+"x + "+b+" = "+(a-k)+"x + "+d+". Écarte les clés étrangères ⚠️.",
+     [a+"x + "+b+" = "+(a-k)+"x + "+d,"Regrouper les x à gauche et les nombres à droite",k+"x = "+(k*s),"Diviser par "+k+" : x = "+s,"Vérifier par substitution"],
+     "Les x d'un côté, les nombres de l'autre : x = "+s+".");},
+ ()=>{const a=R(2,9);
+   return keysEx("Remets dans l'ordre les clés qui résolvent x² = "+(a*a)+". Écarte les clés étrangères ⚠️.",
+     ["x² = "+(a*a),"Deux nombres opposés ont le même carré","x = "+a+" ou x = "+disp(-a),"Vérifier par substitution"],
+     a+"² = "+(a*a)+" et (−"+a+")² = "+(a*a)+" : deux solutions opposées.");},
+ ()=>{const a=R(2,9),b=R(1,9);
+   return keysEx("Remets dans l'ordre les clés qui résolvent (x − "+a+")(x + "+b+") = 0. Écarte les clés étrangères ⚠️.",
+     ["(x − "+a+")(x + "+b+") = 0","Un produit est nul si un facteur est nul","x − "+a+" = 0 ou x + "+b+" = 0","x = "+a+" ou x = "+disp(-b),"Vérifier par substitution"],
+     "Chaque facteur s'annule : "+a+" et "+disp(-b)+".");},
+ ()=>{const a=R(2,9);
+   return keysEx("Remets dans l'ordre les clés qui résolvent x² − "+(a*a)+" = 0. Écarte les clés étrangères ⚠️.",
+     ["x² − "+(a*a)+" = 0","Différence de carrés : (x − "+a+")(x + "+a+") = 0","Produit nul : x = "+a+" ou x = "+disp(-a),"Vérifier par substitution"],
+     "L'identité a² − b² transforme l'équation en produit nul.");},
+ ()=>{const a=R(2,9);
+   return keysEx("Remets dans l'ordre les clés qui résolvent x² − "+a+"x = 0. Écarte les clés étrangères ⚠️.",
+     ["x² − "+a+"x = 0","Ne pas diviser par x : factoriser","x(x − "+a+") = 0","x = 0 ou x = "+a,"Vérifier par substitution"],
+     "La factorisation garde la solution x = 0 que la division perdrait.");},
+ ()=>{const a=R(2,6),b=R(2,9-a);
+   return keysEx("Remets dans l'ordre les clés qui résolvent (x + "+a+")² = "+(b*b)+". Écarte les clés étrangères ⚠️.",
+     ["(x + "+a+")² = "+(b*b),"x + "+a+" = "+b+" ou x + "+a+" = "+disp(-b),"x = "+disp(b-a)+" ou x = "+disp(-a-b),"Vérifier par substitution"],
+     "Le carré s'annule des deux côtés : deux solutions.");},
+ ()=>{const u=R(2,9);let v=R(2,9);while(v===u)v=R(2,9);const S=u+v,P=u*v;
+   return keysEx("Remets dans l'ordre les clés qui résolvent x² − "+S+"x + "+P+" = 0. Écarte les clés étrangères ⚠️.",
+     ["x² − "+S+"x + "+P+" = 0","Chercher u et v : u + v = "+S+" et u × v = "+P,"u = "+u+" et v = "+v,"(x − "+u+")(x − "+v+") = 0","x = "+u+" ou x = "+v],
+     "Somme, produit, factorisation, produit nul.");},
+ ()=>{return keysEx("Remets dans l'ordre les clés qui résolvent x² = x. Écarte les clés étrangères ⚠️.",
+     ["x² = x","Ne jamais diviser par x","Ramener à gauche : x² − x = 0","Factoriser : x(x − 1) = 0","x = 0 ou x = 1"],
+     "La division par x perdait x = 0 : la factorisation garde les deux solutions.");},
+ ()=>{const k=R(2,9);
+   return keysEx("Remets dans l'ordre les clés qui traitent x² + "+k+" = 0. Écarte les clés étrangères ⚠️.",
+     ["x² + "+k+" = 0","x² = −"+k+" est impossible","Un carré n'est jamais négatif","Conclure : aucune solution réelle"],
+     "Prouver qu'il n'y a pas de solution est une vraie résolution.");},
+ ()=>{return keysEx("Remets dans l'ordre les clés qui résolvent x(x − 1)(x + 2) = 0. Écarte les clés étrangères ⚠️.",
+     ["x(x − 1)(x + 2) = 0","Trois facteurs : trois annulations possibles","x = 0, x = 1 ou x = −2","Vérifier chaque solution"],
+     "Chaque facteur apporte sa propre solution.");},
+ ()=>{const m=R(1,4),a=2*m,b=R(1,9);
+   return keysEx("Remets dans l'ordre les clés qui résolvent (2x − "+a+")(x + "+b+") = 0. Écarte les clés étrangères ⚠️.",
+     ["(2x − "+a+")(x + "+b+") = 0","2x − "+a+" = 0 ou x + "+b+" = 0","x = "+m+" ou x = "+disp(-b),"Vérifier par substitution"],
+     "Le facteur 2x − "+a+" s'annule pour x = "+m+".");},
+ ()=>{return keysEx("Remets dans l'ordre les clés qui résolvent 2(x + 3) = x − 1. Écarte les clés étrangères ⚠️.",
+     ["2(x + 3) = x − 1","Développer : 2x + 6 = x − 1","Regrouper : 2x − x = −1 − 6","x = −7","Vérifier par substitution"],
+     "Développer, regrouper, isoler, vérifier.");},
+ ()=>{return keysEx("Remets dans l'ordre les clés qui prouvent que 3 et −1 sont solutions de (x − 3)(x + 1) = 0. Écarte les clés étrangères ⚠️.",
+     ["(x − 3)(x + 1) = 0","Produit nul : x = 3 ou x = −1","Remplacer x par 3 puis par −1 dans l'équation de départ","Constater que le produit vaut 0"],
+     "La substitution dans l'équation de départ prouve chaque solution.");},
+ ()=>{const a=R(2,9);
+   return keysEx("Remets dans l'ordre les clés qui résolvent (x − "+a+")² = 0. Écarte les clés étrangères ⚠️.",
+     ["(x − "+a+")² = 0","Le facteur (x − "+a+") ne s'annule qu'une fois","x = "+a+" : solution unique","Vérifier par substitution"],
+     "Un facteur répété n'apporte qu'une seule solution.");},
+ ()=>{const a=R(2,9);let b=R(2,9);while(b===a)b=R(2,9);
+   return keysEx("Remets dans l'ordre les clés qui résolvent (x² − "+(a*a)+")(x − "+b+") = 0. Écarte les clés étrangères ⚠️.",
+     ["(x² − "+(a*a)+")(x − "+b+") = 0","Chaque facteur s'annule à son tour","x = "+a+", x = "+disp(-a)+" ou x = "+b,"Vérifier les trois solutions"],
+     "Deux branches pour x² − "+(a*a)+", une pour x − "+b+" : trois solutions.");},
+ ()=>{const a=R(2,9),s=R(-9,-2),c=-a*s;
+   return keysEx("Remets dans l'ordre les clés qui résolvent −"+a+"x = "+c+". Écarte les clés étrangères ⚠️.",
+     ["−"+a+"x = "+c,"Diviser par −"+a+" en gérant le signe","x = "+disp(s),"Vérifier par substitution"],
+     "Diviser par un négatif change le signe : x = "+disp(s)+".");},
+ ()=>{const a=R(2,9);
+   return keysEx("Remets dans l'ordre les clés qui résolvent (x − "+a+")(x − "+a+") = 0. Écarte les clés étrangères ⚠️.",
+     ["(x − "+a+")(x − "+a+") = 0","Le même facteur apparaît deux fois","Une seule solution : x = "+a,"Vérifier par substitution"],
+     "Répéter un facteur ne crée pas de nouvelle solution.");},
+ ()=>{const p=R(2,9),m=R(1,9),q=m*(p+m);
+   return keysEx("Remets dans l'ordre les clés qui résolvent x(x − "+p+") = "+q+". Écarte les clés étrangères ⚠️.",
+     ["x(x − "+p+") = "+q,"Tout à gauche : x² − "+p+"x − "+q+" = 0","Somme et produit : u + v = "+p+", u × v = −"+q,"(x − "+(p+m)+")(x + "+m+") = 0","x = "+(p+m)+" ou x = "+disp(-m)],
+     "Ramener à ... = 0 avant de chercher u et v.");},
+ ()=>{const k=R(2,9);
+   return keysEx("Remets dans l'ordre les clés qui résolvent x² + "+(2*k)+"x + "+(k*k)+" = 0. Écarte les clés étrangères ⚠️.",
+     ["x² + "+(2*k)+"x + "+(k*k)+" = 0","Reconnaître le carré parfait : (x + "+k+")² = 0","x = "+disp(-k)+" : solution unique","Vérifier par substitution"],
+     "Un trinôme carré parfait n'a qu'une solution.");},
+ ()=>{const a=R(2,9),b=R(1,9),s=R(2,9),c=a*s+b;
+   return keysEx("Remets dans l'ordre les clés qui résolvent "+a+"x + "+b+" = "+c+", puis qui vérifient. Écarte les clés étrangères ⚠️.",
+     [a+"x + "+b+" = "+c,"Retrancher "+b+" : "+a+"x = "+(c-b),"Diviser par "+a+" : x = "+s,"Remplacer x par "+s+" dans l'équation de départ","Constater l'égalité des deux membres"],
+     "Résoudre puis vérifier : la boucle complète du premier degré.");},
+ ()=>{return keysEx("Remets dans l'ordre les clés qui résolvent (x + 2)(x − 5) = 0 et notent l'ensemble des solutions. Écarte les clés étrangères ⚠️.",
+     ["(x + 2)(x − 5) = 0","Produit nul : x = −2 ou x = 5","Noter S = {−2 ; 5}","Vérifier par substitution"],
+     "L'ensemble des solutions regroupe toutes les valeurs trouvées.");}
+];
+const LEVELS=["p1","p2","p3","p4","p5","p6","p7","p8"];
+const TITLES=["Principe et vocabulaire","Premier degré","Produit nul","Factoriser pour résoudre","Carrés et racines","Trinômes","Maîtrise totale","Clés du raisonnement"];
+const SESSION_SIZE=10;
+const SUR="sur";
+const VIS="vis";
+const VIS_SIZE=10;
+/* ============================================================
+   NOTIONS TRAVAILLÉES (pour le bilan : chaque générateur
+   est rattaché à une notion, index par palier)
+============================================================ */
+const NOTIONS={
+p1:[["Vocabulaire : équation, membre, solution, degré",[0,2,12,13,14]],
+    ["Principe : résoudre, c'est trouver toutes les solutions",[1,19]],
+    ["Vérification par substitution numérique",[3,4,10,11,16,17]],
+    ["Transformations licites et illicites",[7,8,20]],
+    ["Premières résolutions guidées",[5,6,9]],
+    ["Limites : équations sans solution",[15]],
+    ["Démarche générale en quatre temps",[18]]],
+p2:[["Isoler x : additions et soustractions",[0,1,7,8]],
+    ["Isoler x : multiplications et divisions",[2,9,10,19]],
+    ["Équations du type ax + b = c",[3,12,20]],
+    ["Équations du type ax + b = cx + d",[4,14,15,16,21]],
+    ["Signes et coefficients négatifs",[5,6]],
+    ["Cas particuliers : aucune solution, infinité de solutions",[17,18]],
+    ["Transformation interdite : diviser par x",[13]],
+    ["Stratégie et vérification",[11]]],
+p3:[["Théorème du produit nul",[0,15,20]],
+    ["Résoudre (x − a)(x − b) = 0 et variantes",[1,5,17,19]],
+    ["Le facteur x et la solution perdue",[2,11,13,14]],
+    ["Forme requise : A × B = 0",[3,8]],
+    ["Carré d'un facteur : solution unique",[9,10]],
+    ["Vérification et équivalences",[6,7,12,18]],
+    ["Compter les solutions et méthode complète",[4,16]]],
+p4:[["Différence de carrés et équations",[0,1,9,13,19]],
+    ["Facteur commun x : x² − ax = 0",[2,6,10,11,17]],
+    ["Facteur commun numérique : ax² + abx = 0",[3,8]],
+    ["Ne jamais diviser par l'inconnue",[4]],
+    ["Facteur commun composé",[5,7]],
+    ["Équations à étages et solutions multiples",[12,14,15,20]],
+    ["Démarche : factoriser, produit nul, vérifier",[16,18]]],
+p5:[["x² = k : deux solutions opposées",[0,1,7,10,19,20]],
+    ["x² = 0 : solution unique",[2,13]],
+    ["x² = négatif : aucune solution réelle",[3,4,16]],
+    ["Carré décalé : (x + a)² = k",[5,6,12,15,17,21]],
+    ["Racine carrée : notation et valeur positive",[8,9]],
+    ["Solutions exactes non entières : √k",[14,18]],
+    ["Équations du type kx² = c",[11]]],
+p6:[["Méthode somme × produit",[0,5,18]],
+    ["Racines positives : x² − Sx + P = 0",[1,4,13,19]],
+    ["Racines négatives : x² + Sx + P = 0",[2,7,15]],
+    ["Racines de signes opposés",[3,20]],
+    ["Carré parfait : une seule solution",[8,9]],
+    ["Factoriser avant de résoudre",[10,11,12,14,17]],
+    ["Vérification par substitution et équivalences",[6,16,21]]],
+p7:[["Piège de la division par x",[0,1,17]],
+    ["Équations à étages et solutions multiples",[2,3,7,8]],
+    ["Aucune solution réelle",[4,9]],
+    ["Ramener à ... = 0 puis factoriser",[6,10,21]],
+    ["Méthode générale du second degré",[11,12,20]],
+    ["Premier degré mélangé et produit nul direct",[13,14,16]],
+    ["Vérification par substitution",[5,15,18,19]]],
+p8:[["Premier degré : isoler x",[0,1,12,16,20]],
+    ["Produit nul et factorisation préalable",[3,4,5,10,11,14,15,17]],
+    ["x² = k et carré décalé",[2,6,19]],
+    ["Trinômes : somme et produit",[7,18]],
+    ["Pièges : division par x, carré négatif",[8,9]],
+    ["Ensemble des solutions et vérification",[13,21]]]
+};
+const GENNOTION={};
+LEVELS.forEach(id=>{
+  GENNOTION[id]=[];
+  (NOTIONS[id]||[]).forEach((nt,ni)=>{(nt[1]||[]).forEach(gi=>{GENNOTION[id][gi]=ni;});});
+});
+/* ============================================================
+   ÉTAT ET PERSISTANCE
+============================================================ */
+const solved={};
+const sessions={};
+const state={validated:0,surprise:{active:false,count:0},stats:{},identity:{},history:[],vis:{spires:0}};
+try{
+  const save=localStorage.getItem("eqlit1");
+  if(save){
+    const data=JSON.parse(save);
+    if(data.solved)Object.keys(data.solved).forEach(k=>{if(k.indexOf(SUR+"-")!==0)solved[k]=true;});
+    if(data.sessionsSaved)Object.keys(data.sessionsSaved).forEach(z=>{sessions[z]=data.sessionsSaved[z];});
+    state.validated=Math.max(0,Math.min(LEVELS.length,data.validated||0));
+    if(data.stats&&typeof data.stats==="object")state.stats=data.stats;
+    if(data.vis&&typeof data.vis==="object")state.vis={spires:Math.max(0,Math.floor(data.vis.spires)||0)};
+  if(data.identity&&typeof data.identity==="object")state.identity=data.identity;
+  if(Array.isArray(data.history))state.history=data.history.filter(r=>r&&typeof r.start==="number"&&r.z);
+  if(state.history.length>300)state.history=state.history.slice(-300);
+    if(data.surprise&&data.surprise.active&&state.validated>=1){
+      state.surprise={active:true,count:Math.max(1,Math.min(5,data.surprise.count||R(1,5)))};
+    }
+  }
+}catch(e){}
+function persist(){
+  try{
+    const s={};
+    LEVELS.forEach(id=>{if(sessions[id])s[id]=sessions[id];});
+    if(sessions[SUR])s[SUR]=sessions[SUR];
+    if(sessions[VIS])s[VIS]=sessions[VIS];
+    localStorage.setItem("eqlit1",JSON.stringify({solved:solved,sessionsSaved:s,validated:state.validated,surprise:state.surprise,stats:state.stats,identity:state.identity,history:state.history,vis:state.vis}));
+  }catch(e){}
+}
+function solvedCount(zid){return (sessions[zid]||[]).filter((_,i)=>solved[zid+"-"+i]).length;}
+function zoneComplete(zid){return !!sessions[zid]&&solvedCount(zid)===sessions[zid].length;}
+function identityConfirmed(){
+  return !!(state.identity&&String(state.identity.nom||"").trim()&&String(state.identity.prenoms||"").trim()&&String(state.identity.classe||"").trim());
+}
+/* Historique des sessions de travail : date, horaire, durée d'activité et
+   points abordés, restitués en dernière page du bilan PDF. */
+const sessionLog={};
+state.history.forEach(r=>{if(!r.closed)sessionLog[r.z]=r;});
+function closeSessionLog(zid){
+  const r=sessionLog[zid];
+  if(r)r.closed=true;
+  sessionLog[zid]=null;
+}
+
+/* ============================================================
+   MOTEUR DE RENDU
+============================================================ */
+function norm(s){
+  return s.replace(/\s+/g,"").replace(/\*/g,"").toLowerCase()
+          .replace(/\u2212/g,"-").replace(/−/g,"-")
+          .replace(/⁰/g,"^0").replace(/¹/g,"^1").replace(/²/g,"^2").replace(/³/g,"^3")
+          .replace(/⁴/g,"^4").replace(/⁵/g,"^5").replace(/⁶/g,"^6").replace(/⁷/g,"^7")
+          .replace(/⁸/g,"^8").replace(/⁹/g,"^9").replace(/⁻/g,"^-")
+          .replace(/^\+/,"");
+}
+/* affichage : convertit la notation de saisie x^n en vrais exposants xⁿ
+   (les réponses tapées au clavier gardent le format x^n, accepté aussi) */
+function pretty(s){
+  return String(s)
+    .replace(/\^\(−(\d+)\)/g,(m,n)=>"\u207B"+supDigits(n))
+    .replace(/\^\((\d+)\)/g,(m,n)=>supDigits(n))
+    .replace(/\^(\d+)/g,(m,n)=>supDigits(n));
+}
+const quizContainers={};
+document.querySelectorAll(".quiz").forEach(c=>{if(c.dataset.p)quizContainers["p"+c.dataset.p]=c;});
+const zones={};
+
+function drawFrom(list,size){
+  const idxs=shuffle(list.map((_,k)=>k)).slice(0,size);
+  const items=[],seen=new Set();
+  idxs.forEach(gi=>{
+    let it=null;
+    for(let a=0;a<12;a++){
+      const cand=list[gi].gen();
+      if(cand&&cand.q&&!seen.has(cand.q)){it=cand;seen.add(cand.q);break;}
+    }
+    if(!it)it=list[gi].gen();
+    it.src=list[gi].src;
+    items.push(it);
+  });
+  return items;
+}
+function bankEntries(zid){return BANKS[zid].map((gen,gi)=>({gen:gen,src:{id:zid,gi:gi}}));}
+function makeQuestion(zid,i,item){
+  const key=zid+"-"+i;
+  /* version affichée : exposants en vrais caractères (x⁴, x⁻²), saisie inchangée */
+  item=Object.assign({},item,{
+    q:pretty(item.q),
+    why:pretty(item.why),
+    opts:item.opts?item.opts.map(pretty):item.opts,
+    keys:item.keys?item.keys.map(pretty):item.keys,
+    decoys:item.decoys?item.decoys.map(pretty):item.decoys,
+    steps:item.steps?item.steps.map(pretty):item.steps
+  });
+  const el=document.createElement("div");
+  el.className="quiz-q";
+  const trap=item.trap?'<span class="trapbadge">⚠️ piège</span>':"";
+  let qtxt;
+  if(item.t==="fill"){
+    const parts=item.q.split("___");
+    qtxt=(i+1)+". "+parts[0]+'<span class="fillline"><input type="text" autocomplete="off" /><button class="checkbtn small">OK</button></span>'+parts[1];
+  }else{
+    qtxt=(i+1)+". "+item.q;
+  }
+  el.innerHTML='<p class="qtxt">'+qtxt+trap+'<span class="qstate"></span></p><div class="qbody"></div><div class="feedback"></div>';
+  const body=el.querySelector(".qbody");
+  const fb=el.querySelector(".feedback");
+  const st=el.querySelector(".qstate");
+  let reveal=null;
+
+  function okFeedback(){
+    fb.className="feedback ok";
+    fb.innerHTML="✔ Exact !<span class='why'>"+item.why+"</span>";
+    st.textContent="✓ maîtrisé";
+    st.className="qstate done";
+  }
+  function succeed(){
+    if(!identityConfirmed()){toast("🔒 Valide d'abord ton identification en haut de la page.");return;}
+    reveal();
+    el.classList.add("pop");
+    setTimeout(()=>el.classList.remove("pop"),450);
+    okFeedback();
+    solved[key]=true;
+    recordStat(zid,item,true);
+    logAnswer(zid,item);
+    persist();
+    refresh();
+    if(zoneComplete(zid)){
+      confetti(zid===SUR?document.getElementById("sur-sec"):zid===VIS?document.getElementById("vis-sec"):document.getElementById(zid));
+      if(zid===SUR)clearSurprise();
+      else if(zid===VIS)nextVis();
+      else if(LEVELS.indexOf(zid)+1===state.validated&&!state.surprise.active)spawnSurprise();
+    }
+  }
+  function fail(){
+    if(!identityConfirmed()){toast("🔒 Valide d'abord ton identification en haut de la page.");return;}
+    el.classList.add("shake");
+    recordStat(zid,item,false);
+    logAnswer(zid,item);
+    persist();
+    const banner=document.createElement("div");
+    banner.className="reset-banner";
+    banner.innerHTML="❌ <b>Erreur !</b> "+item.why+"<br>Toute erreur bloque le palier : la session est <b>réinitialisée avec de nouveaux exercices</b>, retraite-les correctement.";
+    zones[zid].prepend(banner);
+    zones[zid].classList.add("frozen");
+    setTimeout(()=>{resetZone(zid);},2600);
+  }
+
+  if(item.t==="mcq"){
+    const wrap=document.createElement("div");
+    wrap.className="opts";
+    const correct=item.opts[item.ans];
+    const uniq=[...new Set(item.opts)];
+    shuffle(uniq).forEach(txt=>{
+      const b=document.createElement("button");
+      b.textContent=txt;
+      b.addEventListener("click",()=>{if(txt===correct)succeed();else fail();});
+      wrap.appendChild(b);
+    });
+    body.appendChild(wrap);
+    reveal=()=>{wrap.querySelectorAll("button").forEach(b=>{b.disabled=true;if(b.textContent===item.opts[item.ans])b.classList.add("good");});};
+  }
+  else if(item.t==="mcqin"){
+    const wrap=document.createElement("div");
+    wrap.className="opts";
+    const correct=String(item.ans>=0?item.opts[item.ans]:item.acc[0]);
+    shuffle([...new Set(item.opts)]).forEach(txt=>{
+      const b=document.createElement("button");
+      b.textContent=txt;
+      b.addEventListener("click",()=>{if(txt===correct)succeed();else fail();});
+      wrap.appendChild(b);
+    });
+    body.appendChild(wrap);
+    const row=document.createElement("div");
+    row.className="mcqin-row";
+    const lbl=document.createElement("span");
+    lbl.textContent="💎 ou entre une autre valeur : ";
+    const input=document.createElement("input");
+    input.type="text";
+    input.autocomplete="off";
+    input.placeholder="ta valeur";
+    const btn=document.createElement("button");
+    btn.className="checkbtn small";
+    btn.textContent="OK";
+    row.appendChild(lbl);
+    row.appendChild(input);
+    row.appendChild(btn);
+    body.appendChild(row);
+    function check(){
+      const v=norm(input.value);
+      if(!v){fb.className="feedback bad";fb.textContent="✘ Écris d'abord une valeur.";return;}
+      if(norm(correct)===v)succeed();else fail();
+    }
+    btn.addEventListener("click",check);
+    input.addEventListener("keydown",e=>{if(e.key==="Enter")check();});
+    reveal=()=>{wrap.querySelectorAll("button").forEach(b=>{b.disabled=true;if(b.textContent===correct)b.classList.add("good");});
+      input.value=correct;input.disabled=true;btn.disabled=true;};
+  }
+  else if(item.t==="tf"){
+    const wrap=document.createElement("div");
+    wrap.className="opts";
+    ["Vrai","Faux"].forEach(label=>{
+      const b=document.createElement("button");
+      b.textContent=label;
+      b.addEventListener("click",()=>{if((label==="Vrai")===item.ans)succeed();else fail();});
+      wrap.appendChild(b);
+    });
+    body.appendChild(wrap);
+    reveal=()=>{wrap.querySelectorAll("button").forEach(b=>{b.disabled=true;if((b.textContent==="Vrai")===item.ans)b.classList.add("good");});};
+  }
+  else if(item.t==="in"||item.t==="fill"){
+    let input,btn;
+    if(item.t==="fill"){
+      input=el.querySelector(".fillline input");
+      btn=el.querySelector(".fillline .checkbtn");
+    }else{
+      input=document.createElement("input");
+      input.type="text";
+      input.placeholder="Ta réponse, ex : x = 5";
+      btn=document.createElement("button");
+      btn.className="checkbtn";
+      btn.textContent="Vérifier";
+      body.appendChild(input);
+      body.appendChild(btn);
+    }
+    function check(){
+      const v=norm(input.value);
+      if(!v){fb.className="feedback bad";fb.textContent="✘ Écris d'abord une réponse.";return;}
+      if(item.acc.some(a=>norm(a)===v))succeed();else fail();
+    }
+    btn.addEventListener("click",check);
+    input.addEventListener("keydown",e=>{if(e.key==="Enter")check();});
+    reveal=()=>{input.value=item.acc[0];input.disabled=true;btn.disabled=true;};
+  }
+  else if(item.t==="keys"){
+    const wrap=document.createElement("div");
+    wrap.className="seq-wrap keys-wrap";
+    const pool=document.createElement("div");
+    pool.className="seq-pool";
+    pool.innerHTML="<b>Clés disponibles (dont clés étrangères) :</b>";
+    const doneBox=document.createElement("div");
+    doneBox.className="seq-done";
+    doneBox.innerHTML="<b>Ton raisonnement :</b><ol></ol>";
+    const ol=doneBox.querySelector("ol");
+    const keys=item.keys.slice();
+    const queue=keys.slice();
+    shuffle(keys.concat(item.decoys||[])).forEach(s=>{
+      const b=document.createElement("button");
+      b.className="stepbtn";
+      b.textContent=s;
+      b.addEventListener("click",()=>{
+        if(queue.length&&b.textContent===queue[0]){
+          queue.shift();
+          const li=document.createElement("li");
+          li.textContent=b.textContent;
+          ol.appendChild(li);
+          b.remove();
+          if(queue.length===0)succeed();
+        }else fail();
+      });
+      pool.appendChild(b);
+    });
+    wrap.appendChild(pool);
+    wrap.appendChild(doneBox);
+    body.appendChild(wrap);
+    reveal=()=>{ol.innerHTML="";keys.forEach(s=>{const li=document.createElement("li");li.textContent=s;ol.appendChild(li);});pool.querySelectorAll(".stepbtn").forEach(b=>b.remove());};
+  }
+  else if(item.t==="seq"){
+    const wrap=document.createElement("div");
+    wrap.className="seq-wrap";
+    const pool=document.createElement("div");
+    pool.className="seq-pool";
+    pool.innerHTML="<b>Étapes disponibles :</b>";
+    const doneBox=document.createElement("div");
+    doneBox.className="seq-done";
+    doneBox.innerHTML="<b>Ta résolution :</b><ol></ol>";
+    const ol=doneBox.querySelector("ol");
+    const steps=[...new Set(item.steps)];
+    const queue=steps.slice();
+    shuffle(steps).forEach(s=>{
+      const b=document.createElement("button");
+      b.className="stepbtn";
+      b.textContent=s;
+      b.addEventListener("click",()=>{
+        if(b.textContent===queue[0]){
+          queue.shift();
+          const li=document.createElement("li");
+          li.textContent=b.textContent;
+          ol.appendChild(li);
+          b.remove();
+          if(queue.length===0)succeed();
+        }else fail();
+      });
+      pool.appendChild(b);
+    });
+    wrap.appendChild(pool);
+    wrap.appendChild(doneBox);
+    body.appendChild(wrap);
+    reveal=()=>{ol.innerHTML="";steps.forEach(s=>{const li=document.createElement("li");li.textContent=s;ol.appendChild(li);});pool.querySelectorAll(".stepbtn").forEach(b=>b.remove());};
+  }
+  return {el:el,reveal:function(){reveal();okFeedback();}};
+}
+function buildZone(zid){
+  const cont=zid===SUR?document.getElementById("sur-quiz"):zid===VIS?document.getElementById("vis-quiz"):quizContainers[zid];
+  if(!cont)return;
+  if(zones[zid])zones[zid].remove();
+  const oldLocks=cont.querySelectorAll(".lockzone");
+  for(let k=0;k<oldLocks.length;k++)oldLocks[k].remove();
+  if(!identityConfirmed()){
+    const lock=document.createElement("div");
+    lock.className="lockzone";
+    lock.innerHTML="🔒 <b>Exercices verrouillés</b> — valide d'abord ton identification (nom, prénoms et classe) en haut de la page pour commencer.";
+    cont.appendChild(lock);
+    return;
+  }
+  const zone=document.createElement("div");
+  zone.className="qzone";
+  zones[zid]=zone;
+  cont.appendChild(zone);
+  (sessions[zid]||[]).forEach((item,i)=>{
+    const q=makeQuestion(zid,i,item);
+    zone.appendChild(q.el);
+    if(solved[zid+"-"+i])q.reveal();
+  });
+}
+function resetZone(zid){
+  (sessions[zid]||[]).forEach((_,i)=>{delete solved[zid+"-"+i];});
+  if(zid===SUR)sessions[SUR]=drawFrom(surPool(),state.surprise.count);
+  else if(zid===VIS)sessions[VIS]=drawFrom(visPool(),VIS_SIZE);
+  else sessions[zid]=drawFrom(bankEntries(zid),SESSION_SIZE);
+  closeSessionLog(zid);
+  persist();
+  buildZone(zid);
+  refresh();
+}
+
+/* ============================================================
+   RÉVISIONS SURPRISES (croisées, bloquantes, inopinées)
+============================================================ */
+function surPool(){
+  const pool=[];
+  LEVELS.slice(0,Math.max(1,state.validated)).forEach(id=>{BANKS[id].forEach((g,gi)=>pool.push({gen:g,src:{id:id,gi:gi}}));});
+  return pool;
+}
+function spawnSurprise(){
+  const n=R(1,5);
+  state.surprise={active:true,count:n};
+  Object.keys(solved).forEach(k=>{if(k.indexOf(SUR+"-")===0)delete solved[k];});
+  sessions[SUR]=drawFrom(surPool(),n);
+  closeSessionLog(SUR);
+  persist();
+  buildZone(SUR);
+  toast("⚡ Révision surprise : "+n+" exercice"+(n>1?"s":"")+" croisé"+(n>1?"s":"")+" sur les paliers validés. Tout est bloqué jusqu'à réussite !");
+  refresh();
+  const sur=document.getElementById("sur-sec");
+  if(sur)setTimeout(()=>sur.scrollIntoView({behavior:"smooth"}),350);
+}
+function clearSurprise(){
+  state.surprise={active:false,count:0};
+  sessions[SUR]=null;
+  closeSessionLog(SUR);
+  persist();
+  toast("⚡ Révision surprise réussie : la progression est débloquée !");
+  refresh();
+}
+
+/* ============================================================
+   VIS SANS FIN : ancrage et approfondissement sans limite,
+   une fois TOUS les paliers validés
+============================================================ */
+function visPool(){
+  const pool=[];
+  LEVELS.forEach(id=>{BANKS[id].forEach((g,gi)=>pool.push({gen:g,src:{id:id,gi:gi}}));});
+  return pool;
+}
+function nextVis(){
+  state.vis.spires=(state.vis.spires||0)+1;
+  (sessions[VIS]||[]).forEach((_,i)=>{delete solved[VIS+"-"+i];});
+  closeSessionLog(VIS);
+  sessions[VIS]=drawFrom(visPool(),VIS_SIZE);
+  persist();
+  buildZone(VIS);
+  toast("🌀 Spire "+(state.vis.spires+1)+" : "+VIS_SIZE+" nouveaux exercices d'ancrage et d'approfondissement !");
+  refresh();
+}
+
+/* ============================================================
+   PROGRESSION, VISIBILITÉ, MENU
+============================================================ */
+function refresh(){
+  let validated=0;
+  for(let k=0;k<LEVELS.length;k++){if(zoneComplete(LEVELS[k]))validated=k+1;else break;}
+  state.validated=validated;
+  const sur=state.surprise.active;
+
+  let total=0,done=0;
+  LEVELS.forEach(id=>{total+=SESSION_SIZE;done+=solvedCount(id);});
+
+  LEVELS.forEach((id,ki)=>{
+    const num=ki+1;
+    const sec=document.getElementById(id);
+    if(!sec)return;
+    const badge=sec.querySelector(".badge");
+    const ls=sec.querySelector(".level-status");
+    const visible=sur?num<=validated:num<=validated+1;
+    if(!visible){
+      sec.style.display="none";
+      if(ls){ls.className="level-status";ls.style.display="none";}
+    }else{
+      sec.style.display="block";
+      if(zoneComplete(id)){
+        badge.className="badge done";badge.textContent="maîtrisé ✓";
+        if(ls){ls.className="level-status next";ls.innerHTML="🎉 Palier "+num+" maîtrisé !";}
+      }else{
+        badge.className="badge open";badge.textContent="palier en cours";
+        if(ls){ls.className="level-status wait";
+          ls.innerHTML=identityConfirmed()?
+            "Session de maîtrise en cours : "+solvedCount(id)+" / "+(sessions[id]||[]).length+" exercices validés. Toute erreur réinitialise la session avec de nouveaux exercices.":
+            "🔒 Les exercices sont verrouillés : valide ton identification (nom, prénoms, classe) en haut de la page.";}
+      }
+    }
+  });
+
+  const surSec=document.getElementById("sur-sec");
+  if(surSec){
+    if(sur){
+      const anchor=document.getElementById(LEVELS[validated])||document.getElementById("cert");
+      anchor.parentNode.insertBefore(surSec,anchor);
+      surSec.style.display="block";
+      surSec.classList.add("on");
+      const sc=surSec.querySelector(".level-status");
+      if(sc&&!zoneComplete(SUR)){sc.className="level-status wait";sc.style.display="block";
+        sc.innerHTML="⚡ "+solvedCount(SUR)+" / "+(sessions[SUR]||[]).length+" exercices croisés validés. Aucune progression possible tant que tout n'est pas réussi.";}
+    }else{
+      surSec.style.display="none";
+      surSec.classList.remove("on");
+    }
+  }
+
+  const visSec=document.getElementById("vis-sec");
+  if(visSec){
+    const visOn=validated===LEVELS.length&&!sur;
+    visSec.style.display=visOn?"block":"none";
+    visSec.classList.toggle("on",visOn);
+    if(visOn){
+      if(!sessions[VIS])sessions[VIS]=drawFrom(visPool(),VIS_SIZE);
+      if(!zones[VIS])buildZone(VIS);
+      const sc=visSec.querySelector(".level-status");
+      if(sc&&!zoneComplete(VIS)){sc.className="level-status wait";sc.style.display="block";
+        sc.innerHTML="🌀 Vis sans fin — spire n°"+((state.vis.spires||0)+1)+" : "+solvedCount(VIS)+" / "+(sessions[VIS]||[]).length+" exercices d'ancrage et d'approfondissement validés. Chaque spire réussie enchaîne aussitôt sur la suivante, sans fin.";}
+    }
+  }
+
+  const ann=document.getElementById("announce");
+  if(ann){
+    if(validated<LEVELS.length){
+      if(sur){ann.style.display="block";ann.innerHTML="🔒 <b>Progression bloquée par la révision surprise</b><br>Réussis-la en entier pour faire apparaître la suite du parcours.";}
+      else{
+        ann.style.display="block";
+        const cur=validated+1;
+        ann.innerHTML=(cur<LEVELS.length?"🔒 <b>Palier "+(cur+1)+" : suite du parcours</b><br>Il apparaîtra ici dès que le test du palier "+cur+" sera réussi en entier, révisions surprises comprises.":"🔒 <b>Le certificat final</b><br>Il apparaîtra dès que le palier "+LEVELS.length+" sera maîtrisé.");
+      }
+    }else if(sur){ann.style.display="block";ann.innerHTML="🔒 <b>Le certificat attend la révision surprise finale !</b>";}
+    else ann.style.display="none";
+  }
+
+  const pct=Math.round(100*(done/total));
+  const pfill=document.getElementById("pfill");
+  if(pfill)pfill.style.width=pct+"%";
+  const pq=document.getElementById("pq");
+  if(pq)pq.textContent=pct+" % maîtrisé";
+  const ptxt=document.getElementById("ptxt");
+  if(ptxt)ptxt.textContent="Palier "+Math.min(validated+1,LEVELS.length)+" / "+LEVELS.length;
+  const cert=document.getElementById("cert");
+  if(cert)cert.style.display=(validated===LEVELS.length&&!sur)?"block":"none";
+  buildMenu(validated,sur);
+  persist();
+}
+
+function scrollToEl(id){
+  const t=document.getElementById(id);
+  if(t)t.scrollIntoView({behavior:"smooth"});
+}
+function buildMenu(validated,sur){
+  const menu=document.getElementById("menu-list");
+  if(!menu)return;
+  menu.innerHTML="";
+  function grp(label){
+    const g=document.createElement("div");
+    g.className="grp";g.textContent=label;
+    menu.appendChild(g);
+  }
+  function item(label,enabled,onclick,extra){
+    const b=document.createElement("button");
+    b.innerHTML=label+(extra||"");
+    b.disabled=!enabled;
+    if(enabled&&onclick)b.addEventListener("click",onclick);
+    menu.appendChild(b);
+  }
+  grp("📘 Cours");
+  LEVELS.forEach((id,ki)=>{
+    const num=ki+1;
+    const visible=sur?num<=validated:num<=validated+1;
+    if(!visible)return;
+    item("Palier "+num+" · "+TITLES[ki],true,()=>scrollToEl(id),zoneComplete(id)?' <span class="st">✓ maîtrisé</span>':' <span class="st">en cours</span>');
+  });
+  grp("🏋️ Exercices");
+  LEVELS.forEach((id,ki)=>{
+    const num=ki+1;
+    const visible=sur?num<=validated:num<=validated+1;
+    if(!visible)return;
+    const cnt=sessions[id]?solvedCount(id)+"/"+sessions[id].length:"0/10";
+    item("Test du palier "+num,true,()=>scrollToEl("quiz-"+id),' <span class="st">'+cnt+"</span>");
+  });
+  if(sur){
+    item("⚡ Révision surprise",true,()=>scrollToEl("sur-sec"),' <span class="st st-bad">en cours !</span>');
+  }else{
+    item("⚡ Révision surprise",false,null,' <span class="st">aucune</span>');
+  }
+  if(validated===LEVELS.length&&!sur){
+    item("🌀 Vis sans fin : ancrage et approfondissement",true,()=>scrollToEl("vis-sec"),' <span class="st">spire n°'+((state.vis.spires||0)+1)+"</span>");
+  }
+  grp("🎯 Finalité");
+  item("📄 Bilan de progression (PDF)",true,()=>bilanPDF(),' <span class="st">paliers traités</span>');
+  item("🏆 Certificat de maîtrise",validated===LEVELS.length&&!sur,()=>scrollToEl("cert"));
+}
+
+function toast(msg){
+  const t=document.getElementById("toast");
+  if(!t)return;
+  t.textContent=msg;t.classList.add("show");
+  setTimeout(()=>t.classList.remove("show"),3200);
+}
+function confetti(sec){
+  if(!sec)return;
+  const colors=["#3b4fd8","#1a9e5c","#e0533d","#c99700","#6a3fd8"];
+  for(let k=0;k<30;k++){
+    const c=document.createElement("div");
+    c.className="confetti";
+    c.style.left=(Math.random()*100)+"%";
+    c.style.background=colors[k%colors.length];
+    c.style.animationDelay=(Math.random()*0.5)+"s";
+    c.style.animationDuration=(1+Math.random()*0.9)+"s";
+    sec.appendChild(c);
+    setTimeout(()=>c.remove(),2600);
+  }
+}
+
+/* ============================================================
+   BILAN PDF : uniquement les paliers traités, points acquis /
+   en voie d'acquisition / non acquis, taux par notion
+============================================================ */
+function notionOf(item){
+  const src=item&&item.src;
+  if(!src||!GENNOTION[src.id])return null;
+  const ni=GENNOTION[src.id][src.gi];
+  return ni==null?null:src.id+":"+ni;
+}
+function recordStat(zid,item,ok){
+  const k=notionOf(item);
+  if(!k)return;
+  if(!state.stats[k])state.stats[k]={ok:0,err:0};
+  state.stats[k][ok?"ok":"err"]++;
+}
+/* journalise chaque réponse dans la session en cours : crée l'entrée à la
+   première activité (date + horaire de début), cumule la durée d'activité
+   (pauses > 10 min non comptées) et collecte les points abordés */
+function logAnswer(zid,item){
+  const now=Date.now();
+  let rec=sessionLog[zid];
+  if(!rec||rec.closed){
+    rec={z:zid,start:now,last:now,dur:0,points:[],closed:false};
+    state.history.push(rec);
+    if(state.history.length>300)state.history=state.history.slice(-300);
+    sessionLog[zid]=rec;
+  }else{
+    if(rec.last)rec.dur+=Math.max(0,Math.min(now-rec.last,600000));
+    rec.last=now;
+  }
+  const k=notionOf(item);
+  if(k){
+    const parts=k.split(":"),lbl=(NOTIONS[parts[0]]&&NOTIONS[parts[0]][+parts[1]]&&NOTIONS[parts[0]][+parts[1]][0])||null;
+    if(lbl&&rec.points.indexOf(lbl)<0)rec.points.push(lbl);
+  }
+}
+function notionInfo(zid,ni){
+  const st=state.stats[zid+":"+ni]||{ok:0,err:0};
+  const tot=st.ok+st.err;
+  const rate=tot?Math.round(100*st.ok/tot):null;
+  let cat,level;
+  if(!tot){cat="na";level="non évalué";}
+  else if(rate>=80&&st.ok>=2){cat="acquis";level="solide ("+rate+" %)";}
+  else if(rate>=40&&st.ok>=1){cat="voie";level=(rate>=60?"en bonne voie":"fragile")+" ("+rate+" %)";}
+  else{cat="na";level=rate+" % de réussite";}
+  return {ok:st.ok,err:st.err,tot:tot,rate:rate,cat:cat,level:level};
+}
+function winAnsi(s){
+  return String(s).replace(/\u2212/g,"-").replace(/\u2026/g,"...")
+    .replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,"\"")
+    .replace(/[\u2013\u2014]/g,"-").replace(/[^\u0000-\u00FF]/g,"");
+}
+function pdfEsc(s){return s.replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)");}
+/* mise en forme de l'identité : nom en MAJUSCULES, prénoms en
+   minuscules sauf les initiales, classe en MAJUSCULES */
+function fmtNom(s){return String(s||"").trim().toUpperCase();}
+function fmtClasse(s){return String(s||"").trim().toUpperCase();}
+function fmtPrenoms(s){
+  return String(s||"").trim().split(/\s+/).filter(Boolean)
+    .map(w=>w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()).join(" ");
+}
+/* Nom du fichier PDF : <NOM>-<Prénoms>-<CLASSE>_<jj-mm-aaaa>Developpement_Expression_Litterale.pdf
+   (identification initiale mise en forme ; espaces internes remplacés par _ ;
+   sans identification, seul le préfixe <jj-mm-aaaa> est utilisé). */
+function pdfFileName(){
+  const d=new Date();
+  const date=("0"+d.getDate()).slice(-2)+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+d.getFullYear();
+  function clean(s){return String(s||"").trim().replace(/\s+/g,"_").replace(/[\\\/:*?"<>|]/g,"");}
+  if(identityConfirmed()){
+    const parts=[clean(fmtNom(state.identity.nom)),clean(fmtPrenoms(state.identity.prenoms)),clean(fmtClasse(state.identity.classe))].filter(Boolean);
+    return parts.join("-")+"_"+date+"Resolution_Equation_Premier_Second_Degre.pdf";
+  }
+  return date+"Resolution_Equation_Premier_Second_Degre.pdf";
+}
+/* formats date, horaire et durée pour le tableau des sessions */
+function fmtDateFR(ts){const d=new Date(ts);return ("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+"/"+d.getFullYear();}
+function fmtTimeFR(ts){const d=new Date(ts);return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);}
+function fmtDur(ms){
+  const s=Math.max(0,Math.round(ms/1000));
+  if(s<60)return s+" s";
+  const m=Math.floor(s/60);
+  if(m<60)return m+" min"+(s%60?(" "+(s%60)+" s"):"");
+  const h=Math.floor(m/60);
+  return h+" h "+(m%60)+" min";
+}
+function buildPDFdoc(pages){
+  const objs=[];
+  objs.push("<< /Type /Catalog /Pages 2 0 R >>");
+  objs.push("<< /Type /Pages /Count "+pages.length+" /Kids ["+pages.map((_,k)=>(5+2*k)+" 0 R").join(" ")+"] >>");
+  objs.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+  objs.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+  pages.forEach((ops,k)=>{
+    const data=ops.join("\n")+"\n";
+    objs.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents "+(6+2*k)+" 0 R >>");
+    objs.push("<< /Length "+data.length+" >>\nstream\n"+data+"endstream");
+  });
+  let out="%PDF-1.4\n";
+  const offs=[];
+  objs.forEach((b,i)=>{offs.push(out.length);out+=(i+1)+" 0 obj\n"+b+"\nendobj\n";});
+  const xr=out.length;
+  out+="xref\n0 "+(objs.length+1)+"\n0000000000 65535 f \n";
+  offs.forEach(f=>{out+=("000000000"+f).slice(-10)+" 00000 n \n";});
+  out+="trailer\n<< /Size "+(objs.length+1)+" /Root 1 0 R >>\nstartxref\n"+xr+"\n%%EOF";
+  return out;
+}
+function bilanPDF(){
+  const idn0=state.identity||{};
+  if(!String(idn0.nom||"").trim()&&!String(idn0.prenoms||"").trim()&&!String(idn0.classe||"").trim())
+    toast("Astuce : renseigne ton nom, prénoms et classe en haut de la page pour un bilan nominatif.");
+  const PW=595,PH=842,MG=46;
+  const pages=[];let c=null,y=0;
+  const summary=[];
+  function newPage(){c=[];pages.push(c);y=PH-MG;}
+  function ensure(h){if(!c||y-h<MG)newPage();}
+  function txt(s,x,yy,size,bold,col){
+    s=winAnsi(s);summary.push(s);
+    c.push((col||"0.1 0.1 0.15")+" rg BT /"+(bold?"F2":"F1")+" "+size+" Tf "+x.toFixed(1)+" "+yy.toFixed(1)+" Td ("+pdfEsc(s)+") Tj ET");
+  }
+  function line1(s,size,bold,col,indent){
+    ensure(size+5);
+    txt(s,MG+(indent||0),y-size+2,size,bold,col);
+    y-=size+5;
+  }
+  function center(s,size,bold,col){
+    ensure(size+6);
+    txt(s,(PW-s.length*size*0.5)/2,y-size+2,size,bold,col);
+    y-=size+6;
+  }
+  function rect(x,yy,w,h,col){c.push(col+" rg "+x.toFixed(1)+" "+yy.toFixed(1)+" "+w.toFixed(1)+" "+h.toFixed(1)+" re f");}
+
+  newPage();
+  center("BILAN DE PROGRESSION",20,true,"0.15 0.18 0.45");
+  center("Résolution d'équations - Premier et second degré - Niveau Première",11.5,false,"0.2 0.2 0.25");
+  const idn=state.identity||{};
+  const Lnom=fmtNom(idn.nom),Lpre=fmtPrenoms(idn.prenoms),Lcls=fmtClasse(idn.classe);
+  line1("Nom : "+(Lnom||"(non renseigné)")+"      Prénoms : "+(Lpre||"(non renseigné)")+"      Classe : "+(Lcls||"(non renseignée)"),11,true,"0.15 0.18 0.45");
+  center("Généré le "+new Date().toLocaleDateString("fr-FR"),9,false,"0.45 0.45 0.5");
+  const totalQ=LEVELS.reduce((s,id)=>s+SESSION_SIZE,0);
+  const doneQ=LEVELS.reduce((s,id)=>s+solvedCount(id),0);
+  const glob=Math.round(100*doneQ/totalQ);
+  line1("Progression globale : "+glob+" %   -   Paliers validés : "+state.validated+"/"+LEVELS.length,11,true,"0.15 0.18 0.45");
+  ensure(10);rect(MG,y-5,PW-2*MG,1.2,"0.6 0.65 0.85");y-=14;
+
+  const treated=LEVELS.slice(0,Math.max(1,Math.min(LEVELS.length,state.validated+1)));
+  treated.forEach((id,ti)=>{
+    const num=ti+1;
+    ensure(150);
+    const stTxt=zoneComplete(id)?"MAÎTRISÉ":"EN COURS";
+    rect(MG,y-17,PW-2*MG,17,"0.23 0.31 0.85");
+    txt("PALIER "+num+" : "+TITLES[ti].toUpperCase(),MG+7,y-13,10.5,true,"1 1 1");
+    txt(stTxt,PW-MG-7-stTxt.length*6,y-13,10,true,"1 1 1");
+    y-=17+13;
+    let sok=0,serr=0;
+    NOTIONS[id].forEach((nt,ni)=>{const st=state.stats[id+":"+ni]||{ok:0,err:0};sok+=st.ok;serr+=st.err;});
+    const ptot=sok+serr;
+    const prate=ptot?Math.round(100*sok/ptot):null;
+    line1(ptot?("Taux de réussite du palier : "+prate+" %   ("+ptot+" réponses enregistrées, dont "+serr+" erreurs)")
+              :"Aucune réponse enregistrée pour ce palier pour l'instant.",10,true,
+              prate==null?"0.4 0.4 0.45":(prate>=80?"0.1 0.55 0.3":prate>=40?"0.85 0.45 0.1":"0.8 0.2 0.15"));
+    y-=3;
+    line1("Progression par notion :",9.5,true,"0.25 0.3 0.4");
+    const bw=120,bx=PW-MG-bw-42;
+    NOTIONS[id].forEach((nt,ni)=>{
+      const inf=notionInfo(id,ni);
+      const col=inf.cat==="acquis"?"0.1 0.55 0.3":inf.cat==="voie"?"0.95 0.6 0.1":"0.8 0.2 0.15";
+      ensure(14);
+      let nm=nt[0];
+      if(nm.length>56)nm=nm.slice(0,55)+".";
+      txt(nm,MG+7,y-10,8.5,false,"0.15 0.15 0.2");
+      rect(bx,y-11.5,bw,7,"0.88 0.9 0.95");
+      if(inf.rate!=null)rect(bx,y-11.5,Math.max(1.5,bw*inf.rate/100),7,col);
+      txt(inf.rate==null?"--":(inf.rate+" %"),bx+bw+7,y-10,8.5,true,inf.rate==null?"0.5 0.5 0.55":col);
+      y-=14.5;
+    });
+    y-=3;
+    const cats=[["acquis","POINTS ACQUIS","0.1 0.55 0.3","+"],
+                ["voie","POINTS EN VOIE D'ACQUISITION","0.85 0.45 0.1","~"],
+                ["na","POINTS NON ACQUIS","0.8 0.2 0.15","-"]];
+    cats.forEach(cat=>{
+      const items=NOTIONS[id].map((nt,ni)=>({nt:nt,inf:notionInfo(id,ni)})).filter(o=>o.inf.cat===cat[0]);
+      line1(cat[1],9.5,true,cat[2]);
+      if(!items.length)line1("(aucun pour l'instant)",8.5,false,"0.55 0.55 0.6",12);
+      items.forEach(o=>{
+        const lbl=cat[0]==="voie"?("niveau : "+o.inf.level):o.inf.level;
+        line1(cat[3]+" "+o.nt[0]+" ("+lbl+")",8.7,false,"0.15 0.15 0.2",12);
+      });
+    });
+    y-=8;
+    ensure(4);rect(MG,y-2,PW-2*MG,0.7,"0.75 0.78 0.88");y-=12;
+  });
+  /* dernière page : tableau des sessions — date, horaire, durée d'activité
+     et points abordés, dans l'ordre chronologique */
+  const hist=(state.history||[]).filter(r=>r&&((r.points&&r.points.length)||r.dur>0));
+  if(hist.length){
+    newPage();
+    center("HISTORIQUE DES SESSIONS DE TRAVAIL",15,true,"0.15 0.18 0.45");
+    line1("Dates, horaires de début et durées d'activité, avec les points abordés à chaque session.",9,false,"0.4 0.4 0.5");
+    y-=2;
+    ensure(16);
+    rect(MG,y-14,PW-2*MG,14,"0.23 0.31 0.85");
+    txt("DATE",MG+5,y-10.5,8,true,"1 1 1");
+    txt("HEURE",MG+62,y-10.5,8,true,"1 1 1");
+    txt("DURÉE",MG+116,y-10.5,8,true,"1 1 1");
+    txt("SESSION",MG+178,y-10.5,8,true,"1 1 1");
+    txt("POINTS ABORDÉS",MG+255,y-10.5,8,true,"1 1 1");
+    y-=14;
+    hist.forEach((r,ri)=>{
+      ensure(15);
+      if(ri%2===0)rect(MG,y-13,PW-2*MG,13,"0.93 0.94 0.97");
+      const lbl=r.z===SUR?"Révision surprise":r.z===VIS?"Vis sans fin":"Palier "+(LEVELS.indexOf(r.z)+1);
+      txt(fmtDateFR(r.start),MG+5,y-9.5,8,false,"0.15 0.15 0.2");
+      txt(fmtTimeFR(r.start),MG+62,y-9.5,8,false,"0.15 0.15 0.2");
+      txt(fmtDur(r.dur),MG+116,y-9.5,8,false,"0.15 0.15 0.2");
+      txt(lbl,MG+178,y-9.5,8,false,"0.15 0.15 0.2");
+      let pts=(r.points||[]).join(", ");
+      if(pts.length>68)pts=pts.slice(0,67)+"...";
+      txt(pts,MG+255,y-9.5,7.5,false,"0.15 0.15 0.2");
+      y-=13.5;
+    });
+  }
+  pages.forEach((ops,k)=>{
+    ops.push("0.45 0.45 0.5 rg BT /F1 8 Tf "+((PW/2)-22)+" "+(MG-24)+" Td (Page "+(k+1)+" / "+pages.length+") Tj ET");
+  });
+  const pdfstr=buildPDFdoc(pages);
+  window.__BILANPDF__={pages:pages.length,bytes:pdfstr.length,text:summary.join("\n"),pdf:pdfstr};
+  try{
+    const bytes=new Uint8Array(pdfstr.length);
+    for(let i=0;i<pdfstr.length;i++)bytes[i]=pdfstr.charCodeAt(i)&0xFF;
+    const blob=new Blob([bytes],{type:"application/pdf"});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");
+    a.href=url;
+    a.download=pdfFileName();
+    if(document.body)document.body.appendChild(a);
+    a.click();
+    setTimeout(()=>{try{a.remove();URL.revokeObjectURL(url);}catch(e){}},4000);
+    toast("Bilan PDF généré : le téléchargement est lancé.");
+  }catch(e){
+    toast("Bilan PDF généré (téléchargement indisponible dans ce contexte).");
+  }
+}
+
+/* ============================================================
+   INITIALISATION
+============================================================ */
+(function(){
+  const nom=document.getElementById("id-nom"),pre=document.getElementById("id-prenoms"),
+        cls=document.getElementById("id-classe"),btn=document.getElementById("id-save"),
+        note=document.getElementById("id-note"),title=document.getElementById("id-title");
+  if(!nom||!pre||!cls)return;
+  function lock(){
+    [nom,pre,cls].forEach(i=>{i.disabled=true;});
+    if(btn){btn.disabled=true;btn.textContent="🔒 Verrouillée";}
+    const apercu=fmtNom(state.identity.nom)+" "+fmtPrenoms(state.identity.prenoms)+" ("+fmtClasse(state.identity.classe)+")";
+    if(title)title.innerHTML="👤 Élève — identification initiale confirmée, utilisée sur le bilan PDF";
+    if(note)note.innerHTML="🔒 Identification initiale : <b>"+apercu+"</b>. C'est elle qui figure sur le bilan PDF (nom en majuscules, prénoms en minuscules sauf les initiales, classe en majuscules) et elle <b>ne peut plus être modifiée</b>.";
+  }
+  nom.value=(state.identity&&state.identity.nom)||"";
+  pre.value=(state.identity&&state.identity.prenoms)||"";
+  cls.value=(state.identity&&state.identity.classe)||"";
+  if(identityConfirmed()){lock();return;}
+  if(btn)btn.addEventListener("click",()=>{
+    if(nom.disabled||pre.disabled||cls.disabled)return;
+    if(!String(nom.value).trim()||!String(pre.value).trim()||!String(cls.value).trim()){
+      toast("Renseigne les trois champs : nom, prénoms et classe.");
+      if(note)note.innerHTML="⚠️ Les trois champs (nom, prénoms et classe) sont nécessaires pour valider l'identification initiale.";
+      return;
+    }
+    state.identity={nom:nom.value,prenoms:pre.value,classe:cls.value};
+    persist();
+    lock();
+    LEVELS.forEach(id=>{buildZone(id);});
+    if(state.surprise.active)buildZone(SUR);
+    refresh();
+    toast("Identification enregistrée et verrouillée : les exercices sont débloqués.");
+  });
+})();
+LEVELS.forEach(id=>{
+  const cont=quizContainers[id];
+  if(!cont)return;
+  const num=+id.slice(1);
+  const head=document.createElement("div");
+  head.className="quiz-head";
+  head.innerHTML="🎯 Test de maîtrise du palier "+num+" — session de "+SESSION_SIZE+" exercices tirés au hasard parmi "+BANKS[id].length+" exercices différents."
+    +(num<LEVELS.length?" Le palier "+(num+1)+" apparaîtra ensuite.":" Le certificat final et la vis sans fin t'attendent.")
+    +'<br><span style="font-weight:400;font-size:.85rem;opacity:.9">La moindre erreur <b>réinitialise la session avec de nouveaux exercices</b> (jamais les mêmes deux fois). Les questions pièges sont signalées ⚠️.</span>';
+  cont.appendChild(head);
+});
+LEVELS.forEach(id=>{
+  if(!sessions[id])sessions[id]=drawFrom(bankEntries(id),SESSION_SIZE);
+  buildZone(id);
+});
+if(state.surprise.active){
+  sessions[SUR]=drawFrom(surPool(),state.surprise.count);
+  buildZone(SUR);
+}
+refresh();
+(function(){
+  const b=document.getElementById("copy-btn"),n=document.getElementById("copy-note");
+  if(b&&n)b.addEventListener("click",()=>{
+    n.classList.toggle("on");
+    b.textContent=n.classList.contains("on")?"✖ Fermer les droits d'auteur":"© Droits d'auteur";
+  });
+})();
+window.__BANKS__=BANKS;window.__SESSIONS__=sessions;window.__ZONES__=zones;window.__STATE__=state;
+
+</script>
+</body>
+</html>

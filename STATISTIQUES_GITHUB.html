@@ -77,6 +77,23 @@
     <div class="chart"><h3>Annees</h3><div id="cY"></div></div>
   </div>
 
+  <h2>Dispersion des postes (m&ecirc;mes postes ou postes multiples ?)</h2>
+  <div class="sub" style="margin-bottom:10px">Analyse purement anonyme : chaque navigateur se voit attribuer localement un identifiant al&eacute;atoire jamais transmis ; seul un &laquo; panier &raquo; anonyme parmi 64 est incr&eacute;ment&eacute;. Un poste = un navigateur sur une machine. Donn&eacute;es disponibles &agrave; partir du 30/11/2026.</div>
+  <div class="filters">
+    <label class="live">P&eacute;riode : <select id="dispPeriod">
+      <option value="day">Aujourd'hui</option>
+      <option value="month">Ce mois</option>
+      <option value="year">Cette ann&eacute;e</option>
+      <option value="total" selected>Cumul</option>
+    </select></label>
+    <button id="dispBtn">Analyser la dispersion</button>
+    <span class="live" id="dispTxt"></span>
+  </div>
+  <div class="grid2">
+    <div class="chart"><h3>Paniers anonymes actifs (64 max)</h3><div id="dispChart"></div></div>
+    <div class="chart"><h3>Synth&egrave;se</h3><div id="dispStats"></div></div>
+  </div>
+
   <h2>Classement par depot</h2>
   <div class="repolist" id="repolist"></div>
 
@@ -98,7 +115,7 @@
     <a class="openlink" id="pLink" target="_blank" rel="noopener">Ouvrir le document &rarr;</a>
   </div></div>
 
-  <div class="foot">Suivi d'usage invisible : chaque page incrémente silencieusement des compteurs publics (1 visite par session de navigateur). Les ouvertures de PDF sont comptées via les passerelles &laquo; __SUIVI &raquo;. Acces direct au fichier PDF non compté ; consultations hors ligne (fichiers locaux) non comptées.</div>
+  <div class="foot">Suivi d'usage invisible : chaque page incrémente silencieusement des compteurs publics (1 visite par session de navigateur). Les ouvertures de PDF sont comptées via les passerelles &laquo; __SUIVI &raquo;. Acces direct au fichier PDF non compté ; consultations hors ligne (fichiers locaux) non comptées. Dispersion : identifiant local al&eacute;atoire jamais transmis, seul un panier anonyme parmi 64 est compt&eacute; ; effacer les donn&eacute;es de navigation de la machine cr&eacute;e un nouveau poste apparent.</div>
 </div>
 
 <script>
@@ -143,12 +160,13 @@ function prevPeriods(){
 }
 function renderCards(){
   var pp=prevPeriods(), defs=[
-    ["Aujourd'hui","day"],["Cette semaine","week"],["Ce mois","month"],["Cette annee","year"],["Cumul total","total"]
+    ["Aujourd'hui","day"],["Cette semaine","week"],["Ce mois","month"],["Cette annee","year"],["Cumul total","total"],["Postes distincts (estim.)","disp"]
   ];
   var qs=[];
   defs.forEach(function(df){
     var p=df[1];
     if(p==="total") qs.push(get(key("GLOBAL","total")).then(function(v){df.v=v;df.p=null}));
+    else if(p==="disp") qs.push(dispCounts("total").then(function(v){df.k=v.k;df.sum=v.sum;df.v=null;df.p=null}));
     else qs.push(Promise.all([get(key("GLOBAL",pp[p][0])),get(key("GLOBAL",pp[p][1]))]).then(function(r){df.v=r[0];df.p=r[1]}));
   });
   return Promise.all(qs).then(function(){
@@ -161,6 +179,10 @@ function renderCards(){
           :diff>0?'<span class="up">+'+diff+'</span> vs periode precedente'
           :diff<0?'<span class="down">'+diff+'</span> vs periode precedente'
           :'<span class="eq">stable</span> vs periode precedente';
+      } else if(df[1]==="disp"){
+        var kk=df.k||0;
+        df.v=(kk===0)?0:(kk>=64?"64+":Math.ceil(Math.log(1-kk/64)/Math.log(63/64)));
+        d='<span class="eq">'+kk+' panier'+(kk>1?"s":"")+' actif'+(kk>1?"s":"")+'</span>';
       } else d='<span class="eq">depuis novembre 2026</span>';
       h+='<div class="card"><div class="lab">'+df[0]+'</div><div class="val">'+df.v+'</div><div class="delta">'+d+'</div></div>';
     });
@@ -301,10 +323,69 @@ function stamp(){
   var d=now();
   document.getElementById("ts").textContent=pad(d.getDate())+"/"+pad(d.getMonth()+1)+"/"+d.getFullYear()+" a "+pad(d.getHours())+":"+pad(d.getMinutes());
 }
+/* ---- dispersion des postes ---- */
+function dispSuffix(p,d){
+  if(p==="total")return "";
+  if(p==="day")return "_"+dkey(d);
+  if(p==="month")return "_"+mkey(d);
+  return "_"+d.getFullYear();
+}
+function dispCounts(p,d){
+  var sfx=dispSuffix(p,d||now());
+  var ks=[];
+  for(var i=0;i<64;i++)ks.push(get("ymc7k2x9_D"+String(i).padStart(2,"0")+sfx));
+  return Promise.all(ks).then(function(v){
+    var k=0,sum=0;
+    v.forEach(function(x){if(x>0){k++;sum+=x}});
+    return {k:k,sum:sum,vals:v};
+  });
+}
+function estMachines(k){return k===0?0:(k>=64?"64+":Math.ceil(Math.log(1-k/64)/Math.log(63/64)))}
+function dispText(k,n){
+  if(k===0)return "Pas encore de donn\u00e9es sur cette p\u00e9riode.";
+  if(n===1)return "Connexions tr\u00e8s concentr\u00e9es : quasiment toujours le m\u00eame poste.";
+  if(n<=2)return "Connexions tr\u00e8s concentr\u00e9es : toujours le ou les m\u00eames postes.";
+  if(n<=5)return "Usage concentr\u00e9 sur un petit nombre de postes.";
+  if(n<=15)return "Usage r\u00e9parti sur un nombre mod\u00e9r\u00e9 de postes distincts.";
+  return "Usage largement r\u00e9parti sur de nombreux postes distincts.";
+}
+function prevDateFor(p){
+  var d=now();
+  if(p==="day")return new Date(d.getTime()-86400000);
+  if(p==="month")return new Date(d.getFullYear(),d.getMonth()-1,1);
+  if(p==="year")return new Date(d.getFullYear()-1,1,1);
+  return null;
+}
+function runDisp(){
+  var p=document.getElementById("dispPeriod").value;
+  var txt=document.getElementById("dispTxt");txt.textContent="analyse en cours...";
+  var jobs=[dispCounts(p)];
+  var pd=prevDateFor(p);
+  if(pd)jobs.push(dispCounts(p,pd));else jobs.push(Promise.resolve(null));
+  Promise.all(jobs).then(function(r){
+    var cur=r[0],prev=r[1];
+    var labs=[],i;
+    for(i=0;i<64;i++)labs.push(String(i).padStart(2,"0"));
+    bars(document.getElementById("dispChart"),labs,cur.vals);
+    var n=estMachines(cur.k),np=(prev&&prev.k>0)?estMachines(prev.k):null;
+    var moy=cur.k>0?(cur.sum/cur.k).toFixed(1):"0";
+    document.getElementById("dispStats").innerHTML=
+      '<table><tbody>'
+      +'<tr><td>Paniers anonymes actifs</td><td class="num">'+cur.k+' / 64</td></tr>'
+      +'<tr><td>Postes distincts estim\u00e9s</td><td class="num"><b>'+n+'</b>'+(typeof np==="number"&&prev&&prev.k>0?' <span class="live">(pr\u00e9c\u00e9dent : '+np+')</span>':"")+'</td></tr>'
+      +'<tr><td>Visites par poste actif (moyenne)</td><td class="num">'+moy+'</td></tr>'
+      +'</tbody></table>'
+      +'<p style="color:var(--mut);font-size:13px;margin:10px 0 0">'+dispText(cur.k,n)+'</p>';
+    txt.textContent="";
+  });
+}
+document.getElementById("dispPeriod").addEventListener("change",runDisp);
+document.getElementById("dispBtn").addEventListener("click",runDisp);
+
 function refreshAll(){
   stamp();
   TOTALS={}; /* vide le cache : les compteurs sont relus a chaque rafraichissement */
-  renderCards();renderCharts();renderRepos();
+  renderCards();renderCharts();renderRepos();runDisp();
   if(DOCVALS)loadDocs();
 }
 refreshAll();

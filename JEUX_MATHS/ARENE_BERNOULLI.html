@@ -1,0 +1,1492 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>L'Arène de Bernoulli — Jeu de probabilités 3D (4 joueurs)</title>
+<!--
+  L'ARÈNE DE BERNOULLI — version 1.0 (01/12/2026)
+  Jeu de cartes compétitif 3D pour 4 joueurs : loi de Bernoulli, schéma de Bernoulli,
+  dénombrement & coefficients binomiaux, loi binomiale, espérance/écart type,
+  loi géométrique & uniforme, probabilités conditionnelles & Bayes.
+  Deux modes : réseau (4 ordinateurs, code de salle P2P) ou écran partagé (1 ordinateur).
+  Autonome : aucun serveur de jeu ; PeerJS (P2P navigateur) chargé uniquement pour le mode réseau.
+-->
+<style>
+:root{
+  --bg:#0b0a14; --bg2:#14102a; --panel:#161228; --panel2:#1d1836;
+  --gold:#d4a017; --gold2:#f3c744; --ink:#efe9d8; --muted:#9b93b8;
+  --red:#e5484d; --blue:#3b82f6; --green:#10b981; --amber:#f59e0b;
+  --purple:#8b5cf6; --teal:#14b8a6; --orange:#f97316; --pink:#ec4899;
+  --radius:14px;
+  font-size:15px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+  color:var(--ink);
+  background:
+    radial-gradient(ellipse at 20% -10%, rgba(139,92,246,.16), transparent 55%),
+    radial-gradient(ellipse at 85% 110%, rgba(212,160,23,.10), transparent 55%),
+    linear-gradient(160deg,#0b0a14 0%,#120e22 50%,#0b0a14 100%);
+  overflow:hidden;
+}
+button{font:inherit;cursor:pointer}
+h1,h2,h3{font-family:Georgia,'Times New Roman',serif;letter-spacing:.02em}
+sup{font-size:.72em}
+
+/* ---------- fond animé ---------- */
+#bg3d{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.sym{position:absolute;color:rgba(212,160,23,.10);font-family:Georgia,serif;font-weight:bold;
+  animation:floaty linear infinite;user-select:none;text-shadow:0 0 18px rgba(139,92,246,.15)}
+@keyframes floaty{from{transform:translateY(110vh) rotate(0deg)}to{transform:translateY(-15vh) rotate(24deg)}}
+
+/* ---------- structure ---------- */
+#app{position:relative;z-index:1;height:100vh;display:grid;grid-template-rows:auto 1fr}
+#topbar{display:flex;align-items:center;gap:14px;padding:8px 16px;
+  background:linear-gradient(180deg,rgba(29,24,54,.95),rgba(22,18,40,.88));
+  border-bottom:1px solid rgba(212,160,23,.35);flex-wrap:wrap}
+#topbar .logo{font-family:Georgia,serif;font-size:1.15rem;font-weight:bold;white-space:nowrap;
+  background:linear-gradient(90deg,#f3c744,#d4a017 55%,#f3c744);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.scorechips{display:flex;gap:8px;flex:1;flex-wrap:wrap}
+.chip{display:flex;align-items:center;gap:7px;padding:4px 10px 4px 6px;border-radius:999px;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.10);font-size:.85rem;position:relative;overflow:hidden}
+.chip .heroicon{font-size:1.1rem}
+.chip .gloire{font-weight:700;color:var(--gold2);min-width:1.6em;text-align:right}
+.chip .cards{color:var(--muted);font-size:.78rem}
+.chip.active{border-color:var(--gold2);box-shadow:0 0 12px rgba(243,199,68,.35);background:rgba(212,160,23,.10)}
+.chip::after{content:'';position:absolute;left:0;bottom:0;height:2px;background:var(--gold);width:calc(var(--gl,0)*2.5%);max-width:100%;transition:width .5s}
+.topbtns{display:flex;gap:8px}
+
+#layout{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:12px;padding:10px 14px 12px;min-height:0}
+@media (max-width:1000px){body{overflow:auto}#layout{grid-template-columns:1fr;grid-template-rows:1fr auto}}
+
+/* ---------- scène 3D ---------- */
+#arenaCol{display:grid;grid-template-rows:minmax(0,1fr) 128px;gap:10px;min-height:0}
+#stage{position:relative;border-radius:var(--radius);overflow:hidden;
+  border:1px solid rgba(212,160,23,.25);
+  background:radial-gradient(ellipse at 50% 30%, #241a4d 0%, #12102a 55%, #0a0817 100%);
+  perspective:1150px}
+#stage::before{content:'';position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(circle at 50% 118%, rgba(212,160,23,.14), transparent 45%)}
+#world{position:absolute;width:600px;height:600px;left:50%;top:60%;margin:-300px;
+  transform:rotateX(55deg);transform-style:preserve-3d;transition:transform 1.2s ease}
+.floor{position:absolute;inset:14px;border-radius:50%;
+  background:
+   radial-gradient(circle at 50% 40%, rgba(122,92,255,.30), transparent 62%),
+   radial-gradient(circle at 50% 50%, #191331 0%, #100c22 58%, #0a0714 100%);
+  border:2px solid rgba(212,160,23,.5);
+  box-shadow:0 0 70px rgba(122,92,255,.30), inset 0 0 90px rgba(0,0,0,.85)}
+.ring{position:absolute;border-radius:50%;border:1px dashed rgba(212,160,23,.28);pointer-events:none}
+.ring.r1{inset:60px}.ring.r2{inset:105px}.ring.r3{inset:150px;animation:rot 26s linear infinite}
+.ring.r4{inset:195px;animation:rot 19s linear infinite reverse;border-color:rgba(139,92,246,.35)}
+@keyframes rot{to{transform:rotate(360deg)}}
+.rune{position:absolute;color:rgba(243,199,68,.5);font-family:Georgia,serif;font-size:1rem;user-select:none;pointer-events:none}
+
+/* socles joueurs */
+.pod{position:absolute;left:50%;top:50%;width:126px;height:132px;margin:-126px 0 0 -63px;
+  transform-origin:50% 100%;transform:rotateZ(var(--a)) translateY(-206px) rotateZ(calc(-1*var(--a))) rotateX(-55deg)}
+.pedestal{position:absolute;inset:0;border-radius:12px 12px 6px 6px;padding:8px 7px 6px;text-align:center;
+  background:linear-gradient(180deg,rgba(41,32,74,.96),rgba(20,16,40,.96));
+  border:1.5px solid var(--pc,#888);border-bottom:4px solid var(--pc,#888);
+  box-shadow:0 8px 26px rgba(0,0,0,.6), inset 0 0 22px rgba(0,0,0,.55);
+  transition:.35s;display:flex;flex-direction:column;align-items:center;gap:2px}
+.pod.active .pedestal{transform:translateY(-12px);
+  box-shadow:0 0 34px var(--pc), 0 10px 30px rgba(0,0,0,.6);border-width:2px}
+.pod.active::before{content:'';position:absolute;left:8%;right:8%;bottom:-14px;height:12px;border-radius:50%;
+  background:var(--pc);filter:blur(10px);opacity:.8;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.45;transform:scaleX(.9)}50%{opacity:.95;transform:scaleX(1.05)}}
+.orb{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.55rem;
+  background:radial-gradient(circle at 35% 30%, rgba(255,255,255,.22), rgba(255,255,255,.02) 60%), var(--pc);
+  box-shadow:0 0 16px var(--pc), inset 0 -6px 12px rgba(0,0,0,.45)}
+.pname{font-weight:700;font-size:.82rem;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pgl{font-family:Georgia,serif;font-size:1.25rem;font-weight:bold;color:var(--gold2);line-height:1}
+.pgl small{font-size:.6rem;color:var(--muted)}
+.dots{display:flex;gap:3px;margin-top:3px;flex-wrap:wrap;justify-content:center}
+.dot{width:15px;height:15px;border-radius:4px;font-size:.6rem;font-weight:800;display:flex;align-items:center;justify-content:center;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:#fff}
+.dot.has{background:var(--dc);border-color:transparent;box-shadow:0 0 6px var(--dc)}
+.dot.zero{opacity:.32}
+
+/* dais central */
+.dais{position:absolute;left:50%;top:50%;width:150px;height:168px;margin:-168px 0 0 -75px;
+  transform-origin:50% 100%;transform:rotateX(-55deg);transform-style:preserve-3d;pointer-events:none}
+.gem{position:absolute;left:50%;top:12px;width:64px;height:64px;margin-left:-32px;transform-style:preserve-3d;
+  animation:gemspin 7s linear infinite}
+@keyframes gemspin{to{transform:rotateY(360deg)}}
+.gem .f1,.gem .f2{position:absolute;inset:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.gem .f1{background:linear-gradient(135deg,#f3c744,#d4a017 55%,#8a6a0d);filter:brightness(1.05)}
+.gem .f2{transform:rotateY(90deg);background:linear-gradient(135deg,#b99018,#7a5c0c);filter:brightness(.75)}
+.gemglow{position:absolute;left:50%;top:12px;width:120px;height:120px;margin:-28px 0 0 -60px;border-radius:50%;
+  background:radial-gradient(circle,rgba(243,199,68,.35),transparent 65%);animation:pulse 2.4s ease-in-out infinite}
+.dais .dlabel{position:absolute;top:86px;left:0;right:0;text-align:center;font-family:Georgia,serif;
+  color:rgba(243,199,68,.85);font-size:.78rem;letter-spacing:.14em;text-transform:uppercase}
+.dais .dsub{position:absolute;top:104px;left:0;right:0;text-align:center;color:var(--muted);font-size:.72rem}
+.pillar{position:absolute;bottom:0;width:12px;height:54px;border-radius:4px;
+  background:linear-gradient(180deg,#3a2d66,#17112e);border:1px solid rgba(212,160,23,.35)}
+.pillar.l{left:22px}.pillar.r{right:22px}
+
+/* journal */
+#logbox{border-radius:var(--radius);border:1px solid rgba(255,255,255,.10);background:rgba(16,13,31,.75);
+  padding:8px 12px;overflow-y:auto;font-size:.85rem;scrollbar-width:thin}
+#logbox .l{margin:2px 0;line-height:1.35;opacity:.92;animation:fadein .4s}
+#logbox .l.sys{color:var(--muted);font-style:italic}
+#logbox .l.good{color:#7ee2a8}
+#logbox .l.bad{color:#f08c8c}
+#logbox .l.gold{color:var(--gold2)}
+#logbox .l .who{font-weight:700}
+@keyframes fadein{from{opacity:0;transform:translateY(4px)}to{opacity:.92}}
+
+/* ---------- panneau droit ---------- */
+#panel{border-radius:var(--radius);border:1px solid rgba(212,160,23,.25);background:linear-gradient(180deg,var(--panel),#120f26);
+  padding:12px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;min-height:0;scrollbar-width:thin}
+.ptitle{font-family:Georgia,serif;color:var(--gold2);font-size:1.02rem;display:flex;align-items:center;gap:8px}
+.turnbanner{padding:10px 12px;border-radius:12px;font-weight:700;font-size:.98rem;
+  background:rgba(212,160,23,.10);border:1px solid rgba(212,160,23,.4)}
+.turnbanner small{display:block;font-weight:400;color:var(--muted);margin-top:3px}
+.deckinfo{color:var(--muted);font-size:.82rem}
+.deckinfo b{color:var(--gold2)}
+.actiongrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{border-radius:11px;padding:10px 12px;font-weight:700;font-size:.9rem;color:#1a1405;
+  background:linear-gradient(180deg,var(--gold2),var(--gold));border:1px solid #8a6a0d;
+  box-shadow:0 3px 10px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.4);transition:.15s}
+.btn:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.btn.ghost{background:rgba(255,255,255,.05);color:var(--ink);border:1px solid rgba(255,255,255,.22);box-shadow:none}
+.btn.ghost:hover{background:rgba(255,255,255,.10)}
+.btn.danger{background:linear-gradient(180deg,#ef6b6f,#c33);border-color:#7a1f23;color:#fff}
+.btn.small{padding:6px 10px;font-size:.8rem}
+.handgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.scard{border-radius:10px;padding:7px 8px;min-height:74px;position:relative;overflow:hidden;cursor:pointer;
+  background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));
+  border:1px solid var(--dc);border-top:4px solid var(--dc);transition:.18s;
+  box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.scard:hover{transform:translateY(-3px) rotate(-1deg);box-shadow:0 8px 18px rgba(0,0,0,.5),0 0 14px var(--dc)}
+.scard .ic{font-size:1.05rem}
+.scard .t{font-weight:700;font-size:.72rem;line-height:1.2;margin-top:2px}
+.scard .d{font-size:.62rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.domchips{display:flex;flex-wrap:wrap;gap:6px}
+.domchip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:.72rem;font-weight:700;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.16);color:var(--ink)}
+.domchip.owned{background:var(--dc);border-color:transparent;color:#0d0a1a;box-shadow:0 0 10px var(--dc)}
+.domchip .n{opacity:.85}
+
+/* ---------- écrans / menus ---------- */
+.screen{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:20px;
+  background:radial-gradient(ellipse at 50% 20%, rgba(60,40,130,.55), rgba(8,6,18,.92) 70%);backdrop-filter:blur(6px);overflow:auto}
+.screen.hidden{display:none}
+.cardbox{width:min(680px,94vw);border-radius:20px;padding:26px 28px;position:relative;
+  background:linear-gradient(180deg,#1e1738,#140f2b 70%);
+  border:1.5px solid rgba(212,160,23,.5);box-shadow:0 24px 80px rgba(0,0,0,.7), 0 0 50px rgba(122,92,255,.18);
+  max-height:92vh;overflow-y:auto;scrollbar-width:thin}
+.gtitle{font-family:Georgia,serif;font-size:2rem;font-weight:bold;text-align:center;line-height:1.15;
+  background:linear-gradient(90deg,#f3c744,#d4a017 55%,#f3c744);-webkit-background-clip:text;background-clip:text;color:transparent}
+.gsub{text-align:center;color:var(--muted);margin:8px 0 18px;font-size:.92rem;line-height:1.5}
+.menucols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:640px){.menucols{grid-template-columns:1fr}}
+.menubtn{padding:14px;border-radius:14px;text-align:left;font-weight:700;font-size:.95rem;color:var(--ink);
+  background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.02));
+  border:1px solid rgba(212,160,23,.45);transition:.18s;display:block;width:100%}
+.menubtn small{display:block;font-weight:400;color:var(--muted);margin-top:4px;font-size:.78rem;line-height:1.35}
+.menubtn:hover{border-color:var(--gold2);box-shadow:0 0 22px rgba(243,199,68,.25);transform:translateY(-2px)}
+.field{margin:10px 0}
+.field label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:4px;font-weight:700}
+.field input,.field select{width:100%;padding:10px 12px;border-radius:10px;font:inherit;color:var(--ink);
+  background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.22)}
+.field input:focus,.field select:focus{outline:none;border-color:var(--gold2)}
+.heropick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.heropt{padding:10px 6px;border-radius:12px;text-align:center;background:rgba(255,255,255,.04);
+  border:1.5px solid rgba(255,255,255,.15);transition:.15s;font-size:.78rem;font-weight:700;color:var(--ink)}
+.heropt .hi{font-size:1.7rem;display:block;margin-bottom:4px}
+.heropt.sel{border-color:var(--hc);background:rgba(255,255,255,.06);box-shadow:0 0 16px var(--hc)}
+.status{font-size:.85rem;color:var(--muted);line-height:1.5;margin:8px 0}
+.status b{color:var(--gold2)}
+.roomcode{font-family:Georgia,serif;font-size:1.9rem;font-weight:bold;letter-spacing:.35em;text-align:center;
+  color:var(--gold2);background:rgba(212,160,23,.08);border:1px dashed rgba(212,160,23,.5);border-radius:12px;padding:10px;margin:10px 0}
+.lobbylist{display:flex;flex-direction:column;gap:7px;margin:10px 0}
+.lobbyrow{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;font-weight:700;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14)}
+.lobbyrow .lorb{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.2rem;
+  background:var(--hc);box-shadow:0 0 12px var(--hc)}
+.lobbyrow.wait{opacity:.45;border-style:dashed}
+
+/* ---------- overlays jeu ---------- */
+#overlay{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;padding:18px;
+  background:rgba(6,4,14,.72);backdrop-filter:blur(4px)}
+#overlay.on{display:flex}
+.mbox{width:min(760px,96vw);max-height:92vh;overflow-y:auto;scrollbar-width:thin;border-radius:18px;padding:22px 24px;
+  background:linear-gradient(180deg,#211a40,#150f2c);border:1.5px solid rgba(212,160,23,.5);
+  box-shadow:0 26px 90px rgba(0,0,0,.8)}
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.mtitle{font-family:Georgia,serif;font-size:1.25rem;color:var(--gold2);display:flex;align-items:center;gap:9px}
+.timerbar{height:8px;border-radius:99px;background:rgba(255,255,255,.10);overflow:hidden;margin:10px 0}
+.timerbar .fill{height:100%;background:linear-gradient(90deg,#7ee2a8,var(--gold2));border-radius:99px;transition:width .3s linear}
+.timerbar .fill.urgent{background:linear-gradient(90deg,#ff9c6e,#e5484d)}
+.qtext{font-size:1.08rem;line-height:1.55;margin:10px 0 16px;font-weight:600}
+.optgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:640px){.optgrid{grid-template-columns:1fr}}
+.opt{padding:12px 14px;border-radius:12px;text-align:left;font-size:.95rem;line-height:1.4;color:var(--ink);
+  background:rgba(255,255,255,.05);border:1.5px solid rgba(255,255,255,.20);transition:.15s}
+.opt:hover:not(:disabled){border-color:var(--gold2);background:rgba(212,160,23,.10)}
+.opt .ol{display:inline-block;font-weight:800;color:var(--gold2);margin-right:8px}
+.opt.correct{border-color:#2ecc71;background:rgba(46,204,113,.18);box-shadow:0 0 14px rgba(46,204,113,.4)}
+.opt.wrong{border-color:#e5484d;background:rgba(229,72,77,.16)}
+.expl{margin-top:14px;padding:12px 14px;border-radius:12px;font-size:.9rem;line-height:1.5;
+  background:rgba(139,92,246,.10);border:1px solid rgba(139,92,246,.4)}
+.expl b{color:var(--gold2)}
+.helpcard{margin:12px 0;padding:12px 14px;border-radius:12px;font-size:.88rem;line-height:1.5;
+  background:rgba(212,160,23,.08);border:1px solid var(--dc)}
+.helpcard .ht{font-weight:800;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--dc)}
+.bigresult{font-family:Georgia,serif;font-size:1.5rem;text-align:center;margin:10px 0;font-weight:bold}
+.bigresult.win{color:#7ee2a8}.bigresult.lose{color:#f08c8c}
+.draftgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.draftcard{border-radius:14px;padding:16px 12px;text-align:center;cursor:pointer;min-height:150px;
+  background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));
+  border:1.5px solid var(--dc);transition:.2s;position:relative;overflow:hidden}
+.draftcard:hover{transform:translateY(-5px) rotate(-1deg);box-shadow:0 10px 26px rgba(0,0,0,.5),0 0 18px var(--dc)}
+.draftcard .di{font-size:2rem}
+.draftcard .dn{font-weight:800;margin:6px 0 4px}
+.draftcard .dl{color:var(--gold2);font-size:.8rem}
+.stars{color:var(--gold2);letter-spacing:2px}
+
+/* pièce 3D */
+.coinwrap{perspective:800px;display:flex;justify-content:center;margin:18px 0}
+.coin{position:relative;width:132px;height:132px;transform-style:preserve-3d;transition:transform 1.5s cubic-bezier(.2,.7,.25,1)}
+.coin .cface{position:absolute;inset:0;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font-family:Georgia,serif;font-weight:bold;backface-visibility:hidden;box-shadow:inset 0 0 30px rgba(0,0,0,.5)}
+.coin .cheads{background:radial-gradient(circle at 35% 30%,#ffe9a8,#d4a017 60%,#8a6a0d);color:#2b1f02;border:6px double #8a6a0d}
+.coin .ctails{background:radial-gradient(circle at 35% 30%,#cfd4e6,#6d7390 60%,#3a3f55);color:#15182a;border:6px double #3a3f55;transform:rotateY(180deg)}
+.coin .cface .ce{font-size:2rem}
+.coin .cface .cl{font-size:.72rem;letter-spacing:.08em}
+.pinfo{text-align:center;color:var(--muted);font-size:.85rem;line-height:1.5;margin-top:6px}
+.pinfo b{color:var(--gold2)}
+
+/* écran de passage */
+#passoverlay{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+  background:linear-gradient(180deg,#0d0a1c,#171233);text-align:center;padding:24px}
+#passoverlay.on{display:flex}
+#passoverlay .pw{font-size:3.4rem;animation:pulse 2s infinite}
+#passoverlay h2{font-size:1.6rem;color:var(--gold2)}
+#passoverlay p{color:var(--muted);max-width:420px;line-height:1.5}
+
+/* toasts */
+#toasts{position:fixed;top:64px;right:16px;z-index:70;display:flex;flex-direction:column;gap:8px}
+.toast{padding:10px 16px;border-radius:12px;font-size:.88rem;font-weight:600;max-width:340px;
+  background:linear-gradient(180deg,#2c2352,#1d1638);border:1px solid rgba(212,160,23,.5);
+  box-shadow:0 10px 30px rgba(0,0,0,.6);animation:fadein .3s}
+.toast.err{border-color:#e5484d;background:linear-gradient(180deg,#3a1b26,#24121a)}
+
+/* fin de partie */
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:14px;margin:18px 0;flex-wrap:wrap}
+.podstep{width:120px;border-radius:12px 12px 0 0;padding:12px 8px;text-align:center;position:relative;
+  background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.03));border:1px solid rgba(212,160,23,.4)}
+.podstep .pe{font-size:1.8rem}
+.podstep .pn{font-weight:800;font-size:.82rem;margin:4px 0}
+.podstep .pv{font-family:Georgia,serif;font-size:1.4rem;color:var(--gold2)}
+.podstep .rk{position:absolute;top:-24px;left:50%;transform:translateX(-50%);font-size:1.4rem}
+.rules-list{font-size:.9rem;line-height:1.6}
+.rules-list li{margin:7px 0 7px 18px}
+.rules-list b{color:var(--gold2)}
+.lexico{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:640px){.lexico{grid-template-columns:1fr}}
+.lexcard{border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.04);border:1px solid var(--dc);font-size:.82rem;line-height:1.5}
+.lexcard .lh{font-weight:800;color:var(--dc);display:flex;gap:7px;align-items:center;margin-bottom:6px}
+.tbl{width:100%;border-collapse:collapse;font-size:.82rem;margin-top:6px}
+.tbl td{padding:4px 8px;border-bottom:1px solid rgba(255,255,255,.10)}
+.spin{display:inline-block;animation:rot 1.1s linear infinite}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="bg3d"></div>
+<div id="app">
+  <header id="topbar" class="hidden">
+    <span class="logo">⚔️ L'Arène de Bernoulli</span>
+    <div class="scorechips" id="scorechips"></div>
+    <div class="topbtns">
+      <button class="btn ghost small" id="btnRules">📜 Règles</button>
+      <button class="btn ghost small" id="btnLex">📖 Lexique</button>
+      <button class="btn ghost small" id="btnQuit">✕ Quitter</button>
+    </div>
+  </header>
+  <main id="layout" class="hidden">
+    <div id="arenaCol">
+      <div id="stage"><div id="world"></div></div>
+      <div id="logbox"></div>
+    </div>
+    <aside id="panel"></aside>
+  </main>
+</div>
+
+<div id="overlay"><div class="mbox" id="mbox"></div></div>
+<div id="passoverlay"><div class="pw">🎭</div><h2 id="passTitle"></h2><p id="passText"></p><button class="btn" id="passBtn"></button></div>
+<div id="toasts"></div>
+
+<div class="screen" id="screen-menu">
+  <div class="cardbox">
+    <h1 class="gtitle">⚔️ L'Arène de Bernoulli</h1>
+    <p class="gsub">Jeu de cartes compétitif <b>3D</b> pour 4 héros : <b>loi de Bernoulli</b>, <b>loi binomiale</b>,<br />
+      dénombrement, coefficients binomiaux, espérance, loi géométrique, probabilités conditionnelles…<br />
+      Collectionnez les <b>cartes Savoir</b>, marchandez, volez… et régnerez sur l'Arène&nbsp;!</p>
+    <div class="menucols">
+      <button class="menubtn" id="btnHost">🌐 Créer une arène en réseau<small>4 ordinateurs, un code de salle à partager (P2P navigateur, aucun serveur)</small></button>
+      <button class="menubtn" id="btnJoin">🔗 Rejoindre une arène<small>Entrez le code de salle donné par l'hôte</small></button>
+      <button class="menubtn" id="btnHotseat">🖥️ Écran partagé<small>2 à 4 joueurs sur le même ordinateur, tour par tour</small></button>
+      <button class="menubtn" id="btnRulesMenu">📜 Règles &amp; Lexique<small>Comment jouer, et tout le vocabulaire de l'Arène</small></button>
+    </div>
+    <p class="status" style="margin-top:14px;text-align:center">Le mode réseau nécessite Internet (chargement de PeerJS). En mode écran partagé, tout fonctionne hors ligne.</p>
+  </div>
+</div>
+
+<div class="screen hidden" id="screen-setup"><div class="cardbox" id="setupBox"></div></div>
+<div class="screen hidden" id="screen-lobby"><div class="cardbox" id="lobbyBox"></div></div>
+
+<script>
+"use strict";
+/* ================= DONNÉES ================= */
+const DOMAINS = {
+  bern:{name:"Bernoulli", icon:"🪙", color:"#f3c744", tag:"Épreuve & loi de Bernoulli"},
+  arb :{name:"Schéma",  icon:"🌳", color:"#22c55e", tag:"Schéma de Bernoulli & arbres"},
+  cnt :{name:"Dénombrement", icon:"🔢", color:"#f97316", tag:"Coefficients binomiaux & Pascal"},
+  bin :{name:"Binomiale", icon:"🎯", color:"#e5484d", tag:"Loi binomiale B(n,p)"},
+  esp :{name:"Espérance", icon:"📊", color:"#3b82f6", tag:"Espérance, écart type, échantillonnage"},
+  geo :{name:"Géométrique", icon:"⏳", color:"#a78bfa", tag:"Loi géométrique & uniforme"},
+  cond:{name:"Conditionnel", icon:"🔀", color:"#14b8a6", tag:"Conditionnement & Bayes"}
+};
+const DOMKEYS = Object.keys(DOMAINS);
+
+const SAVOIR = [
+  {id:"b1",dom:"bern",title:"Épreuve de Bernoulli",txt:"Une expérience aléatoire à <b>deux issues</b> : succès (probabilité <b>p</b>) ou échec (probabilité <b>1−p</b>)."},
+  {id:"b2",dom:"bern",title:"Loi de Bernoulli B(p)",txt:"X = 1 si succès, X = 0 si échec. <b>P(X=1)=p</b> et <b>P(X=0)=1−p</b>."},
+  {id:"b3",dom:"bern",title:"Espérance de Bernoulli",txt:"<b>E(X) = p</b> : l'espérance est la probabilité du succès."},
+  {id:"b4",dom:"bern",title:"Variance & écart type",txt:"<b>V(X) = p(1−p)</b> et <b>σ(X) = √(p(1−p))</b>."},
+  {id:"a1",dom:"arb",title:"Schéma de Bernoulli",txt:"Répétition de <b>n épreuves identiques et indépendantes</b> de même paramètre p."},
+  {id:"a2",dom:"arb",title:"Règle des chemins",txt:"La probabilité d'un chemin de l'arbre est le <b>produit</b> des probabilités de ses branches."},
+  {id:"a3",dom:"arb",title:"Compter les succès",txt:"P(exactement k succès) = <b>(nombre de chemins à k succès)</b> × p<sup>k</sup>(1−p)<sup>n−k</sup>."},
+  {id:"a4",dom:"arb",title:"Indépendance",txt:"A et B indépendants ⇔ <b>P(A∩B) = P(A)×P(B)</b>."},
+  {id:"c1",dom:"cnt",title:"Coefficient binomial",txt:"<b>C(n,k) = n!/(k!(n−k)!)</b> : nombre de paquets de k éléments parmi n (ordre sans importance), ou de chemins à k succès."},
+  {id:"c2",dom:"cnt",title:"Triangle de Pascal",txt:"<b>C(n,k) = C(n−1,k−1) + C(n−1,k)</b> : chaque case est la somme des deux cases au-dessus."},
+  {id:"c3",dom:"cnt",title:"Symétrie",txt:"<b>C(n,k) = C(n,n−k)</b> : choisir k revient à en laisser n−k."},
+  {id:"c4",dom:"cnt",title:"Factorielle",txt:"<b>n! = n×(n−1)×…×2×1</b> et <b>0! = 1</b>. De plus C(n,0)=C(n,n)=1."},
+  {id:"i1",dom:"bin",title:"Loi binomiale B(n,p)",txt:"X ~ B(n,p) : <b>X = nombre de succès</b> dans un schéma de Bernoulli de taille n ; k = 0, 1, …, n."},
+  {id:"i2",dom:"bin",title:"P(X=k)",txt:"<b>P(X=k) = C(n,k) × p<sup>k</sup> × (1−p)<sup>n−k</sup></b>."},
+  {id:"i3",dom:"bin",title:"Probabilités cumulées",txt:"P(X≤k) à la calculatrice (binomFRep). <b>P(a≤X≤b) = P(X≤b) − P(X≤a−1)</b>."},
+  {id:"i4",dom:"bin",title:"Aucun succès",txt:"<b>P(X=0) = (1−p)<sup>n</sup></b> : tous échecs."},
+  {id:"e1",dom:"esp",title:"Espérance binomiale",txt:"<b>E(X) = n×p</b>. Et en moyenne, la fréquence observée vaut E(X)/n = p."},
+  {id:"e2",dom:"esp",title:"Écart type binomial",txt:"<b>V(X) = np(1−p)</b> et <b>σ(X) = √(np(1−p))</b>."},
+  {id:"e3",dom:"esp",title:"Loi des grands nombres",txt:"Quand n grandit, la <b>fréquence observée des succès se rapproche de p</b> (Bernoulli, Ars Conjectandi, 1713)."},
+  {id:"e4",dom:"esp",title:"Fluctuation & test",txt:"On construit un intervalle I tel que <b>P(X∈I) ≥ 1−α</b>. Observer une valeur hors de I fait douter du modèle p."},
+  {id:"g1",dom:"geo",title:"Loi géométrique",txt:"Rang du <b>premier succès</b> : <b>P(X=k) = (1−p)<sup>k−1</sup> × p</b>."},
+  {id:"g2",dom:"geo",title:"Espérance géométrique",txt:"<b>E(X) = 1/p</b>."},
+  {id:"g3",dom:"geo",title:"Absence de mémoire",txt:"<b>P(X&gt;n+m | X&gt;n) = P(X&gt;m)</b> : attendre longtemps n'augmente pas les chances de succès."},
+  {id:"g4",dom:"geo",title:"Loi uniforme discrète",txt:"Sur {1,…,n} : <b>P(X=k) = 1/n</b> et <b>E(X) = (n+1)/2</b>."},
+  {id:"d1",dom:"cond",title:"Conditionnement",txt:"<b>P<sub>B</sub>(A) = P(A∩B)/P(B)</b>."},
+  {id:"d2",dom:"cond",title:"Probabilités totales",txt:"<b>P(B) = P(A)·P<sub>A</sub>(B) + P(Ā)·P<sub>Ā</sub>(B)</b>."},
+  {id:"d3",dom:"cond",title:"Formule de Bayes",txt:"<b>P<sub>B</sub>(A) = P<sub>A</sub>(B)×P(A) / P(B)</b> : inversion du conditionnement (a priori → a posteriori)."},
+  {id:"d4",dom:"cond",title:"Union & complémentaire",txt:"<b>P(A∪B) = P(A)+P(B)−P(A∩B)</b> et <b>P(Ā) = 1−P(A)</b>."}
+];
+const SAV = {}; SAVOIR.forEach(c => SAV[c.id]=c);
+
+const HEROES = [
+  {name:"Chevalier", icon:"🛡️", color:"#e5484d"},
+  {name:"Mage",      icon:"🔮", color:"#3b82f6"},
+  {name:"Voleuse",   icon:"🗡️", color:"#10b981"},
+  {name:"Archère",   icon:"🏹", color:"#f59e0b"}
+];
+
+/* Chaque défi : dom, lvl (1 à 3), q (HTML), opts[4] (HTML), ans (0-3), expl (HTML) */
+const DEFIS = [
+
+ {dom:"bern",lvl:1,q:"Une épreuve de Bernoulli de paramètre p = 0,3 est répétée. X = 1 en cas de succès, X = 0 sinon. Que vaut E(X) ?",
+  opts:["0,3","0,7","0,09","0,3 × 0,7"],ans:0,
+  expl:"Pour une loi de Bernoulli, <b>E(X) = p = 0,3</b> : en moyenne, sur un grand nombre de répétitions, on obtient le succès dans 30&nbsp;% des cas."},
+ {dom:"bern",lvl:2,q:"X suit la loi de Bernoulli de paramètre p = 0,4. Que vaut l'écart type σ(X) ?",
+  opts:["0,6","0,24","≈ 0,49","0,4"],ans:2,
+  expl:"V(X) = p(1−p) = 0,4 × 0,6 = 0,24 donc σ(X) = <b>√0,24 ≈ 0,49</b>."},
+ {dom:"bern",lvl:2,q:"Pour une loi de Bernoulli de paramètre p = 0,7, que vaut la variance V(X) ?",
+  opts:["0,7","0,21","0,49","0,3"],ans:1,
+  expl:"V(X) = p(1−p) = 0,7 × 0,3 = <b>0,21</b>."},
+ {dom:"bern",lvl:1,q:"Combien d'issues possède une épreuve de Bernoulli ?",
+  opts:["Trois","Un nombre infini","Exactement deux","Cela dépend du modèle"],ans:2,
+  expl:"Une épreuve de Bernoulli a <b>exactement deux issues</b> : succès (probabilité p) et échec (probabilité 1−p)."},
+ {dom:"bern",lvl:1,q:"X suit la loi de Bernoulli B(0,2). Que vaut P(X = 0) ?",
+  opts:["0,2","0,8","0","1"],ans:1,
+  expl:"P(X=0) = 1 − p = <b>0,8</b> : c'est la probabilité de l'échec."},
+ {dom:"bern",lvl:2,q:"X suit une loi de Bernoulli de paramètre p. Laquelle de ces égalités est exacte ?",
+  opts:["E(X) = 1 − p","E(X) = p","σ(X) = p","V(X) = p"],ans:1,
+  expl:"<b>E(X) = p</b>, tandis que V(X) = p(1−p) et σ(X) = √(p(1−p))."},
+ {dom:"bern",lvl:1,q:"On lance une pièce équilibrée et l'on note « succès = pile ». Que vaut le paramètre p ?",
+  opts:["0","1/2","1","Cela change à chaque lancer"],ans:1,
+  expl:"La pièce étant équilibrée, <b>p = 1/2</b>."},
+ {dom:"bern",lvl:3,q:"X suit la loi de Bernoulli B(0,5). Que valent E(X) et σ(X) ?",
+  opts:["0,5 et 0,5","0,5 et 0,25","0,25 et 0,5","1 et 0,5"],ans:0,
+  expl:"E(X) = p = 0,5 ; V(X) = 0,5×0,5 = 0,25 donc σ(X) = <b>0,5</b>."},
+
+ {dom:"arb",lvl:2,q:"Dans un schéma de Bernoulli avec n = 3 et p = 0,5, quelle est la probabilité du chemin <b>Succès, Succès, Échec</b> ?",
+  opts:["1/8","1/6","1/3","1/4"],ans:0,
+  expl:"Un chemin a pour probabilité le <b>produit de ses branches</b> : 0,5 × 0,5 × 0,5 = <b>1/8</b>."},
+ {dom:"arb",lvl:1,q:"Dans un schéma de Bernoulli, les n épreuves répétées doivent être :",
+  opts:["Identiques et indépendantes","Identiques seulement","Indépendantes seulement","Aucune condition n'est requise"],ans:0,
+  expl:"Un schéma de Bernoulli répète <b>n épreuves identiques et indépendantes</b>, toutes de même paramètre p."},
+ {dom:"arb",lvl:2,q:"Avec n = 3 et p = 0,5, quelle est la probabilité d'obtenir <b>exactement 2 succès</b> (comptez les chemins) ?",
+  opts:["1/8","3/8","1/2","1/4"],ans:1,
+  expl:"Il y a 3 chemins à 2 succès (SSE, SES, ESS), chacun de probabilité 1/8 : total <b>3/8</b>. C'est C(3,2)×(1/2)³."},
+ {dom:"arb",lvl:1,q:"Dans un arbre de probabilités, la probabilité d'un chemin est :",
+  opts:["La somme des branches du chemin","Le produit des probabilités des branches","La moyenne des branches","Toujours égale à p"],ans:1,
+  expl:"La <b>règle des chemins</b> : probabilité d'un chemin = <b>produit</b> des probabilités de ses branches (grâce à l'indépendance)."},
+ {dom:"arb",lvl:2,q:"P(A) = 0,5, P(B) = 0,4, A et B indépendants. Que vaut P(A∩B) ?",
+  opts:["0,9","0,2","0,45","0,1"],ans:1,
+  expl:"Indépendance : P(A∩B) = P(A)×P(B) = 0,5 × 0,4 = <b>0,2</b>."},
+ {dom:"arb",lvl:1,q:"On lance deux dés. « Le dé n°1 donne 6 » et « le dé n°2 donne 6 » sont des événements :",
+  opts:["Incompatibles","Indépendants","Contraires","Identiques"],ans:1,
+  expl:"Les deux dés n'influencent pas leurs résultats : les événements sont <b>indépendants</b>."},
+ {dom:"arb",lvl:2,q:"Un arbre représente un schéma de Bernoulli de taille n = 4. Combien de chemins possède-t-il ?",
+  opts:["8","16","24","4"],ans:1,
+  expl:"Chaque épreuve double les branches : 2⁴ = <b>16 chemins</b>."},
+ {dom:"arb",lvl:3,q:"Avec p = 0,3, n = 2 : quelle est la probabilité du chemin <b>Échec puis Succès</b> ?",
+  opts:["0,09","0,21","0,42","0,49"],ans:1,
+  expl:"(1−p) × p = 0,7 × 0,3 = <b>0,21</b> : le produit des branches du chemin."},
+
+ {dom:"cnt",lvl:1,q:"Que vaut C(5, 2) (« 2 parmi 5 ») ?",
+  opts:["10","20","5","15"],ans:0,
+  expl:"C(5,2) = 5!/(2!×3!) = <b>10</b>. Avec le triangle de Pascal : ligne 5 → 1, 5, 10, 10, 5, 1."},
+ {dom:"cnt",lvl:2,q:"Que vaut C(10, 3) ?",
+  opts:["30","720","120","100"],ans:2,
+  expl:"C(10,3) = 10!/(3!×7!) = (10×9×8)/(3×2×1) = <b>120</b>."},
+ {dom:"cnt",lvl:1,q:"Par symétrie, C(7, 5) = C(7, k) pour k = ?",
+  opts:["5","2","12","35"],ans:1,
+  expl:"Symétrie des coefficients binomiaux : C(n,k) = C(n,n−k), donc C(7,5) = <b>C(7,2)</b> = 21."},
+ {dom:"cnt",lvl:2,q:"Dans le triangle de Pascal : C(4, 2) = C(3, 1) + C(3, 2). Que vaut-il ?",
+  opts:["6","5","4","7"],ans:0,
+  expl:"C(3,1) = 3 et C(3,2) = 3, donc C(4,2) = <b>6</b>. Chaque case est la somme des deux au-dessus."},
+ {dom:"cnt",lvl:1,q:"Que vaut 4! (factorielle de 4) ?",
+  opts:["16","24","12","4"],ans:1,
+  expl:"4! = 4 × 3 × 2 × 1 = <b>24</b>."},
+ {dom:"cnt",lvl:2,q:"De combien de façons peut-on choisir 2 délégués parmi 6 élèves ?",
+  opts:["30","15","12","36"],ans:1,
+  expl:"L'ordre n'importe pas : C(6,2) = (6×5)/2 = <b>15</b>."},
+ {dom:"cnt",lvl:1,q:"Que vaut C(n, 0) pour tout entier n ?",
+  opts:["0","1","n","n!"],ans:1,
+  expl:"Il y a une seule façon de ne choisir aucun élément : <b>C(n,0) = 1</b> (et C(n,n) = 1 aussi)."},
+ {dom:"cnt",lvl:2,q:"On tire simultanément 3 cartes parmi 10. Combien de mains différentes ?",
+  opts:["30","120","720","1000"],ans:1,
+  expl:"Tirage simultané = ordre sans importance : C(10,3) = <b>120</b>."},
+ {dom:"cnt",lvl:1,q:"Que vaut C(5, 5) ?",
+  opts:["0","1","5","120"],ans:1,
+  expl:"Une seule façon de tout prendre : <b>C(5,5) = 1</b>."},
+
+ {dom:"bin",lvl:1,q:"X suit la loi binomiale B(3 ; 0,5). Que vaut P(X = 2) ?",
+  opts:["3/8","1/8","1/2","1/4"],ans:0,
+  expl:"P(X=2) = C(3,2) × 0,5² × 0,5 = 3 × 1/8 = <b>3/8</b>."},
+ {dom:"bin",lvl:1,q:"X suit la loi binomiale B(4 ; 0,5). Que vaut P(X = 0) ?",
+  opts:["1/16","1/8","0","1/4"],ans:0,
+  expl:"P(X=0) = (1−p)ⁿ = (1/2)⁴ = <b>1/16</b> : tous échecs."},
+ {dom:"bin",lvl:3,q:"X suit B(10 ; 0,5). Une valeur approchée de P(X = 5) est :",
+  opts:["≈ 0,246","≈ 0,5","≈ 0,1","≈ 0,309"],ans:0,
+  expl:"P(X=5) = C(10,5)/2¹⁰ = 252/1024 ≈ <b>0,246</b>."},
+ {dom:"bin",lvl:1,q:"X suit B(2 ; 0,3). Que vaut P(X = 1) ?",
+  opts:["0,42","0,6","0,09","0,18"],ans:0,
+  expl:"P(X=1) = C(2,1) × 0,3 × 0,7 = 2 × 0,21 = <b>0,42</b>."},
+ {dom:"bin",lvl:2,q:"X suit B(3 ; 0,2). Que vaut P(X = 3) ?",
+  opts:["0,008","0,6","0,04","0,24"],ans:0,
+  expl:"P(X=3) = 0,2³ = <b>0,008</b> : les trois épreuves sont des succès."},
+ {dom:"bin",lvl:3,q:"X suit B(5 ; 0,5). Que vaut P(1 ≤ X ≤ 3) ?",
+  opts:["25/32","15/32","20/32","1/2"],ans:0,
+  expl:"P(1)+P(2)+P(3) = (5+10+10)/32 = <b>25/32</b> ≈ 0,78."},
+ {dom:"bin",lvl:2,q:"Pour X ~ B(n ; p), quelle formule donne P(X = k) ?",
+  opts:["C(n,k) × p<sup>k</sup> × (1−p)<sup>n−k</sup>","C(n,k) × p<sup>k</sup> × (1−p)<sup>k</sup>","p<sup>k</sup>(1−p)<sup>n−k</sup>","C(n,p) × k<sup>n</sup>"],ans:0,
+  expl:"<b>P(X=k) = C(n,k) p<sup>k</sup> (1−p)<sup>n−k</sup></b> : nombre de chemins à k succès, multiplié par la probabilité de chacun."},
+ {dom:"bin",lvl:2,q:"X suit B(6 ; 0,5). Quel nombre de succès est le plus probable ?",
+  opts:["k = 3","k = 6","k = 0","k = 2"],ans:0,
+  expl:"La distribution binomiale avec p = 0,5 est symétrique : le mode est <b>k = n/2 = 3</b>."},
+
+ {dom:"esp",lvl:1,q:"X suit B(50 ; 0,1). Que vaut E(X) ?",
+  opts:["5","50","0,1","45"],ans:0,
+  expl:"E(X) = n×p = 50 × 0,1 = <b>5</b> succès attendus en moyenne."},
+ {dom:"esp",lvl:3,q:"X suit B(20 ; 0,3). Que vaut σ(X) (arrondi) ?",
+  opts:["≈ 2,05","≈ 4,2","≈ 6","≈ 0,21"],ans:0,
+  expl:"V(X) = 20 × 0,3 × 0,7 = 4,2 donc σ(X) = √4,2 ≈ <b>2,05</b>."},
+ {dom:"esp",lvl:1,q:"X suit B(30 ; 0,2). Que vaut E(X) ?",
+  opts:["6","24","0,2","30"],ans:0,
+  expl:"E(X) = np = 30 × 0,2 = <b>6</b>."},
+ {dom:"esp",lvl:2,q:"X suit B(100 ; 0,5). Que valent E(X) et V(X) ?",
+  opts:["50 et 25","50 et 5","100 et 50","50 et 50"],ans:0,
+  expl:"E(X) = 100 × 0,5 = 50 ; V(X) = 100 × 0,5 × 0,5 = <b>25</b>."},
+ {dom:"esp",lvl:1,q:"Selon la loi des grands nombres, quand n devient très grand, la fréquence observée des succès :",
+  opts:["Se rapproche de p","Tend vers 0","Reste totalement imprévisible","Tend vers np"],ans:0,
+  expl:"La <b>loi des grands nombres</b> (Bernoulli, 1713) : la fréquence se stabilise autour de la probabilité p."},
+ {dom:"esp",lvl:2,q:"X suit B(4 ; 0,5). Que vaut σ(X) ?",
+  opts:["1","0,5","2","≈ 1,41"],ans:0,
+  expl:"V(X) = 4 × 0,5 × 0,5 = 1 donc σ(X) = <b>1</b>."},
+ {dom:"esp",lvl:2,q:"Un échantillon de taille 100 avec p = 0,5 : autour de combien de succès s'attend-on en moyenne ?",
+  opts:["50","25","100","75"],ans:0,
+  expl:"En moyenne E(X) = np = <b>50</b>, avec des fluctuations de l'ordre de σ = √25 = 5."},
+ {dom:"esp",lvl:2,q:"Pour X ~ B(n ; p), que vaut E(X)/n ?",
+  opts:["p","np","1","1−p"],ans:0,
+  expl:"E(X)/n = np/n = <b>p</b> : en moyenne, la fréquence de succès est p."},
+
+ {dom:"geo",lvl:1,q:"X suit la loi géométrique de paramètre p = 0,5. Que vaut P(X = 1) ?",
+  opts:["0,5","0,25","1","0"],ans:0,
+  expl:"P(X=1) = (1−p)⁰ × p = <b>0,5</b> : succès dès la première épreuve."},
+ {dom:"geo",lvl:2,q:"Pour la loi géométrique de paramètre p, quelle formule donne P(X = k) ?",
+  opts:["(1−p)<sup>k−1</sup> × p","p<sup>k</sup>","(1−p)<sup>k</sup> × p","p × (1−p)"],ans:0,
+  expl:"<b>P(X=k) = (1−p)<sup>k−1</sup> × p</b> : k−1 échecs puis le premier succès."},
+ {dom:"geo",lvl:2,q:"On cherche le premier 6 avec un dé équilibré (p = 1/6). Que vaut E(X) ?",
+  opts:["6","1/6","36","3"],ans:0,
+  expl:"E(X) = 1/p = <b>6</b> lancers en moyenne pour obtenir le premier 6."},
+ {dom:"geo",lvl:1,q:"La loi géométrique modélise :",
+  opts:["Le rang du premier succès","Le nombre de succès en n épreuves","Un temps d'attente continu","La moyenne d'un échantillon"],ans:0,
+  expl:"La loi géométrique donne la loi du <b>numéro de l'épreuve où arrive le premier succès</b>."},
+ {dom:"geo",lvl:2,q:"Loi géométrique avec p = 0,5 : que vaut P(X = 2) ?",
+  opts:["0,25","0,5","0,125","0,75"],ans:0,
+  expl:"P(X=2) = (1−p)¹ × p = 0,5 × 0,5 = <b>0,25</b>."},
+ {dom:"geo",lvl:1,q:"X suit la loi uniforme sur {1, 2, 3, 4, 5, 6}. Que vaut E(X) ?",
+  opts:["3,5","3","6","1/6"],ans:0,
+  expl:"E(X) = (n+1)/2 = <b>3,5</b> pour la loi uniforme sur {1,…,6}."},
+ {dom:"geo",lvl:1,q:"X suit la loi uniforme sur {1, …, 10}. Que vaut P(X = 5) ?",
+  opts:["0,1","0,5","1","0,05"],ans:0,
+  expl:"Loi uniforme discrète : P(X=k) = 1/n = <b>0,1</b> pour chaque valeur."},
+ {dom:"geo",lvl:3,q:"Quelle propriété caractérise la loi géométrique ?",
+  opts:["L'absence de mémoire","La symétrie","Une espérance nulle","Une variance nulle"],ans:0,
+  expl:"<b>« Sans mémoire »</b> : P(X &gt; n+m | X &gt; n) = P(X &gt; m). Attendre ne change rien !"},
+
+ {dom:"cond",lvl:2,q:"P(A) = 0,5, P(B) = 0,4, A et B indépendants. Que vaut P(A∪B) ?",
+  opts:["0,7","0,9","0,2","0,6"],ans:0,
+  expl:"P(A∪B) = P(A)+P(B)−P(A∩B) = 0,5+0,4−0,2 = <b>0,7</b>."},
+ {dom:"cond",lvl:2,q:"P(A∩B) = 0,12 et P(B) = 0,4. Que vaut P<sub>B</sub>(A) ?",
+  opts:["0,3","0,048","0,4","0,52"],ans:0,
+  expl:"P<sub>B</sub>(A) = P(A∩B)/P(B) = 0,12/0,4 = <b>0,3</b>."},
+ {dom:"cond",lvl:1,q:"P(A) = 0,7. Que vaut P(Ā), probabilité de l'événement contraire ?",
+  opts:["0,3","0,7","1,7","0"],ans:0,
+  expl:"P(Ā) = 1 − P(A) = <b>0,3</b>."},
+ {dom:"cond",lvl:2,q:"P(A) = 0,6 et P<sub>A</sub>(B) = 0,5. Que vaut P(A∩B) ?",
+  opts:["0,3","0,55","0,8","0,11"],ans:0,
+  expl:"P(A∩B) = P(A) × P<sub>A</sub>(B) = 0,6 × 0,5 = <b>0,3</b>."},
+ {dom:"cond",lvl:2,q:"La formule de Bayes permet :",
+  opts:["D'inverser un conditionnement","De rendre deux événements indépendants","De calculer une espérance","De compter les chemins d'un arbre"],ans:0,
+  expl:"<b>Bayes inverse le conditionnement</b> : de P<sub>A</sub>(B) on passe à P<sub>B</sub>(A), passant d'une probabilité a priori à une probabilité a posteriori."},
+ {dom:"cond",lvl:3,q:"Une urne contient 3 boules rouges et 2 boules bleues. On tire deux boules <b>sans remise</b>. Que vaut P(deux boules bleues) ?",
+  opts:["0,1","0,4","0,16","0,25"],ans:0,
+  expl:"(2/5) × (1/4) = <b>0,1</b>. Sans remise, les tirages ne sont pas indépendants : la seconde probabilité change."},
+ {dom:"cond",lvl:3,q:"Avec A et son contraire Ā, la formule des probabilités totales s'écrit :",
+  opts:["P(B) = P(A)·P<sub>A</sub>(B) + P(Ā)·P<sub>Ā</sub>(B)","P(B) = P(A)·P<sub>A</sub>(B) − P(Ā)·P<sub>Ā</sub>(B)","P(B) = P<sub>A</sub>(B) × P<sub>Ā</sub>(B)","P(B) = P(A) + P(B|Ā)"],ans:0,
+  expl:"On découpe B selon la partition {A, Ā} et on <b>additionne</b> les branches de l'arbre."},
+ {dom:"cond",lvl:2,q:"Un test de dépistage : « probabilité d'être malade sachant que le test est positif » est une probabilité :",
+  opts:["A posteriori (bayésienne)","A priori","Égale à la fréquence du test","Égale à l'espérance du test"],ans:0,
+  expl:"C'est une probabilité <b>a posteriori</b> : la formule de Bayes échange « malade ⇒ test+ » en « test+ ⇒ malade »."}
+];
+
+/* ================= ÉTAT & OUTILS ================= */
+let G = null;            // état maître (autorité = hôte)
+let S = null;            // dernier état public reçu pour ce client
+const NET = {mode:null, peer:null, conns:new Map(), myId:null, code:null, hostConn:null};
+let EVQ = []; let evSeen = -1;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function now(){return Date.now();}
+function domCounts(hand){const c={};DOMKEYS.forEach(d=>c[d]=0);hand.forEach(id=>c[SAV[id].dom]++);return c;}
+function hasDom(hand,d){return hand.some(id=>SAV[id].dom===d);}
+function plog(m,c){G.log.push({m:m,c:c||''});if(G.log.length>80)G.log.shift();}
+function newEv(o){o.id=++G.evSeq;G.ev=o;G.dirty=true;}
+function curIdx(){return G.order[G.turnPtr];}
+function curP(){return G.players[curIdx()];}
+const GOAL = 40, MAXROUNDS = 10;
+
+/* ================= LOGIQUE HÔTE ================= */
+function initPlayers(list){ // list: [{name, hero}]
+  return list.map((p,i)=>({id:p.id||('p'+i), name:p.name||('Joueur '+(i+1)), hero:p.hero, gloire:0, hand:[], offline:false}));
+}
+function startGame(list, mode){
+  const players = initPlayers(list);
+  G = {mode:mode, phase:'turn', players:players,
+       deck: shuffle(SAVOIR.map(c=>c.id)),
+       defiDeck: shuffle(DEFIS.map((_,i)=>i)),
+       order:[], turnPtr:0, round:1, maxRounds:MAXROUNDS, goal:GOAL,
+       cur:null, draft:null, trade:null, resultDeadline:0,
+       awaitPass:null, passKey:'', log:[], evSeq:0, ev:null, winner:null, dirty:true};
+  players.forEach(p=>{p.hand.push(...G.deck.splice(0,3));});
+  // jet de dés pour l'ordre
+  const rolls = players.map(()=>[1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6)]);
+  G.order = players.map((_,i)=>i).sort((a,b)=>(rolls[b][0]+rolls[b][1])-(rolls[a][0]+rolls[a][1]));
+  plog('🎲 Jet d\'initiative : '+players.map((p,i)=>p.name+' ('+(rolls[i][0]+rolls[i][1])+')').join(', '),'gold');
+  plog('🏆 '+players[G.order[0]].name+' commence ! L\'ordre du tour suit l\'initiative.','gold');
+  plog('🎯 Objectif : '+GOAL+' points de Gloire, ou le meilleur score après '+MAXROUNDS+' manches.','sys');
+  newEv({kind:'start', rolls:rolls, order:G.order});
+  beginTurn(true);
+  pushState();
+}
+function beginTurn(first){
+  const p = curP();
+  G.phase='turn'; G.cur=null; G.draft=null; G.trade=null;
+  if(G.mode==='hotseat'){ G.passKey = 't'+G.turnPtr+'-'+G.round; G.awaitPass={idx:curIdx(),ack:false,reason:'turn'}; }
+  newEv({kind:'turn', p:curIdx()});
+  plog((first?'🎬 C\'est parti ! ':'⤴ Nouveau tour : ')+'<span class="who">'+esc(p.name)+'</span> prend la main'+(first?'':' (manche '+G.round+'/'+G.maxRounds+')'),'');
+  G.dirty=true;
+}
+function nextTurn(){
+  if(G.phase==='over')return;
+  G.turnPtr++;
+  if(G.turnPtr>=G.players.length){G.turnPtr=0;G.round++;}
+  if(G.round>G.maxRounds){endGame('Manches épuisées');return;}
+  if(curP().offline){plog('💤 '+esc(curP().name)+' est déconnecté : tour sauté.','sys');nextTurn();return;}
+  beginTurn(false); pushState();
+}
+function actDraw(pi){
+  const p=G.players[pi]; const n=Math.min(2,G.deck.length);
+  if(n===0){plog('🂠 La pioche est vide ! '+esc(p.name)+' ne peut pas piocher.','sys');return false;}
+  const got=G.deck.splice(0,n); p.hand.push(...got);
+  plog('🂠 <span class="who">'+esc(p.name)+'</span> pioche '+n+' carte(s) Savoir.');
+  newEv({kind:'draw',p:pi,n:n});
+  endOfAction(pi); return true;
+}
+function actDefiDraft(pi){
+  if(G.defiDeck.length<3){G.defiDeck=shuffle(G.defiDeck.concat(shuffle(DEFIS.map((_,i)=>i).filter(i=>!G.defiDeck.includes(i)))));}
+  const opts=[]; for(let i=0;i<3;i++){ if(!G.defiDeck.length)break; opts.push(G.defiDeck.pop()); }
+  if(!opts.length)return false;
+  G.draft={opts:opts, deadline:now()+40000};
+  G.phase='draft'; G.dirty=true;
+  plog('⚔️ <span class="who">'+esc(G.players[pi].name)+'</span> tire un Défi et choisit parmi 3 épreuves…','');
+  newEv({kind:'draft',p:pi});
+  pushState(); return true;
+}
+function actDraftPick(pi,i){
+  if(G.phase!=='draft')return false;
+  if(i<0||i>=G.draft.opts.length)return false;
+  const qIdx=G.draft.opts[i]; const q=DEFIS[qIdx];
+  const blind=!hasDom(G.players[pi].hand,q.dom);
+  const perm=shuffle([0,1,2,3]);
+  G.cur={qIdx:qIdx, dom:q.dom, answered:false, correct:null, blind:blind,
+         reward:blind?6:4, deadline:now()+45000,
+         opts:perm.map(i=>q.opts[i]), ansIdx:perm.indexOf(q.ans)};
+  G.draft=null; G.phase='defi'; G.dirty=true;
+  plog('📜 Défi <b>'+DOMAINS[q.dom].icon+' '+DOMAINS[q.dom].name+'</b> relevé'+(blind?' <i>à l\'aveugle (+6 Gloire)</i>':' avec l\'appui d\'une carte Savoir (+4 Gloire)')+' par <span class="who">'+esc(G.players[pi].name)+'</span>.','');
+  newEv({kind:'defi',p:pi});
+  pushState(); return true;
+}
+function actAnswer(pi,choice){
+  if(G.phase!=='defi'||pi!==curIdx())return false;
+  const c=G.cur; if(c.answered)return false;
+  c.answered=true;
+  c.correct=(choice===c.ansIdx);
+  const p=G.players[pi];
+  if(choice===-1){plog('⌛ Temps écoulé pour <span class="who">'+esc(p.name)+'</span> !','bad');}
+  if(c.correct){ p.gloire+=c.reward;
+    plog('✅ <span class="who">'+esc(p.name)+'</span> réussit le Défi '+DOMAINS[c.dom].icon+' : +'+c.reward+' Gloire !','good');
+  } else {
+    plog('❌ <span class="who">'+esc(p.name)+'</span> échoue au Défi '+DOMAINS[c.dom].icon+'. Pas de Gloire.','bad');
+  }
+  G.phase='result'; G.resultDeadline=now()+9000;
+  newEv({kind:'defiRes',p:pi,correct:c.correct,reward:c.correct?c.reward:0});
+  checkWin(); if(G.phase==='over'){pushState();return true;}
+  G.dirty=true; pushState(); return true;
+}
+function actAck(pi){
+  if(G.phase==='result'&&pi===curIdx()){G.resultDeadline=0;nextTurn();return true;}
+  return false;
+}
+function actSteal(pi,ti,dom){
+  if(G.phase!=='turn'||pi!==curIdx())return false;
+  const p=G.players[pi], t=G.players[ti];
+  if(ti===pi||!t.hand.some(id=>SAV[id].dom===dom))return false;
+  const knows=hasDom(p.hand,dom); const pp=knows?0.6:0.4;
+  const success=Math.random()<pp;
+  let stolen=null;
+  if(success){
+    const pool=t.hand.filter(id=>SAV[id].dom===dom);
+    stolen=pool[Math.floor(Math.random()*pool.length)];
+    t.hand.splice(t.hand.indexOf(stolen),1); p.hand.push(stolen);
+    p.gloire+=1;
+    plog('🗡️ <span class="who">'+esc(p.name)+'</span> vole une carte Savoir '+DOMAINS[dom].icon+' '+DOMAINS[dom].name+' à <span class="who">'+esc(t.name)+'</span> ! Épreuve de Bernoulli : p = '+pp+' → succès. +1 Gloire.','gold');
+  } else {
+    t.gloire+=1;
+    plog('🛡️ <span class="who">'+esc(p.name)+'</span> tente de voler une carte '+DOMAINS[dom].icon+' à <span class="who">'+esc(t.name)+'</span> : échec (p = '+pp+'). '+esc(t.name)+' gagne +1 Gloire de riposte.','');
+  }
+  newEv({kind:'coin',from:pi,to:ti,dom:dom,success:success,p:pp,knows:knows,card:stolen});
+  endOfAction(pi); return true;
+}
+function actTradeOpen(pi,to,offerIds,wantDom){
+  if(G.phase!=='turn'||pi!==curIdx())return false;
+  if(to===pi)return false;
+  const p=G.players[pi], t=G.players[to];
+  if(!offerIds.length||offerIds.length>2)return false;
+  for(const id of offerIds){ if(!p.hand.includes(id))return false; }
+  if(!t.hand.some(id=>SAV[id].dom===wantDom))return false;
+  G.trade={from:pi,to:to,offerIds:offerIds.slice(),wantDom:wantDom,deadline:now()+90000};
+  G.phase='trade'; G.dirty=true;
+  plog('🔁 <span class="who">'+esc(p.name)+'</span> propose un marché à <span class="who">'+esc(t.name)+'</span>…','');
+  if(G.mode==='hotseat'){ G.passKey='trade-'+G.turnPtr+'-'+G.round; G.awaitPass={idx:to,ack:false,reason:'trade'}; }
+  newEv({kind:'trade',from:pi,to:to});
+  pushState(); return true;
+}
+function actTradeRespond(pi,accept,giveId){
+  if(G.phase!=='trade'||!G.trade||pi!==G.trade.to)return false;
+  const tr=G.trade, p=G.players[tr.from], t=G.players[tr.to];
+  if(accept && giveId && t.hand.includes(giveId) && SAV[giveId].dom===tr.wantDom){
+    t.hand.splice(t.hand.indexOf(giveId),1); p.hand.push(giveId);
+    t.hand.push(...tr.offerIds); p.hand=p.hand.filter(id=>!tr.offerIds.includes(id));
+    plog('🤝 Marché conclu : <span class="who">'+esc(p.name)+'</span> échange contre une carte '+DOMAINS[tr.wantDom].icon+' de <span class="who">'+esc(t.name)+'</span>.','gold');
+  } else {
+    plog('🚫 <span class="who">'+esc(t.name)+'</span> refuse le marché de <span class="who">'+esc(p.name)+'</span>.','');
+  }
+  G.trade=null; G.awaitPass=null;
+  newEv({kind:'tradeRes',from:tr.from,to:tr.to,accept:!!(accept&&giveId)});
+  endOfAction(tr.from); return true;
+}
+function endOfAction(pi){ G.dirty=true; checkWin(); if(G.phase!=='over')nextTurn(); else pushState(); }
+function checkWin(){
+  if(G.phase==='over')return;
+  const w=G.players.find(p=>p.gloire>=G.goal);
+  if(w)endGame('Objectif atteint');
+}
+function endGame(reason){
+  if(G.phase==='over')return;
+  G.players.forEach(p=>{
+    const doms=new Set(p.hand.map(id=>SAV[id].dom));
+    p.bonus=doms.size;
+    plog('🎓 '+esc(p.name)+' : bonus Maître des Savoirs +'+p.bonus+' (domaines couverts : '+doms.size+'/7)','sys');
+  });
+  G.players.forEach(p=>{p.gloire+=p.bonus;});
+  const max=Math.max(...G.players.map(p=>p.gloire));
+  G.winner={names:G.players.filter(p=>p.gloire===max).map(p=>p.name), reason:reason};
+  plog('🏆 FIN DE PARTIE ('+reason+') : victoire de <span class="who">'+esc(G.winner.names.join(' & '))+'</span> !','gold');
+  G.phase='over'; G.dirty=true; newEv({kind:'win'});
+  pushState();
+}
+/* tick hôte : délais */
+function hostTick(){
+  if(!G)return;
+  let acted=false;
+  if(G.phase==='defi'&&now()>G.cur.deadline){actAnswer(curIdx(),-1);acted=true;}
+  else if(G.phase==='draft'&&now()>G.draft.deadline){actDraftPick(curIdx(),Math.floor(Math.random()*G.draft.opts.length));acted=true;}
+  else if(G.phase==='result'&&G.resultDeadline&&now()>G.resultDeadline){nextTurn();acted=true;}
+  else if(G.phase==='trade'&&G.trade&&now()>G.trade.deadline){actTradeRespond(G.trade.to,false,null);acted=true;}
+  if(!acted&&G.dirty){G.dirty=false;pushState();}
+}
+
+/* ================= SANITISATION (état public) ================= */
+function publicState(viewerId){
+  const cur=G.phase==='turn'||G.phase==='draft'||G.phase==='defi'||G.phase==='result'?curIdx():-1;
+  const hotseatViewer = G.mode==='hotseat' ? (G.phase==='trade'&&G.trade?G.trade.to:cur) : -1;
+  const vid = G.mode==='hotseat' ? (hotseatViewer>=0?G.players[hotseatViewer].id:null) : viewerId;
+  const players=G.players.map((p,i)=>({
+    id:p.id,name:p.name,hero:p.hero,gloire:p.gloire,bonus:p.bonus||0,
+    offline:p.offline,nbCards:p.hand.length,domCounts:domCounts(p.hand),
+    isCur:i===cur,
+    hand:(vid===p.id)?p.hand.map(id=>({id:id,dom:SAV[id].dom,title:SAV[id].title,txt:SAV[id].txt})):null
+  }));
+  let defiPub=null;
+  if(G.cur&&G.phase!=='turn'){
+    const q=DEFIS[G.cur.qIdx];
+    defiPub={dom:q.dom,lvl:q.lvl,blind:G.cur.blind,reward:G.cur.reward,answered:G.cur.answered,
+             q:q.q,opts:(G.cur.opts||q.opts.slice()),
+             correct:G.cur.answered?G.cur.ansIdx:null,expl:G.cur.answered?q.expl:null,
+             choiceMade:G.cur.choiceMade,
+             deadline:G.cur.deadline,who:curIdx()};
+    if(!G.cur.blind&&vid&&G.players[curIdx()]&&vid===G.players[curIdx()].id){
+      defiPub.help=G.players[curIdx()].hand.filter(id=>SAV[id].dom===q.dom).map(id=>({title:SAV[id].title,txt:SAV[id].txt}));
+    }
+  }
+  let draftPub=null;
+  if(G.draft){draftPub={deadline:G.draft.deadline,opts:G.draft.opts.map(q=>({dom:DEFIS[q].dom,lvl:DEFIS[q].lvl})),who:curIdx()};}
+  let tradePub=null;
+  if(G.trade){
+    const tr=G.trade; const amITo=vid===G.players[tr.to].id; const amIFrom=vid===G.players[tr.from].id;
+    tradePub={from:tr.from,to:tr.to,wantDom:tr.wantDom,deadline:tr.deadline,
+      offer:(amITo||amIFrom)?tr.offerIds.map(id=>({id:id,dom:SAV[id].dom,title:SAV[id].title,txt:SAV[id].txt})):null,
+      offerCount:tr.offerIds.length};
+    if(amITo){tradePub.myGive=G.players[tr.to].hand.filter(id=>SAV[id].dom===tr.wantDom).map(id=>({id:id,title:SAV[id].title,txt:SAV[id].txt}));}
+  }
+
+  return {mode:G.mode,phase:G.phase,players:players,cur:cur,deck:G.deck.length,
+          round:G.round,maxRounds:G.maxRounds,goal:G.goal,
+          defi:defiPub,draft:draftPub,trade:tradePub,
+          awaitPass:(G.mode==='hotseat'&&G.awaitPass&&!G.awaitPass.ack)?{idx:G.awaitPass.idx,reason:G.awaitPass.reason}:null,
+          log:G.log.slice(-40),winner:G.winner,now:now()};
+}
+
+/* ================= RÉSEAU (PeerJS) ================= */
+function loadPeerJS(){
+  return new Promise((res,rej)=>{
+    if(window.Peer)return res();
+    const urls=['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];
+    let i=0;
+    const tryNext=()=>{
+      if(i>=urls.length)return rej(new Error('PeerJS introuvable (pas d\'Internet ?)'));
+      const s=document.createElement('script'); s.src=urls[i++];
+      s.onload=()=>res(); s.onerror=()=>{s.remove();tryNext();};
+      document.head.appendChild(s);
+    };
+    tryNext();
+  });
+}
+function randCode(){const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=c[Math.floor(Math.random()*c.length)];return s;}
+async function hostGame(name,hero,cb){
+  try{ await loadPeerJS(); }catch(e){cb(e);return;}
+  const code=randCode();
+  const peer=new Peer('arenbern-'+code,{debug:0});
+  NET.mode='host'; NET.peer=peer; NET.myId='host'; NET.code=code;
+  peer.on('open',()=>{
+    NET.lobby={players:[{id:'host',name:name,hero:hero}],code:code};
+    peer.on('connection',conn=>{
+      conn.on('data',d=>hostData(conn,d));
+      conn.on('close',()=>hostConnClose(conn));
+    });
+    cb(null,code);
+  });
+  peer.on('error',e=>{cb(e);});
+}
+function hostData(conn,d){
+  if(!d)return;
+  if(d.t==='join'){
+    if(G){conn.send({t:'late'});return;}
+    if(NET.lobby.players.length>=4){conn.send({t:'full'});return;}
+    if(NET.lobby.players.some(p=>p.name===d.name)) d.name=d.name+'2';
+    NET.lobby.players.push({id:conn.peer,name:d.name,hero:d.hero});
+    NET.conns.set(conn.peer,conn);
+    broadcastLobby();
+    return;
+  }
+  if(d.t==='act'&&G){
+    const pi=G.players.findIndex(p=>p.id===conn.peer);
+    if(pi<0)return;
+    hostAction(pi,d);
+  }
+}
+function hostConnClose(conn){
+  NET.conns.delete(conn.peer);
+  if(G){const pi=G.players.findIndex(p=>p.id===conn.peer);
+    if(pi>=0){G.players[pi].offline=true;plog('💤 '+esc(G.players[pi].name)+' a quitté l\'arène.','sys');G.dirty=true;pushState();}}
+}
+function broadcastLobby(){
+  NET.conns.forEach(conn=>{try{conn.send({t:'lob',players:NET.lobby.players,code:NET.lobby.code,you:conn.peer});}catch(e){}});
+  renderLobbyLocal(NET.lobby.players,NET.lobby.code,true);
+}
+async function joinGame(code,name,hero,cb){
+  try{ await loadPeerJS(); }catch(e){cb(e);return;}
+  const peer=new Peer({debug:0});
+  NET.mode='client'; NET.peer=peer; NET.myId=null;
+  peer.on('open',()=>{
+    const conn=peer.connect('arenbern-'+code,{reliable:true});
+    NET.hostConn=conn;
+    const to=setTimeout(()=>{cb(new Error('Arène introuvable : vérifiez le code.'));},12000);
+    conn.on('open',()=>{conn.send({t:'join',name:name,hero:hero});});
+    conn.on('data',d=>{
+      if(d.t==='lob'){ if(!NET.inLobby){NET.inLobby=true;clearTimeout(to);NET.myId=d.you;cb(null,d);} else lobbyUpdate(d); }
+      else if(d.t==='s'){applyServerState(d);}
+      else if(d.t==='full'){cb(new Error('Arène complète (4/4).'));}
+      else if(d.t==='late'){cb(new Error('La partie a déjà commencé.'));}
+    });
+    conn.on('close',()=>{ if(S&&S.phase!=='over'){toast('Connexion perdue avec l\'hôte.','err');backToMenu();} });
+  });
+  peer.on('error',e=>{cb(e);});
+}
+function sendAct(obj){
+  if(NET.mode==='client'&&NET.hostConn){ NET.hostConn.send(Object.assign({t:'act'},obj)); }
+}
+function passAck(){
+  if(!G)return;
+  if(G.mode==='hotseat'){ if(G.awaitPass){G.awaitPass.ack=true;G.dirty=true;pushState();} return; }
+  sendAct({kind:'pass'});
+}
+/* l'hôte traite une action (locale ou d'un client) */
+function hostAction(pi,d){
+  const cur=G.phase==='trade'?((G.trade&&pi===G.trade.to)?-2:curIdx()):curIdx();
+  switch(d.kind){
+    case 'draw': if(pi===curIdx()&&G.phase==='turn')actDraw(pi);break;
+    case 'defi': if(pi===curIdx()&&G.phase==='turn')actDefiDraft(pi);break;
+    case 'pick': if(pi===curIdx()&&G.phase==='draft')actDraftPick(pi,d.i);break;
+    case 'answer': if(pi===curIdx()&&G.phase==='defi'){if(G.cur)G.cur.choiceMade=d.c;actAnswer(pi,d.c);}break;
+    case 'ack': if(pi===curIdx())actAck(pi);break;
+    case 'steal': if(pi===curIdx()&&G.phase==='turn')actSteal(pi,d.ti,d.dom);break;
+    case 'trade': if(pi===curIdx()&&G.phase==='turn')actTradeOpen(pi,d.to,d.offerIds||[],d.wantDom);break;
+    case 'tradeResp': if(G.phase==='trade'&&G.trade&&pi===G.trade.to)actTradeRespond(pi,d.accept,d.giveId||null);break;
+    case 'pass': if(G.awaitPass&&pi===G.awaitPass.idx){G.awaitPass.ack=true;G.dirty=true;pushState();}break;
+  }
+}
+function localAct(obj){
+  if(NET.mode==='client'){sendAct(obj);return;}
+  if(!G)return;
+  const pi=(G.phase==='trade'&&G.trade&&obj.kind==='tradeResp')?G.trade.to:curIdx();
+  hostAction(pi,obj);
+}
+function pushState(){
+  if(NET.mode==='host'){
+    NET.conns.forEach(conn=>{try{conn.send({t:'s',s:publicState(conn.peer),ev:G.ev});}catch(e){}});
+    applyServerState({s:publicState('host'),ev:G.ev});
+  } else if(G){
+    applyServerState({s:publicState(null),ev:G.ev});
+  }
+}
+function applyServerState(msg){
+  S=msg.s; if(S.now)clockOffset=S.now-Date.now(); renderAll();
+  const ev=msg.ev;
+  if(ev&&ev.id!==evSeen){evSeen=ev.id;EVQ.push(ev);}
+  processEvQ();
+}
+
+/* ================= RENDU ================= */
+let clockOffset = 0;
+function myIdx(){ if(!S)return -1; return S.players.findIndex(p=>p.hand); }
+function amHost(){ return NET.mode==='host'||(G&&G.mode==='hotseat'); }
+function toast(msg,cls){
+  const t=document.createElement('div'); t.className='toast '+(cls||''); t.innerHTML=msg;
+  $('toasts').appendChild(t); setTimeout(()=>t.remove(),5000);
+}
+function enterGame(){
+  ['screen-menu','screen-setup','screen-lobby'].forEach(id=>$(id).classList.add('hidden'));
+  $('topbar').classList.remove('hidden'); $('layout').classList.remove('hidden');
+}
+function renderAll(){
+  if(!S)return;
+  enterGame();
+  renderChips(); renderArena(); renderPanel(); renderLog(); decideOverlay();
+}
+function renderChips(){
+  const box=$('scorechips'); let h='';
+  S.players.forEach((p,i)=>{
+    const hdef=HEROES[p.hero]||HEROES[0];
+    h+='<span class="chip'+(p.isCur?' active':'')+'" style="--gl:'+Math.min(p.gloire,S.goal)+'">'
+      +'<span class="heroicon">'+hdef.icon+'</span><b>'+esc(p.name)+'</b>'
+      +'<span class="gloire">'+p.gloire+'</span><span class="cards">🂠'+p.nbCards+'</span></span>';
+  });
+  box.innerHTML=h;
+}
+function renderArena(){
+  const w=$('world'); const n=S.players.length;
+  let h='<div class="floor"></div><div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div><div class="ring r4"></div>';
+  const runes=['B(n,p)','E(X)=np','√(npq)','C(n,k)','p^k','(1−p)^(n−k)','P(A|B)','1/p','0! = 1'];
+  runes.forEach((r,i)=>{
+    const a=(360/runes.length)*i*(Math.PI/180), rad=230;
+    h+='<span class="rune" style="left:'+(300+Math.sin(a)*rad)+'px;top:'+(300-Math.cos(a)*rad)+'px">'+r+'</span>';
+  });
+  S.players.forEach((p,i)=>{
+    const hdef=HEROES[p.hero]||HEROES[0];
+    const ang=(360/n)*i-90;
+    let dots='';
+    DOMKEYS.forEach(d=>{ const c=p.domCounts[d];
+      dots+='<span class="dot '+(c?'has':'zero')+'" style="--dc:'+DOMAINS[d].color+'">'+(c||'·')+'</span>'; });
+    h+='<div class="pod'+(p.isCur?' active':'')+'" style="--a:'+ang+'deg">'
+      +'<div class="pedestal" style="--pc:'+hdef.color+'">'
+      +'<div class="orb">'+hdef.icon+'</div>'
+      +'<div class="pname">'+esc(p.name)+(p.offline?' 💤':'')+'</div>'
+      +'<div class="pgl">'+p.gloire+'<small> /'+S.goal+'</small></div>'
+      +'<div class="dots">'+dots+'</div></div></div>';
+  });
+  h+='<div class="dais"><div class="gemglow"></div><div class="gem"><div class="f1"></div><div class="f2"></div></div>'
+   +'<div class="dlabel">Manche '+Math.min(S.round,S.maxRounds)+'/'+S.maxRounds+'</div>'
+   +'<div class="dsub">🂠 Pioche : '+S.deck+'</div>'
+   +'<div class="pillar l"></div><div class="pillar r"></div></div>';
+  w.innerHTML=h;
+}
+function domChip(d,count,mine){
+  return '<span class="domchip '+(count?'owned':'')+'" style="--dc:'+DOMAINS[d].color+'">'+DOMAINS[d].icon+' '+DOMAINS[d].name+(count?' <span class="n">×'+count+'</span>':'')+'</span>';
+}
+function renderPanel(){
+  const pan=$('panel'); const me=myIdx(); const cur=S.cur;
+  const cp=(cur>=0&&cur<S.players.length)?S.players[cur]:null;
+  let h='';
+  h+='<div class="turnbanner">⚔️ Tour de '+(cp?'<b>'+esc(cp.name)+'</b>':'—')+' <span style="float:right">Manche '+Math.min(S.round,S.maxRounds)+'/'+S.maxRounds+'</span>'
+   +'<small>'+statusLine()+'</small></div>';
+  h+='<div class="deckinfo">🂠 Pioche : <b>'+S.deck+'</b> cartes · Objectif : <b>'+S.goal+'</b> Gloire</div>';
+  if(S.phase==='turn'&&me===cur){
+    const canSteal=S.players.some((p,i)=>i!==me&&p.nbCards>0&&!p.offline);
+    h+='<div class="actiongrid">'
+      +'<button class="btn" id="aDraw" '+(S.deck===0?'disabled':'')+'>🂠 Piocher 2 Savoir</button>'
+      +'<button class="btn" id="aDefi">⚔️ Relever un Défi</button>'
+      +'<button class="btn" id="aSteal" '+(canSteal?'':'disabled')+'>🗡️ Voler une carte</button>'
+      +'<button class="btn" id="aTrade" '+(canSteal?'':'disabled')+'>🔁 Marchander</button></div>';
+  }
+  const my=me>=0?S.players[me]:null;
+  if(my&&my.hand){
+    h+='<div class="ptitle">🃏 Mes cartes Savoir <small style="color:var(--muted)">('+my.hand.length+')</small></div>';
+    if(my.hand.length){
+      h+='<div class="handgrid">';
+      my.hand.forEach(c=>{
+        h+='<div class="scard" style="--dc:'+DOMAINS[c.dom].color+'" data-card="'+c.id+'"><div class="ic">'+DOMAINS[c.dom].icon+'</div>'
+          +'<div class="t">'+esc(c.title)+'</div><div class="d">'+DOMAINS[c.dom].name+'</div></div>';
+      });
+      h+='</div>';
+    } else h+='<div class="deckinfo">Aucune carte… piochez, marchandez ou volez !</div>';
+    h+='<div class="ptitle" style="font-size:.85rem;margin-top:4px">🧭 Mes domaines</div><div class="domchips">';
+    DOMKEYS.forEach(d=>{ h+=domChip(d,my.domCounts[d],true); });
+    h+='</div>';
+  }
+  h+='<div class="ptitle" style="font-size:.85rem">👁 Adversaires</div>';
+  S.players.forEach((p,i)=>{
+    if(i===me)return;
+    let chips=''; DOMKEYS.forEach(d=>{ if(p.domCounts[d])chips+=domChip(d,p.domCounts[d]); });
+    h+='<div style="padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.08)">'
+      +'<b>'+(HEROES[p.hero]||HEROES[0]).icon+' '+esc(p.name)+'</b> <span style="color:var(--gold2)">★'+p.gloire+'</span>'
+      +(p.offline?' <span class="deckinfo">💤 déconnecté</span>':'')
+      +'<div class="domchips" style="margin-top:4px">'+(chips||'<span class="deckinfo">aucun domaine visible</span>')+'</div></div>';
+  });
+  pan.innerHTML=h;
+  const wire=(id,fn)=>{const el=$(id);if(el)el.onclick=fn;};
+  wire('aDraw',()=>localAct({kind:'draw'}));
+  wire('aDefi',()=>localAct({kind:'defi'}));
+  wire('aSteal',()=>showStealModal());
+  wire('aTrade',()=>showTradeModal());
+  pan.querySelectorAll('.scard').forEach(el=>el.onclick=()=>cardDetail(el.dataset.card));
+}
+function statusLine(){
+  const me=myIdx();
+  if(S.phase==='over')return 'Partie terminée.';
+  if(S.phase==='turn')return me===S.cur?'<b style="color:var(--gold2)">À toi de jouer : choisis une action.</b>':'En attente de '+esc(S.players[S.cur].name)+'…';
+  if(S.phase==='draft')return me===S.draft.who?'Choisis l\'un des 3 Défis !':esc(S.players[S.draft.who].name)+' choisit son Défi…';
+  if(S.phase==='defi')return me===S.defi.who?'Réponds avant la fin du chrono !':esc(S.players[S.defi.who].name)+' répond au Défi…';
+  if(S.phase==='result')return me===S.defi.who?'Clique sur Continuer.':'Résultat du Défi…';
+  if(S.phase==='trade')return 'Marché en cours ('+esc(S.players[S.trade.from].name)+' → '+esc(S.players[S.trade.to].name)+')…';
+  return '';
+}
+function renderLog(){
+  $('logbox').innerHTML=S.log.map(l=>'<div class="l '+l.c+'">'+l.m+'</div>').join('');
+  $('logbox').scrollTop=99999;
+}
+
+/* ---------- overlays ---------- */
+function showM(html){ $('mbox').innerHTML=html; $('overlay').classList.add('on'); }
+function hideOverlay(){ $('overlay').classList.remove('on'); }
+function decideOverlay(){
+  if(!S.awaitPass)$('passoverlay').classList.remove('on');
+  if(S.awaitPass){ showPass(); hideOverlay(); return; }
+  if(S.phase==='over'){ showGameOver(); return; }
+  if(S.phase==='draft'){ showDraft(); return; }
+  if(S.defi&&(S.phase==='defi'||S.phase==='result')){ showDefi(); return; }
+  if(S.phase==='trade'&&S.trade){
+    const me=myIdx();
+    if(me===S.trade.to)showTradeResp();
+    else if(me===S.trade.from)showWaitTrade();
+    else showTradeSpectate();
+    return;
+  }
+  hideOverlay();
+}
+let passBtnHandler=null;
+function showPass(){
+  const ap=S.awaitPass; const p=S.players[ap.idx]; const hdef=HEROES[p.hero]||HEROES[0];
+  $('passTitle').innerHTML=hdef.icon+' '+esc(p.name)+', à toi !';
+  $('passText').textContent=ap.reason==='trade'
+    ?'On te propose un marché : prends l\'appareil pour examiner l\'offre et répondre.'
+    :'Prends l\'appareil pour voir tes cartes Savoir et choisir ton action.';
+  $('passBtn').textContent='C\'est moi — voir mes cartes 🃏';
+  $('passoverlay').classList.add('on');
+  $('passBtn').onclick=()=>{ $('passoverlay').classList.remove('on'); passAck(); };
+}
+function timerHtml(deadline,total,label){
+  return '<div class="timerbar"><div class="fill" data-deadline="'+deadline+'" data-total="'+total+'"></div></div>'
+   +'<div class="deckinfo" style="text-align:center">⌛ '+label+' : <b data-countdown="'+deadline+'"></b></div>';
+}
+function showDraft(){
+  const me=myIdx(); const canPick=(me===S.draft.who);
+  let h='<div class="mhead"><div class="mtitle">⚔️ Choisis ton Défi</div>'+(canPick?timerHtml(S.draft.deadline,40,'Choix'):'' )+'</div>';
+  h+='<p class="status">Chaque carte Savoir du domaine te donne l\'aide (<b>+4</b>). Sans carte : <b>+6</b> mais à l\'aveugle !</p><div class="draftgrid">';
+  S.draft.opts.forEach((o,i)=>{
+    const d=DOMAINS[o.dom];
+    h+='<button class="draftcard" '+(canPick?'':'disabled style="opacity:.5"')+' data-i="'+i+'" style="--dc:'+d.color+'">'
+      +'<div class="di">'+d.icon+'</div><div class="dn">'+d.name+'</div>'
+      +'<div class="stars">'+'★'.repeat(o.lvl)+'☆'.repeat(3-o.lvl)+'</div>'
+      +'<div class="dl">Niveau '+o.lvl+'</div></button>';
+  });
+  h+='</div>';
+  if(!canPick)h+='<p class="status" style="text-align:center">'+esc(S.players[S.draft.who].name)+' choisit…</p>';
+  showM(h);
+  $('mbox').querySelectorAll('.draftcard').forEach(el=>{
+    el.onclick=()=>{ if(canPick)localAct({kind:'pick',i:+el.dataset.i}); };
+  });
+}
+function showDefi(){
+  const D=S.defi; const me=myIdx(); const who=D.who; const d=DOMAINS[D.dom];
+  const myTurn=(me===who);
+  let h='<div class="mhead"><div class="mtitle">'+d.icon+' '+d.name+' <span class="stars">'+'★'.repeat(D.lvl)+'</span></div>'
+   +'<span class="domchip owned" style="--dc:'+(D.blind?'#e5484d':d.color)+'">'+(D.blind?'🕯 À l\'aveugle +6 Gloire':'🃏 Avec Savoir +4 Gloire')+'</span></div>';
+  if(!D.answered)h+=timerHtml(D.deadline,45,'Réponse');
+  h+='<div class="qtext">'+D.q+'</div>';
+  if(D.help&&D.help.length&&!D.answered){
+    D.help.forEach(c=>{ h+='<div class="helpcard" style="--dc:'+d.color+'"><div class="ht">🃏 Aide : '+esc(c.title)+'</div>'+c.txt+'</div>'; });
+  }
+  h+='<div class="optgrid">';
+  const letters=['A','B','C','D'];
+  D.opts.forEach((o,i)=>{
+    let cls='opt';
+    if(D.answered){ if(i===D.correct)cls+=' correct'; else if(i===D.choiceMade&&D.choiceMade!==D.correct)cls+=' wrong'; }
+    h+='<button class="'+cls+'" data-i="'+i+'" '+((D.answered||!myTurn)?'disabled':'')+'>'
+      +'<span class="ol">'+letters[i]+'</span>'+o+'</button>';
+  });
+  h+='</div>';
+  if(D.answered){
+    h+='<div class="bigresult '+(D.correct?'win':'lose')+'">'+(D.correct?'✅ Réussi ! +'+D.reward+' Gloire':(D.choiceMade===-1||D.choiceMade==null?'⌛ Temps écoulé…':'❌ Raté…'))+'</div>'
+      +'<div class="expl">💡 '+D.expl+'</div>'
+      +'<div style="text-align:center;margin-top:14px"><button class="btn" id="ackBtn">'+(myTurn?'Continuer ▶':'Vu ✔')+'</button></div>';
+  } else if(!myTurn){
+    h+='<p class="status" style="text-align:center">💬 '+esc(S.players[who].name)+' réfléchit…</p>';
+  }
+  showM(h);
+  $('mbox').querySelectorAll('.opt').forEach(el=>{
+    el.onclick=()=>{ if(!D.answered&&myTurn)localAct({kind:'answer',c:+el.dataset.i}); };
+  });
+  const ack=$('ackBtn'); if(ack)ack.onclick=()=>{ if(myTurn)localAct({kind:'ack'}); else hideOverlay(); };
+}
+function showStealModal(step){
+  const me=myIdx(); if(me<0)return;
+  let st=step||{ti:-1,dom:null};
+  let h='<div class="mhead"><div class="mtitle">🗡️ Vol de carte Savoir</div></div>';
+  if(st.ti<0){
+    h+='<p class="status">Choisis ta victime. Rappel : le vol est une <b>épreuve de Bernoulli</b> — <b>p = 0,6</b> si tu possèdes déjà une carte du domaine visé, <b>p = 0,4</b> sinon.</p><div class="draftgrid">';
+    S.players.forEach((p,i)=>{ if(i===me||p.offline||!p.nbCards)return;
+      const hdef=HEROES[p.hero]||HEROES[0];
+      h+='<button class="draftcard" data-ti="'+i+'" style="--dc:'+hdef.color+'"><div class="di">'+hdef.icon+'</div><div class="dn">'+esc(p.name)+'</div><div class="dl">'+p.nbCards+' carte(s)</div></button>';
+    });
+    h+='</div><div style="text-align:center;margin-top:12px"><button class="btn ghost" id="stCancel">Annuler</button></div>';
+    showM(h);
+    $('mbox').querySelectorAll('[data-ti]').forEach(el=>el.onclick=()=>showStealModal({ti:+el.dataset.ti,dom:null}));
+    $('stCancel').onclick=hideOverlay;
+    return;
+  }
+  const t=S.players[st.ti];
+  if(!st.dom){
+    h+='<p class="status">Quel domaine voler chez <b>'+esc(t.name)+'</b> ?</p><div class="domchips" style="justify-content:center">';
+    DOMKEYS.forEach(d=>{ if(t.domCounts[d])h+='<button class="domchip owned" data-dom="'+d+'" style="--dc:'+DOMAINS[d].color+'">'+DOMAINS[d].icon+' '+DOMAINS[d].name+' ×'+t.domCounts[d]+'</button>'; });
+    h+='</div><div style="text-align:center;margin-top:12px"><button class="btn ghost" id="stBack">◀ Retour</button></div>';
+    showM(h);
+    $('mbox').querySelectorAll('[data-dom]').forEach(el=>el.onclick=()=>showStealModal({ti:st.ti,dom:el.dataset.dom}));
+    $('stBack').onclick=()=>showStealModal({ti:-1});
+    return;
+  }
+  const my=S.players[me];
+  const knows=my.domCounts[st.dom]>0; const pp=knows?0.6:0.4;
+  h+='<p class="status">Cible : <b>'+esc(t.name)+'</b> · Domaine : <b>'+DOMAINS[st.dom].icon+' '+DOMAINS[st.dom].name+'</b><br/>'
+   +'Tu '+(knows?'<b>possèdes</b> ce domaine → p = <b>0,6</b>':'ne possèdes <b>pas</b> ce domaine → p = <b>0,4</b>')+'</p>'
+   +'<div class="coinwrap"><div class="coin"><div class="cface cheads"><span class="ce">🗡️</span><span class="cl">SUCCÈS</span></div><div class="cface ctails"><span class="ce">🛡️</span><span class="cl">ÉCHEC</span></div></div></div>'
+   +'<p class="pinfo">Succès : tu voles 1 carte '+DOMAINS[st.dom].name+' et gagnes <b>+1 Gloire</b>.<br/>Échec : '+esc(t.name)+' gagne <b>+1 Gloire</b> de riposte.</p>'
+   +'<div style="display:flex;gap:10px;justify-content:center;margin-top:12px">'
+   +'<button class="btn danger" id="stGo">🗡️ Lancer la pièce !</button>'
+   +'<button class="btn ghost" id="stBack2">◀ Retour</button></div>';
+  showM(h);
+  $('stGo').onclick=()=>{ hideOverlay(); localAct({kind:'steal',ti:st.ti,dom:st.dom}); };
+  $('stBack2').onclick=()=>showStealModal({ti:st.ti,dom:null});
+}
+function showTradeModal(step){
+  const me=myIdx(); if(me<0)return;
+  let st=step||{ti:-1,sel:[],dom:null};
+  let h='<div class="mhead"><div class="mtitle">🔁 Marchander</div></div>';
+  if(st.ti<0){
+    h+='<p class="status">Propose un échange à un adversaire : tu donnes 1 ou 2 cartes contre <b>1 carte du domaine de ton choix</b> (il choisira laquelle, et pourra refuser).</p><div class="draftgrid">';
+    S.players.forEach((p,i)=>{ if(i===me||p.offline||!p.nbCards)return;
+      const hdef=HEROES[p.hero]||HEROES[0];
+      h+='<button class="draftcard" data-ti="'+i+'" style="--dc:'+hdef.color+'"><div class="di">'+hdef.icon+'</div><div class="dn">'+esc(p.name)+'</div><div class="dl">'+p.nbCards+' carte(s)</div></button>';
+    });
+    h+='</div><div style="text-align:center;margin-top:12px"><button class="btn ghost" id="trCancel">Annuler</button></div>';
+    showM(h);
+    $('mbox').querySelectorAll('[data-ti]').forEach(el=>el.onclick=()=>showTradeModal({ti:+el.dataset.ti,sel:[],dom:null}));
+    $('trCancel').onclick=hideOverlay;
+    return;
+  }
+  const t=S.players[st.ti]; const my=S.players[me];
+  h+='<p class="status">Partenaire : <b>'+esc(t.name)+'</b>. Sélectionne 1 ou 2 cartes à offrir :</p><div class="handgrid" style="grid-template-columns:repeat(4,1fr)">';
+  my.hand.forEach(c=>{
+    const on=st.sel.includes(c.id);
+    h+='<button class="scard" data-offer="'+c.id+'" style="--dc:'+DOMAINS[c.dom].color+(on?';outline:2px solid var(--gold2);transform:translateY(-3px)':'')+'">'
+      +'<div class="ic">'+DOMAINS[c.dom].icon+'</div><div class="t">'+esc(c.title)+'</div><div class="d">'+DOMAINS[c.dom].name+'</div></button>';
+  });
+  h+='</div><p class="status" style="margin-top:10px">Domaine demandé en échange :</p><div class="domchips" style="justify-content:center">';
+  DOMKEYS.forEach(d=>{ if(t.domCounts[d])h+='<button class="domchip '+(st.dom===d?'owned':'')+'" data-dom="'+d+'" style="--dc:'+DOMAINS[d].color+'">'+DOMAINS[d].icon+' '+DOMAINS[d].name+' ×'+t.domCounts[d]+'</button>'; });
+  h+='</div><div style="display:flex;gap:10px;justify-content:center;margin-top:14px">'
+   +'<button class="btn" id="trGo" '+((st.sel.length&&st.dom)?'':'disabled')+'>🔁 Envoyer l\'offre</button>'
+   +'<button class="btn ghost" id="trBack">◀ Retour</button></div>';
+  showM(h);
+  $('mbox').querySelectorAll('[data-offer]').forEach(el=>{
+    el.onclick=()=>{
+      const id=el.dataset.offer; let sel=st.sel.slice();
+
+      if(sel.includes(id))sel=sel.filter(x=>x!==id); else if(sel.length<2)sel.push(id);
+      showTradeModal({ti:st.ti,sel:sel,dom:st.dom});
+    };
+  });
+  $('mbox').querySelectorAll('[data-dom]').forEach(el=>el.onclick=()=>showTradeModal({ti:st.ti,sel:st.sel,dom:el.dataset.dom}));
+  $('trBack').onclick=()=>showTradeModal({ti:-1});
+  $('trGo').onclick=()=>{ if(st.sel.length&&st.dom){hideOverlay();localAct({kind:'trade',to:st.ti,offerIds:st.sel,wantDom:st.dom});} };
+}
+function showTradeResp(){
+  const tr=S.trade; const from=S.players[tr.from]; const to=S.players[tr.to];
+  let sel=null;
+  let h='<div class="mhead"><div class="mtitle">🔁 Offre de '+esc(from.name)+'</div>'+timerHtml(tr.deadline,90,'Réponse')+'</div>';
+  h+='<p class="status">'+esc(from.name)+' te propose :</p><div class="handgrid" style="grid-template-columns:1fr 1fr">';
+  tr.offer.forEach(c=>{ h+='<div class="scard" style="--dc:'+DOMAINS[c.dom].color+'"><div class="ic">'+DOMAINS[c.dom].icon+'</div><div class="t">'+esc(c.title)+'</div><div style="font-size:.68rem;line-height:1.4;margin-top:4px">'+c.txt+'</div></div>'; });
+  h+='</div><p class="status" style="margin-top:10px">…contre <b>1 carte '+DOMAINS[tr.wantDom].icon+' '+DOMAINS[tr.wantDom].name+'</b> de ton choix :</p><div class="handgrid" style="grid-template-columns:1fr 1fr">';
+  tr.myGive.forEach(c=>{
+    h+='<button class="scard" data-give="'+c.id+'" style="--dc:'+DOMAINS[tr.wantDom].color+'"><div class="ic">'+DOMAINS[tr.wantDom].icon+'</div><div class="t">'+esc(c.title)+'</div><div style="font-size:.68rem;line-height:1.4;margin-top:4px">'+c.txt+'</div></button>';
+  });
+  h+='</div><div style="display:flex;gap:10px;justify-content:center;margin-top:14px">'
+   +'<button class="btn ghost" id="trNo">🚫 Refuser</button></div>';
+  showM(h);
+  $('mbox').querySelectorAll('[data-give]').forEach(el=>{
+    el.onclick=()=>{ localAct({kind:'tradeResp',accept:true,giveId:el.dataset.give}); };
+  });
+  $('trNo').onclick=()=>localAct({kind:'tradeResp',accept:false});
+}
+function showWaitTrade(){
+  const tr=S.trade;
+  showM('<div class="mhead"><div class="mtitle">🔁 Marché envoyé</div></div>'
+   +'<p class="status" style="text-align:center">En attente de la réponse de <b>'+esc(S.players[tr.to].name)+'</b>…<br/>(refus automatique au bout du délai)</p>'
+   +timerHtml(tr.deadline,90,'Réponse'));
+}
+function showTradeSpectate(){
+  const tr=S.trade;
+  showM('<div class="mhead"><div class="mtitle">🔁 Marché en cours…</div></div>'
+   +'<p class="status" style="text-align:center"><b>'+esc(S.players[tr.from].name)+'</b> propose un échange à <b>'+esc(S.players[tr.to].name)+'</b>.</p>');
+}
+function cardDetail(id){
+  const c=SAV[id]; if(!c)return;
+  showM('<div class="mhead"><div class="mtitle">'+DOMAINS[c.dom].icon+' '+esc(c.title)+'</div></div>'
+   +'<div class="helpcard" style="--dc:'+DOMAINS[c.dom].color+'"><div class="ht">Carte Savoir · '+DOMAINS[c.dom].name+'</div>'+c.txt+'</div>'
+   +'<p class="status">🃏 Cette carte débloque <b>l\'aide et +4 Gloire</b> sur les Défis « '+DOMAINS[c.dom].name+' », compte dans le bonus final (+1/domaine), et rend tes vols plus sûrs (p = 0,6).</p>'
+   +'<div style="text-align:center"><button class="btn" id="cdOk">Fermer</button></div>');
+  $('cdOk').onclick=hideOverlay;
+}
+function showGameOver(){
+  const sorted=S.players.slice().sort((a,b)=>b.gloire-a.gloire);
+  const medals=['🥇','🥈','🥉','4️⃣'];
+  let h='<div class="mhead"><div class="mtitle">🏆 Fin de l\'Arène — '+esc(S.winner.names.join(' & '))+' règne(nt) !</div></div>'
+   +'<p class="status" style="text-align:center">'+esc(S.winner.reason)+' · Bonus final « Maître des Savoirs » appliqué (+1 Gloire par domaine possédé).</p><div class="podium">';
+  sorted.forEach((p,i)=>{
+    h+='<div class="podstep"><div class="rk">'+medals[i]+'</div><div class="pe">'+(HEROES[p.hero]||HEROES[0]).icon+'</div>'
+      +'<div class="pn">'+esc(p.name)+'</div><div class="pv">'+p.gloire+'</div>'
+      +'<div style="font-size:.7rem;color:var(--muted)">dont +'+p.bonus+' bonus</div></div>';
+  });
+  h+='</div><div style="text-align:center"><button class="btn" onclick="location.reload()">↺ Rejouer</button></div>';
+  showM(h);
+}
+/* ---------- événements animés (pièce, dés) ---------- */
+function processEvQ(){
+  if(!$('overlay').classList.contains('on') && !$('passoverlay').classList.contains('on') && EVQ.length){
+    const ev=EVQ.shift();
+    if(ev.kind==='coin')showCoin(ev);
+    else if(ev.kind==='start')showStart(ev);
+  }
+}
+let evTimer=null;
+function closeEvModal(){ clearTimeout(evTimer); hideOverlay(); }
+function showCoin(ev){
+  const from=S.players[ev.from], to=S.players[ev.to];
+  let h='<div class="mhead"><div class="mtitle">🗡️ Épreuve de Bernoulli : le vol !</div></div>'
+   +'<p class="status" style="text-align:center"><b>'+esc(from.name)+'</b> tente de voler une carte '+DOMAINS[ev.dom].icon+' '+DOMAINS[ev.dom].name+' à <b>'+esc(to.name)+'</b>.<br/>'
+   +(ev.knows?'Il possède déjà ce domaine → <b>p = '+ev.p+'</b>':'Il ne possède pas ce domaine → <b>p = '+ev.p+'</b>')+'</p>'
+   +'<div class="coinwrap"><div class="coin" id="coinEl"><div class="cface cheads"><span class="ce">🗡️</span><span class="cl">SUCCÈS</span></div><div class="cface ctails"><span class="ce">🛡️</span><span class="cl">ÉCHEC</span></div></div></div>'
+   +'<div id="coinRes"></div>'
+   +'<p class="pinfo" id="coinP">P(succès) = '+ev.p+' · P(échec) = '+(1-ev.p)+' — un tirage, deux issues : une <b>épreuve de Bernoulli</b> !</p>'
+   +'<div style="text-align:center"><button class="btn ghost" id="evSkip">Fermer</button></div>';
+  showM(h);
+  const coin=$('coinEl');
+  requestAnimationFrame(()=>{ coin.style.transform='rotateY('+(ev.success?1800:1980)+'deg)'; });
+  setTimeout(()=>{
+    const r=$('coinRes'); if(!r)return;
+    if(ev.success){
+      r.innerHTML='<div class="bigresult win">🗡️ SUCCÈS ! Vol réussi</div>'
+       +'<p class="pinfo">'+esc(from.name)+' prend la carte <b>« '+esc(SAV[ev.card]?SAV[ev.card].title:'')+' »</b> chez '+esc(to.name)+' et gagne <b>+1 Gloire</b>.</p>';
+    } else {
+      r.innerHTML='<div class="bigresult lose">🛡️ ÉCHEC ! Riposte</div>'
+       +'<p class="pinfo">'+esc(to.name)+' garde ses cartes et gagne <b>+1 Gloire</b> de riposte.</p>';
+    }
+  },1500);
+  $('evSkip').onclick=closeEvModal;
+  evTimer=setTimeout(closeEvModal,5200);
+}
+function showStart(ev){
+  let h='<div class="mhead"><div class="mtitle">🎲 Jet d\'initiative</div></div><p class="status" style="text-align:center">Chaque héros lance 2 dés : le plus haut total commence !</p>';
+  ev.rolls.forEach((r,i)=>{
+    const p=S.players[i]; const hdef=HEROES[p.hero]||HEROES[0];
+    h+='<div class="lobbyrow" style="justify-content:space-between"><span>'+hdef.icon+' <b>'+esc(p.name)+'</b></span><span style="font-size:1.2rem">🎲'+r[0]+' 🎲'+r[1]+' <b style="color:var(--gold2)">= '+(r[0]+r[1])+'</b></span></div>';
+  });
+  h+='<p class="status" style="text-align:center">Ordre : '+ev.order.map(i=>esc(S.players[i].name)).join(' → ')+'</p>'
+   +'<div style="text-align:center"><button class="btn" id="stOk">Que le combat commence ! ⚔️</button></div>';
+  showM(h);
+  $('stOk').onclick=closeEvModal;
+  evTimer=setTimeout(closeEvModal,9000);
+}
+
+/* ---------- règles & lexique ---------- */
+const RULES_HTML = '<div class="mhead"><div class="mtitle">📜 Règles de l\'Arène</div></div>'
+ +'<ul class="rules-list">'
+ +'<li><b>Objectif :</b> atteindre <b>40 points de Gloire</b>, ou avoir le meilleur score après <b>10 manches</b>. En fin de partie : <b>bonus « Maître des Savoirs »</b> = +1 Gloire par domaine que tu possèdes (jusqu\'à +7).</li>'
+ +'<li><b>Les cartes Savoir</b> (28 cartes, 4 par domaine) sont la clé du jeu : elles donnent <b>l\'aide + 4 Gloire</b> sur les Défis de leur domaine, rendent les <b>vols plus sûrs</b> (p = 0,6), servent à <b>marchander</b> et comptent au bonus final.</li>'
+ +'<li><b>À ton tour</b>, choisis <b>une seule action</b> :'
+ +'<ul><li>🂠 <b>Piocher</b> 2 cartes Savoir (tant que la pioche n\'est pas vide) ;</li>'
+ +'<li>⚔️ <b>Relever un Défi</b> : 3 épreuves te sont proposées, choisis-en une. Avec une carte Savoir du domaine : l\'aide s\'affiche et la réussite vaut <b>+4</b>. Sans carte : <b>+6</b> mais à l\'aveugle ! 45 secondes pour répondre ;</li>'
+ +'<li>🗡️ <b>Voler</b> une carte : choisis une cible et un domaine. Le vol est une <b>épreuve de Bernoulli</b> : p = <b>0,6</b> si tu possèdes le domaine, sinon <b>0,4</b>. Succès : tu voles 1 carte du domaine et gagnes +1 Gloire. Échec : la cible gagne +1 Gloire de riposte ;</li>'
+ +'<li>🔁 <b>Marchander</b> : propose 1 ou 2 de tes cartes contre 1 carte du domaine de ton choix. La cible choisit laquelle donner… ou refuse.</li></ul></li>'
+ +'<li><b>Information</b> : les mains des adversaires sont <b>cachées</b> (seuls les compteurs par domaine sont publics). Observe les pastilles sur les socles !</li>'
+ +'<li><b>Modes</b> : réseau (chaque joueur sur son ordinateur, rejoint via le code de salle, aucune donnée envoyée à un serveur de jeu) ou écran partagé (on se passe l\'ordinateur à chaque tour).</li>'
+ +'</ul>'
+ +'<div style="text-align:center"><button class="btn" onclick="hideOverlay()">Fermer</button></div>';
+const LEX_HTML = '<div class="mhead"><div class="mtitle">📖 Lexique des domaines</div></div>'
+ +'<p class="status">Les 7 domaines de l\'Arène. Les <b>cartes Savoir</b> correspondantes contiennent les formules exactes : gagne-les par la pioche, le marché… ou le vol !</p>'
+ +'<div class="lexico">'
+ +DOMKEYS.map(d=>'<div class="lexcard" style="--dc:'+DOMAINS[d].color+'"><div class="lh">'+DOMAINS[d].icon+' '+DOMAINS[d].name+'</div>'+DOMAINS[d].tag
+   +'<table class="tbl">'+SAVOIR.filter(c=>c.dom===d).map(c=>'<tr><td>🃏 '+esc(c.title)+'</td></tr>').join('')+'</table></div>').join('')
+ +'</div>'
+ +'<div style="text-align:center;margin-top:10px"><button class="btn" onclick="hideOverlay()">Fermer</button></div>';
+
+/* ================= MENUS ================= */
+function backToMenu(){ location.reload(); }
+function setupScreen(kind){
+  $('screen-menu').classList.add('hidden');
+  const box=$('setupBox'); const sel={hero:0};
+  let h='<h2 class="gtitle" style="font-size:1.4rem">'+(kind==='host'?'🌐 Créer une arène':kind==='join'?'🔗 Rejoindre une arène':'🖥️ Écran partagé')+'</h2>'
+   +'<div class="field"><label>Ton nom</label><input id="suName" maxlength="14" value="'+(kind==='host'?'Hôte':'Joueur')+'"></div>'
+   +'<div class="field"><label>Ton héros</label><div class="heropick">'
+   +HEROES.map((hr,i)=>'<button class="heropt'+(i===0?' sel':'')+'" data-h="'+i+'" style="--hc:'+hr.color+'"><span class="hi">'+hr.icon+'</span>'+hr.name+'</button>').join('')
+   +'</div></div>';
+  if(kind==='join'){ h+='<div class="field"><label>Code de salle (5 lettres)</label><input id="suCode" maxlength="5" style="text-transform:uppercase;letter-spacing:.3em;font-family:Georgia,serif" placeholder="ABCDE"></div>'; }
+  if(kind==='hotseat'){
+    h+='<div class="field"><label>Nombre de joueurs</label><select id="suCount"><option>2</option><option>3</option><option value="4" selected>4</option></select></div>'
+     +'<div class="field"><label>Noms des joueurs (héros attribué automatiquement)</label><div id="suNames"></div></div>';
+  }
+  h+='<div class="menucols" style="margin-top:14px"><button class="btn" id="suGo">'+(kind==='hotseat'?'▶ Lancer la partie':'Suivant ▶')+'</button>'
+   +'<button class="btn ghost" id="suBack">◀ Retour</button></div>'
+   +'<p class="status" id="suStatus"></p>';
+  box.innerHTML=h;
+  $('screen-setup').classList.remove('hidden');
+  box.querySelectorAll('.heropt').forEach(el=>el.onclick=()=>{
+    sel.hero=+el.dataset.h; box.querySelectorAll('.heropt').forEach(e=>e.classList.remove('sel')); el.classList.add('sel');
+  });
+  if(kind==='hotseat'){
+    const namesBox=$('suNames');
+    const renderNames=()=>{ const c=+$('suCount').value; let nh='';
+      for(let i=0;i<c;i++) nh+='<input id="suN'+i+'" maxlength="14" value="Joueur '+(i+1)+'" style="margin-bottom:6px">';
+      namesBox.innerHTML=nh; };
+    $('suCount').onchange=renderNames; renderNames();
+  }
+  $('suBack').onclick=()=>{ $('screen-setup').classList.add('hidden'); $('screen-menu').classList.remove('hidden'); };
+  $('suGo').onclick=async()=>{
+    const name=($('suName').value||'Joueur').trim().slice(0,14)||'Joueur';
+    if(kind==='hotseat'){
+      const c=+$('suCount').value; const list=[];
+      for(let i=0;i<c;i++) list.push({id:'p'+i,name:($('suN'+i).value||('Joueur '+(i+1))).trim().slice(0,14),hero:i%4});
+      startGame(list,'hotseat'); return;
+    }
+    $('suGo').disabled=true; $('suStatus').innerHTML='<span class="spin">⌛</span> Connexion…';
+    if(kind==='host'){
+      hostGame(name,sel.hero,(err,code)=>{
+        if(err){$('suGo').disabled=false;$('suStatus').textContent='Erreur : '+err.message;return;}
+        showLobby(true);
+      });
+    } else {
+      const code=($('suCode').value||'').trim().toUpperCase();
+      if(code.length!==5){$('suGo').disabled=false;$('suStatus').textContent='Code invalide (5 caractères).';return;}
+      joinGame(code,name,sel.hero,(err,lob)=>{
+        if(err){$('suGo').disabled=false;$('suStatus').textContent='Erreur : '+err.message;return;}
+        NET.myId=lob.you; showLobby(false);
+      });
+    }
+  };
+}
+function renderLobbyLocal(players,code,isHost){
+  let h='<h2 class="gtitle" style="font-size:1.5rem">⚔️ Salle de guerre</h2>'
+   +'<p class="status" style="text-align:center">Partage ce code avec les 3 autres joueurs<br/>(ils cliquent « Rejoindre une arène » puis l\'entrent) :</p>'
+   +'<div class="roomcode">'+code+'</div>'
+   +'<div class="lobbylist">';
+  for(let i=0;i<4;i++){ const p=players[i];
+    if(p){ const hdef=HEROES[p.hero]||HEROES[0];
+      h+='<div class="lobbyrow" style="--hc:'+hdef.color+'"><div class="lorb">'+hdef.icon+'</div><span>'+esc(p.name)+'</span><span style="margin-left:auto;color:var(--gold2)">'+(i===0?'👑 hôte':'prêt')+'</span></div>';
+    } else h+='<div class="lobbyrow wait"><div class="lorb">…</div><span>En attente d\'un héros</span></div>';
+  }
+  h+='</div>';
+  if(isHost)h+='<button class="btn" id="loGo" style="width:100%" '+(players.length<2?'disabled':'')+'>⚔️ Lancer la partie ('+players.length+'/4 — minimum 2)</button>';
+  else h+='<p class="status" style="text-align:center"><span class="spin">⌛</span> En attente que l\'hôte lance la partie…</p>';
+  h+='<p class="status" style="text-align:center">Astuce réseau : tous les joueurs doivent pouvoir accéder à Internet (pair-à-pair navigateur).</p>';
+  $('lobbyBox').innerHTML=h;
+  const go=$('loGo'); if(go)go.onclick=()=>{
+    $('screen-lobby').classList.add('hidden');
+    startGame(NET.lobby.players,'net');
+  };
+}
+let lobbyShown=false;
+function showLobby(isHost){
+  $('screen-setup').classList.add('hidden');
+  $('screen-lobby').classList.remove('hidden');
+  lobbyShown=true;
+  if(isHost)renderLobbyLocal(NET.lobby.players,NET.lobby.code,true);
+}
+/* re-render lobby côté client quand un joueur arrive */
+const origApply=applyServerState;
+function lobbyUpdate(lob){ if(lobbyShown)renderLobbyLocal(lob.players,lob.code,false); }
+/* ================= CHRONOS ================= */
+setInterval(()=>{
+  const d=Date.now()+clockOffset;
+  document.querySelectorAll('[data-deadline]').forEach(el=>{
+    const dl=+el.dataset.deadline, total=+el.dataset.total||45;
+    const rem=Math.max(0,dl-d); const pct=Math.max(0,Math.min(100,rem/(total*1000)*100));
+    el.style.width=pct+'%'; el.classList.toggle('urgent',pct<30);
+  });
+  document.querySelectorAll('[data-countdown]').forEach(el=>{
+    const dl=+el.dataset.countdown; const rem=Math.max(0,Math.ceil((dl-(Date.now()+clockOffset))/1000));
+    el.textContent=rem+' s';
+  });
+  if(amHost())hostTick();
+},400);
+/* ================= INIT ================= */
+function initBg(){
+  const syms=['p','1−p','B(n,p)','E(X)=np','σ=√(npq)','C(n,k)','n!','(1−p)ⁿ','P(A|B)','Σ','k parmi n','1/p','2ⁿ','0! = 1'];
+  let h='';
+  for(let i=0;i<14;i++){
+    h+='<span class="sym" style="left:'+(Math.random()*96)+'%;font-size:'+(14+Math.random()*30)+'px;animation-duration:'+(16+Math.random()*22)+'s;animation-delay:-'+(Math.random()*30)+'s">'+syms[i%syms.length]+'</span>';
+  }
+  $('bg3d').innerHTML=h;
+}
+window.addEventListener('DOMContentLoaded',()=>{
+  initBg();
+  $('btnHost').onclick=()=>setupScreen('host');
+  $('btnJoin').onclick=()=>setupScreen('join');
+  $('btnHotseat').onclick=()=>setupScreen('hotseat');
+  $('btnRulesMenu').onclick=()=>showM(RULES_HTML);
+  $('btnRules').onclick=()=>showM(RULES_HTML);
+  $('btnLex').onclick=()=>showM(LEX_HTML);
+  $('btnQuit').onclick=()=>{ if(confirm('Quitter l\'Arène ?'))location.reload(); };
+  // l'hôte renvoie aussi le lobby aux clients déjà connectés
+});
+</script>
+<script>
+/* Suivi d'usage anonyme et invisible v2 (compteurs publics CountAPI, aucune donnee personnelle, aucune inscription).
+   Incremente 15 compteurs d'usage : document, depot et global, chacun sur 5 periodes (total, annee, mois, semaine ISO, jour).
+   Ajoute 4 compteurs de dispersion : un identifiant aleatoire LOCAL (localStorage, jamais transmis) range anonymement
+   dans 1 panier parmi 64 (total, annee, mois, jour), pour estimer le nombre de postes distincts sans donnee personnelle.
+   Page d'analyse : STATISTIQUES_GITHUB.html a la racine de SEPT2026-JUIN2027. Rien ne s'affiche sur la page. */
+(function(){
+  try{
+    var IDS=["h449","r26","GLOBAL"];
+    var B="ymc7k2x9";
+    var seen=B+"_v_"+IDS[0];
+    if(sessionStorage.getItem(seen))return;
+    sessionStorage.setItem(seen,"1");
+    var d=new Date();
+    var y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),j=String(d.getDate()).padStart(2,"0");
+    var t=new Date(Date.UTC(y,d.getMonth(),d.getDate()));
+    t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));
+    var ys=new Date(Date.UTC(t.getUTCFullYear(),0,1));
+    var w=Math.ceil(((t-ys)/86400000+1)/7);
+    var P=["total",String(y),y+"-"+m,y+"-W"+String(w).padStart(2,"0"),y+"-"+m+"-"+j];
+    var U="https://countapi.mileshilliard.com/api/v1/hit/";
+    for(var a=0;a<3;a++)for(var b2=0;b2<5;b2++)
+      fetch(U+B+"_"+IDS[a]+"_"+P[b2]).catch(function(){});
+    try{
+      var L=window.localStorage;
+      var did=L.getItem(B+"_did");
+      if(!did){
+        var h=function(){try{var o=new Uint8Array(1);crypto.getRandomValues(o);return String("0"+o[0].toString(16)).slice(-2);}catch(e){return String("0"+Math.floor(Math.random()*256).toString(16)).slice(-2);}};
+        did=h()+h();
+        L.setItem(B+"_did",did);
+      }
+      var bk="D"+String(parseInt(did.slice(0,2),16)%64).padStart(2,"0");
+      fetch(U+B+"_"+bk).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y+"-"+m).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y+"-"+m+"-"+j).catch(function(){});
+    }catch(e){}
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

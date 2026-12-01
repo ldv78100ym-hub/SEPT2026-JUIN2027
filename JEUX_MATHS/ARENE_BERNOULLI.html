@@ -1,6 +1,7 @@
 
 
 
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -8,7 +9,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>L'Arène de Bernoulli — Jeu de probabilités 3D (4 joueurs)</title>
 <!--
-  L'ARÈNE DE BERNOULLI — version 1.3 (01/12/2026)
+  L'ARÈNE DE BERNOULLI — version 1.4 (01/12/2026)
+  v1.4 : journal d'apprentissage par joueur (actions, défis, erreurs, solutions expliquées,
+  consultable pendant et après la partie) + lexique survolable : survoler ou toucher un
+  terme mathématique souligné ouvre sa fiche pédagogique (définition, formule, exemple,
+  dans l'Arène, méthode pas à pas).
   v1.3 : règles explicites restructurées + démo « fausse partie » commentée
   (3 joueurs virtuels, étape par étape, jamais identique : tout est tiré au hasard).
   v1.2 : recentrage sur le cœur du programme (Bernoulli, schéma, binomiale),
@@ -289,6 +294,36 @@ sup{font-size:.72em}
 .draftcard .dl{color:var(--gold2);font-size:.8rem}
 .stars{color:var(--gold2);letter-spacing:2px}
 
+.lexterm{border-bottom:2px dotted rgba(212,160,23,.9);cursor:help;transition:background .15s}
+.lexterm:hover{background:rgba(212,160,23,.18);border-radius:4px}
+.gover{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;padding:18px;
+  background:rgba(8,6,3,.74)}
+.gover.on{display:flex}
+.gbox{width:min(680px,94vw);max-height:88vh;overflow-y:auto;scrollbar-width:thin;border-radius:18px;padding:22px 24px;
+  background:linear-gradient(160deg,#221c10,#171208 70%);border:1px solid rgba(212,160,23,.5);
+  box-shadow:0 24px 80px rgba(0,0,0,.7)}
+.gsec{margin:10px 0;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.10)}
+.gsec>b{display:block;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--gold2);margin-bottom:4px}
+.gform{font-family:Georgia,serif;font-size:1.02rem;color:#ffe9b0;background:rgba(212,160,23,.08);
+  border:1px dashed rgba(212,160,23,.4);border-radius:10px;padding:8px 12px;margin-top:4px;line-height:1.6}
+.lexnotions{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0 10px}
+.lexsmall{font-size:.78rem;color:var(--muted);text-align:center;margin:2px 0 8px}
+.hstats{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0 12px}
+.hstat{padding:6px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);
+  font-size:.78rem;text-align:center;min-width:70px}
+.hstat b{display:block;font-size:1.05rem;color:var(--gold2)}
+.hent{margin:10px 0;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04)}
+.hent.ok{border-color:rgba(46,204,113,.45)}
+.hent.ko{border-color:rgba(229,72,77,.45)}
+.hent .hhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.82rem;color:var(--muted)}
+.hent .hhead .hright{margin-left:auto;color:var(--ink)}
+.hbadge{display:inline-block;padding:1px 8px;border-radius:8px;background:rgba(212,160,23,.15);
+  border:1px solid rgba(212,160,23,.4);font-size:.72rem;color:var(--gold2)}
+.hq{margin:8px 0 2px;font-size:.92rem;line-height:1.5}
+.hans{font-size:.82rem;margin-top:4px;line-height:1.5}
+.hans b.ok{color:#7ee2a8}.hans b.ko{color:#f08c8c}
+.hexpl{margin-top:8px;padding:8px 10px;border-radius:10px;font-size:.84rem;line-height:1.5;
+  background:rgba(139,92,246,.10);border:1px solid rgba(139,92,246,.35)}
 /* pièce 3D */
 .coinwrap{perspective:800px;display:flex;justify-content:center;margin:18px 0}
 .coin{position:relative;width:132px;height:132px;transform-style:preserve-3d;transition:transform 1.5s cubic-bezier(.2,.7,.25,1)}
@@ -359,15 +394,18 @@ sup{font-size:.72em}
 </div>
 
 <div id="overlay"><div class="mbox" id="mbox"></div></div>
+<div class="gover" id="glosslayer"><div class="gbox" id="glossbox"></div></div>
 <div id="passoverlay"><div class="pw">🎭</div><h2 id="passTitle"></h2><p id="passText"></p><button class="btn" id="passBtn"></button></div>
 <div id="toasts"></div>
+
 
 <div class="screen" id="screen-menu">
   <div class="cardbox">
     <h1 class="gtitle">⚔️ L'Arène de Bernoulli</h1>
-    <p class="gsub">Jeu de cartes compétitif <b>3D</b> pour 4 héros : <b>loi de Bernoulli</b>, <b>loi binomiale</b>,<br />
-      dénombrement, coefficients binomiaux, espérance, probabilités conditionnelles…<br />
+    <p class="gsub">Jeu de cartes compétitif <b>3D</b> pour 4 héros : <b><span class="lexterm" data-g="loiBern">loi de Bernoulli</span></b>, <b><span class="lexterm" data-g="binom">loi binomiale</span></b>,<br />
+      dénombrement, <span class="lexterm" data-g="coef">coefficients binomiaux</span>, <span class="lexterm" data-g="esp">espérance</span>, <span class="lexterm" data-g="cond">probabilités conditionnelles</span>…<br />
       Collectionnez les <b>cartes Savoir</b>, marchandez, volez… et régnerez sur l'Arène&nbsp;!</p>
+    <p class="lexsmall">💡 Les termes <b>soulignés en doré</b> s'ouvrent au survol (ou au toucher) : définition, formule, exemple et méthode — essayez sur <span class="lexterm" data-g="epreuve">épreuve de Bernoulli</span>.</p>
     <div class="menucols">
       <button class="menubtn" id="btnHost">🌐 Créer une arène en réseau<small>4 ordinateurs, un code de salle à partager (P2P navigateur, aucun serveur)</small></button>
       <button class="menubtn" id="btnJoin">🔗 Rejoindre une arène<small>Entrez le code de salle donné par l'hôte</small></button>
@@ -386,19 +424,142 @@ sup{font-size:.72em}
 "use strict";
 /* ================= DONNÉES ================= */
 const DOMAINS = {
-  bern:{name:"Bernoulli", icon:"🪙", color:"#f3c744", tag:"Épreuve & loi de Bernoulli"},
-  arb :{name:"Schéma",  icon:"🌳", color:"#22c55e", tag:"Schéma de Bernoulli & arbres"},
-  cnt :{name:"Dénombrement", icon:"🔢", color:"#f97316", tag:"Coefficients binomiaux & Pascal"},
-  bin :{name:"Binomiale", icon:"🎯", color:"#e5484d", tag:"Loi binomiale B(n,p)"},
-  esp :{name:"Espérance", icon:"📊", color:"#3b82f6", tag:"Espérance, écart type, échantillonnage"},
-  cond:{name:"Conditionnel", icon:"🔀", color:"#14b8a6", tag:"Conditionnement & Bayes"}
+  bern:{name:"Bernoulli", icon:"🪙", color:"#f3c744", tag:"Épreuve & loi de Bernoulli", notions:["epreuve","loiBern","variance"]},
+  arb :{name:"Schéma",  icon:"🌳", color:"#22c55e", tag:"Schéma de Bernoulli & arbres", notions:["schema","indep"]},
+  cnt :{name:"Dénombrement", icon:"🔢", color:"#f97316", tag:"Coefficients binomiaux & Pascal", notions:["coef","pascal","fact"]},
+  bin :{name:"Binomiale", icon:"🎯", color:"#e5484d", tag:"Loi binomiale B(n,p)", notions:["binom"]},
+  esp :{name:"Espérance", icon:"📊", color:"#3b82f6", tag:"Espérance, écart type, échantillonnage", notions:["esp","ecart","variance"]},
+  cond:{name:"Conditionnel", icon:"🔀", color:"#14b8a6", tag:"Conditionnement & Bayes", notions:["cond","bayes","totales"]}
 };
 const DOMKEYS = Object.keys(DOMAINS);
+
+/* ================= LEXIQUE SURVOLABLE (fiches pédagogiques) =================
+   Chaque notion : d = définition, f = formule, ex = exemple travaillé,
+   je = où ça apparaît dans l'Arène, m = méthode pas à pas. */
+const GLOSS = {
+  epreuve:{t:"Épreuve de Bernoulli",ic:"🪙",col:"#f3c744",ph:["épreuves? de Bernoulli"],
+    d:"Une expérience aléatoire qui n'a que <b>deux issues</b> possibles : un <b>succès</b> (probabilité <b>p</b>) et un <b>échec</b> (probabilité <b>1−p</b>). C'est toi qui choisis ce qu'on appelle « succès » : c'est l'événement qui t'intéresse.",
+    f:"P(succès) = p &nbsp;·&nbsp; P(échec) = 1−p &nbsp;·&nbsp; 0 &lt; p &lt; 1",
+    ex:"Lancer une pièce : « face » est le succès, p = 0,5. Jeter un dé : succès = « obtenir 6 », p = 1/6 et échec = « ne pas obtenir 6 », 1−p = 5/6.",
+    je:"Chaque <b>Vol</b> de l'Arène est une épreuve de Bernoulli : succès = tu voles la carte (p = 0,6 si tu possèdes le domaine, 0,4 sinon), échec = la cible gagne +1 Gloire de riposte.",
+    m:"① Compte les issues : il en faut exactement deux. ② Nomme le succès. ③ Écris p, puis 1−p. ④ Vérifie : p + (1−p) = 1."},
+  loiBern:{t:"Loi de Bernoulli B(p)",ic:"🪙",col:"#f3c744",ph:["loi de Bernoulli"],
+    d:"La variable aléatoire <b>X</b> qui vaut <b>1 si succès</b> et <b>0 si échec</b>. Un seul paramètre la décrit entièrement : P(X=1) = p et P(X=0) = 1−p.",
+    f:"P(X=1) = p &nbsp;·&nbsp; P(X=0) = 1−p<br/>E(X) = p &nbsp;·&nbsp; V(X) = p(1−p) &nbsp;·&nbsp; σ(X) = √(p(1−p))",
+    ex:"Avec p = 0,3 : P(X=1)=0,3 ; E(X)=0,3 ; V(X)=0,3×0,7=0,21 ; σ(X)=√0,21≈0,458.",
+    je:"Le Vol suit une loi de Bernoulli : X = 1 si le vol réussit. Avec p = 0,6 : E(X)=0,6 Gloire « attendue » par tentative, V(X)=0,24.",
+    m:"① Prouve que l'expérience est de Bernoulli (deux issues). ② Définis X (=1 succès, =0 échec). ③ Donne p. ④ En déduis E(X) et V(X) avec les formules."},
+  schema:{t:"Schéma de Bernoulli",ic:"🌳",col:"#22c55e",ph:["schémas? de Bernoulli"],
+    d:"Répéter <b>n fois</b> la <b>même</b> épreuve de Bernoulli, de façon <b>indépendante</b>, avec le même paramètre p. L'arbre de probabilités à n niveaux le représente : chaque chemin est une suite de résultats.",
+    f:"n répétitions identiques + indépendantes + même p<br/>⇒ le nombre de succès suit la loi binomiale B(n, p)",
+    ex:"On lance 5 fois la même pièce (p = 0,5) : les 5 lancers forment un schéma de Bernoulli. Le chemin « face, pile, pile, face, face » a pour probabilité 0,5⁵ = 1/32 (règle des chemins : on multiplie les branches).",
+    je:"Une suite de Vols avec le même p forme un schéma de Bernoulli. La carte Savoir 🌳 « Schéma de Bernoulli » te le rappelle pendant les Défis.",
+    m:"① Même expérience à chaque fois ? ② Répétitions indépendantes ? ③ Toujours le même p ? Si oui : schéma de Bernoulli, et on compte les succès avec B(n, p)."},
+  binom:{t:"Loi binomiale B(n, p)",ic:"🎯",col:"#e5484d",ph:["loi binomiale","lois binomiales"],
+    d:"La loi du <b>nombre de succès</b> X dans un schéma de Bernoulli à n répétitions. Réflexe : « je compte les succès parmi n essais identiques et indépendants de même probabilité p ».",
+    f:"P(X=k) = C(n,k) × p<sup>k</sup> × (1−p)<sup>n−k</sup><br/>E(X) = np &nbsp;·&nbsp; V(X) = np(1−p) &nbsp;·&nbsp; σ(X) = √(np(1−p))",
+    ex:"10 lancers de dé, succès = « 6 », p = 1/6. P(X=2) = C(10,2)×(1/6)²×(5/6)⁸ ≈ 45×0,0278×0,2326 ≈ 0,29. E(X) = 10/6 ≈ 1,67 six « attendus » en moyenne.",
+    je:"Les Défis 🎯 Binomiale demandent exactement ce calcul. Les cartes Savoir du domaine contiennent la formule : gagne-les pour l'afficher pendant l'épreuve.",
+    m:"① Vérifie le schéma de Bernoulli (n, identique, indépendant, même p). ② Repère n et p. ③ Choisis k. ④ Applique P(X=k) = C(n,k)·p<sup>k</sup>·(1−p)<sup>n−k</sup>."},
+  coef:{t:"Coefficient binomial C(n,k)",ic:"🔢",col:"#f97316",ph:["coefficients? binomiaux?"],
+    d:"C(n,k) — « k parmi n » — <b>compte les chemins</b> de l'arbre qui mènent à exactement k succès en n répétitions. C'est aussi le nombre de façons de choisir k objets parmi n, <b>sans ordre</b>.",
+    f:"C(n,k) = n! / (k!·(n−k)!)<br/>C(n,0) = C(n,n) = 1 &nbsp;·&nbsp; C(n,1) = n &nbsp;·&nbsp; C(n,k) = C(n,n−k)",
+    ex:"C(4,2) = 4!/(2!·2!) = 24/4 = 6 : les 6 paires possibles parmi 4 joueurs. Dans un arbre à 4 niveaux, 6 chemins contiennent exactement 2 succès.",
+    je:"Indispensable dans les Défis 🎯 et 🔢 : il compte pour toi les cas favorables sans avoir à les lister un par un.",
+    m:"① Symétrie : C(n,k)=C(n,n−k), prends le plus petit. ② Petites valeurs : lis le triangle de Pascal. ③ Avec les factorielles : simplifie la fraction AVANT de calculer."},
+  pascal:{t:"Triangle de Pascal",ic:"🔢",col:"#f97316",ph:["triangle de Pascal"],
+    d:"Un tableau triangulaire des coefficients binomiaux : chaque case est la <b>somme des deux cases situées au-dessus</b>. Il évite tout calcul de factorielle pour les petites valeurs.",
+    f:"C(n,k) = C(n−1,k−1) + C(n−1,k)<br/>Lignes : 1 ; 1 1 ; 1 2 1 ; 1 3 3 1 ; 1 4 6 4 1…",
+    ex:"Ligne n = 4 : 1, 4, 6, 4, 1 — on lit C(4,2) = 6 directement, sans aucune factorielle.",
+    je:"Carte Savoir « Triangle de Pascal » du domaine 🔢 : son contenu s'affiche comme aide pendant les Défis de dénombrement.",
+    m:"① Place les 1 sur les deux bords. ② Chaque case = somme des deux du dessus. ③ Lis C(n,k) à la ligne n, position k (en comptant à partir de 0)."},
+  fact:{t:"Factorielle n!",ic:"🔢",col:"#f97316",ph:["factorielles?"],
+    d:"Le produit des entiers de 1 à n : n! = n×(n−1)×…×2×1. Elle compte le nombre de <b>façons d'ordonner</b> n objets distincts. Convention fondamentale : <b>0! = 1</b>.",
+    f:"n! = n×(n−1)×…×2×1 &nbsp;·&nbsp; 0! = 1<br/>(n+1)! = (n+1)×n!",
+    ex:"4! = 24 : il existe 24 ordres possibles pour faire jouer 4 héros. La rune « 0! = 1 » de l'Arène est sérieuse : il n'y a qu'une seule façon de ne rien ordonner.",
+    je:"Elle apparaît dans la formule de C(n,k) et dans les Défis 🔢. Réflexe : garde les factorielles et simplifie la fraction avant tout calcul.",
+    m:"① Si n est petit : développe le produit. ② Sinon : garde la forme factorielle et SIMPLIFIE. ③ Retiens : 0! = 1 et 1! = 1."},
+  esp:{t:"Espérance E(X)",ic:"📊",col:"#3b82f6",ph:["espérances?"],
+    d:"La <b>valeur moyenne</b> de X si on répétait l'expérience un très grand nombre de fois : une prévision de long terme, pas une promesse sur un tirage isolé.",
+    f:"E(X) = Σ xᵢ·P(X=xᵢ)<br/>Pour B(n,p) : E(X) = np &nbsp;·&nbsp; pour Bernoulli : E(X) = p",
+    ex:"20 lancers de dé, succès = « 6 » : E(X) = 20×(1/6) ≈ 3,33. On « attend » environ 3 six — mais il peut y en avoir 1 comme 6.",
+    je:"« Voler ou piocher ? » L'espérance du vol est 0,6 carte + 0,6 Gloire environ, contre 2 cartes sûres à la pioche : elle aide à décider rationnellement.",
+    m:"① Identifie la loi (Bernoulli ? binomiale ?). ② Applique la formule (p ou np). ③ Interprète en français : « en moyenne, … »."},
+  ecart:{t:"Écart type σ(X)",ic:"📊",col:"#3b82f6",ph:["écarts? types?"],
+    d:"La mesure de la <b>dispersion</b> autour de l'espérance : plus σ est grand, plus les résultats s'écartent souvent de la moyenne. C'est la racine carrée de la variance.",
+    f:"σ(X) = √(V(X))<br/>Pour B(n,p) : σ(X) = √(np(1−p))",
+    ex:"B(20 ; 1/6) : V = 20×(1/6)×(5/6) ≈ 2,78, donc σ ≈ 1,67. Le nombre de six se balade typiquement autour de 3,33 ± 1,67.",
+    je:"Les Défis 📡 demandent souvent E puis σ. La carte « Variance & écart type » affiche les formules exactes pendant l'épreuve.",
+    m:"① Calcule d'abord V(X). ② Prends la racine carrée EN DERNIER. ③ σ est dans la même unité que X (ce n'est pas une probabilité)."},
+  variance:{t:"Variance V(X)",ic:"📊",col:"#3b82f6",ph:["variances?"],
+    d:"La moyenne des carrés des écarts à l'espérance : V(X) = E((X−E(X))²). Elle mesure la dispersion, mais « au carré » : on l'utilise surtout comme étape vers l'écart type.",
+    f:"V(X) = np(1−p) pour B(n,p)<br/>V(X) = p(1−p) pour Bernoulli &nbsp;·&nbsp; σ(X) = √(V(X))",
+    ex:"Bernoulli p = 0,6 : V = 0,6×0,4 = 0,24. Pour B(5 ; 0,6) : V = 5×0,24 = 1,2, σ ≈ 1,10.",
+    je:"La carte Savoir « Variance & écart type » du domaine 🪙 affiche ces formules pendant les Défis.",
+    m:"① Applique la formule de ta loi. ② Garde la valeur exacte (fraction) si possible. ③ Ne passe à σ que si c'est demandé."},
+  cond:{t:"Probabilité conditionnelle",ic:"🔀",col:"#14b8a6",ph:["probabilités? conditionnelles?"],
+    d:"La probabilité d'un événement <b>sachant qu'un autre est déjà réalisé</b> : on se restreint à l'univers rendu certain par l'information connue.",
+    f:"P<sub>A</sub>(B) = P(A∩B) / P(A)<br/>« probabilité de B sachant A »",
+    ex:"Dans une classe, 40% des élèves jouent aux échecs et, parmi eux, 55% sont des filles. P(fille sachant joueur d'échecs) = 0,55 : on ne regarde plus que les joueurs d'échecs.",
+    je:"Cartes Savoir et Défis du domaine 🔀 : le signal « sachant que… » veut dire qu'il faut conditionner.",
+    m:"① Repère l'information donnée (le « sachant »). ② Restreins l'univers à cette information. ③ Divise P(A∩B) par P(A)."},
+  bayes:{t:"Formule de Bayes",ic:"🔀",col:"#14b8a6",ph:["formule de Bayes","théorème de Bayes"],
+    d:"La formule qui <b>inverse un conditionnement</b> : elle fait passer de P(B sachant A) à P(A sachant B). Elle transforme une probabilité « a priori » en probabilité « a posteriori », une fois l'information reçue.",
+    f:"P<sub>B</sub>(A) = P<sub>A</sub>(B) × P(A) / P(B)<br/>avec P(B) = P(A)·P<sub>A</sub>(B) + P(Ā)·P<sub>Ā</sub>(B)",
+    ex:"Un test détecte la maladie quand elle est présente (P(T|M) = 0,99) ; maladie rare : P(M) = 0,001 ; faux positifs : P(T|M̄) = 0,05. Alors P(M|T) = (0,99×0,001)/(0,99×0,001 + 0,05×0,999) ≈ 1,9% : un test positif ne signifie pas « malade » !",
+    je:"Les Défis 🔀 de niveau ★★★ inversent le sens du « sachant ». Lis deux fois la question pour voir dans quel sens conditionner.",
+    m:"① Écris ce que tu cherches : P(? | ?). ② Repère la donnée « dans l'autre sens ». ③ Complète le dénominateur avec les probabilités totales. ④ Conclus par une phrase."},
+  totales:{t:"Probabilités totales",ic:"🔀",col:"#14b8a6",ph:["probabilités totales"],
+    d:"Quand des événements A₁, …, A<sub>n</sub> forment une <b>partition</b> (tous les cas possibles, sans chevauchement), la probabilité de B se calcule en découpant B selon ces cas.",
+    f:"P(B) = P(A₁)·P<sub>A₁</sub>(B) + P(A₂)·P<sub>A₂</sub>(B) + …",
+    ex:"Urne A (30% des tirages) avec 1/2 de boules rouges, urne B (70%) avec 1/5 de rouges : P(rouge) = 0,3×0,5 + 0,7×0,2 = 0,29.",
+    je:"Étape quasi obligatoire avant Bayes : c'est le P(B) du dénominateur de la formule.",
+    m:"① Vérifie la partition (tous les cas, sans recouvrement). ② Pèse chaque cas par sa probabilité. ③ Additionne."},
+  indep:{t:"Indépendance",ic:"🌳",col:"#22c55e",ph:["indépendant(?:es?|s)?\\b"],
+    d:"Deux événements sont indépendants si la réalisation de l'un <b>ne change pas</b> la probabilité de l'autre. C'est la condition n°2 (avec « identique ») du schéma de Bernoulli.",
+    f:"A et B indépendants ⇔ P(A∩B) = P(A)×P(B)<br/>⇔ P<sub>A</sub>(B) = P(B)",
+    ex:"Deux lancers de pièce : P(face puis pile) = 0,5×0,5 = 0,25. Tirer deux cartes SANS remise n'est PAS indépendant : la première change la composition du jeu.",
+    je:"Avant d'écrire B(n,p), vérifie l'indépendance. Dans l'Arène, chaque vol est indépendant du précédent : une série d'échecs n'augmente pas le prochain p !",
+    m:"① Demande-toi : « l'information change-t-elle les probabilités ? » ② Sans remise ⇒ pas indépendant. ③ Si indépendant : multiplie les probabilités."}
+};
+const GLOSS_RXLIST=[];
+Object.keys(GLOSS).forEach(function(k){ (GLOSS[k].ph||[]).forEach(function(p){
+  GLOSS_RXLIST.push([new RegExp(p,'g'),k]); }); });
+/* phrases les plus longues d'abord : évite tout emboîtement */
+GLOSS_RXLIST.sort(function(a,b){return b[0].source.length-a[0].source.length;});
+/* Encapsule les termes du lexique dans un texte HTML, sans toucher aux balises. */
+function markupTerms(html){
+  if(!html)return html;
+  return html.split(/(<[^>]*>)/).map(function(seg){
+    if(!seg||seg.charAt(0)==='<')return seg;
+    GLOSS_RXLIST.forEach(function(pair){
+      seg=seg.replace(pair[0],function(m){return '<span class="lexterm" data-g="'+pair[1]+'">'+m+'</span>';});
+    });
+    return seg;
+  }).join('');
+}
+/* fiche pédagogique dans une couche au-dessus de tout le reste (jamais de perte d'état) */
+function showGloss(key){
+  const g=GLOSS[key]; if(!g)return;
+  const gb=$('glossbox'); if(!gb)return;
+  gb.innerHTML='<div class="mhead"><div class="mtitle">'+g.ic+' '+g.t+'</div></div>'
+   +'<div class="lexnotions"><span class="domchip owned" style="--dc:'+g.col+'">'+g.ic+' Notion du lexique</span></div>'
+   +'<div class="gsec"><b>🧭 C\'est quoi ?</b><div>'+markupTerms(g.d)+'</div></div>'
+   +'<div class="gsec"><b>🧮 La formule</b><div class="gform">'+g.f+'</div></div>'
+   +'<div class="gsec"><b>✏️ Un exemple concret</b><div>'+markupTerms(g.ex)+'</div></div>'
+   +'<div class="gsec"><b>🎮 Dans l\'Arène</b><div>'+markupTerms(g.je)+'</div></div>'
+   +'<div class="gsec"><b>🪜 Méthode pas à pas</b><div>'+markupTerms(g.m)+'</div></div>'
+   +'<div style="text-align:center;margin-top:12px"><button class="btn" id="glOk">Compris !</button></div>';
+  $('glosslayer').classList.add('on');
+  const ok=$('glOk'); if(ok)ok.onclick=closeGloss;
+}
+function closeGloss(){ $('glosslayer').classList.remove('on'); }
+function openGloss(k){ showGloss(k); }
+let glossHoverT=null;
 
 const SAVOIR = [
   {id:"b1",dom:"bern",title:"Épreuve de Bernoulli",txt:"Une expérience aléatoire à <b>deux issues</b> : succès (probabilité <b>p</b>) ou échec (probabilité <b>1−p</b>)."},
   {id:"b2",dom:"bern",title:"Loi de Bernoulli B(p)",txt:"X = 1 si succès, X = 0 si échec. <b>P(X=1)=p</b> et <b>P(X=0)=1−p</b>."},
-
   {id:"b3",dom:"bern",title:"Espérance de Bernoulli",txt:"<b>E(X) = p</b> : l'espérance est la probabilité du succès."},
   {id:"b4",dom:"bern",title:"Variance & écart type",txt:"<b>V(X) = p(1−p)</b> et <b>σ(X) = √(p(1−p))</b>."},
   {id:"a1",dom:"arb",title:"Schéma de Bernoulli",txt:"Répétition de <b>n épreuves identiques et indépendantes</b> de même paramètre p."},
@@ -587,6 +748,10 @@ const DEFIS = [
   opts:["A posteriori (bayésienne)","A priori","Égale à la fréquence du test","Égale à l'espérance du test"],ans:0,
   expl:"C'est une probabilité <b>a posteriori</b> : la formule de Bayes échange « malade ⇒ test+ » en « test+ ⇒ malade »."}
 ];
+/* Active le lexique survolable dans tous les textes pédagogiques (questions,
+   solutions, cartes Savoir). Les titres de cartes restent intacts (échappés à l'affichage). */
+DEFIS.forEach(function(d){ d.q=markupTerms(d.q); d.expl=markupTerms(d.expl); });
+SAVOIR.forEach(function(c){ c.txt=markupTerms(c.txt); });
 
 /* ================= ÉTAT & OUTILS ================= */
 let G = null;            // état maître (autorité = hôte)
@@ -600,6 +765,8 @@ function now(){return Date.now();}
 function domCounts(hand){const c={};DOMKEYS.forEach(d=>c[d]=0);hand.forEach(id=>c[SAV[id].dom]++);return c;}
 function hasDom(hand,d){return hand.some(id=>SAV[id].dom===d);}
 function plog(m,c){G.log.push({m:m,c:c||''});if(G.log.length>80)G.log.shift();}
+/* journal d'apprentissage : chaque joueur garde ses actions, défis, erreurs et solutions */
+function hadd(pi,e){ if(!G.hist)return; if(!G.hist[pi])G.hist[pi]=[]; e.r=G.round; G.hist[pi].push(e); if(G.hist[pi].length>60)G.hist[pi].shift(); }
 function newEv(o){o.id=++G.evSeq;G.ev=o;G.dirty=true;}
 function curIdx(){return G.order[G.turnPtr];}
 function curP(){return G.players[curIdx()];}
@@ -616,7 +783,7 @@ function startGame(list, mode){
        defiDeck: shuffle(DEFIS.map((_,i)=>i)),
        order:[], turnPtr:0, round:1, maxRounds:MAXROUNDS, goal:GOAL,
        cur:null, draft:null, trade:null, resultDeadline:0,
-       awaitPass:null, passKey:'', log:[], evSeq:0, ev:null, winner:null, dirty:true};
+       awaitPass:null, passKey:'', log:[], hist:players.map(()=>[]), evSeq:0, ev:null, winner:null, dirty:true};
   players.forEach(p=>{p.hand.push(...G.deck.splice(0,3));});
   // jet de dés pour l'ordre
   const rolls = players.map(()=>[1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6)]);
@@ -632,6 +799,7 @@ function beginTurn(first){
   const p = curP();
   G.phase='turn'; G.cur=null; G.draft=null; G.trade=null;
   if(G.mode==='hotseat'){ G.passKey = 't'+G.turnPtr+'-'+G.round; G.awaitPass={idx:curIdx(),ack:false,reason:'turn'}; }
+
   newEv({kind:'turn', p:curIdx()});
   plog((first?'🎬 C\'est parti ! ':'⤴ Nouveau tour : ')+'<span class="who">'+esc(p.name)+'</span> prend la main'+(first?'':' (manche '+G.round+'/'+G.maxRounds+')'),'');
   G.dirty=true;
@@ -648,6 +816,7 @@ function actDraw(pi){
   const p=G.players[pi]; const n=Math.min(2,G.deck.length);
   if(n===0){plog('🂠 La pioche est vide ! '+esc(p.name)+' ne peut pas piocher.','sys');return false;}
   const got=G.deck.splice(0,n); p.hand.push(...got);
+  hadd(pi,{k:'draw',n:n,cards:got.map(id=>({dom:SAV[id].dom,title:SAV[id].title}))});
   plog('🂠 <span class="who">'+esc(p.name)+'</span> pioche '+n+' carte(s) Savoir.');
   newEv({kind:'draw',p:pi,n:n});
   endOfAction(pi); return true;
@@ -682,6 +851,9 @@ function actAnswer(pi,choice){
   c.answered=true;
   c.correct=(choice===c.ansIdx);
   const p=G.players[pi];
+  const qd=DEFIS[c.qIdx];
+  hadd(pi,{k:'defi',dom:c.dom,lvl:qd.lvl,blind:c.blind,reward:c.reward,ok:c.correct,timeout:(choice===-1),
+    q:qd.q, mine:(choice>=0&&choice<c.opts.length)?c.opts[choice]:null, good:c.opts[c.ansIdx], expl:qd.expl});
   if(choice===-1){plog('⌛ Temps écoulé pour <span class="who">'+esc(p.name)+'</span> !','bad');}
   if(c.correct){ p.gloire+=c.reward;
     plog('✅ <span class="who">'+esc(p.name)+'</span> réussit le Défi '+DOMAINS[c.dom].icon+' : +'+c.reward+' Gloire !','good');
@@ -709,9 +881,11 @@ function actSteal(pi,ti,dom){
     stolen=pool[Math.floor(Math.random()*pool.length)];
     t.hand.splice(t.hand.indexOf(stolen),1); p.hand.push(stolen);
     p.gloire+=1;
+    hadd(pi,{k:'steal',dom:dom,tgt:t.name,p:pp,ok:true,card:{dom:SAV[stolen].dom,title:SAV[stolen].title}});
     plog('🗡️ <span class="who">'+esc(p.name)+'</span> vole une carte Savoir '+DOMAINS[dom].icon+' '+DOMAINS[dom].name+' à <span class="who">'+esc(t.name)+'</span> ! Épreuve de Bernoulli : p = '+pp+' → succès. +1 Gloire.','gold');
   } else {
     t.gloire+=1;
+    hadd(pi,{k:'steal',dom:dom,tgt:t.name,p:pp,ok:false,card:null});
     plog('🛡️ <span class="who">'+esc(p.name)+'</span> tente de voler une carte '+DOMAINS[dom].icon+' à <span class="who">'+esc(t.name)+'</span> : échec (p = '+pp+'). '+esc(t.name)+' gagne +1 Gloire de riposte.','');
   }
   newEv({kind:'coin',from:pi,to:ti,dom:dom,success:success,p:pp,knows:knows,card:stolen});
@@ -734,13 +908,18 @@ function actTradeOpen(pi,to,offerIds,wantDom){
 function actTradeRespond(pi,accept,giveId){
   if(G.phase!=='trade'||!G.trade||pi!==G.trade.to)return false;
   const tr=G.trade, p=G.players[tr.from], t=G.players[tr.to];
-  if(accept && giveId && t.hand.includes(giveId) && SAV[giveId].dom===tr.wantDom){
+  const deal=!!(accept && giveId && t.hand.includes(giveId) && SAV[giveId].dom===tr.wantDom);
+  if(deal){
     t.hand.splice(t.hand.indexOf(giveId),1); p.hand.push(giveId);
     t.hand.push(...tr.offerIds); p.hand=p.hand.filter(id=>!tr.offerIds.includes(id));
     plog('🤝 Marché conclu : <span class="who">'+esc(p.name)+'</span> échange contre une carte '+DOMAINS[tr.wantDom].icon+' de <span class="who">'+esc(t.name)+'</span>.','gold');
   } else {
     plog('🚫 <span class="who">'+esc(t.name)+'</span> refuse le marché de <span class="who">'+esc(p.name)+'</span>.','');
   }
+  hadd(tr.from,{k:'trade',side:'from',to:t.name,wantDom:tr.wantDom,ok:deal,
+    offer:tr.offerIds.map(id=>SAV[id].title), got:deal?SAV[giveId].title:null});
+  hadd(tr.to,{k:'trade',side:'to',from:p.name,wantDom:tr.wantDom,ok:deal,
+    offer:tr.offerIds.map(id=>SAV[id].title), gave:deal?SAV[giveId].title:null, got:deal?tr.offerIds.map(id=>SAV[id].title):null});
   G.trade=null; G.awaitPass=null;
   newEv({kind:'tradeRes',from:tr.from,to:tr.to,accept:!!(accept&&giveId)});
   endOfAction(tr.from); return true;
@@ -781,11 +960,13 @@ function publicState(viewerId){
   const cur=G.phase==='turn'||G.phase==='draft'||G.phase==='defi'||G.phase==='result'?curIdx():-1;
   const hotseatViewer = G.mode==='hotseat' ? (G.phase==='trade'&&G.trade?G.trade.to:cur) : -1;
   const vid = G.mode==='hotseat' ? (hotseatViewer>=0?G.players[hotseatViewer].id:null) : viewerId;
+  const reveal=(G.phase==='over'); // fin de partie : les journaux sont consultables par tous
   const players=G.players.map((p,i)=>({
     id:p.id,name:p.name,hero:p.hero,gloire:p.gloire,bonus:p.bonus||0,
     offline:p.offline,nbCards:p.hand.length,domCounts:domCounts(p.hand),
     isCur:i===cur,
-    hand:(vid===p.id)?p.hand.map(id=>({id:id,dom:SAV[id].dom,title:SAV[id].title,txt:SAV[id].txt})):null
+    hand:(vid===p.id)?p.hand.map(id=>({id:id,dom:SAV[id].dom,title:SAV[id].title,txt:SAV[id].txt})):null,
+    hist:(G.hist&&(vid===p.id||reveal))?(G.hist[i]||[]):null
   }));
   let defiPub=null;
   if(G.cur&&G.phase!=='turn'){
@@ -799,7 +980,6 @@ function publicState(viewerId){
       defiPub.help=G.players[curIdx()].hand.filter(id=>SAV[id].dom===q.dom).map(id=>({title:SAV[id].title,txt:SAV[id].txt}));
     }
   }
-
   let draftPub=null;
   if(G.draft){draftPub={deadline:G.draft.deadline,opts:G.draft.opts.map(q=>({dom:DEFIS[q].dom,lvl:DEFIS[q].lvl})),who:curIdx()};}
   let tradePub=null;
@@ -958,7 +1138,7 @@ function renderChips(){
   const box=$('scorechips'); let h='';
   S.players.forEach((p,i)=>{
     const hdef=HEROES[p.hero]||HEROES[0];
-    h+='<span class="chip'+(p.isCur?' active':'')+'" style="--gl:'+Math.min(p.gloire,S.goal)+'">'
+    h+='<span class="chip'+(p.isCur?' active':'')+'" style="--gl:'+Math.min(p.gloire,S.goal)+';cursor:pointer" onclick="chipHist('+i+')" title="Voir le journal d\'apprentissage">'
       +'<span class="heroicon">'+hdef.icon+'</span><b>'+esc(p.name)+'</b>'
       +'<span class="gloire">'+p.gloire+'</span><span class="cards">🂠'+p.nbCards+'</span></span>';
   });
@@ -1020,9 +1200,11 @@ function renderPanel(){
       });
       h+='</div>';
     } else h+='<div class="deckinfo">Aucune carte… piochez, marchandez ou volez !</div>';
+
     h+='<div class="ptitle" style="font-size:.85rem;margin-top:4px">🧭 Mes domaines</div><div class="domchips">';
     DOMKEYS.forEach(d=>{ h+=domChip(d,my.domCounts[d],true); });
     h+='</div>';
+    h+='<div style="margin-top:8px;text-align:center"><button class="btn ghost small" id="aHist">📜 Mon journal d\'apprentissage</button></div>';
   }
   h+='<div class="ptitle" style="font-size:.85rem">👁 Adversaires</div>';
   S.players.forEach((p,i)=>{
@@ -1039,6 +1221,7 @@ function renderPanel(){
   wire('aDefi',()=>localAct({kind:'defi'}));
   wire('aSteal',()=>showStealModal());
   wire('aTrade',()=>showTradeModal());
+  wire('aHist',()=>showHist(me));
   pan.querySelectorAll('.scard').forEach(el=>el.onclick=()=>cardDetail(el.dataset.card));
 }
 function statusLine(){
@@ -1144,7 +1327,7 @@ function showStealModal(step){
   let st=step||{ti:-1,dom:null};
   let h='<div class="mhead"><div class="mtitle">🗡️ Vol de carte Savoir</div></div>';
   if(st.ti<0){
-    h+='<p class="status">Choisis ta victime. Rappel : le vol est une <b>épreuve de Bernoulli</b> — <b>p = 0,6</b> si tu possèdes déjà une carte du domaine visé, <b>p = 0,4</b> sinon.</p><div class="draftgrid">';
+    h+='<p class="status">Choisis ta victime. Rappel : le vol est une <b><span class="lexterm" data-g="epreuve">épreuve de Bernoulli</span></b> — <b>p = 0,6</b> si tu possèdes déjà une carte du domaine visé, <b>p = 0,4</b> sinon.</p><div class="draftgrid">';
     S.players.forEach((p,i)=>{ if(i===me||p.offline||!p.nbCards)return;
       const hdef=HEROES[p.hero]||HEROES[0];
       h+='<button class="draftcard" data-ti="'+i+'" style="--dc:'+hdef.color+'"><div class="di">'+hdef.icon+'</div><div class="dn">'+esc(p.name)+'</div><div class="dl">'+p.nbCards+' carte(s)</div></button>';
@@ -1200,7 +1383,6 @@ function showTradeModal(step){
     const on=st.sel.includes(c.id);
     h+='<button class="scard" data-offer="'+c.id+'" style="--dc:'+DOMAINS[c.dom].color+(on?';outline:2px solid var(--gold2);transform:translateY(-3px)':'')+'">'
       +'<div class="ic">'+DOMAINS[c.dom].icon+'</div><div class="t">'+esc(c.title)+'</div><div class="d">'+DOMAINS[c.dom].name+'</div></button>';
-
   });
   h+='</div><p class="status" style="margin-top:10px">Domaine demandé en échange :</p><div class="domchips" style="justify-content:center">';
   DOMKEYS.forEach(d=>{ if(t.domCounts[d])h+='<button class="domchip '+(st.dom===d?'owned':'')+'" data-dom="'+d+'" style="--dc:'+DOMAINS[d].color+'">'+DOMAINS[d].icon+' '+DOMAINS[d].name+' ×'+t.domCounts[d]+'</button>'; });
@@ -1256,6 +1438,66 @@ function cardDetail(id){
    +'<div style="text-align:center"><button class="btn" id="cdOk">Fermer</button></div>');
   $('cdOk').onclick=hideOverlay;
 }
+/* ---------- journal d'apprentissage ---------- */
+function chipHist(i){
+  if(!S||!S.players[i])return;
+  if(S.players[i].hist)showHist(i);
+  else toast('📖 Le journal d\'apprentissage est privé : visible par son propriétaire, et par tous en fin de partie.');
+}
+function histClose(){ hideOverlay(); if(S)decideOverlay(); }
+function histEntryHtml(e){
+  const d=DOMAINS[e.dom]||{icon:'',name:'',color:'#888888'};
+  let h='<div class="hent '+(e.k==='defi'||e.k==='steal'?(e.ok?'ok':'ko'):'')+'">';
+  h+='<div class="hhead"><span class="hbadge">Manche '+e.r+'</span>';
+  if(e.k==='defi'){
+    h+='<span>⚔️ Défi '+d.icon+' '+d.name+' · '+'★'.repeat(e.lvl||1)+' · '+(e.blind?'🕯 à l\'aveugle (+6)':'🃏 assisté (+4)')+'</span>'
+     +'<span class="hright">'+(e.ok?('✅ Réussi : +'+e.reward+' Gloire'):(e.timeout?'⌛ Temps écoulé':'❌ Échec'))+'</span></div>';
+    h+='<div class="hq">'+e.q+'</div>';
+    if(e.mine!=null)h+='<div class="hans">Réponse donnée : <b class="'+(e.ok?'ok':'ko')+'">'+e.mine+'</b></div>';
+    if(!e.ok)h+='<div class="hans">Bonne réponse : <b class="ok">'+e.good+'</b></div>';
+    h+='<div class="hexpl">💡 <b>Solution expliquée :</b> '+e.expl+'</div>';
+  } else if(e.k==='steal'){
+    h+='<span>🗡️ Vol '+d.icon+' '+d.name+' chez '+esc(e.tgt)+' · épreuve de Bernoulli p = '+e.p+'</span>'
+     +'<span class="hright">'+(e.ok?('✅ Carte volée : 🃏 '+esc(e.card.title)+' · +1 Gloire'):('❌ Échec · +1 Gloire pour '+esc(e.tgt)))+'</span></div>';
+  } else if(e.k==='draw'){
+    h+='<span>🂠 Pioche de '+e.n+' carte(s) Savoir</span><span class="hright">'
+     +e.cards.map(c=>'🃏 '+esc(c.title)).join(' · ')+'</span></div>';
+  } else if(e.k==='trade'){
+    const who=e.side==='from'?esc(e.to):esc(e.from);
+    const verb=e.side==='from'?'proposé à':'reçu de';
+    h+='<span>🔁 Marché '+verb+' '+who+' · offre : '+e.offer.map(t=>esc(t)).join(' · ')
+     +' · contre 1 carte '+(DOMAINS[e.wantDom]?DOMAINS[e.wantDom].icon+' '+DOMAINS[e.wantDom].name:'')+'</span>'
+     +'<span class="hright">'+(e.ok
+        ?('🤝 Conclu'+(e.side==='from'?' : reçu 🃏 '+esc(e.got||''):' : donné 🃏 '+esc(e.gave||'')+' · reçu '+e.got.map(t=>esc(t)).join(' · ')))
+        :'🚫 Refusé')+'</span></div>';
+  } else { h+='</div>'; }
+  h+='</div>';
+  return h;
+}
+function showHist(i){
+  if(!S||!S.players[i])return;
+  const p=S.players[i]; const hst=p.hist||[];
+  const hdef=HEROES[p.hero]||HEROES[0];
+  const defs=hst.filter(e=>e.k==='defi');
+  const okd=defs.filter(e=>e.ok).length;
+  const steals=hst.filter(e=>e.k==='steal');
+  const oks=steals.filter(e=>e.ok).length;
+  const trades=hst.filter(e=>e.k==='trade'&&e.ok).length;
+  let h='<div class="mhead"><div class="mtitle">📜 Journal d\'apprentissage — '+hdef.icon+' '+esc(p.name)+'</div></div>';
+  h+='<p class="status" style="text-align:center">Toutes les actions de '+esc(p.name)+' : défis tentés, erreurs, et la solution expliquée de chaque épreuve. Les termes dorés s\'ouvrent au survol (ou au toucher).</p>';
+  h+='<div class="hstats">'
+   +'<div class="hstat"><b>'+defs.length+'</b>défis tentés</div>'
+   +'<div class="hstat"><b>'+okd+'</b>réussis</div>'
+   +'<div class="hstat"><b>'+(defs.length?Math.round(100*okd/defs.length):0)+'&nbsp;%</b>réussite</div>'
+   +'<div class="hstat"><b>'+(defs.length-okd)+'</b>erreurs à retravailler</div>'
+   +'<div class="hstat"><b>'+oks+'/'+steals.length+'</b>vols réussis</div>'
+   +'<div class="hstat"><b>'+trades+'</b>marchés conclus</div>'
+   +'</div>';
+  if(!hst.length)h+='<p class="status" style="text-align:center">Aucune action pour l\'instant : le journal se remplit au fil de la partie.</p>';
+  hst.slice().reverse().forEach(e=>{ h+=histEntryHtml(e); });
+  h+='<div style="text-align:center;margin-top:10px"><button class="btn" onclick="histClose()">Fermer</button></div>';
+  showM(h);
+}
 function showGameOver(){
   const sorted=S.players.slice().sort((a,b)=>b.gloire-a.gloire);
   const medals=['🥇','🥈','🥉','4️⃣'];
@@ -1264,7 +1506,8 @@ function showGameOver(){
   sorted.forEach((p,i)=>{
     h+='<div class="podstep"><div class="rk">'+medals[i]+'</div><div class="pe">'+(HEROES[p.hero]||HEROES[0]).icon+'</div>'
       +'<div class="pn">'+esc(p.name)+'</div><div class="pv">'+p.gloire+'</div>'
-      +'<div style="font-size:.7rem;color:var(--muted)">dont +'+p.bonus+' bonus</div></div>';
+      +'<div style="font-size:.7rem;color:var(--muted)">dont +'+p.bonus+' bonus</div>'
+      +'<button class="btn ghost small" style="margin-top:6px;font-size:.7rem" onclick="showHist('+S.players.indexOf(p)+')">📜 Journal</button></div>';
   });
   h+='</div><div style="text-align:center"><button class="btn" onclick="location.reload()">↺ Rejouer</button></div>';
   showM(h);
@@ -1339,17 +1582,26 @@ const RULES_HTML = '<div class="mhead"><div class="mtitle">📜 Règles de l\'Ar
  +'<li>🗡️ <b>Voler</b> : choisis une cible et un domaine. Le vol est une <b>épreuve de Bernoulli</b> : p = <b>0,6</b> si tu possèdes le domaine, <b>0,4</b> sinon. La pièce 3D décide. <b>Succès</b> : tu prends 1 carte du domaine à la cible et +1 Gloire. <b>Échec</b> : la cible gagne +1 Gloire de riposte.</li>'
  +'<li>🔁 <b>Marchander</b> : propose <b>1 ou 2 de tes cartes</b> contre <b>1 carte</b> du domaine de ton choix. La cible choisit librement laquelle donner… ou refuse : personne n\'est obligé de marchander.</li></ul></li>'
  +'<li><b>5. Lire l\'écran 📊</b> : la <b>gemme centrale</b> indique la manche et la pioche restante ; les <b>pastilles</b> sur les socles comptent les cartes de chaque domaine ; les <b>chips en haut</b> affichent la Gloire et le nombre de cartes ; le <b>journal</b> (en bas) raconte tout ce qui se passe.</li>'
- +'<li><b>6. Modes de jeu</b> : <b>réseau</b> (chacun sur son ordinateur, code de salle à partager, aucune donnée envoyée à un serveur de jeu) ou <b>écran partagé</b> (un seul ordinateur que l\'on se passe à chaque tour, la main reste cachée par l\'écran de passage).</li>'
+ +'<li><b>6. Deux outils pour apprendre 📖</b> :'
+ +'<ul><li>les termes <b>soulignés en doré</b> (règles, questions, cartes, solutions) s\'ouvrent au <b>survol</b> — ou au <b>toucher</b> sur tablette — et affichent une fiche : définition, formule, exemple concret et méthode pas à pas ;</li>'
+ +'<li>le <b>📜 journal d\'apprentissage</b> garde, pour chaque joueur, ses actions, ses défis, ses erreurs et <b>la solution expliquée de chaque épreuve</b>. Ouvre-le par le bouton du panneau de droite, ou en cliquant sur ta pastille de score en haut (et sur le podium final).</li></ul></li>'
+ +'<li><b>7. Modes de jeu</b> : <b>réseau</b> (chacun sur son ordinateur, code de salle à partager, aucune donnée envoyée à un serveur de jeu) ou <b>écran partagé</b> (un seul ordinateur que l\'on se passe à chaque tour, la main reste cachée par l\'écran de passage).</li>'
  +'</ul>'
  +'<p class="status" style="text-align:center">💡 Première partie ? Pioche 2 ou 3 tours pour te construire une main, puis mise sur tes domaines forts : défis assistés, vols à p = 0,6, marchés ciblés.</p>'
  +'<div style="text-align:center;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn" onclick="demoStart()">🎬 Lancer la fausse partie</button><button class="btn ghost" onclick="hideOverlay()">Fermer</button></div>';
 const LEX_HTML = '<div class="mhead"><div class="mtitle">📖 Lexique des domaines</div></div>'
  +'<p class="status">Les 6 domaines de l\'Arène. Les <b>cartes Savoir</b> correspondantes contiennent les formules exactes : gagne-les par la pioche, le marché… ou le vol !</p>'
+ +'<p class="lexsmall">💡 Dans tout le jeu, les termes <b>soulignés en doré</b> s\'ouvrent au survol (ou au toucher) : définition, formule, exemple concret et méthode. Ou choisissez une notion :</p>'
+ +'<div class="lexnotions">'
+ +Object.keys(GLOSS).map(k=>'<button class="domchip" style="--dc:'+GLOSS[k].col+';cursor:pointer" onclick="openGloss(\''+k+'\')">'+GLOSS[k].ic+' '+GLOSS[k].t+'</button>').join('')
+ +'</div>'
  +'<div class="lexico">'
  +DOMKEYS.map(d=>'<div class="lexcard" style="--dc:'+DOMAINS[d].color+'"><div class="lh">'+DOMAINS[d].icon+' '+DOMAINS[d].name+'</div>'+DOMAINS[d].tag
+   +'<div class="lexnotions">'+DOMAINS[d].notions.map(k=>'<button class="domchip" style="--dc:'+GLOSS[k].col+';cursor:pointer;font-size:.7rem" onclick="openGloss(\''+k+'\')">'+GLOSS[k].ic+' '+GLOSS[k].t+'</button>').join('')+'</div>'
    +'<table class="tbl">'+SAVOIR.filter(c=>c.dom===d).map(c=>'<tr><td>🃏 '+esc(c.title)+'</td></tr>').join('')+'</table></div>').join('')
  +'</div>'
  +'<div style="text-align:center;margin-top:10px"><button class="btn" onclick="hideOverlay()">Fermer</button></div>';
+
 
 /* ---------- démo : fausse partie commentée (jamais deux fois identique) ---------- */
 const DEMO_NAMES = [['Alba',1],['Milo',0],['Zoé',1],['Nino',0],['Iris',1],['Théo',0],['Léa',1],['Marco',0],['Sacha',0],['Nora',1]];
@@ -1402,7 +1654,8 @@ function demoStart(){
     const p=P[actor%3]; cur=actor%3; actor++;
     if(kind==='piocher2'){ piocherStep(p,'2'); return; }
     if(kind==='defiAide' || kind==='defiAveugle'){
-      const aided=(kind==='defiAide');
+      // si le joueur n'a pas encore de carte, un défi « assisté » devient « à l'aveugle »
+      const aided=(kind==='defiAide') && domsOf(p).length>0;
       let dom;
       if(aided){ dom=demoPick(domsOf(p)); }
       else { const autres=DOMKEYS.filter(d=>!hasDom(p,d)); dom=demoPick(autres.length?autres:DOMKEYS); }
@@ -1428,12 +1681,14 @@ function demoStart(){
       return;
     }
     if(kind==='voler'){
-      const t=demoPick(P.filter(q=>q!==p&&q.hand.length>0));
+      const cibles=P.filter(q=>q!==p&&q.hand.length>0);
+      if(!cibles.length){ piocherStep(p,'2'); return; } // personne à voler : on pioche
+      const t=demoPick(cibles);
       const dom=demoPick(domsOf(t));
       const knows=hasDom(p,dom); const pp=knows?0.6:0.4;
       const ok=Math.random()<pp;
       let b='<p><b>C\'est le tour de '+p.name+'</b> : '+pr(p)+' choisit <b>🗡️ Voler</b>. '+pr(p,1)+' désigne une cible ('+demoHero(t).icon+' '+t.name+') et un domaine ('+DOMAINS[dom].icon+' '+DOMAINS[dom].name+') que '+t.name+' détient.</p>'
-       +'<p><b>La règle, à connaître par cœur :</b> le vol est une <b>épreuve de Bernoulli</b>. Probabilité de succès affichée à l\'écran : <b>p = '+(knows?'0,6':'0,4')+'</b> '+(knows?'car '+pr(p)+' possède déjà une carte de ce domaine.':'car '+pr(p)+' ne possède pas ce domaine.')+' La pièce 3D tourne...</p>'
+       +'<p><b>La règle, à connaître par cœur :</b> le vol est une <b><span class="lexterm" data-g="epreuve">épreuve de Bernoulli</span></b>. Probabilité de succès affichée à l\'écran : <b>p = '+(knows?'0,6':'0,4')+'</b> '+(knows?'car '+pr(p)+' possède déjà une carte de ce domaine.':'car '+pr(p)+' ne possède pas ce domaine.')+' La pièce 3D tourne...</p>'
        +'<p style="text-align:center;font-size:1.5rem;font-family:Georgia,serif">🪙 La pièce tourne...</p>';
       if(ok){
         const idx=t.hand.findIndex(c=>c.dom===dom); const stolen=t.hand.splice(idx,1)[0]; p.hand.push(stolen); p.g+=1;
@@ -1447,7 +1702,9 @@ function demoStart(){
       return;
     }
     if(kind==='marchander'){
-      const t=demoPick(P.filter(q=>q!==p&&q.hand.length>0));
+      const cibles=P.filter(q=>q!==p&&q.hand.length>0);
+      if(!cibles.length||!p.hand.length){ piocherStep(p,'2'); return; } // rien à proposer : on pioche
+      const t=demoPick(cibles);
       const want=demoPick(domsOf(t));
       const nOff=Math.min(1+Math.floor(Math.random()*2), p.hand.length);
       const off=demoShuffle(p.hand).slice(0,nOff);
@@ -1463,7 +1720,7 @@ function demoStart(){
       } else {
         b+='<p class="status"><b style="color:#f08c8c">'+t.name+' réfléchit... et refuse !</b> C\'est son droit : personne n\'est jamais obligé d\'accepter un marché. Le tour est joué, rien ne change.</p>';
       }
-      b+='<p class="status">💡 Le marché demande de regarder les pastilles des autres : deviner ce qu\'ils possèdent, c\'est déjà faire des probabilités conditionnelles !</p>';
+      b+='<p class="status">💡 Le marché demande de regarder les pastilles des autres : deviner ce qu\'ils possèdent, c\'est déjà faire des <span class="lexterm" data-g="cond">probabilités conditionnelles</span> !</p>';
       add('Manche 2 · Tour de '+demoHero(p).icon+' '+p.name+' : 🔁 Marchander', b);
       return;
     }
@@ -1601,18 +1858,26 @@ function initBg(){
   }
   $('bg3d').innerHTML=h;
 }
-
 window.addEventListener('DOMContentLoaded',()=>{
   initBg();
   $('btnHost').onclick=()=>setupScreen('host');
   $('btnJoin').onclick=()=>setupScreen('join');
   $('btnHotseat').onclick=()=>setupScreen('hotseat');
-  $('btnRulesMenu').onclick=()=>showM(RULES_HTML);
+  $('btnRulesMenu').onclick=()=>showM(markupTerms(RULES_HTML));
   $('btnDemoMenu').onclick=()=>demoStart();
-  $('btnRules').onclick=()=>showM(RULES_HTML);
+  $('btnRules').onclick=()=>showM(markupTerms(RULES_HTML));
   $('btnLex').onclick=()=>showM(LEX_HTML);
   $('btnQuit').onclick=()=>{ if(confirm('Quitter l\'Arène ?'))location.reload(); };
   // l'hôte renvoie aussi le lobby aux clients déjà connectés
+  // lexique survolable : survol (≈0,4 s) sur ordinateur, tap sur tablette/mobile
+  document.addEventListener('mouseover',e=>{ const t=e.target&&e.target.closest?e.target.closest('.lexterm'):null;
+    if(t){ clearTimeout(glossHoverT); glossHoverT=setTimeout(()=>showGloss(t.getAttribute('data-g')),400); } });
+  document.addEventListener('mouseout',e=>{ const t=e.target&&e.target.closest?e.target.closest('.lexterm'):null;
+    if(t)clearTimeout(glossHoverT); });
+  document.addEventListener('click',e=>{ const t=e.target&&e.target.closest?e.target.closest('.lexterm'):null;
+    if(t){ clearTimeout(glossHoverT); showGloss(t.getAttribute('data-g')); } });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape')closeGloss(); });
+  $('glosslayer').addEventListener('click',function(e){ if(e.target===this)closeGloss(); });
 });
 </script>
 <script>

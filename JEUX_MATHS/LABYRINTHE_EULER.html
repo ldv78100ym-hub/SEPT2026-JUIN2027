@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Le Labyrinthe d'Euler — Jeu de graphes 3D (2 à 4 joueurs)</title>
 <!--
-  LE LABYRINTHE D'EULER — version 1.3.1 (01/12/2026)
+  LE LABYRINTHE D'EULER — version 1.3.2 (01/12/2026)
+  v1.3.2 : chrono de la course à la matrice inviolable — il démarre au clic sur « C'est parti ! » (action mraceReady
+  à usage unique côté moteur) et aucune action du joueur ne peut le remettre à zéro ; le bouton de grille s'appelle
+  désormais « Tout effacer » pour lever toute ambiguïté.
   v1.3.1 : marquage plus net des boucles (vortex) : anneau rose agrandi (rayon ×2, tangent externe au sommet,
   trait épaissi et halo renforcé) — le vortex se repère désormais au premier coup d'œil sur le graphe 3D.
   v1.3 : ▦ course à la matrice — la matrice d'adjacence est à construire par les joueurs, proposée à tous
@@ -1126,7 +1129,7 @@ function startMatrixRace(st){
   var order=st.players.filter(function(p){ return p.connected; }).map(function(p){ return p.idx; });
   if(!order.length) return;
   var t0=Date.now();
-  st.mrace={ n:st.graph.n, correct:adjMatrix(st.graph), attempts:{}, out:{}, time:{},
+  st.mrace={ n:st.graph.n, correct:adjMatrix(st.graph), attempts:{}, out:{}, time:{}, armed:{},
     order:order, fill:0, t0:t0, deadline:(st.mode==='net'? t0+MRACE_MS : null) };
   order.forEach(function(i){ st.mrace.attempts[i]=0; });
   st.phase='mrace';
@@ -1322,6 +1325,17 @@ function applyAction(st, act, actorIdx){
       st.vote.cur++;
       if(st.vote.cur>=st.vote.order.length) resolveVote(st);
       else { st.cur=st.vote.order[st.vote.cur]; st.seq++; }
+      ev.ok=true; return ev;
+
+    case 'mraceReady': // lancement du chrono personnel : À USAGE UNIQUE, un joueur ne peut pas le remettre à zéro
+      if(st.phase!=='mrace'||!st.mrace){ ev.err='Pas de course en cours.'; return ev; }
+      if(st.mode!=='hot'){ ev.err='En réseau, le chrono est commun et déjà lancé.'; return ev; }
+      var mrD=st.mrace;
+      if(actorIdx!==mrD.order[mrD.fill]){ ev.err='Ce n\'est pas votre tour de remplir.'; return ev; }
+      if(mrD.armed[actorIdx]){ ev.err='Le chrono est déjà lancé : il ne peut plus être remis à zéro.'; return ev; }
+      mrD.armed[actorIdx]=true;
+      mrD.t0=Date.now();
+      st.seq++;
       ev.ok=true; return ev;
 
     case 'mraceSubmit':
@@ -1837,7 +1851,7 @@ function mrStatusHtml(st){
 function renderMrace(st){
   var mr=st.mrace;
   var fkey='mr-'+st.round+'-'+(st.mode==='hot'? mr.order[mr.fill] : 'all');
-  if(st.mode==='hot' && APP.memo.mrPass!==fkey){ APP.memo.mrPass=fkey; showPass(st); return; } // passe l'appareil au remplisseur
+  if(st.mode==='hot' && APP.memo.mrPass!==fkey){ APP.memo.mrPass=fkey; showMracePass(st); return; } // passe l'appareil au remplisseur
   APP.memo.mrPass=fkey;
   if(APP.memo.mrCellsFor!==fkey){ APP.memo.mrCellsFor=fkey; APP.memo.mrCells=null; }
   if(!APP.memo.mrCells || APP.memo.mrCells.length!==mr.n){
@@ -1845,6 +1859,16 @@ function renderMrace(st){
     for(var i=0;i<mr.n;i++){ APP.memo.mrCells.push([]); for(var j=0;j<mr.n;j++) APP.memo.mrCells[i].push(0); }
   }
   showMracePanel(st);
+}
+function showMracePass(st){ // passage d'appareil propre à la course : le chrono démarre au clic, une seule fois
+  var p=st.players[st.cur];
+  var b='<div class="passDevice"><p class="muted">Passez l\'appareil à</p>'
+    +'<div class="who" style="color:'+p.color+'">'+esc(p.name)+'</div>'
+    +'<p class="hint">Manche '+st.round+' · '+LGY.scoreOf(st,p)+' pts · ▦ course à la matrice</p>'
+    +'<p class="hint">⏱ Votre chrono démarre au clic sur « C\'est parti ! » — il ne pourra plus être remis à zéro.</p>'
+    +'<div style="margin-top:1.4rem"><button class="btn primary" id="mrGo">C\'est parti !</button></div></div>';
+  openModal(b);
+  var go=$('mrGo'); if(go) go.onclick=function(){ closeModal(); doAct({t:'mraceReady'}); };
 }
 function showMracePanel(st){
   var mr=st.mrace, n=mr.n;
@@ -1854,10 +1878,10 @@ function showMracePanel(st){
   b+='<div class="qText">Remplissez la <b>matrice d\'adjacence</b> du graphe « '+esc(st.graph.name)+' » ('+n+' sommets, les vortex 🌀 comptent !).'
     +'<span class="qSub">'+(st.mode==='net'
       ? 'Tous les joueurs remplissent <b>en même temps</b> : le premier correct remporte la course !'
-      : 'Chacun remplit à son tour, chrono en main : le plus rapide remporte la course !')
+      : 'Chacun remplit à son tour, chrono lancé au « C\'est parti ! » : le plus rapide remporte la course !')
     +' Cliquez une case pour basculer 0 / 1. Récompense : <b>+5 pts</b> pour le vainqueur, <b>+2 pts</b> de bonus sans aucune erreur (3 essais maximum).</span></div>';
   b+='<div style="display:flex;flex-wrap:wrap;align-items:center;gap:.2rem;margin-bottom:.4rem">'+mrStatusHtml(st)+'</div>';
-  b+='<p class="muted" style="margin:0 0 .3rem">⏱ <span id="mrChrono">0 s</span>'+(st.mode==='hot'?' — chrono personnel':' — course commune')+'</p>';
+  b+='<p class="muted" style="margin:0 0 .3rem">⏱ <span id="mrChrono">0 s</span> — '+((st.mode==='hot')?'chrono personnel':'course commune')+', il ne peut pas être remis à zéro</p>';
   b+='<div class="matrixWrap" style="margin:.4rem 0 .8rem"><table class="matrix" id="mraceGrid"><tr><th></th>';
   for(var j=0;j<n;j++) b+='<th>'+LGY.lbl(j)+'</th>';
   b+='</tr>';
@@ -1873,7 +1897,7 @@ function showMracePanel(st){
   if(!myOut){
     b+='<div style="display:flex;gap:.6rem;flex-wrap:wrap">'
       +'<button class="btn primary" id="mrSubmit">Valider ma matrice ✓</button>'
-      +'<button class="btn ghost small" id="mrClear">Tout remettre à 0</button></div>';
+      +'<button class="btn ghost small" id="mrClear" title="N\'efface que la grille, jamais le chrono">Tout effacer</button></div>';
   } else b+='<p class="muted" style="margin-top:.4rem">🚫 Vous êtes éliminé de la course : regardez les autres joueurs remplir…</p>';
   openModal(b);
   document.querySelectorAll('#mraceGrid td.mrCell').forEach(function(c){
@@ -2220,7 +2244,8 @@ var RULES_HTML=
 +'<li>Fin de manche : <b>vote</b> 🌀 — chaque joueur choisit « Garder ce graphe » ou « Nouveau graphe ». Il n\'est conservé que si l\'<b>unanimité</b> vote « Garder » ; un seul « Nouveau » suffit à changer. Attention, un vortex 🌀 (boucle) apparaît <b>6 fois sur 10</b> : il compte deux fois dans le degré !</li></ul>'
 +'<h4>3 · ▦ Course à la matrice (environ une manche sur deux)</h4><p>Au début de certaines manches, la <b>matrice d\'adjacence est à construire par les joueurs</b> '
 +'(cliquez les cases pour placer des 1). Proposée <b>à tous les joueurs en même temps</b> : en réseau chacun remplit sur son écran, à l\'écran partagé chacun passe l\'appareil à son tour sous le chrono. '
-+'Le premier qui la remplit <b>correctement</b> marque <b>+5 pts</b>, <b>+2 pts</b> de bonus sans aucune erreur (3 essais, puis éliminé). Les vortex 🌀 comptent : un 1 sur la diagonale !</p>'
++'Le premier qui la remplit <b>correctement</b> marque <b>+5 pts</b>, <b>+2 pts</b> de bonus sans aucune erreur (3 essais, puis éliminé). Les vortex 🌀 comptent : un 1 sur la diagonale ! '
++'À l\'écran partagé, le chrono personnel démarre au clic sur « C\'est parti ! » et <b>ne peut plus être remis à zéro</b>.</p>'
 +'<h4>4 · Défis (+3 pts et une carte Information)</h4><p>Un QCM sur le graphe courant : ordre, arêtes, adjacence, degrés, chaînes, '
 +'connexité, complétude, chaîne/cycle eulériens, matrice (coefficients, diagonale, nombre de chaînes de longueur donnée via les puissances de M), '
 +'plus court chemin (Dijkstra), coloration. Bonus rapidité : +2 si moins de 20 s, '

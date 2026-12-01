@@ -9,7 +9,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>L'Arène de Bernoulli — Jeu de probabilités 3D (4 joueurs)</title>
 <!--
-  L'ARÈNE DE BERNOULLI — version 1.5.2 (01/12/2026)
+  L'ARÈNE DE BERNOULLI — version 1.6 (01/12/2026)
+  v1.6 : Labo 🔬 « table de Galton » animée (canvas, p réglable de 0,05 à 0,95, n de 4
+  à 12 clous, effectifs théoriques en pointillés dorés, moyenne et écart-type en direct)
+  + 25 nouveaux défis visuels : lire un diagramme (binomiale ou non ? somme, support,
+  unimodalité, déterminer p), arbres orientés dans les 4 sens (gauche→droite, droite→gauche,
+  haut→bas, bas→haut ; 0 à 4 branches par nœud : schéma de Bernoulli ?), situations Galton,
+  et paramètres manquants (p, 1−p, P(k succès), P(k échecs), n, au moins un...).
+  74 défis au total. Le labo n'utilise aucun CDN : le jeu reste autonome et hors ligne.
   v1.5.2 : disposition verticale des formules corrigée — les parenthèses des
   binômes réserve désormais leur vraie hauteur (le scaleY seul n'affecte pas
   la mise en page : l'encre débordait sur les lignes voisines), empilements et
@@ -358,6 +365,12 @@ sup{font-size:.72em}
 .mathv .mrad{font-size:1.24em;line-height:1}
 .mathv .mrin{border-top:1.5px solid currentColor;padding:0 .16em;margin-left:-.04em}
 .mathv .mbar{text-decoration:overline}
+/* ===== v1.6 : visuels des défis (SVG autonomes, hors ligne) ===== */
+.visbox{margin:12px 0 8px;text-align:center}
+.visbox svg{max-width:100%;height:auto;background:rgba(0,0,30,.5);border:1px solid rgba(255,255,255,.12);border-radius:12px}
+.visbox .vcap{font-size:.78rem;color:var(--muted);margin-top:5px}
+.visbox text{font-family:Georgia,'Times New Roman',serif}
+
 /* pièce 3D */
 .coinwrap{perspective:800px;display:flex;justify-content:center;margin:18px 0}
 .coin{position:relative;width:132px;height:132px;transform-style:preserve-3d;transition:transform 1.5s cubic-bezier(.2,.7,.25,1)}
@@ -385,6 +398,7 @@ sup{font-size:.72em}
   box-shadow:0 10px 30px rgba(0,0,0,.6);animation:fadein .3s}
 .toast.err{border-color:#e5484d;background:linear-gradient(180deg,#3a1b26,#24121a)}
 
+
 /* fin de partie */
 .podium{display:flex;align-items:flex-end;justify-content:center;gap:14px;margin:18px 0;flex-wrap:wrap}
 .podstep{width:120px;border-radius:12px 12px 0 0;padding:12px 8px;text-align:center;position:relative;
@@ -398,7 +412,6 @@ sup{font-size:.72em}
 .rules-list b{color:var(--gold2)}
 .lexico{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media (max-width:640px){.lexico{grid-template-columns:1fr}}
-
 .lexcard{border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.04);border:1px solid var(--dc);font-size:.82rem;line-height:1.5}
 .lexcard .lh{font-weight:800;color:var(--dc);display:flex;gap:7px;align-items:center;margin-bottom:6px}
 .tbl{width:100%;border-collapse:collapse;font-size:.82rem;margin-top:6px}
@@ -446,6 +459,7 @@ sup{font-size:.72em}
       <button class="menubtn" id="btnHotseat">🖥️ Écran partagé<small>2 à 4 joueurs sur le même ordinateur, tour par tour</small></button>
       <button class="menubtn" id="btnRulesMenu">📜 Règles &amp; Lexique<small>Comment jouer, et tout le vocabulaire de l'Arène</small></button>
       <button class="menubtn" id="btnDemoMenu">🎬 Démo : une fausse partie<small>Trois joueurs virtuels vous montrent comment jouer, étape par étape (différente à chaque fois)</small></button>
+      <button class="menubtn" id="btnLabo">🔬 Labo : la table de Galton<small>Animation en direct : règle n et p, regarde la loi binomiale se construire bille par bille</small></button>
     </div>
     <p class="status" style="margin-top:14px;text-align:center">Le mode réseau nécessite Internet (chargement de PeerJS). En mode écran partagé, tout fonctionne hors ligne.</p>
   </div>
@@ -661,6 +675,100 @@ function renderMath(html){
   }).join('');
 }
 
+/* ================= v1.6 : VISUELS DES DÉFIS (SVG autonomes) =================
+   vis:{k:"bars",data:[[étiquette,valeur,décimales],...]} : diagramme en barres d'une loi
+   vis:{k:"tree",dir:"LR"|"RL"|"TB"|"BT",n:[[label,sous-arbre|null],...]} : arbre orienté
+   vis:{k:"galton",n,p} : table de Galton statique                                   */
+function binomP(n,k,p){ let c=1; for(let i=0;i<k;i++)c=c*(n-i)/(i+1);
+  return c*Math.pow(p,k)*Math.pow(1-p,n-k); }
+function fmtFr(x,d){ return (x.toFixed(d===undefined?3:d)).replace('.',','); }
+function visBars(v){
+  const W=380,H=238,pad=42,bw=W-2*pad,bh=H-pad-40;
+  const mx=Math.max.apply(null,v.data.map(function(p){return p[1];}))||1;
+  const n=v.data.length,u=bw/n,bw2=Math.min(48,u-9);
+  let s='<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg" style="max-width:430px;width:100%;height:auto">';
+  s+='<line x1="'+pad+'" y1="'+(H-pad)+'" x2="'+(W-6)+'" y2="'+(H-pad)+'" stroke="rgba(255,255,255,.45)" stroke-width="1.4"/>';
+  s+='<line x1="'+pad+'" y1="8" x2="'+pad+'" y2="'+(H-pad)+'" stroke="rgba(255,255,255,.45)" stroke-width="1.4"/>';
+  v.data.forEach(function(p,i){
+    const x=pad+i*u+(u-bw2)/2, hh=Math.max(bh*p[1]/mx,2), y=H-pad-hh;
+    s+='<rect x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+bw2.toFixed(1)+'" height="'+hh.toFixed(1)+'" rx="3" fill="rgba(212,160,23,.85)"/>';
+    s+='<text x="'+(x+bw2/2).toFixed(1)+'" y="'+(y-4).toFixed(1)+'" text-anchor="middle" font-size="11" fill="#ffe9b0">'+fmtFr(p[1],p.length>2?p[2]:3)+'</text>';
+    s+='<text x="'+(x+bw2/2).toFixed(1)+'" y="'+(H-pad+16)+'" text-anchor="middle" font-size="12.5" fill="rgba(255,255,255,.9)">'+p[0]+'</text>';
+  });
+  s+='<text x="'+(W-6)+'" y="'+(H-4)+'" text-anchor="end" font-size="10.5" fill="rgba(255,255,255,.6)">'+(v.xl||'k : nombre de succès')+'</text>';
+  s+='<text x="'+(pad-2)+'" y="18" font-size="10.5" fill="rgba(255,255,255,.6)">P(X=k)</text>';
+  return s+'</svg>';
+}
+function visTree(v){
+  const nodes=[],edges=[];
+  nodes.push({d:0});
+  let slot=0;
+  function walk(parent,label,sub,depth){
+    const id=nodes.length; nodes.push({d:depth});
+    edges.push({a:parent,b:id,l:label||''});
+    if(sub&&sub.length)sub.forEach(function(b2){walk(id,b2[0],b2[1],depth+1);});
+    else nodes[id].s=slot++;
+  }
+  v.n.forEach(function(br){ walk(0,br[0],br[1],1); });
+  function slotOf(i){ if(nodes[i].s!==undefined)return nodes[i].s;
+    let sum=0,cnt=0; edges.forEach(function(e){ if(e.a===i){sum+=slotOf(e.b);cnt++;} });
+    nodes[i].s=cnt?sum/cnt:0; return nodes[i].s; }
+  nodes.forEach(function(nd,i){ slotOf(i); });
+  const maxD=Math.max.apply(null,nodes.map(function(n2){return n2.d;}));
+  const slots=Math.max(slot,1);
+  const W=400,H=262,pad=32;
+  let stepD,stepS;
+  if(v.dir==='LR'||v.dir==='RL'){ stepD=(W-2*pad)/Math.max(maxD,1); stepS=(H-2*pad)/Math.max(slots-1,1); }
+  else { stepD=(H-2*pad)/Math.max(maxD,1); stepS=(W-2*pad)/Math.max(slots-1,1); }
+  const P=nodes.map(function(nd){ let x,y;
+    if(v.dir==='LR'){x=pad+nd.d*stepD; y=pad+nd.s*stepS;}
+    else if(v.dir==='RL'){x=W-pad-nd.d*stepD; y=pad+nd.s*stepS;}
+    else if(v.dir==='TB'){y=pad+nd.d*stepD; x=pad+nd.s*stepS;}
+    else {y=H-pad-nd.d*stepD; x=pad+nd.s*stepS;}
+    return {x:x,y:y}; });
+  let s='<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg" style="max-width:440px;width:100%;height:auto">';
+  s+='<defs><marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 z" fill="rgba(255,255,255,.75)"/></marker></defs>';
+  edges.forEach(function(e){
+    const p1=P[e.a],p2=P[e.b]; const dx=p2.x-p1.x,dy=p2.y-p1.y,L=Math.sqrt(dx*dx+dy*dy)||1;
+    const ux=dx/L,uy=dy/L;
+    s+='<line x1="'+(p1.x+ux*8).toFixed(1)+'" y1="'+(p1.y+uy*8).toFixed(1)+'" x2="'+(p2.x-ux*9).toFixed(1)+'" y2="'+(p2.y-uy*9).toFixed(1)+'" stroke="rgba(255,255,255,.55)" stroke-width="1.6" marker-end="url(#ah)"/>';
+    const mx=(p1.x+p2.x)/2,my=(p1.y+p2.y)/2;
+    const ox=uy*11,oy=-ux*11; /* décalage perpendiculaire des étiquettes */
+    if(e.l)s+='<text x="'+(mx+ox).toFixed(1)+'" y="'+(my+oy+3).toFixed(1)+'" text-anchor="middle" font-size="10.5" fill="#ffd27a">'+e.l+'</text>';
+  });
+  P.forEach(function(p,i){ s+='<circle cx="'+p.x.toFixed(1)+'" cy="'+p.y.toFixed(1)+'" r="'+(i===0?6:4.5)+'" fill="'+(i===0?'#ffd27a':'rgba(160,230,255,.9)')+'"/>'; });
+  return s+'</svg>';
+}
+function visCap(dir){
+  const caps={LR:'➜ Cet arbre se lit de gauche à droite (départ : point doré à gauche)',
+              RL:'➜ Cet arbre se lit de droite à gauche (départ : point doré à droite)',
+              TB:'➜ Cet arbre se lit de haut en bas (départ : point doré en haut)',
+              BT:'➜ Cet arbre se lit de bas en haut (départ : point doré en bas)'};
+  return '<div class="vcap">'+(caps[dir]||'')+'</div>';
+}
+function visGalton(v){
+  const n=v.n,W=380,H=258,pad=40,topY=26;
+  const dy=(H-138-topY)/n, dx=Math.min((W-2*pad)/n,44), cx=W/2;
+  let s='<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg" style="max-width:430px;width:100%;height:auto">';
+  for(let r=0;r<n;r++)for(let c=0;c<=r;c++){
+    const x=cx+(c-r/2)*dx, y=topY+r*dy;
+    s+='<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="3.2" fill="rgba(255,255,255,.75)"/>';
+  }
+  const by=topY+n*dy+6, bw2=dx*0.72;
+  for(let k=0;k<=n;k++){
+    const x=cx+(k-n/2)*dx-bw2/2;
+    s+='<rect x="'+x.toFixed(1)+'" y="'+by.toFixed(1)+'" width="'+bw2.toFixed(1)+'" height="'+(H-by-20).toFixed(1)+'" rx="3" fill="rgba(255,255,255,.05)" stroke="rgba(255,255,255,.35)" stroke-width="1"/>';
+    s+='<text x="'+(x+bw2/2).toFixed(1)+'" y="'+(H-6)+'" text-anchor="middle" font-size="11" fill="rgba(255,255,255,.8)">'+k+'</text>';
+  }
+  s+='<text x="'+(W-4)+'" y="14" text-anchor="end" font-size="11" fill="#ffd27a">p = '+fmtFr(v.p,2)+' à chaque clou</text>';
+  return s+'</svg>';
+}
+function renderVis(v){ if(!v)return '';
+  if(v.k==='bars')return '<div class="visbox">'+visBars(v)+'</div>';
+  if(v.k==='tree')return '<div class="visbox">'+visTree(v)+visCap(v.dir)+'</div>';
+  if(v.k==='galton')return '<div class="visbox">'+visGalton(v)+'<div class="vcap">Une bille : ➜ à droite avec p = '+fmtFr(v.p,2)+', sinon ◀ à gauche, à chaque clou.</div></div>';
+  return ''; }
+
 const SAVOIR = [
   {id:"b1",dom:"bern",title:"Épreuve de Bernoulli",txt:"Une expérience aléatoire à <b>deux issues</b> : succès (probabilité <b>$p$</b>) ou échec (probabilité <b>$1-p$</b>)."},
   {id:"b2",dom:"bern",title:"Loi de Bernoulli B(p)",txt:"$X=1$ si succès, $X=0$ si échec. <b>$P(X=1)=p$</b> et <b>$P(X=0)=1-p$</b>."},
@@ -691,6 +799,7 @@ const SAV = {}; SAVOIR.forEach(c => SAV[c.id]=c);
 
 const HEROES = [
   {name:"Chevalier", icon:"🛡️", color:"#e5484d"},
+
   {name:"Mage",      icon:"🔮", color:"#3b82f6"},
   {name:"Voleuse",   icon:"🗡️", color:"#10b981"},
   {name:"Archère",   icon:"🏹", color:"#f59e0b"}
@@ -799,7 +908,6 @@ const DEFIS = [
   expl:"<b>$P(X=k)=\\binom{n}{k}\\,p^{k}\\,(1-p)^{n-k}$</b> : nombre de chemins à $k$ succès, multiplié par la probabilité de chacun."},
  {dom:"bin",lvl:2,q:"X suit $B(6\\,;0,5)$. Quel nombre de succès est le plus probable ?",
   opts:["$k=3$","$k=6$","$k=0$","$k=2$"],ans:0,
-
   expl:"La distribution binomiale avec $p=0,5$ est symétrique : le mode est <b>$k=n/2=3$</b>."},
 
  {dom:"esp",lvl:1,q:"X suit $B(50\\,;0,1)$. Que vaut $E(X)$ ?",
@@ -851,7 +959,129 @@ const DEFIS = [
   expl:"On découpe B selon la partition {A, Ā} et on <b>additionne</b> les branches de l'arbre."},
  {dom:"cond",lvl:2,q:"Un test de dépistage : « probabilité d'être malade sachant que le test est positif » est une probabilité :",
   opts:["A posteriori (bayésienne)","A priori","Égale à la fréquence du test","Égale à l'espérance du test"],ans:0,
-  expl:"C'est une probabilité <b>a posteriori</b> : la formule de Bayes échange « malade ⇒ test+ » en « test+ ⇒ malade »."}
+  expl:"C'est une probabilité <b>a posteriori</b> : la formule de Bayes échange « malade ⇒ test+ » en « test+ ⇒ malade »."},
+ /* --- v1.6 : lire un diagramme (binomiale ou non ?) --- */
+ {dom:"bin",lvl:1,vis:{k:"bars",data:[["0",0.0625,4],["1",0.25,2],["2",0.375,3],["3",0.25,2],["4",0.0625,4]]},
+  q:"Le diagramme ci-contre donne la loi de probabilité d'une variable X. Représente-t-il une loi binomiale ?",
+  opts:["Oui : c'est la loi binomiale $B(4;0,5)$","Non : une loi binomiale ne se représente jamais par un diagramme en barres","Non : une probabilité ne peut pas valoir $0,375$","On ne peut pas conclure sans connaître l'expérience"],
+  ans:0,
+  expl:"Le réflexe dans l'ordre : ① la somme vaut-elle 1 ? $0,0625+0,25+0,375+0,25+0,0625=1$ ✓ ② le support $k=0\\dots4$ démarre bien à 0 ✓ ③ forme en cloche symétrique. C'est $B(4;0,5)$ : par exemple $P(X=2)=\\binom{4}{2}\\times0,5^{4}=0,375$."},
+ {dom:"bin",lvl:2,vis:{k:"bars",data:[["0",0.30,2],["1",0.30,2],["2",0.25,2],["3",0.20,2],["4",0.15,2]]},
+  q:"Ce diagramme donne la loi d'une variable X. Représente-t-il une loi binomiale ?",
+  opts:["Oui : $B(4;0,3)$","Non : les probabilités totalisent 1,2, pas 1","Non : une loi binomiale est toujours symétrique","Oui : $B(4;0,5)$"],
+  ans:1,
+  expl:"Toujours commencer par la somme : $0,30+0,30+0,25+0,20+0,15=1,20\\ne1$. Ce n'est même pas une loi de probabilité ! Méfie-toi du distracteur « toujours symétrique » : $B(n;p)$ n'est symétrique <b>que si</b> $p=0,5$."},
+ {dom:"bin",lvl:2,vis:{k:"bars",data:[["1",0.25,2],["2",0.35,2],["3",0.25,2],["4",0.10,2],["5",0.05,2]]},
+  q:"Ce diagramme donne la loi d'une variable X (les valeurs vont de 1 à 5). Représente-t-il une loi binomiale ?",
+  opts:["Oui : $B(5;0,5)$","Non : son support ne contient pas 0, or une loi binomiale donne toujours $P(X=0)=(1-p)^{n}>0$","Oui : $B(4;0,4)$","On ne peut pas savoir"],
+  ans:1,
+  expl:"La somme vaut bien 1 et la forme est plausible… mais le support commence à $k=1$ : $P(X=0)$ est absente. Or pour une loi binomiale avec $0&lt;p&lt;1$, $P(X=0)=(1-p)^{n}$ est toujours <b>strictement positive</b> : la barre en $k=0$ doit exister."},
+ {dom:"bin",lvl:2,vis:{k:"bars",data:[["0",0.010,3],["1",0.077,3],["2",0.230,3],["3",0.346,3],["4",0.259,3],["5",0.078,3]]},
+  q:"Ce diagramme donne la loi d'une variable X pour $k=0\\dots5$ (somme $\\approx1$ aux arrondis près). Représente-t-il une loi binomiale ?",
+  opts:["Non : elle est décalée à droite, une loi binomiale est toujours symétrique","Oui : $B(5;0,5)$","Oui : $B(5;0,6)$, décalée à droite car $p>0,5$","Non : la forme n'est pas une cloche"],
+  ans:2,
+  expl:"Support complet, somme $\\approx1$, un seul sommet en $k=3$ : c'est bien une loi binomiale, juste <b>décalée à droite</b> parce que $p=0,6>0,5$. Vérification : $P(X=3)=\\binom{5}{3}\\times0,6^{3}\\times0,4^{2}=0,346$ ✓. Une loi binomiale n'est symétrique <b>que</b> si $p=0,5$ !"},
+ {dom:"bin",lvl:3,vis:{k:"bars",data:[["0",0.316,3],["1",0.422,3],["2",0.211,3],["3",0.047,3],["4",0.004,3]]},
+  q:"Ce diagramme représente une loi binomiale $B(4;p)$. Détermine $p$ à partir du graphique.",
+  opts:["$p=0,75$","$p=0,50$","$p=0,25$","$p=0,10$"],
+  ans:2,
+  expl:"Lis la première barre : $P(X=0)=(1-p)^{4}=0,316$. Or $0,75^{4}=0,316$ : donc $1-p=0,75$ et $p=0,25$. Vérifie avec la 2e barre : $P(X=1)=\\binom{4}{1}\\times0,25\\times0,75^{3}=0,422$ ✓."},
+ {dom:"bin",lvl:3,vis:{k:"bars",data:[["0",0.15,2],["1",0.20,2],["2",0.05,2],["3",0.05,2],["4",0.05,2],["5",0.20,2],["6",0.30,2]]},
+  q:"Ce diagramme donne la loi d'une variable X sur $k=0\\dots6$ (somme = 1). Représente-t-il une loi binomiale ?",
+  opts:["Oui : $B(6;0,5)$","Oui : $B(6;0,8)$","Non : une loi binomiale est unimodale (un seul sommet), celle-ci en a deux séparés ($k=1$ et $k=6$)","Non : car la somme des probabilités ne fait pas 1"],
+  ans:2,
+  expl:"Somme 1, support correct… mais <b>deux sommets séparés</b> en $k=1$ et $k=6$. Une loi binomiale a toujours <b>un seul</b> sommet (au pire deux barres <b>adjacentes</b> égales, quand $(n+1)p$ est entier). Deux bosses disjointes : impossible pour $B(n;p)$."},
+ /* --- v1.6 : arbres orientés : un schéma de Bernoulli ? --- */
+ {dom:"arb",lvl:1,vis:{k:"tree",dir:"LR",n:[["S · 0,6",[["S · 0,6",null],["E · 0,4",null]]],["E · 0,4",[["S · 0,6",null],["E · 0,4",null]]]]},
+  q:"L'arbre ci-contre se lit de gauche à droite. Représente-t-il un schéma de Bernoulli ?",
+  opts:["Oui : à chaque nœud, deux issues S/E avec les mêmes probabilités 0,6 / 0,4","Non : un schéma de Bernoulli ne se représente jamais par un arbre","Non : il faudrait que $p=0,5$","Non : les probabilités devraient changer à chaque niveau"],
+  ans:0,
+  expl:"Schéma de Bernoulli = répéter une <b>même</b> épreuve à <b>deux</b> issues, de façon indépendante. Ici chaque nœud propose exactement 2 issues avec le même couple (0,6 ; 0,4) : c'est oui. Et $p$ n'a <b>pas</b> besoin de valoir 0,5 !"},
+ {dom:"arb",lvl:1,vis:{k:"tree",dir:"TB",n:[["A · 0,5",[["S · 0,5",null],["E · 0,5",null]]],["B · 0,3",null],["C · 0,2",[["S · 0,4",null],["E · 0,6",null]]]]},
+  q:"Cet arbre se lit de haut en bas. Représente-t-il un schéma de Bernoulli ?",
+  opts:["Non : la première épreuve propose 3 issues (A, B, C) — une épreuve de Bernoulli en exige exactement 2","Oui : car les probabilités de chaque nœud totalisent 1","Oui : car il y a des branches et des probabilités","Non : il devrait avoir 4 niveaux"],
+  ans:0,
+  expl:"Au premier nœud, trois branches A, B, C sortent : l'épreuve a <b>3 issues</b>. Une épreuve de Bernoulli en a exactement <b>2</b> (succès / échec). Peu importe que les probabilités totalisent 1 : ce n'est pas un schéma de Bernoulli."},
+ {dom:"arb",lvl:2,vis:{k:"tree",dir:"RL",n:[["S · 0,7",[["S · 0,5",null],["E · 0,5",null]]],["E · 0,3",[["S · 0,5",null],["E · 0,5",null]]]]},
+  q:"Cet arbre se lit de droite à gauche. Représente-t-il un schéma de Bernoulli ?",
+  opts:["Oui : chaque nœud a deux issues, c'est tout ce qu'il faut","Non : la probabilité de succès change selon le niveau (0,7 puis 0,5) — il faut le même p à chaque épreuve","Non : un arbre de Bernoulli se lit toujours de gauche à droite","Oui : car les probabilités totalisent 1 à chaque nœud"],
+  ans:1,
+  expl:"Deux issues par nœud, d'accord… mais la probabilité de succès <b>change</b> entre les niveaux : 0,7 à la première épreuve, puis 0,5. Un schéma de Bernoulli exige la <b>même</b> épreuve, donc le <b>même p</b>, à chaque répétition. (Le sens de lecture ne change rien au raisonnement !)"},
+ {dom:"arb",lvl:2,vis:{k:"tree",dir:"BT",n:[["S · 0,6",[["S · 0,5",null],["E · 0,5",null]]],["E · 0,6",[["S · 0,5",null],["E · 0,5",null]]]]},
+  q:"Cet arbre se lit de bas en haut. Représente-t-il un schéma de Bernoulli ?",
+  opts:["Oui : chaque nœud a deux issues","Oui : car les issues s'appellent S et E","Non : au premier nœud, 0,6 + 0,6 = 1,2 ≠ 1 : les issues d'une même épreuve doivent totaliser 1","Non : un schéma de Bernoulli se lit toujours de haut en bas"],
+  ans:2,
+  expl:"Au départ (point doré, en bas), les deux branches portent 0,6 chacune : $0,6+0,6=1,2\\ne1$. Ce ne sont pas des probabilités d'un couple succès/échec. Un schéma de Bernoulli exige $p+(1-p)=1$ à <b>chaque</b> épreuve."},
+ {dom:"arb",lvl:2,vis:{k:"tree",dir:"LR",n:[["S · 0,75",[["R · 1",null]]],["E · 0,25",[["S · 0,75",null],["E · 0,25",null]]]]},
+  q:"Cet arbre se lit de gauche à droite. Représente-t-il un schéma de Bernoulli ?",
+  opts:["Oui : car les probabilités totalisent 1 à chaque nœud","Non : après le nœud S, il n'y a qu'une seule branche — une épreuve de Bernoulli exige exactement deux issues","Non : car $p=0,75$ est trop grand","Oui : un nœud peut n'avoir qu'une seule issue"],
+  ans:1,
+  expl:"Regarde le nœud du haut : après S, une <b>seule</b> branche (R · 1) sort. Une épreuve de Bernoulli a toujours <b>exactement deux</b> issues, avec $p+(1-p)=1$. Une issue unique n'est pas une épreuve de Bernoulli."},
+ {dom:"arb",lvl:3,vis:{k:"tree",dir:"TB",n:[["S · 0,35",[["S · 0,35",[["S · 0,35",null],["E · 0,65",null]]],["E · 0,65",[["S · 0,35",null],["E · 0,65",null]]]]],["E · 0,65",[["S · 0,35",[["S · 0,35",null],["E · 0,65",null]]],["E · 0,65",[["S · 0,35",null],["E · 0,65",null]]]]]]},
+  q:"Cet arbre (lu de haut en bas) est un schéma de Bernoulli à 3 épreuves : succès S avec $p=0,35$. Combien de chemins mènent à exactement 2 succès ?",
+  opts:["2","3","4","8"],
+  ans:1,
+  expl:"Un chemin à 2 succès = choisir les 2 niveaux qui portent S : $\\binom{3}{2}=3$ chemins (SSE, SES, ESS). Chacun a pour probabilité $0,35^{2}\\times0,65\\approx0,0796$ : règle des chemins, on <b>multiplie</b> les branches."},
+ {dom:"arb",lvl:3,vis:{k:"tree",dir:"RL",n:[["S · 0,4",[["S · 0,4",null],["E · 0,6",null]]],["E · 0,6",[["S · 0,4",null],["E · 0,6",null]]]]},
+  q:"Cet arbre (lu de droite à gauche) est un schéma de Bernoulli à 2 épreuves avec $p=0,4$. Quelle est la probabilité du chemin « S puis E » ?",
+  opts:["0,24","0,40","0,16","0,36"],
+  ans:0,
+  expl:"Règle des chemins : la probabilité d'un chemin est le <b>produit</b> des branches traversées : $P(S\\text{ puis }E)=0,4\\times0,6=0,24$. (0,16 = S puis S ; 0,36 = E puis E ; 0,4 serait une seule branche, pas un chemin.)"},
+ {dom:"arb",lvl:2,vis:{k:"tree",dir:"BT",n:[["a · 0,4",null],["b · 0,3",null],["c · 0,2",null],["d · 0,1",null]]},
+  q:"Cet arbre se lit de bas en haut. Représente-t-il un schéma de Bernoulli ?",
+  opts:["Oui : car 0,4 + 0,3 + 0,2 + 0,1 = 1","Oui : chaque branche a une probabilité non nulle","Non : le nœud de départ propose 4 issues (a, b, c, d) — une épreuve de Bernoulli en exige exactement 2","Non : car il n'a qu'un seul niveau"],
+  ans:2,
+  expl:"La somme fait bien 1… mais le nœud de départ a <b>4 branches</b>, donc 4 issues possibles. Une épreuve de Bernoulli en a exactement <b>2</b>. Somme = 1 ne suffit pas : il faut le bon <b>nombre</b> d'issues aussi."},
+ /* --- v1.6 : situations Galton --- */
+ {dom:"bin",lvl:2,vis:{k:"galton",n:6,p:0.35},
+  q:"Une bille tombe dans cette table de Galton : à chaque clou, elle part à droite avec $p=0,35$, à gauche sinon. Après les 6 clous, le nombre de pas à droite d'une bille suit…",
+  opts:["la loi binomiale $B(6;0,35)$","la loi binomiale $B(6;0,5)$","une loi uniforme sur les valeurs 0 à 6","la loi binomiale $B(35;0,6)$"],
+  ans:0,
+  expl:"6 clous = 6 épreuves identiques et indépendantes ; chaque clou a 2 issues (droite = succès avec $p=0,35$). Le nombre de succès suit $B(6;0,35)$ — et pas $B(6;0,5)$ : <b>p n'est pas toujours 0,5</b> ! Le Labo 🔬 de l'écran d'accueil te montre cette table en animation."},
+ {dom:"bin",lvl:2,vis:{k:"galton",n:6,p:0.35},
+  q:"Dans cette table (6 clous, $p=0,35$), dans quelle case les billes s'empileront-elles le plus, en moyenne ?",
+  opts:["la case 3, au centre de la table","la case 2 : le mode de $B(6;0,35)$","la case 0","toutes les cases également"],
+  ans:1,
+  expl:"Le sommet d'une loi binomiale n'est <b>pas</b> au centre quand $p\\ne0,5$ ! Le mode vérifie $(n+1)p=7\\times0,35=2,45$ : c'est $k=2$, avec $P(X=2)=\\binom{6}{2}\\times0,35^{2}\\times0,65^{4}\\approx0,328$. La pile la plus haute sera la case 2."},
+ {dom:"bin",lvl:3,vis:{k:"galton",n:8,p:0.6},
+  q:"Cette table a 8 clous, avec $p=0,6$ (pas à droite). Quelle proportion de billes aboutit dans la case 0 (jamais un pas à droite) ?",
+  opts:["environ 0,07 %","environ 0,7 %","environ 6,6 %","environ 4 %"],
+  ans:0,
+  expl:"Case 0 = 8 échecs consécutifs : $P(X=0)=(1-p)^{8}=0,4^{8}\\approx0,0007$, soit environ <b>0,07 %</b> des billes. Un événement très rare… mais jamais impossible : $(1-p)^{n}$ ne s'annule jamais."},
+ /* --- v1.6 : déterminer le paramètre manquant (informations qui varient) --- */
+ {dom:"bern",lvl:1,q:"Une épreuve de Bernoulli a une probabilité d'échec de 0,35. Quelle est sa probabilité de succès ?",
+  opts:["0,35","0,65","1","0,5"],
+  ans:1,
+  expl:"Succès et échec se partagent tout : $p+(1-p)=1$. Donc $p=1-0,35=$ <b>0,65</b>. C'est la toute première vérification à faire face à une épreuve de Bernoulli."},
+ {dom:"bin",lvl:3,q:"X suit la loi binomiale $B(5;p)$ et l'on sait que $P(X=0)=0,168$. Détermine $p$.",
+  opts:["$p=0,7$","$p=0,5$","$p=0,3$","$p=0,03$"],
+  ans:2,
+  expl:"$P(X=0)$ = aucun succès = tous échecs : $(1-p)^{5}=0,168$. Or $0,7^{5}=0,168$ : donc $1-p=0,7$ et $p=$ <b>0,3</b>. Pense à toujours interpréter $P(X=0)$ comme « 5 échecs consécutifs »."},
+ {dom:"bin",lvl:2,q:"X suit $B(4;0,25)$. Quelle est la probabilité d'obtenir exactement 3 échecs ?",
+  opts:["$\\approx0,05$","$\\approx0,42$","$\\approx0,25$","$\\approx0,75$"],
+  ans:1,
+  expl:"Attention au piège : 3 <b>échecs</b> = 1 <b>succès</b>. $P(X=1)=\\binom{4}{1}\\times0,25\\times0,75^{3}=4\\times0,25\\times0,4219\\approx0,42$. Le distracteur 0,05 correspond à 3 <b>succès</b> : $P(X=3)\\approx0,047$."},
+ {dom:"bin",lvl:2,q:"X suit $B(10;0,2)$. Quelle est la probabilité d'obtenir au moins un succès ?",
+  opts:["$\\approx0,11$","2","$\\approx0,80$","$\\approx0,89$"],
+  ans:3,
+  expl:"« Au moins un » : passe par l'événement contraire (aucun succès). $P(X\\ge1)=1-P(X=0)=1-(1-0,2)^{10}=1-0,8^{10}\\approx0,89$. Et 2, c'est $E(X)=np$ : une espérance, pas une probabilité — une probabilité reste entre 0 et 1 !"},
+ {dom:"esp",lvl:3,q:"X suit une loi binomiale avec $E(X)=4$ et $V(X)=2$. Quels sont les paramètres $n$ et $p$ ?",
+  opts:["$n=4$ et $p=1$","$n=16$ et $p=0,25$","$n=8$ et $p=0,5$","$n=8$ et $p=0,4$"],
+  ans:2,
+  expl:"$E(X)=np=4$ et $V(X)=np(1-p)=2$. En divisant : $\\frac{V}{E}=1-p=\\frac{2}{4}=0,5$, donc $p=0,5$ puis $n=\\frac{4}{0,5}=8$. Contrôle du distracteur : $n=16$, $p=0,25$ donne $E=4$ mais $V=16\\times0,25\\times0,75=3$ ✗."},
+ {dom:"bin",lvl:3,q:"X suit $B(7;0,6)$. Quelle est la probabilité d'obtenir exactement 5 échecs ?",
+  opts:["$\\approx0,26$","$\\approx0,002$","$\\approx0,077$","$\\approx0,60$"],
+  ans:2,
+  expl:"5 <b>échecs</b> = $7-5=2$ <b>succès</b> : $P(X=2)=\\binom{7}{2}\\times0,6^{2}\\times0,4^{5}=21\\times0,36\\times0,01024\\approx0,077$. Le 0,26 du distracteur, c'est $P(X=5)$ : 5 <b>succès</b> — toujours relire l'énoncé !"},
+ {dom:"bin",lvl:2,q:"X suit $B(3;p)$ et $P(X=3)=0,343$. Détermine $p$.",
+  opts:["$p=0,3$","$p=0,343$","$p=0,5$","$p=0,7$"],
+  ans:3,
+  expl:"3 succès sur 3 épreuves : $P(X=3)=p^{3}=0,343$. Or $0,343=0,7^{3}$ (c'est $0,7\\times0,7\\times0,7$) : donc $p=$ <b>0,7</b>."},
+ {dom:"esp",lvl:2,q:"Un QCM comporte 9 questions ; pour chacune, la probabilité de répondre juste vaut 0,4 (réponses indépendantes). On note Y le nombre de <b>réponses fausses</b>. Combien de fausses attendre, en moyenne ?",
+  opts:["3,6","5,4","9","0,6"],
+  ans:1,
+  expl:"Y = nombre d'échecs d'un schéma de Bernoulli $B(9;0,4)$. $E(Y)=n(1-p)=9\\times0,6=$ <b>5,4</b>. Contrôle : $E(X)+E(Y)=9$ (succès + échecs = tout). 3,6 = $E(X)$, l'espérance de <b>bonnes</b> réponses."},
+
 ];
 /* Mise en forme : rendu LaTeX des formules ($...$), puis lexique survolable,
    dans tous les textes pédagogiques (questions, solutions, cartes Savoir).
@@ -959,7 +1189,7 @@ function actAnswer(pi,choice){
   const p=G.players[pi];
   const qd=DEFIS[c.qIdx];
   hadd(pi,{k:'defi',dom:c.dom,lvl:qd.lvl,blind:c.blind,reward:c.reward,ok:c.correct,timeout:(choice===-1),
-    q:qd.q, mine:(choice>=0&&choice<c.opts.length)?c.opts[choice]:null, good:c.opts[c.ansIdx], expl:qd.expl});
+    q:qd.q, mine:(choice>=0&&choice<c.opts.length)?c.opts[choice]:null, good:c.opts[c.ansIdx], expl:qd.expl,vis:qd.vis||null});
   if(choice===-1){plog('⌛ Temps écoulé pour <span class="who">'+esc(p.name)+'</span> !','bad');}
   if(c.correct){ p.gloire+=c.reward;
     plog('✅ <span class="who">'+esc(p.name)+'</span> réussit le Défi '+DOMAINS[c.dom].icon+' : +'+c.reward+' Gloire !','good');
@@ -970,6 +1200,7 @@ function actAnswer(pi,choice){
   newEv({kind:'defiRes',p:pi,correct:c.correct,reward:c.correct?c.reward:0});
   checkWin(); if(G.phase==='over'){pushState();return true;}
   G.dirty=true; pushState(); return true;
+
 }
 function actAck(pi){
   if(G.phase==='result'&&pi===curIdx()){G.resultDeadline=0;nextTurn();return true;}
@@ -1078,7 +1309,7 @@ function publicState(viewerId){
   if(G.cur&&G.phase!=='turn'){
     const q=DEFIS[G.cur.qIdx];
     defiPub={dom:q.dom,lvl:q.lvl,blind:G.cur.blind,reward:G.cur.reward,answered:G.cur.answered,
-             q:q.q,opts:(G.cur.opts||q.opts.slice()),
+             q:q.q,opts:(G.cur.opts||q.opts.slice()),vis:q.vis||null,
              correct:G.cur.answered?G.cur.ansIdx:null,expl:G.cur.answered?q.expl:null,
              choiceMade:G.cur.choiceMade,
              deadline:G.cur.deadline,who:curIdx()};
@@ -1200,7 +1431,6 @@ function hostAction(pi,d){
     case 'trade': if(pi===curIdx()&&G.phase==='turn')actTradeOpen(pi,d.to,d.offerIds||[],d.wantDom);break;
     case 'tradeResp': if(G.phase==='trade'&&G.trade&&pi===G.trade.to)actTradeRespond(pi,d.accept,d.giveId||null);break;
     case 'pass': if(G.awaitPass&&pi===G.awaitPass.idx){G.awaitPass.ack=true;G.dirty=true;pushState();}break;
-
   }
 }
 function localAct(obj){
@@ -1371,6 +1601,7 @@ function showPass(){
     ?'On te propose un marché : prends l\'appareil pour examiner l\'offre et répondre.'
     :'Prends l\'appareil pour voir tes cartes Savoir et choisir ton action.';
   $('passBtn').textContent='C\'est moi — voir mes cartes 🃏';
+
   $('passoverlay').classList.add('on');
   $('passBtn').onclick=()=>{ $('passoverlay').classList.remove('on'); passAck(); };
 }
@@ -1402,7 +1633,7 @@ function showDefi(){
   let h='<div class="mhead"><div class="mtitle">'+d.icon+' '+d.name+' <span class="stars">'+'★'.repeat(D.lvl)+'</span></div>'
    +'<span class="domchip owned" style="--dc:'+(D.blind?'#e5484d':d.color)+'">'+(D.blind?'🕯 À l\'aveugle +6 Gloire':'🃏 Avec Savoir +4 Gloire')+'</span></div>';
   if(!D.answered)h+=timerHtml(D.deadline,45,'Réponse');
-  h+='<div class="qtext">'+D.q+'</div>';
+  h+=renderVis(D.vis)+'<div class="qtext">'+D.q+'</div>';
   if(D.help&&D.help.length&&!D.answered){
     D.help.forEach(c=>{ h+='<div class="helpcard" style="--dc:'+d.color+'"><div class="ht">🃏 Aide : '+esc(c.title)+'</div>'+c.txt+'</div>'; });
   }
@@ -1558,7 +1789,7 @@ function histEntryHtml(e){
   if(e.k==='defi'){
     h+='<span>⚔️ Défi '+d.icon+' '+d.name+' · '+'★'.repeat(e.lvl||1)+' · '+(e.blind?'🕯 à l\'aveugle (+6)':'🃏 assisté (+4)')+'</span>'
      +'<span class="hright">'+(e.ok?('✅ Réussi : +'+e.reward+' Gloire'):(e.timeout?'⌛ Temps écoulé':'❌ Échec'))+'</span></div>';
-    h+='<div class="hq">'+e.q+'</div>';
+    if(e.vis)h+=renderVis(e.vis);h+='<div class="hq">'+e.q+'</div>';
     if(e.mine!=null)h+='<div class="hans">Réponse donnée : <b class="'+(e.ok?'ok':'ko')+'">'+e.mine+'</b></div>';
     if(!e.ok)h+='<div class="hans">Bonne réponse : <b class="ok">'+e.good+'</b></div>';
     h+='<div class="hexpl">💡 <b>Solution expliquée :</b> '+e.expl+'</div>';
@@ -1601,7 +1832,6 @@ function showHist(i){
    +'</div>';
   if(!hst.length)h+='<p class="status" style="text-align:center">Aucune action pour l\'instant : le journal se remplit au fil de la partie.</p>';
   hst.slice().reverse().forEach(e=>{ h+=histEntryHtml(e); });
-
   h+='<div style="text-align:center;margin-top:10px"><button class="btn" onclick="histClose()">Fermer</button></div>';
   showM(h);
 }
@@ -1772,11 +2002,12 @@ function demoStart(){
         const card=demoPick(p.hand.filter(c=>c.dom===dom));
         b+='<p>Comme '+pr(p)+' possède une carte Savoir de ce domaine, <b>l\'aide s\'affiche</b> (c\'est la formule, pas la réponse !) et la bonne réponse vaut <b>+4 Gloire</b>.</p>'
          +'<div class="helpcard" style="--dc:'+DOMAINS[dom].color+'"><div class="ht">🃏 Aide affichée à l\'écran : '+card.title+'</div>'+card.txt+'</div>';
+
       } else {
         b+='<p>Il n\'a <b>aucune carte de ce domaine</b> : pas d\'aide, on joue <b>à l\'aveugle</b>... mais la bonne réponse vaut <b>+6 Gloire</b> !</p>'
          +'<p class="status">🙈 Rappel : une mauvaise réponse ne fait <b>rien perdre</b>. Le risque est de ne rien gagner.</p>';
       }
-      b+='<div class="qtext">'+d.q+'</div>'
+      b+=renderVis(d.vis)+'<div class="qtext">'+d.q+'</div>'
        +'<div class="optgrid">'+d.opts.map((o,i)=>'<button class="opt'+(i===d.ans?' correct':'')+'" disabled><span class="ol">'+'ABCD'[i]+'</span>'+o+'</button>').join('')+'</div>'
        +(ok
          ?'<p class="status">⏱️ Le temps court... <b style="color:#7ee2a8">✅ Bonne réponse ! +'+(aided?4:6)+' Gloire</b> pour '+p.name+'.</p>'
@@ -1955,6 +2186,166 @@ setInterval(()=>{
   });
   if(amHost())hostTick();
 },400);
+
+/* ================= LABO GALTON (v1.6) ================= */
+let LABO={on:false,iv:null,n:8,p:0.35,balls:[],bins:[],total:0,sum:0,spawn:0,paused:false,th:true};
+
+function laboGeom(){
+  const cv=$('laboCv'); if(!cv)return null;
+  const W=cv.width,H=cv.height;
+  const rowH=(H-170)/(LABO.n>1?LABO.n-1:1);
+  const gap=Math.min(56,(W-110)/LABO.n);
+  return {W,H,cx:W/2,topY:56,rowH,gap,binY:H-92};
+}
+function laboPegXY(r,k){
+  const g=laboGeom(); if(!g)return [0,0];
+  return [g.cx+(k-r/2)*g.gap, g.topY+r*g.rowH];
+}
+function laboBinX(k){
+  const g=laboGeom(); if(!g)return 0;
+  return g.cx+(k-LABO.n/2)*g.gap;
+}
+function laboReset(){
+  LABO.bins=new Array(LABO.n+1).fill(0);
+  LABO.balls=[]; LABO.total=0; LABO.sum=0; LABO.spawn=0;
+  laboInfo();
+}
+function laboSetN(v){
+  LABO.n=parseInt(v,10)||8;
+  laboReset();
+}
+function laboNewBall(){
+  const g=laboGeom(); if(!g)return;
+  if(LABO.balls.length>90)return;
+  LABO.balls.push({r:0,k:0,t:0,fx:g.cx,fy:g.topY-30,tx:g.cx,ty:g.topY,fall:false,x:g.cx,y:g.topY-30});
+}
+function laboTick(){
+  const cv=$('laboCv');
+  const ov=document.getElementById('overlay');
+  if(!cv||!ov||!ov.classList.contains('on')){
+    if(LABO.iv){clearInterval(LABO.iv);LABO.iv=null;}
+    LABO.on=false; return;
+  }
+  if(!LABO.paused){
+    LABO.spawn++;
+    if(LABO.spawn%2===0)laboNewBall();
+  }
+  const g=laboGeom(); if(!g)return;
+  for(let i=LABO.balls.length-1;i>=0;i--){
+    const b=LABO.balls[i];
+    b.t+=0.085;
+    if(b.t>=1){
+      if(!b.fall){
+        if(Math.random()<LABO.p)b.k++;
+        b.r++;
+        if(b.r<LABO.n){
+          const P=laboPegXY(b.r,b.k);
+          b.fx=b.tx;b.fy=b.ty;b.tx=P[0];b.ty=P[1];b.t=0;
+        }else{
+          b.fall=true;b.t=0;
+          b.fx=b.tx;b.fy=b.ty;
+          b.tx=laboBinX(b.k);
+          b.ty=g.binY-Math.min(LABO.bins[b.k],26)*4-6;
+        }
+      }else{
+        LABO.bins[b.k]++;LABO.total++;LABO.sum+=b.k;
+        LABO.balls.splice(i,1);
+        laboInfo();
+        continue;
+      }
+    }
+    const tt=Math.min(1,b.t);
+    b.x=b.fx+(b.tx-b.fx)*tt;
+    b.y=b.fy+(b.ty-b.fy)*tt;
+  }
+  laboDraw();
+}
+function laboDraw(){
+  const g=laboGeom(); if(!g)return;
+  const cv=$('laboCv'),c=cv.getContext('2d');
+  c.clearRect(0,0,g.W,g.H);
+  c.fillStyle='#141a2b';c.fillRect(0,0,g.W,g.H);
+  const bw=g.gap*0.8;
+  for(let k=0;k<=LABO.n;k++){
+    const x=laboBinX(k);
+    c.fillStyle='#1d2540';c.fillRect(x-bw/2,g.binY,bw,g.H-g.binY-22);
+    const cnt=LABO.bins[k];
+    if(cnt>0){
+      const bh=Math.min(cnt*4,g.binY-64);
+      const grd=c.createLinearGradient(0,g.binY-bh,0,g.binY);
+      grd.addColorStop(0,'#ffd27a');grd.addColorStop(1,'#9c6f10');
+      c.fillStyle=grd;c.fillRect(x-bw/2,g.binY-bh,bw,bh);
+    }
+    if(LABO.th&&LABO.total>=10){
+      const thB=binomP(LABO.n,k,LABO.p)*LABO.total*4;
+      const bh=Math.min(thB,g.binY-64);
+      c.strokeStyle='#ffd27a';c.setLineDash([4,3]);c.lineWidth=1.4;
+      c.strokeRect(x-bw/2,g.binY-bh,bw,bh);c.setLineDash([]);
+    }
+    c.fillStyle='#8fa3c8';c.font='12px Georgia';c.textAlign='center';
+    c.fillText(String(k),x,g.H-8);
+  }
+  for(let r=0;r<LABO.n;r++)for(let k=0;k<=r;k++){
+    const P=laboPegXY(r,k);
+    c.beginPath();c.arc(P[0],P[1],3,0,7);c.fillStyle='#dfe6f5';c.fill();
+  }
+  for(const b of LABO.balls){
+    c.beginPath();c.arc(b.x,b.y,5,0,7);
+    c.fillStyle='#ff5a76';c.fill();
+    c.strokeStyle='#ffc2ce';c.lineWidth=1.2;c.stroke();
+  }
+  c.fillStyle='#ffd27a';c.font='bold 13px Georgia';c.textAlign='left';
+  c.fillText('Table de Galton — '+LABO.n+' clous, p = '+fmtFr(LABO.p,2)+' vers la droite',12,22);
+  c.fillStyle='#8fa3c8';c.font='11px Georgia';
+  c.fillText('Nombre de pas à droite après n clous : B('+LABO.n+' ; '+fmtFr(LABO.p,2)+')',12,38);
+}
+function laboInfo(){
+  const el=$('laboInfo'); if(!el)return;
+  const m=LABO.total?LABO.sum/LABO.total:0;
+  const np=LABO.n*LABO.p, sd=Math.sqrt(LABO.n*LABO.p*(1-LABO.p));
+  el.innerHTML='Billes : <b>'+LABO.total+'</b>'
+   +' — moyenne observée : <b>'+fmtFr(m,2)+'</b>'
+   +' — moyenne théorique n·p = <b>'+fmtFr(np,2)+'</b>'
+   +' — écart-type théorique &radic;(npq) &asymp; <b>'+fmtFr(sd,2)+'</b>';
+}
+function laboPset(v){
+  LABO.p=parseFloat(v);
+  const el=$('laboPv'); if(el)el.textContent=fmtFr(LABO.p,2);
+}
+function laboGo(){
+  LABO.paused=!LABO.paused;
+  const b=$('laboGoB'); if(b)b.textContent=LABO.paused?'▶ Continuer':'⏸ Pause';
+}
+function laboThT(){
+  LABO.th=!LABO.th;
+  const b=$('laboThB'); if(b)b.textContent='Courbe théorique : '+(LABO.th?'oui':'non');
+}
+function showLabo(){
+  LABO.paused=false;LABO.th=true;
+  laboReset();
+  const intro="Une bille tombe sur la table : à chaque clou, elle part à droite avec la probabilité $p$ (réglable), à gauche sinon. Les $n$ clous forment $n$ épreuves identiques et indépendantes : le nombre de pas à droite suit la loi binomiale $B(n;p)$. Le contour doré en pointillés trace les effectifs théoriques $\\binom{n}{k}p^{k}(1-p)^{n-k}$ attendus. À toi de jouer : rapproche $p$ de $0,5$, puis éloigne-le, change $n$... et observe la moyenne et la forme de la pyramide.";
+  let h='<div class="mhead"><div class="mtitle">🔬 Labo : la table de Galton</div></div>';
+  h+='<div style="max-width:760px;margin:0 auto;font-size:0.92em;text-align:left">'+markupTerms(renderMath(intro))+'</div>';
+  h+='<div style="text-align:center;margin:8px 0"><canvas id="laboCv" width="720" height="400" style="max-width:100%;border-radius:10px"></canvas></div>';
+  h+='<div id="laboInfo" style="margin:4px auto 8px;font-size:0.88em;color:#c7d3e8;max-width:720px"></div>';
+  h+='<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:6px 0">';
+  h+='<label>n clous <select id="laboN" onchange="laboSetN(this.value)">';
+  for(let i=4;i<=12;i++)h+='<option value="'+i+'"'+(i===LABO.n?' selected':'')+'>'+i+'</option>';
+  h+='</select></label>';
+  h+='<label style="display:flex;align-items:center;gap:6px">p <input type="range" id="laboP" min="0.05" max="0.95" step="0.05" value="'+LABO.p+'" oninput="laboPset(this.value)"> <span id="laboPv">'+fmtFr(LABO.p,2)+'</span></label>';
+  h+='<button class="btn ghost small" id="laboGoB" onclick="laboGo()">⏸ Pause</button>';
+  h+='<button class="btn ghost small" onclick="for(let i=0;i&lt;50;i++)laboNewBall()">+50 billes</button>';
+  h+='<button class="btn ghost small" onclick="laboReset()">Vider</button>';
+  h+='<button class="btn ghost small" id="laboThB" onclick="laboThT()">Courbe théorique : oui</button>';
+  h+='</div>';
+  h+='<div style="text-align:center"><button class="btn" onclick="hideOverlay()">Fermer</button></div>';
+  showM(h);
+  laboInfo();
+  LABO.on=true;
+  if(LABO.iv)clearInterval(LABO.iv);
+  LABO.iv=setInterval(laboTick,30);
+}
+
 /* ================= INIT ================= */
 function initBg(){
   const syms=['p','1−p','B(n,p)','E(X)=np','σ=√(npq)','P(X=k)','n!','(1−p)ⁿ','P(A|B)','Σ','k parmi n','2ⁿ','0! = 1'];
@@ -1973,6 +2364,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   $('btnDemoMenu').onclick=()=>demoStart();
   $('btnRules').onclick=()=>showM(markupTerms(RULES_HTML));
   $('btnLex').onclick=()=>showM(LEX_HTML);
+  $('btnLabo').onclick=()=>showLabo();
   $('btnQuit').onclick=()=>{ if(confirm('Quitter l\'Arène ?'))location.reload(); };
   // l'hôte renvoie aussi le lobby aux clients déjà connectés
   // lexique survolable : survol (≈0,4 s) sur ordinateur, tap sur tablette/mobile
@@ -2002,7 +2394,6 @@ window.addEventListener('DOMContentLoaded',()=>{
     var d=new Date();
     var y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),j=String(d.getDate()).padStart(2,"0");
     var t=new Date(Date.UTC(y,d.getMonth(),d.getDate()));
-
     t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));
     var ys=new Date(Date.UTC(t.getUTCFullYear(),0,1));
     var w=Math.ceil(((t-ys)/86400000+1)/7);
@@ -2012,6 +2403,7 @@ window.addEventListener('DOMContentLoaded',()=>{
       fetch(U+B+"_"+IDS[a]+"_"+P[b2]).catch(function(){});
     try{
       var L=window.localStorage;
+
       var did=L.getItem(B+"_did");
       if(!did){
         var h=function(){try{var o=new Uint8Array(1);crypto.getRandomValues(o);return String("0"+o[0].toString(16)).slice(-2);}catch(e){return String("0"+Math.floor(Math.random()*256).toString(16)).slice(-2);}};

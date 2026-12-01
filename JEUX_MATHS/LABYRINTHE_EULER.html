@@ -1,0 +1,2018 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Le Labyrinthe d'Euler — Jeu de graphes 3D (2 à 4 joueurs)</title>
+<!--
+  LE LABYRINTHE D'EULER — version 1.0 (01/12/2026)
+  Jeu de cartes et de défis 3D pour 2 à 4 joueurs sur les graphes :
+  sommets, arêtes, ordre, degré, sommets adjacents, chaîne et sa longueur, graphes connexes et complets,
+  matrice d'adjacence, chaîne eulérienne, cycle eulérien, algorithme de Dijkstra, coloration.
+  Deux modes : écran partagé (hot-seat) et réseau P2P (PeerJS chargé dynamiquement, hôte autoritaire).
+  Cartes Action : Échange (échanger une information), Ogive (voler une information),
+  Miroir Magique (prêter une information pour 2 manches).
+  Aucune dépendance : moteur 3D maison sur <canvas>, sons WebAudio générés.
+-->
+<style>
+:root{
+  --bg:#050814; --bg2:#0a1024; --panel:rgba(13,20,44,.82); --panel2:rgba(20,30,62,.86);
+  --line:rgba(148,163,255,.16); --line2:rgba(148,163,255,.30);
+  --txt:#e8ecff; --dim:#9aa6cf; --dim2:#6b76a8;
+  --cyan:#22d3ee; --violet:#a78bfa; --gold:#fbbf24; --green:#34d399; --red:#fb7185; --pink:#f472b6;
+  --r:16px; --r-sm:10px;
+  font-size:16px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+  background:radial-gradient(1200px 800px at 75% -10%, #101a3e 0%, transparent 60%),
+             radial-gradient(1000px 700px at -10% 110%, #131a40 0%, transparent 55%),
+             var(--bg);
+  color:var(--txt); overflow:hidden; line-height:1.5;
+}
+button{font-family:inherit}
+.hidden{display:none !important}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:#2a3566;border-radius:9px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ---------- écran ---------- */
+.screen{position:fixed;inset:0;display:flex;flex-direction:column}
+#bgCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+#bgCanvasV{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(900px 500px at 50% 30%, rgba(80,110,255,.10), transparent 70%)}
+.z{position:relative;z-index:2}
+
+/* ---------- accueil ---------- */
+.home{align-items:center;justify-content:center;text-align:center;gap:1.1rem;padding:1.2rem}
+.badge{display:inline-block;border:1px solid var(--line2);border-radius:999px;
+  padding:.35rem 1.1rem;font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+h1.logo{font-size:clamp(2rem,6vw,3.6rem);font-weight:800;letter-spacing:-.02em;line-height:1.12;
+  background:linear-gradient(92deg,#7dd3fc 0%, var(--cyan) 30%, var(--violet) 65%, var(--pink) 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 4px 30px rgba(90,120,255,.35))}
+.logo small{display:block;font-size:.55em;font-weight:600;letter-spacing:.35em;
+  -webkit-text-fill-color:var(--dim);margin-top:.5rem;text-transform:uppercase}
+.sub{max-width:660px;color:var(--dim);font-size:1rem}
+.menu{display:flex;gap:.9rem;flex-wrap:wrap;justify-content:center;margin-top:.6rem}
+.btn{cursor:pointer;border:1px solid var(--line2);border-radius:var(--r-sm);
+  background:linear-gradient(180deg, rgba(60,80,160,.35), rgba(30,42,90,.35));
+  color:var(--txt);font-size:1rem;font-weight:600;padding:.75rem 1.5rem;
+  transition:transform .18s, box-shadow .18s, border-color .18s;
+  box-shadow:0 6px 22px rgba(0,0,0,.35)}
+.btn:hover{transform:translateY(-2px);border-color:var(--cyan);box-shadow:0 10px 30px rgba(34,211,238,.18)}
+.btn:active{transform:translateY(0)}
+.btn.primary{background:linear-gradient(180deg, rgba(34,211,238,.30), rgba(122,120,255,.22));
+  border-color:rgba(34,211,238,.55)}
+.btn.ghost{background:transparent;font-weight:500;color:var(--dim)}
+.btn.ghost:hover{color:var(--txt)}
+.btn.warn{border-color:rgba(251,113,133,.5);background:linear-gradient(180deg, rgba(251,113,133,.18), rgba(120,30,50,.22))}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.btn.small{padding:.4rem .85rem;font-size:.85rem;border-radius:8px}
+.menuNote{color:var(--dim2);font-size:.8rem;max-width:640px}
+
+/* ---------- réglages joueurs ---------- */
+.setup{align-items:center;justify-content:center;padding:1.2rem}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
+  box-shadow:0 20px 60px rgba(0,0,0,.45);backdrop-filter:blur(14px)}
+.setupCard{width:min(680px,94vw);padding:1.6rem 1.8rem}
+.setupCard h2{font-size:1.3rem;margin-bottom:.9rem}
+.players{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin:.8rem 0 1.2rem}
+.plRow{display:flex;align-items:center;gap:.6rem;background:rgba(255,255,255,.04);
+  border:1px solid var(--line);border-radius:var(--r-sm);padding:.55rem .7rem;transition:opacity .3s, filter .3s}
+.plRow.off{opacity:.45;filter:grayscale(.6)}
+.swatch{width:26px;height:26px;border-radius:50%;flex-shrink:0;cursor:pointer;
+  border:2px solid rgba(255,255,255,.35);box-shadow:0 0 10px currentColor}
+.plRow input[type=text]{flex:1;background:transparent;border:none;outline:none;color:var(--txt);
+  font-size:.95rem;min-width:0}
+.optRow{display:flex;align-items:center;gap:.6rem;margin:.45rem 0;color:var(--dim);font-size:.92rem}
+.optRow input{accent-color:var(--cyan);width:16px;height:16px}
+
+/* ---------- écran de jeu ---------- */
+.gameTop{display:flex;align-items:center;gap:.8rem;padding:.55rem .9rem;
+  background:linear-gradient(180deg, rgba(10,16,40,.92), rgba(10,16,40,.55));
+  border-bottom:1px solid var(--line);flex-wrap:wrap}
+.gameTop .title{font-weight:800;font-size:1.02rem;letter-spacing:.02em}
+.gameTop .title span{color:var(--cyan)}
+.hudInfo{display:flex;gap:.9rem;align-items:center;flex-wrap:wrap;color:var(--dim);font-size:.88rem}
+.hudInfo b{color:var(--txt)}
+.chipTurn{display:inline-flex;align-items:center;gap:.45rem;border-radius:999px;
+  padding:.28rem .9rem;font-weight:700;font-size:.9rem;border:1px solid var(--line2);
+  background:rgba(255,255,255,.05);box-shadow:0 0 18px rgba(120,140,255,.15)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.gameMain{flex:1;display:grid;grid-template-columns:1fr 400px;min-height:0}
+#stageWrap{position:relative;min-width:0;background:radial-gradient(1000px 700px at 50% 45%, #0b1330 0%, #050814 70%)}
+#stage{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+#stage.drag{cursor:grabbing}
+.stageTools{position:absolute;top:.7rem;left:.7rem;display:flex;gap:.4rem;flex-wrap:wrap;z-index:3}
+.stageHint{position:absolute;bottom:.6rem;left:.8rem;color:var(--dim2);font-size:.75rem;z-index:3;pointer-events:none}
+.graphName{position:absolute;top:.7rem;right:.8rem;z-index:3;text-align:right;color:var(--dim);
+  font-size:.78rem;background:rgba(5,8,20,.55);border:1px solid var(--line);
+  padding:.35rem .8rem;border-radius:999px;backdrop-filter:blur(6px)}
+.graphName b{color:var(--cyan)}
+#fxLayer{position:absolute;inset:0;pointer-events:none;z-index:2}
+
+/* panneau latéral */
+.side{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line);
+  background:linear-gradient(180deg, rgba(12,18,42,.88), rgba(8,12,30,.88));backdrop-filter:blur(10px)}
+.sideTabs{display:flex;border-bottom:1px solid var(--line)}
+.sideTabs button{flex:1;background:transparent;border:none;color:var(--dim);font-weight:700;
+  padding:.7rem .2rem;font-size:.85rem;cursor:pointer;border-bottom:2px solid transparent;letter-spacing:.03em}
+.sideTabs button.on{color:var(--txt);border-bottom-color:var(--cyan)}
+.sideBody{flex:1;overflow-y:auto;padding:.9rem;min-height:0}
+.sideSection{margin-bottom:1rem}
+.sideSection h4{font-size:.78rem;text-transform:uppercase;letter-spacing:.12em;color:var(--dim2);margin-bottom:.5rem}
+
+/* scores */
+.scoreRow{display:flex;align-items:center;gap:.55rem;background:rgba(255,255,255,.035);
+  border:1px solid var(--line);border-radius:var(--r-sm);padding:.45rem .65rem;margin-bottom:.42rem;
+  transition:box-shadow .3s, border-color .3s;position:relative;overflow:hidden}
+.scoreRow.current{border-color:var(--cyan);box-shadow:0 0 16px rgba(34,211,238,.25)}
+.scoreRow .nm{font-weight:700;font-size:.9rem;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scoreRow .sc{font-weight:800;font-size:1.05rem}
+.scoreRow .mini{display:flex;gap:3px;margin-left:.3rem}
+.mini i{width:8px;height:8px;border-radius:2px;display:inline-block;opacity:.9}
+
+/* cartes action */
+.handGrid{display:grid;grid-template-columns:1fr 1fr;gap:.55rem}
+.actionCard{position:relative;border-radius:12px;padding:.6rem .6rem .55rem;cursor:pointer;
+  border:1px solid var(--line2);min-height:86px;display:flex;flex-direction:column;gap:.25rem;
+  transition:transform .2s, box-shadow .2s;transform-style:preserve-3d;perspective:500px}
+.actionCard:hover{transform:translateY(-3px) rotateX(6deg);box-shadow:0 12px 26px rgba(0,0,0,.4)}
+.actionCard:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.actionCard .ico{font-size:1.5rem;line-height:1}
+.actionCard .nm{font-weight:800;font-size:.85rem}
+.actionCard .ds{font-size:.7rem;color:rgba(255,255,255,.75);line-height:1.3}
+.a-ech{background:linear-gradient(160deg, rgba(52,211,153,.28), rgba(10,60,45,.35));border-color:rgba(52,211,153,.5)}
+.a-ogi{background:linear-gradient(160deg, rgba(251,113,133,.30), rgba(80,20,40,.35));border-color:rgba(251,113,133,.5)}
+.a-mir{background:linear-gradient(160deg, rgba(167,139,250,.30), rgba(50,35,110,.4));border-color:rgba(167,139,250,.55)}
+
+/* base d'informations */
+.baseGrid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.infoCard{border-radius:11px;padding:.55rem .6rem;border:1px solid var(--line2);
+  cursor:default;position:relative;transition:transform .2s}
+.infoCard:hover{transform:translateY(-2px)}
+.infoCard .dom{font-size:.62rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;opacity:.85}
+.infoCard .tt{font-weight:700;font-size:.8rem;margin:.15rem 0}
+.infoCard .fx{font-size:.68rem;color:rgba(255,255,255,.72);line-height:1.35}
+.infoCard .pv{position:absolute;top:.4rem;right:.5rem;font-size:.66rem;font-weight:800;opacity:.8}
+.infoCard.lent{opacity:.55;border-style:dashed}
+.infoCard .loanTag{font-size:.6rem;color:var(--gold)}
+.dom-VOC{background:linear-gradient(160deg, rgba(125,211,252,.22), rgba(10,50,70,.35));border-color:rgba(125,211,252,.45)}
+.dom-DEG{background:linear-gradient(160deg, rgba(52,211,153,.22), rgba(10,60,45,.35));border-color:rgba(52,211,153,.45)}
+.dom-CON{background:linear-gradient(160deg, rgba(96,165,250,.22), rgba(15,40,90,.35));border-color:rgba(96,165,250,.45)}
+.dom-COM{background:linear-gradient(160deg, rgba(251,191,36,.22), rgba(90,60,5,.35));border-color:rgba(251,191,36,.45)}
+.dom-EUL{background:linear-gradient(160deg, rgba(244,114,182,.22), rgba(90,25,60,.35));border-color:rgba(244,114,182,.45)}
+.dom-MAT{background:linear-gradient(160deg, rgba(167,139,250,.22), rgba(50,35,110,.35));border-color:rgba(167,139,250,.45)}
+.dom-DIJ{background:linear-gradient(160deg, rgba(34,211,238,.22), rgba(5,55,70,.35));border-color:rgba(34,211,238,.45)}
+.dom-COL{background:linear-gradient(160deg, rgba(248,113,113,.22), rgba(90,25,25,.35));border-color:rgba(248,113,113,.45)}
+
+/* journal */
+.logBox{font-size:.78rem;color:var(--dim);display:flex;flex-direction:column;gap:.3rem}
+.logBox div{padding:.35rem .5rem;border-left:2px solid var(--line2);background:rgba(255,255,255,.025);border-radius:0 8px 8px 0}
+.logBox b{color:var(--txt)}
+
+/* boutons d'action du tour */
+.turnActions{display:flex;flex-direction:column;gap:.55rem}
+.bigAction{display:flex;align-items:center;gap:.8rem;text-align:left;width:100%;
+  border-radius:12px;padding:.7rem .9rem;cursor:pointer;font-size:.92rem;font-weight:700;color:var(--txt);
+  border:1px solid var(--line2);background:linear-gradient(180deg, rgba(60,80,160,.30), rgba(25,35,80,.30));
+  transition:transform .18s, box-shadow .18s, border-color .18s}
+.bigAction:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 10px 26px rgba(0,0,0,.35);border-color:var(--cyan)}
+.bigAction:disabled{opacity:.45;cursor:not-allowed}
+.bigAction .bic{font-size:1.4rem}
+.bigAction small{display:block;font-weight:400;color:var(--dim);font-size:.72rem;margin-top:.1rem}
+
+/* ---------- matrice ---------- */
+.matrixWrap{overflow:auto;max-height:300px}
+table.matrix{border-collapse:collapse;font-size:.78rem;font-family:'Cascadia Code','Consolas',monospace}
+table.matrix th{color:var(--dim);font-weight:600;padding:.25rem .45rem;text-align:center}
+table.matrix td{width:26px;height:26px;text-align:center;border:1px solid var(--line);
+  border-radius:4px;color:var(--dim)}
+table.matrix td.one{background:rgba(34,211,238,.22);color:var(--cyan);font-weight:800}
+table.matrix td.zro{color:var(--dim2)}
+
+/* ---------- modales ---------- */
+#modalRoot{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;
+  background:rgba(3,5,14,.66);backdrop-filter:blur(5px);padding:1rem}
+#modalRoot.on{display:flex}
+.modal{width:min(640px,96vw);max-height:92vh;overflow-y:auto;padding:1.4rem 1.5rem;
+  animation:pop .28s cubic-bezier(.34,1.4,.64,1)}
+@keyframes pop{from{transform:scale(.92) translateY(12px);opacity:0}to{transform:none;opacity:1}}
+.modal h3{font-size:1.25rem;margin-bottom:.6rem;display:flex;align-items:center;gap:.5rem}
+.modal .domTag{font-size:.68rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
+  padding:.2rem .7rem;border-radius:999px;border:1px solid var(--line2)}
+.qText{font-size:1.02rem;margin:.6rem 0 1rem;line-height:1.55}
+.qText .qSub{color:var(--dim);font-size:.88rem;display:block;margin-top:.3rem}
+.qcm{display:flex;flex-direction:column;gap:.55rem}
+.qcm button{display:flex;align-items:center;gap:.7rem;text-align:left;padding:.7rem .9rem;
+  border-radius:11px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--txt);
+  font-size:.95rem;font-weight:600;cursor:pointer;transition:transform .15s, border-color .15s, background .15s}
+.qcm button:hover:not(:disabled){transform:translateX(4px);border-color:var(--cyan);background:rgba(34,211,238,.08)}
+.qcm button .k{width:26px;height:26px;border-radius:7px;background:rgba(255,255,255,.09);
+  display:inline-flex;align-items:center;justify-content:center;font-size:.78rem;flex-shrink:0;font-weight:800}
+.qcm button.ok{border-color:var(--green);background:rgba(52,211,153,.14)}
+.qcm button.ko{border-color:var(--red);background:rgba(251,113,133,.12)}
+.qcm button.dimmed{opacity:.5}
+.qcm button:disabled{cursor:default}
+.verdict{margin-top:1rem;padding:.8rem 1rem;border-radius:12px;font-size:.92rem;line-height:1.55;border:1px solid}
+.verdict.good{border-color:rgba(52,211,153,.5);background:rgba(52,211,153,.10)}
+.verdict.bad{border-color:rgba(251,113,133,.5);background:rgba(251,113,133,.10)}
+.verdict b{display:block;margin-bottom:.2rem;font-size:1rem}
+.chrono{display:inline-flex;align-items:center;gap:.4rem;color:var(--dim);font-size:.85rem;font-weight:700}
+.chronoBar{width:110px;height:7px;background:rgba(255,255,255,.1);border-radius:99px;overflow:hidden}
+.chronoBar i{display:block;height:100%;background:linear-gradient(90deg,var(--green),var(--gold),var(--red));border-radius:99px}
+
+/* sélection de carte / joueur */
+.pickGrid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;max-height:46vh;overflow-y:auto;padding:.2rem}
+.pickTarget{display:flex;align-items:center;gap:.6rem;padding:.6rem .8rem;border-radius:11px;cursor:pointer;
+  border:1px solid var(--line2);background:rgba(255,255,255,.04);font-weight:700;transition:transform .15s,border-color .15s}
+.pickTarget:hover{transform:translateY(-2px);border-color:var(--cyan)}
+.pickTarget small{color:var(--dim);font-weight:400}
+
+/* ---------- toasts ---------- */
+#toastRoot{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:80;
+  display:flex;flex-direction:column;gap:.5rem;align-items:center;pointer-events:none}
+.toast{background:rgba(10,16,40,.94);border:1px solid var(--line2);border-radius:12px;
+  padding:.6rem 1.1rem;font-size:.88rem;font-weight:600;box-shadow:0 14px 40px rgba(0,0,0,.5);
+  animation:tin .3s ease;max-width:min(560px,92vw);text-align:center}
+@keyframes tin{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}
+.toast.good{border-color:rgba(52,211,153,.6)}
+.toast.bad{border-color:rgba(251,113,133,.6)}
+.toast.gold{border-color:rgba(251,191,36,.65)}
+.toast.out{opacity:0;transition:opacity .5s}
+
+/* ---------- règles ---------- */
+.rules h4{margin:1rem 0 .35rem;color:var(--cyan)}
+.rules p,.rules li{font-size:.9rem;color:var(--dim)}
+.rules ul{padding-left:1.3rem}
+.rules b{color:var(--txt)}
+.rules .cardLegend{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.5rem;margin:.6rem 0}
+.legendCard{border-radius:11px;padding:.6rem;font-size:.72rem;border:1px solid var(--line2)}
+.legendCard b{display:block;font-size:.85rem;margin-bottom:.2rem}
+.legendCard.lg-ech{background:rgba(52,211,153,.14);border-color:rgba(52,211,153,.4)}
+.legendCard.lg-ogi{background:rgba(251,113,133,.14);border-color:rgba(251,113,133,.4)}
+.legendCard.lg-mir{background:rgba(167,139,250,.14);border-color:rgba(167,139,250,.4)}
+
+/* ---------- fin de partie ---------- */
+.endTitle{font-size:2rem;font-weight:800;text-align:center;margin-bottom:.2rem}
+.podium{display:flex;flex-direction:column;gap:.5rem;margin:1rem 0}
+.podRow{display:flex;align-items:center;gap:.8rem;padding:.7rem 1rem;border-radius:12px;
+  border:1px solid var(--line2);background:rgba(255,255,255,.04)}
+.podRow.first{border-color:var(--gold);background:rgba(251,191,36,.10);box-shadow:0 0 26px rgba(251,191,36,.15)}
+.podRow .rank{font-size:1.3rem;font-weight:900;width:2rem;text-align:center}
+.podRow .pn{flex:1;font-weight:800}
+.podRow .pd{color:var(--dim);font-size:.8rem}
+.podRow .ps{font-weight:900;font-size:1.25rem}
+
+/* ---------- relai hot-seat ---------- */
+.passDevice{text-align:center;padding:2rem 1rem}
+.passDevice .who{font-size:1.6rem;font-weight:800;margin:.6rem 0}
+.passDevice .hint{color:var(--dim);font-size:.9rem}
+
+/* divers */
+.muted{color:var(--dim2);font-size:.8rem}
+.sepLine{height:1px;background:var(--line);margin:.8rem 0}
+.statLine{display:flex;justify-content:space-between;font-size:.85rem;color:var(--dim);padding:.15rem 0}
+.statLine b{color:var(--txt)}
+.connect{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}
+.connect input{background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:9px;
+  color:var(--txt);padding:.6rem .8rem;font-size:1rem;width:150px;text-transform:uppercase;
+  letter-spacing:.25em;font-weight:800;outline:none}
+.connect input:focus{border-color:var(--cyan)}
+.netStatus{font-size:.85rem;color:var(--dim);margin-top:.5rem;min-height:1.2em}
+.spin{display:inline-block;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+@media (max-width:960px){
+  .gameMain{grid-template-columns:1fr;grid-template-rows:52vh 1fr}
+  .side{border-left:none;border-top:1px solid var(--line)}
+  .players{grid-template-columns:1fr}
+  .rules .cardLegend{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<canvas id="bgCanvas"></canvas>
+<div id="bgCanvasV"></div>
+
+<!-- ================= ACCUEIL ================= -->
+<section id="scrHome" class="screen home">
+  <div class="z" style="display:flex;flex-direction:column;align-items:center;gap:1.1rem">
+    <span class="badge">◈ Graphes &amp; réseaux — Mathématiques 2026-2027</span>
+    <h1 class="logo">Le Labyrinthe d'Euler<small>Jeu de graphes 3D · 2 à 4 joueurs</small></h1>
+    <p class="sub">Explorez des <b>graphes en 3D</b>, relevez des <b>défis</b> (ordre, degrés, connexité,
+      graphes complets, chaînes et cycles eulériens, matrices d'adjacence, Dijkstra, coloration)
+      et amassez des <b>informations</b>… que l'on peut s'<b>échanger</b>, se <b>voler</b> ou se <b>prêter</b>.</p>
+    <div class="menu">
+      <button class="btn primary" id="btnHot">👥 Écran partagé</button>
+      <button class="btn" id="btnNet">🌐 Réseau (P2P)</button>
+      <button class="btn ghost" id="btnRules">📜 Règles du jeu</button>
+    </div>
+    <p class="menuNote">Écran partagé : tous les joueurs autour du même appareil. Réseau : chaque joueur
+      sur sa propre machine (l'hôte crée un code de partie, les autres le rejoignent).</p>
+  </div>
+</section>
+
+<!-- ================= RÉGLAGES ================= -->
+<section id="scrSetup" class="screen setup hidden">
+  <div class="panel setupCard z">
+    <h2 id="setupTitle">⚙️ Préparation de la partie</h2>
+    <div id="setupNetBox" class="hidden" style="margin-bottom:.9rem">
+      <div class="connect">
+        <button class="btn small" id="btnHost">héberger</button>
+        <input id="joinCode" placeholder="CODE" maxlength="5" />
+        <button class="btn small" id="btnJoin">rejoindre</button>
+      </div>
+      <div class="netStatus" id="netStatus"></div>
+    </div>
+    <div id="setupPlayers">
+      <div class="players" id="playersList"></div>
+      <div class="optRow"><input type="checkbox" id="optSound" checked /><label for="optSound">Effets sonores</label></div>
+      <div class="sepLine"></div>
+      <div style="display:flex;gap:.7rem;flex-wrap:wrap">
+        <button class="btn primary" id="btnStart" disabled>▶ Lancer la partie</button>
+        <button class="btn ghost" id="btnBackHome">← Retour</button>
+      </div>
+      <p class="muted" id="setupHint" style="margin-top:.7rem">Cliquez sur une pastille pour activer/désactiver un joueur. 2 joueurs minimum.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= JEU ================= -->
+<section id="scrGame" class="screen hidden">
+  <div class="gameTop z">
+    <span class="title">◈ Labyrinthe <span>d'Euler</span></span>
+    <div class="hudInfo">
+      <span class="chipTurn" id="hudTurn">—</span>
+      <span>Manche <b id="hudRound">1</b>/16</span>
+      <span>Objectif <b>30 pts</b></span>
+    </div>
+    <span style="flex:1"></span>
+    <button class="btn small ghost" id="btnRules2">📜 Règles</button>
+    <button class="btn small ghost" id="btnSound">🔊</button>
+    <button class="btn small ghost" id="btnQuit">✕</button>
+  </div>
+  <div class="gameMain">
+    <div id="stageWrap">
+      <canvas id="stage"></canvas>
+      <div id="fxLayer"></div>
+      <div class="stageTools">
+        <button class="btn small" id="btnRot" title="Rotation automatique">⟳ Auto</button>
+        <button class="btn small" id="btnMatrix" title="Afficher la matrice d'adjacence">▦ Matrice</button>
+        <button class="btn small" id="btnReset" title="Réinitialiser la vue">⌂ Vue</button>
+      </div>
+      <div class="graphName" id="graphName">—</div>
+      <div class="stageHint">🖱 glisser : tourner · molette : zoom · double-clic : vue initiale</div>
+    </div>
+    <aside class="side">
+      <div class="sideTabs">
+        <button id="tabActions" class="on">🎯 Actions</button>
+        <button id="tabBase">🗂 Ma base</button>
+        <button id="tabLog">📡 Journal</button>
+      </div>
+      <div class="sideBody" id="sideBody"></div>
+    </aside>
+  </div>
+</section>
+
+<div id="modalRoot"><div class="modal panel" id="modalBox"></div></div>
+<div id="toastRoot"></div>
+<script>
+'use strict';
+/* ============================================================
+   LE LABYRINTHE D'EULER — moteur logique (sans DOM)
+   Graphes : { n, labels[], pos[[x,y,z]...], edges[[u,v,w]...], weighted, kind, name }
+   Toutes les fonctions ici sont pures/JSON-sécurisées pour la synchro réseau.
+   ============================================================ */
+var LGY = (function(){
+
+/* ---------- utilitaires ---------- */
+function ri(a,b){ return a + Math.floor(Math.random()*(b-a+1)); }
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function lbl(i){ return 'ABCDEFGHI'.charAt(i); }
+
+/* ---------- analyse d'un graphe ---------- */
+function adjMatrix(g){ // 0/1
+  var m=[]; for(var i=0;i<g.n;i++){ m.push([]); for(var j=0;j<g.n;j++) m[i].push(0); }
+  g.edges.forEach(function(e){ m[e[0]][e[1]]=1; m[e[1]][e[0]]=1; });
+  return m;
+}
+function degrees(g){
+  var d=new Array(g.n).fill(0); g.edges.forEach(function(e){ d[e[0]]++; d[e[1]]++; }); return d;
+}
+function components(g){
+  var seen=new Array(g.n).fill(false), comps=[];
+  for(var s=0;s<g.n;s++){
+    if(seen[s]) continue;
+    var stack=[s], c=[]; seen[s]=true;
+    while(stack.length){ var u=stack.pop(); c.push(u);
+      for(var v=0;v<g.n;v++) if(!seen[v] && g.edges.some(function(e){ return (e[0]===u&&e[1]===v)||(e[0]===v&&e[1]===u); })){ seen[v]=true; stack.push(v); } }
+    comps.push(c);
+  }
+  return comps;
+}
+function isComplete(g){ return g.edges.length === g.n*(g.n-1)/2; }
+function missingEdges(g){ return g.n*(g.n-1)/2 - g.edges.length; }
+function eulerInfo(g){ // néant:0 chaîne:1 cycle:2 (graphe non orienté connexe requis)
+  var d=degrees(g), odd=d.filter(function(x){return x%2===1}).length;
+  if(components(g).length!==1) return {type:0, odd:odd, connexe:false};
+  if(odd===0) return {type:2, odd:0, connexe:true};
+  if(odd===2) return {type:1, odd:2, connexe:true};
+  return {type:0, odd:odd, connexe:true};
+}
+function neighbors(g,u){ var r=[]; for(var v=0;v<g.n;v++) if(v!==u && g.edges.some(function(e){return (e[0]===u&&e[1]===v)||(e[0]===v&&e[1]===u);})) r.push(v); return r; }
+function hasEdge(g,u,v){ return g.edges.some(function(e){ return (e[0]===u&&e[1]===v)||(e[0]===v&&e[1]===u); }); }
+function edgeW(g,u,v){ var e=g.edges.find(function(e){ return (e[0]===u&&e[1]===v)||(e[0]===v&&e[1]===u); }); return e?(e[2]||1):Infinity; }
+function dijkstra(g,s,t){
+  var dist=new Array(g.n).fill(Infinity), prev=new Array(g.n).fill(-1), done=new Array(g.n).fill(false);
+  dist[s]=0;
+  for(var k=0;k<g.n;k++){
+    var u=-1,best=Infinity;
+    for(var i=0;i<g.n;i++) if(!done[i]&&dist[i]<best){ best=dist[i]; u=i; }
+    if(u<0) break; done[u]=true;
+    for(var v=0;v<g.n;v++) if(!done[v]&&hasEdge(g,u,v)){
+      var nd=dist[u]+edgeW(g,u,v);
+      if(nd<dist[v]){ dist[v]=nd; prev[v]=u; }
+    }
+  }
+  if(dist[t]===Infinity) return {dist:Infinity,path:[]};
+  var path=[],x=t; while(x!==-1){ path.unshift(x); x=prev[x]; }
+  return {dist:dist[t], path:path};
+}
+function chromatic(g){ // exact, n<=9
+  var c=coloring(g);
+  return c.k;
+}
+function coloring(g){ // {k, col[]} coloration propre minimale
+  var order=[]; for(var i=0;i<g.n;i++) order.push(i);
+  var d=degrees(g); order.sort(function(a,b){ return d[b]-d[a]; });
+  function tryK(k){
+    var col=new Array(g.n).fill(-1);
+    function bt(i){
+      if(i===g.n) return col.slice();
+      var u=order[i];
+      for(var c=0;c<k;c++){
+        var ok=true;
+        for(var v=0;v<g.n;v++) if(v!==u&&col[v]===c&&hasEdge(g,u,v)){ ok=false; break; }
+        if(ok){ col[u]=c; var r=bt(i+1); if(r) return r; col[u]=-1; }
+      }
+      return null;
+    }
+    return bt(0);
+  }
+  if(g.edges.length===0) return {k:1, col:new Array(g.n).fill(0)};
+  for(var k=2;k<=g.n;k++){ var r=tryK(k); if(r) return {k:k, col:r}; }
+  return {k:g.n, col:new Array(g.n).fill(function(){return 0;}()).map(function(_,i){return i;})};
+}
+function randomPath(g,minLen,maxLen){ // chaîne simple aléatoire
+  for(var tries=0;tries<80;tries++){
+    var s=ri(0,g.n-1), seen={}, u=s, path=[u]; seen[u]=true;
+    var L=ri(minLen,maxLen), ok=true;
+    for(var k=0;k<L;k++){
+      var nb=neighbors(g,u).filter(function(v){ return !seen[v]; });
+      if(!nb.length){ ok=false; break; }
+      u=pick(nb); seen[u]=true; path.push(u);
+    }
+    if(ok && path.length>=minLen+1) return path;
+  }
+  return null;
+}
+function pathStr(path){ return path.map(function(i){return lbl(i);}).join(' → '); }
+
+/* ---------- génération d'un graphe ---------- */
+var NAMES=['Voie d\'Arachné','Réseau Kepler','Nébuleuse Tac','Constellation Ymir','Chemin d\'Hébé',
+  'Spirale d\'Argo','Écheveau Lyra','Toile de Véga','Cluster Aldrin','Route de Thot',
+  'Méandre Sillage','Anneau de Cérès','Grappe Hypérion','Faisceau Naos','Labyrinthe Ombre',
+  'Carrefour Skadi','Étoile Borée','Trame de Nixe','Secteur Vesper','Dédaïque Altaïr'];
+function spherePos(n){
+  var pts=[], golden=Math.PI*(3-Math.sqrt(5));
+  for(var i=0;i<n;i++){
+    var y=1-2*(i+0.5)/n, r=Math.sqrt(Math.max(0,1-y*y)), th=golden*i;
+    var rad=0.82+Math.random()*0.33;
+    pts.push([Math.cos(th)*r*rad, y*rad, Math.sin(th)*r*rad]);
+  }
+  return pts;
+}
+function baseConnexe(n){
+  var edges=[]; // arbre couvrant aléatoire (Prim)
+  var inT=[0]; var rest=[]; for(var i=1;i<n;i++) rest.push(i);
+  while(rest.length){
+    var u=pick(inT), idx=ri(0,rest.length-1), v=rest[idx];
+    rest.splice(idx,1); inT.push(v); edges.push([u,v]);
+  }
+  return edges;
+}
+function key(u,v){ return u<v? u+'-'+v : v+'-'+u; }
+function makeGraph(){
+  var roll=Math.random(), g;
+  if(roll<0.13){ g=makeComplete(); }
+  else if(roll<0.33){ g=makeWeighted(); }
+  else if(roll<0.50){ g=makeNonConnexe(); }
+  else { g=makeConnexe(); }
+  g.pos=spherePos(g.n);
+  g.name=pick(NAMES);
+  return g;
+}
+function makeComplete(){
+  var n=ri(4,6), edges=[];
+  for(var u=0;u<n;u++) for(var v=u+1;v<n;v++) edges.push([u,v,1]);
+  return {n:n, labels:[], edges:edges, weighted:false, kind:'complet'};
+}
+function makeWeighted(){
+  var n=ri(5,8), edges=baseConnexe(n), extra=ri(1,n);
+  var seen={}; edges.forEach(function(e){ seen[key(e[0],e[1])]=1; });
+  var guard=0;
+  while(extra>0 && guard++<200){
+    var u=ri(0,n-1), v=ri(0,n-1);
+    if(u!==v && !seen[key(u,v)]){ seen[key(u,v)]=1; edges.push([u,v,1]); extra--; }
+  }
+  edges.forEach(function(e){ e[2]=ri(1,9); });
+  return {n:n, labels:[], edges:edges, weighted:true, kind:'pondéré'};
+}
+function makeConnexe(){ // vise souvent un graphe eulérien-friendly
+  var wantOdd = Math.random()<0.45 ? pick([0,2]) : -1;
+  for(var tries=0;tries<50;tries++){
+    var n=ri(5,9), edges=baseConnexe(n), extra=ri(0,n);
+    var seen={}; edges.forEach(function(e){ seen[key(e[0],e[1])]=1; });
+    var guard=0;
+    while(extra>0 && guard++<300){
+      var u=ri(0,n-1), v=ri(0,n-1);
+      if(u!==v && !seen[key(u,v)]){ seen[key(u,v)]=1; edges.push([u,v,1]); extra--; }
+    }
+    var g={n:n, labels:[], edges:edges, weighted:false, kind:'connexe'};
+    var d=degrees(g), odd=d.filter(function(x){return x%2===1}).length;
+    if(wantOdd===-1 || odd===wantOdd) return g;
+  }
+  return {n:6, labels:[], edges:[[0,1,1],[0,2,1],[1,3,1],[2,4,1],[4,5,1],[1,4,1]], weighted:false, kind:'connexe'};
+}
+function makeNonConnexe(){
+  var n=ri(6,9), edges=[], seen={};
+  // 2 ou 3 composantes, chacune connexe
+  var nComp = Math.random()<0.6?2:3, sizes=[], left=n;
+  for(var c=0;c<nComp;c++){ sizes.push(c===nComp-1? left : Math.min(left-(nComp-1-c), ri(2,4))); left-=sizes[c]; }
+  var offset=0;
+  for(var c2=0;c2<nComp;c2++){
+    var sz=sizes[c2];
+    if(sz===1){ offset+=1; continue; }
+    var local=baseConnexe(sz);
+    local.forEach(function(e){ edges.push([e[0]+offset, e[1]+offset, 1]); seen[key(e[0]+offset,e[1]+offset)]=1; });
+    if(Math.random()<0.5 && sz>2){ // une arête interne en plus
+      var u=ri(0,sz-1), v=ri(0,sz-1);
+      if(u!==v && !seen[key(u+offset,v+offset)]){ edges.push([u+offset,v+offset,1]); seen[key(u+offset,v+offset)]=1; }
+    }
+    offset+=sz;
+  }
+  return {n:n, labels:[], edges:edges, weighted:false, kind:'non connexe'};
+}
+
+/* ---------- domaine & cartes information ---------- */
+var DOMAINS=['VOC','DEG','CON','COM','EUL','MAT','DIJ','COL'];
+var DOM_NAME={VOC:'Vocabulaire',DEG:'Degrés',CON:'Connexité',COM:'Complétude',EUL:'Eulérien',MAT:'Matrices',DIJ:'Dijkstra',COL:'Coloration'};
+var DOM_COLOR={VOC:'#7dd3fc',DEG:'#34d399',CON:'#60a5fa',COM:'#fbbf24',EUL:'#f472b6',MAT:'#a78bfa',DIJ:'#22d3ee',COL:'#f87171'};
+var INFO_CARDS=[
+ {id:0, dom:'VOC', pv:1, tt:'Ordre d\'un graphe', fx:'L\'ordre d\'un graphe est le nombre de ses sommets.'},
+ {id:1, dom:'VOC', pv:1, tt:'Arête', fx:'Une arête relie deux sommets : ils sont alors dits adjacents.'},
+ {id:2, dom:'VOC', pv:1, tt:'Chaîne', fx:'Une chaîne est une suite d\'arêtes consécutives reliant deux sommets.'},
+ {id:3, dom:'VOC', pv:1, tt:'Longueur d\'une chaîne', fx:'La longueur d\'une chaîne est le nombre d\'arêtes qu\'elle emprunte.'},
+ {id:4, dom:'DEG', pv:1, tt:'Degré d\'un sommet', fx:'Le degré d\'un sommet est le nombre d\'arêtes qui le touchent.'},
+ {id:5, dom:'DEG', pv:1, tt:'Sommet isolé', fx:'Un sommet de degré 0 est dit isolé : aucune arête ne le relie.'},
+ {id:6, dom:'DEG', pv:2, tt:'Poignées de main', fx:'La somme des degrés vaut toujours 2 × le nombre d\'arêtes.'},
+ {id:7, dom:'DEG', pv:1, tt:'Degré maximal', fx:'Le plus grand degré possible est l\'ordre − 1.'},
+ {id:8, dom:'CON', pv:1, tt:'Graphe connexe', fx:'Un graphe est connexe si tout sommet est joignable depuis tout autre.'},
+ {id:9, dom:'CON', pv:1, tt:'Composante connexe', fx:'Une composante connexe est un morceau maximal du graphe.'},
+ {id:10, dom:'CON', pv:2, tt:'Chaîne universelle', fx:'Un graphe est connexe ⇔ toute paire de sommets est reliée par une chaîne.'},
+ {id:11, dom:'CON', pv:2, tt:'Pont', fx:'Un pont est une arête dont la suppression rend le graphe non connexe.'},
+ {id:12, dom:'COM', pv:1, tt:'Graphe complet', fx:'Dans un graphe complet, chaque sommet est adjacent à tous les autres.'},
+ {id:13, dom:'COM', pv:2, tt:'K_n compte ses arêtes', fx:'Le graphe complet K_n possède n(n−1)/2 arêtes.'},
+ {id:14, dom:'COM', pv:1, tt:'K_3, le triangle', fx:'K_3 est le triangle : 3 sommets, 3 arêtes, tous de degré 2.'},
+ {id:15, dom:'COM', pv:2, tt:'Degrés dans K_n', fx:'Dans K_n, chaque sommet est de degré n − 1.'},
+ {id:16, dom:'EUL', pv:1, tt:'Chaîne eulérienne', fx:'Une chaîne eulérienne passe une fois, et une seule, par chaque arête.'},
+ {id:17, dom:'EUL', pv:1, tt:'Cycle eulérien', fx:'Un cycle eulérien est une chaîne eulérienne qui revient à son départ.'},
+ {id:18, dom:'EUL', pv:2, tt:'Théorème d\'Euler (cycle)', fx:'Cycle eulérien ⇔ graphe connexe et tous les sommets de degré pair.'},
+ {id:19, dom:'EUL', pv:2, tt:'Chaîne eulérienne (théorème)', fx:'Chaîne eulérienne ⇔ connexe et exactement 2 sommets de degré impair.'},
+ {id:20, dom:'MAT', pv:1, tt:'Matrice d\'adjacence', fx:'m_ij = 1 si les sommets i et j sont adjacents, 0 sinon.'},
+ {id:21, dom:'MAT', pv:1, tt:'Symétrie', fx:'Pour un graphe non orienté, la matrice d\'adjacence est symétrique.'},
+ {id:22, dom:'MAT', pv:2, tt:'Ligne et degré', fx:'La somme des coefficients de la ligne de X donne le degré de X.'},
+ {id:23, dom:'MAT', pv:2, tt:'Total des 1', fx:'La matrice contient en tout 2 × (nombre d\'arêtes) coefficients égaux à 1.'},
+ {id:24, dom:'DIJ', pv:1, tt:'Algorithme de Dijkstra', fx:'Dijkstra donne les plus courts chemins depuis un sommet de départ.'},
+ {id:25, dom:'DIJ', pv:1, tt:'Longueur pondérée', fx:'La longueur d\'un chemin est la somme des poids des arêtes empruntées.'},
+ {id:26, dom:'DIJ', pv:2, tt:'Ordre de traitement', fx:'À chaque étape, on valide le sommet non traité de plus petite distance.'},
+ {id:27, dom:'DIJ', pv:2, tt:'Poids positifs', fx:'Dijkstra exige des poids positifs ou nuls pour rester correct.'},
+ {id:28, dom:'COL', pv:1, tt:'Coloration propre', fx:'Colorier proprement : deux sommets adjacents n\'ont jamais la même couleur.'},
+ {id:29, dom:'COL', pv:1, tt:'Nombre chromatique χ', fx:'χ(G) est le plus petit nombre de couleurs d\'une coloration propre.'},
+ {id:30, dom:'COL', pv:1, tt:'χ d\'un graphe complet', fx:'χ(K_n) = n : chaque sommet diffère de tous les autres.'},
+ {id:31, dom:'COL', pv:2, tt:'Borne de χ', fx:'χ(G) ≤ 1 + Δ(G), où Δ est le plus grand degré du graphe.'}
+];
+
+/* ---------- générateurs de défis ---------- */
+function uniqOpts(correct, cands){
+  var opts=[correct];
+  for(var i=0;i<cands.length && opts.length<4;i++){
+    if(!opts.some(function(o){ return String(o)===String(cands[i]); })) opts.push(cands[i]);
+  }
+  var bump=1;
+  while(opts.length<4 && bump<=40){
+    var alt;
+    if(typeof correct==='number'){ alt=correct+opts.length+bump*2; }
+    else { alt=String(correct)+' ['+(bump+1)+']'; } // variations distinctes, toujours différentes
+    if(!opts.some(function(o){ return String(o)===String(alt); })) opts.push(alt);
+    bump++;
+  }
+  return shuffle(opts);
+}
+function Q(dom,q,sub,opts,correct,explain,fx){
+  opts=opts.map(String);
+  var ci=opts.indexOf(String(correct));
+  return {dom:dom,q:q,sub:sub||'',opts:opts,correct:ci,correctStr:String(correct),explain:explain,fx:fx||null};
+}
+
+var GENS=[
+ /* --- VOCABULAIRE --- */
+ {dom:'VOC', gen:function(g){
+   var q=Q('VOC','Quel est l\'ordre de ce graphe ?','', uniqOpts(g.n,[g.n+1,g.n-1,g.n+2,g.n-2]), g.n,
+     'L\'ordre d\'un graphe est son nombre de sommets : ici '+g.n+' sommets ('+Array.from({length:g.n},function(_,i){return lbl(i);}).join(', ')+'), donc l\'ordre vaut '+g.n+'.');
+   return q; }},
+ {dom:'VOC', gen:function(g){
+   var m=g.edges.length;
+   return Q('VOC','Combien d\'arêtes possède ce graphe ?','', uniqOpts(m,[m+1,m-1,m+2]), m,
+     'Ce graphe possède '+m+' arêtes. (Astuce : la somme des degrés vaut 2 × '+m+'.)'); }},
+ {dom:'VOC', gen:function(g){
+   var u=ri(0,g.n-1), nb=neighbors(g,u);
+   if(nb.length===0) return null;
+   var good=nb.slice().map(function(v){return lbl(v);}).sort().join(', ');
+   var all=Array.from({length:g.n},function(_,i){return i;}).filter(function(v){return v!==u;});
+   var cands=[], guard=0;
+   while(cands.length<3 && guard++<60){
+     var s=nb.slice(), mode=cands.length%3;
+     var outSide=all.filter(function(v){return s.indexOf(v)<0;});
+     if(!outSide.length) break;
+     if(mode===0 && s.length>0){ s.splice(ri(0,s.length-1),1); s.push(pick(all.filter(function(v){return s.indexOf(v)<0;}))); }
+     else if(mode===1){ s.push(pick(outSide)); }
+     else { s.push(pick(outSide)); if(s.length>2) s.splice(ri(0,s.length-1),1); }
+     var str=s.slice().sort().map(function(v){return lbl(v);}).join(', ');
+     if(str!==good && cands.indexOf(str)<0) cands.push(str);
+   }
+   if(cands.length<2) return null;
+   return Q('VOC','Quels sommets sont adjacents à '+lbl(u)+' ?','(réponse triée par ordre alphabétique)',
+     uniqOpts(good,cands), good,
+     'Les arêtes qui touchent '+lbl(u)+' pointent vers '+good+'. Deux sommets reliés par une arête sont adjacents.'); }},
+ {dom:'VOC', gen:function(g){
+   var p=randomPath(g,2,4); if(!p) return null;
+   var L=p.length-1;
+   return Q('VOC','Quelle est la longueur de la chaîne '+pathStr(p)+' ?','(la longueur compte les arêtes)',
+     uniqOpts(L,[L+1,L-1,L+2]), L,
+     'La chaîne '+pathStr(p)+' emprunte '+L+' arêtes : sa longueur vaut '+L+' (et non '+p.length+', qui compterait les sommets).'); }},
+ {dom:'VOC', gen:function(g){
+   return Q('VOC','Dans un graphe, « l\'ordre » désigne…','',
+     ['le nombre de sommets','le nombre d\'arêtes','le plus grand degré','le nombre de sommets isolés'],0,
+     'L\'ordre d\'un graphe G est noté |G| ou n : c\'est le nombre de ses sommets.'); }},
+ /* --- DEGRÉS --- */
+ {dom:'DEG', gen:function(g){
+   var d=degrees(g), u=ri(0,g.n-1);
+   return Q('DEG','Quel est le degré du sommet '+lbl(u)+' ?','', uniqOpts(d[u],[d[u]+1,Math.max(0,d[u]-1),d[u]+2]), d[u],
+     'Le sommet '+lbl(u)+' est touché par '+d[u]+' arête'+(d[u]>1?'s':'')+' : son degré vaut '+d[u]+'.', {deg:[u]}); }},
+ {dom:'DEG', gen:function(g){
+   var d=degrees(g), best=-1,bi=-1,tie=false;
+   for(var i=0;i<g.n;i++){ if(d[i]>best){best=d[i];bi=i;tie=false;} else if(d[i]===best) tie=true; }
+   if(tie||best<1) return null;
+   var cands=shuffle(Array.from({length:g.n},function(_,i){return i;}).filter(function(i){return i!==bi;})).slice(0,3).map(function(i){return lbl(i);});
+   var opts=uniqOpts(lbl(bi),cands);
+   return Q('DEG','Quel sommet a le plus grand degré ?','', opts, lbl(bi),
+     'Le sommet '+lbl(bi)+' est touché par '+best+' arêtes : c\'est le plus haut degré du graphe.', {deg:[bi]}); }},
+ {dom:'DEG', gen:function(g){
+   var d=degrees(g), s=2*g.edges.length;
+   return Q('DEG','Que vaut la somme des degrés de tous les sommets ?','(lemme des poignées de main)',
+     uniqOpts(s,[s+2,s-2,g.edges.length,s+4]), s,
+     'Chaque arête contribue 2 à la somme des degrés ('+g.edges.length+' arêtes × 2 = '+s+').'); }},
+ {dom:'DEG', gen:function(g){
+   var d=degrees(g), k=d.filter(function(x){return x%2===1;}).length;
+   return Q('DEG','Combien de sommets de degré impair possède ce graphe ?','(indice : comptez-les sur le graphe 3D)',
+     uniqOpts(k,[k+2,k===0?2:k-2,k+1]), k,
+     'Il y a '+k+' sommet'+(k>1?'s':'')+' de degré impair'+(k>1?'s':'')+'. '+
+     (k===0?'Tous les degrés sont pairs : le graphe est « eulérien » !':(k===2?'Exactement deux : une chaîne eulérienne existe !':'Plus de deux : pas de chaîne eulérienne possible.')), {odd:k}); }},
+ /* --- CONNEXITÉ --- */
+ {dom:'CON', gen:function(g){
+   var comps=components(g).length;
+   var opts=['Oui, en une seule composante connexe','Non, il forme 2 composantes connexes','Non, il forme 3 composantes connexes ou plus'];
+   var correct = opts[comps===1?0:(comps===2?1:2)];
+   return Q('CON','Ce graphe est-il connexe ?','', opts, correct,
+     comps===1 ? 'Depuis n\'importe quel sommet, une chaîne mène à n\'importe quel autre : le graphe est connexe.'
+      : 'Certains sommets ne peuvent pas être rejoints ('+comps+' morceaux séparés) : le graphe n\'est pas connexe, il possède '+comps+' composantes connexes.'); }},
+ {dom:'CON', gen:function(g){
+   var comps=components(g).length;
+   return Q('CON','Combien de composantes connexes composent ce graphe ?','', uniqOpts(comps,[comps+1,Math.max(1,comps-1),comps+2]), comps,
+     'En suivant les arêtes depuis chaque sommet, on explore '+comps+' « îlot'+(comps>1?'s':'')+' » : '+comps+' composante'+(comps>1?'s':'')+' connexe'+(comps>1?'s':'')+'.'); }},
+ {dom:'CON', gen:function(g){
+   return Q('CON','Un graphe est connexe lorsque…','',
+     ['toute paire de sommets est reliée par une chaîne','tous les sommets sont adjacents entre eux','il existe un sommet adjacent à tous les autres','il ne possède aucun sommet isolé'],
+     'toute paire de sommets est reliée par une chaîne',
+     'La connexité demande seulement qu\'un chemin existe entre deux sommets quelconques (pas d\'arête directe : ce serait un graphe complet).'); }},
+ /* --- COMPLÉTUDE --- */
+ {dom:'COM', gen:function(g){
+   var miss=missingEdges(g);
+   var opts=['Oui : chaque sommet est adjacent à tous les autres','Non : il manque exactement 1 arête','Non : il en manque plusieurs'];
+   var correct = opts[miss===0?0:(miss===1?1:2)];
+   return Q('COM','Ce graphe est-il complet ?','', opts, correct,
+     miss===0 ? 'Avec '+g.n+' sommets tous reliés entre eux ('+g.n*(g.n-1)/2+' arêtes), c\'est le graphe complet K_'+g.n+'.'
+      : (miss===1 ? 'Une seule paire de sommets n\'est pas reliée : le graphe n\'est pas complet (il manque 1 arête sur '+g.n*(g.n-1)/2+').'
+      : 'Il manque '+miss+' arêtes pour que chaque paire de sommets soit reliée : le graphe n\'est pas complet.')); }},
+ {dom:'COM', gen:function(g){
+   var miss=missingEdges(g);
+   return Q('COM','Combien d\'arêtes manquent pour rendre ce graphe complet ?','(même ordre, mais complet)',
+     uniqOpts(miss,[miss+1,Math.max(0,miss-1),miss+2]), miss,
+     'K_'+g.n+' compte '+g.n*(g.n-1)/2+' arêtes ; ce graphe en a '+g.edges.length+' : il en manque '+g.n*(g.n-1)/2+' − '+g.edges.length+' = '+miss+'.'); }},
+ {dom:'COM', gen:function(g){
+   var tot=g.n*(g.n-1)/2;
+   return Q('COM','Le graphe complet K_'+g.n+' (même ordre que celui-ci) possède combien d\'arêtes ?','',
+     uniqOpts(tot,[tot+g.n,tot-g.n+1,tot+1]), tot,
+     'Dans K_'+g.n+', chaque sommet est relié aux '+(g.n-1)+' autres : '+g.n+'×'+(g.n-1)+'/2 = '+tot+' arêtes.'); }},
+ /* --- EULÉRIEN --- */
+ {dom:'EUL', gen:function(g){
+   var e=eulerInfo(g), d=degrees(g);
+   var odd=d.filter(function(x){return x%2===1;}).length;
+   var opts, correct;
+   if(!e.connexe){ opts=['Oui, car le graphe est connexe','Non : le graphe n\'est pas connexe','Non : tous les degrés sont pairs']; correct=1; }
+   else if(odd===0){ opts=['Oui, car tous les degrés sont pairs','Non : exactement 2 sommets de degré impair','Non : plus de 2 sommets de degré impair']; correct=0; }
+   else if(odd===2){ opts=['Oui, car exactement 2 sommets ont un degré impair','Non : tous les degrés sont pairs','Non : plus de 2 sommets de degré impair']; correct=0; }
+   else { opts=['Oui, car le graphe est connexe','Non : trop de sommets de degré impair (plus de 2)','Non : tous les degrés sont pairs']; correct=1; }
+   return Q('EUL','Ce graphe admet-il une chaîne eulérienne ?','(traverser chaque arête une seule fois)',
+     opts, opts[correct],
+     'Le théorème d\'Euler : connexe et 0 ou 2 sommets de degré impair. Ici : '+(e.connexe?'connexe':'NON connexe')+
+     ', '+odd+' sommet'+(odd>1?'s':'')+' de degré impair ⇒ '+(odd<=2&&e.connexe?'chaîne eulérienne possible.':'aucune chaîne eulérienne.'), {odd:odd}); }},
+ {dom:'EUL', gen:function(g){
+   var e=eulerInfo(g), d=degrees(g);
+   var odd=d.filter(function(x){return x%2===1;}).length;
+   var opts, correct;
+   if(!e.connexe){ opts=['Oui','Non : le graphe n\'est pas connexe','Non : exactement 2 sommets de degré impair']; correct=1; }
+   else if(odd===0){ opts=['Oui : connexe et tous les degrés pairs','Non : exactement 2 sommets de degré impair','Non : plus de 2 sommets de degré impair']; correct=0; }
+   else if(odd===2){ opts=['Oui','Non : exactement 2 sommets de degré impair (pas 0)','Non : plus de 2 sommets de degré impair']; correct=1; }
+   else { opts=['Oui','Non : exactement 2 sommets de degré impair','Non : plus de 2 sommets de degré impair']; correct=2; }
+   return Q('EUL','Ce graphe admet-il un cycle eulérien ?','(chaîne eulérienne fermée : revenir au départ)',
+     opts, opts[correct],
+     'Cycle eulérien ⇔ connexe ET tous les degrés pairs. Ici : '+(e.connexe?'connexe':'non connexe')+', '+odd+' sommet'+(odd>1?'s':'')+' impair'+(odd>1?'s':'')+' ⇒ '+(e.connexe&&odd===0?'cycle eulérien possible.':'pas de cycle eulérien.'), {odd:odd}); }},
+ {dom:'EUL', gen:function(g){
+   var e=eulerInfo(g);
+   var opts=['Un cycle eulérien','Une chaîne eulérienne (sans cycle)','Aucune des deux'];
+   var correct = opts[e.type===2?0:(e.type===1?1:2)];
+   return Q('EUL','Que peut-on trouver dans ce graphe ?','(en traversant chaque arête exactement une fois)',
+     opts, correct,
+     e.type===2 ? 'Tous les degrés sont pairs et le graphe est connexe : il possède un cycle eulérien (on revient au départ).'
+     : e.type===1 ? 'Exactement 2 sommets de degré impair : une chaîne eulérienne les relie, mais pas de cycle.'
+     : 'Il faut un graphe connexe avec 0 ou 2 sommets de degré impair. Ce n\'est pas le cas ici.', {odd:e.odd}); }},
+ {dom:'EUL', gen:function(g){
+   return Q('EUL','Le théorème d\'Euler affirme qu\'un graphe connexe possède un cycle eulérien si et seulement si…','',
+     ['tous ses sommets sont de degré pair','exactement 2 sommets sont de degré impair','il est complet','il possède un sommet isolé'],
+     'tous ses sommets sont de degré pair',
+     'Cycle eulérien ⇔ connexe + tous degrés pairs. (Avec exactement 2 sommets impairs : chaîne eulérienne, mais pas de cycle.)'); }},
+ /* --- MATRICES (graphes non pondérés) --- */
+ {dom:'MAT', gen:function(g){
+   if(g.weighted) return null;
+   var u=ri(0,g.n-1), v=ri(0,g.n-1); if(u===v) v=(v+1)%g.n;
+   var adj=hasEdge(g,u,v)?1:0;
+   return Q('MAT','Dans la matrice d\'adjacence, que vaut le coefficient m('+lbl(u)+','+lbl(v)+') ?','(regardez la matrice : bouton ▦ Matrice)',
+     uniqOpts(adj,[1,2]), adj,
+     'm('+lbl(u)+','+lbl(v)+') = '+adj+' car '+lbl(u)+' et '+lbl(v)+' '+(adj?'sont adjacents.':'ne sont PAS adjacents.')); }},
+ {dom:'MAT', gen:function(g){
+   if(g.weighted) return null;
+   var d=degrees(g), u=ri(0,g.n-1);
+   return Q('MAT','La somme des coefficients de la ligne du sommet '+lbl(u)+' vaut…','(pensez au lien matrice ↔ degré)',
+     uniqOpts(d[u],[d[u]+1,Math.max(0,d[u]-1),d[u]+2]), d[u],
+     'La ligne de '+lbl(u)+' contient un 1 par sommet adjacent : la somme vaut le degré de '+lbl(u)+', c\'est-à-dire '+d[u]+'.', {deg:[u]}); }},
+ {dom:'MAT', gen:function(g){
+   if(g.weighted) return null;
+   var tot=2*g.edges.length;
+   return Q('MAT','Combien de coefficients « 1 » compte la matrice d\'adjacence de ce graphe (au total) ?','',
+     uniqOpts(tot,[g.edges.length,tot+2,tot-2]), tot,
+     'Chaque arête donne deux 1 (symétrie) : '+g.edges.length+' arêtes × 2 = '+tot+' coefficients égaux à 1.'); }},
+ {dom:'MAT', gen:function(g){
+   return Q('MAT','La matrice d\'adjacence d\'un graphe non orienté est toujours…','',
+     ['symétrique','antisymétrique','triangulaire','nulle sur la première ligne'],
+     'symétrique',
+     'm_ij = m_ji car l\'arête {i,j} peut se lire dans les deux sens : la matrice est symétrique.'); }},
+ /* --- DIJKSTRA (graphes pondérés) --- */
+ {dom:'DIJ', gen:function(g){
+   if(!g.weighted) return null;
+   var s=ri(0,g.n-1), t=ri(0,g.n-1); if(s===t) t=(t+1)%g.n;
+   var r=dijkstra(g,s,t); if(r.dist===Infinity) return null;
+   return Q('DIJ','Quelle est la longueur du plus court chemin de '+lbl(s)+' à '+lbl(t)+' ?','(somme des poids, algorithme de Dijkstra)',
+     uniqOpts(r.dist,[r.dist+1,Math.max(1,r.dist-1),r.dist+2,r.dist+3]), r.dist,
+     'Dijkstra valide les sommets par distance croissante : le plus court chemin '+pathStr(r.path)+' a pour longueur '+r.dist+'.',
+     {path:r.path}); }},
+ {dom:'DIJ', gen:function(g){
+   if(!g.weighted) return null;
+   var s=ri(0,g.n-1), t=ri(0,g.n-1); if(s===t) t=(t+1)%g.n;
+   var r=dijkstra(g,s,t); if(r.dist===Infinity||r.path.length<3) return null;
+   var good=pathStr(r.path), cands=[];
+   var guard=0;
+   while(cands.length<3 && guard++<200){
+     var p=randomPath(g,Math.max(2,r.path.length-1),g.n-1);
+     if(!p||p[0]!==s||p[p.length-1]!==t) continue;
+     var w=0; for(var k=0;k<p.length-1;k++) w+=edgeW(g,p[k],p[k+1]);
+     if(w>r.dist && pathStr(p)!==good && !cands.indexOf(pathStr(p))>=0 && cands.indexOf(pathStr(p))<0) cands.push(pathStr(p));
+   }
+   if(cands.length<3) return null;
+   return Q('DIJ','Quel est le plus court chemin de '+lbl(s)+' à '+lbl(t)+' ?','(comparez la somme des poids)',
+     uniqOpts(good,cands), good,
+     'Le chemin '+good+' a pour longueur '+r.dist+' : c\'est le plus court. (Dijkstra : on valide à chaque étape le sommet de plus petite distance.)',
+     {path:r.path}); }},
+ {dom:'DIJ', gen:function(g){
+   return Q('DIJ','L\'algorithme de Dijkstra sert à…','',
+     ['trouver les plus courts chemins depuis un sommet (poids positifs)','traverser chaque arête une seule fois','colorier un graphe avec un minimum de couleurs','compter les composantes connexes'],
+     'trouver les plus courts chemins depuis un sommet (poids positifs)',
+     'Dijkstra construit, du plus proche au plus lointain, la distance minimale de l\'origine à chaque sommet (graphe à poids positifs).'); }},
+ /* --- COLORATION --- */
+ {dom:'COL', gen:function(g){
+   var k=chromatic(g);
+   return Q('COL','Quel est le nombre minimum de couleurs pour colorier ce graphe ?','(deux sommets adjacents jamais de la même couleur)',
+     uniqOpts(k,[k+1,Math.max(2,k-1),k+2]), k,
+     'Le nombre chromatique vaut χ = '+k+' : '+k+' couleur'+(k>1?'s':'')+' suffisent et '+k+' sont nécessaires.', {col:k}); }},
+ {dom:'COL', gen:function(g){
+   var u=ri(0,g.n-1), v=ri(0,g.n-1); if(u===v) v=(v+1)%g.n;
+   var adj=hasEdge(g,u,v);
+   var opts=adj?['Non : ils sont adjacents','Oui : ils ne sont pas adjacents','Impossible à savoir']
+              :['Oui : ils ne sont pas adjacents','Non : ils sont adjacents','Impossible à savoir'];
+   return Q('COL','Les sommets '+lbl(u)+' et '+lbl(v)+' peuvent-ils recevoir la même couleur ?','',
+     opts, opts[0],
+     lbl(u)+' et '+lbl(v)+' '+(adj?'sont reliés par une arête : couleurs obligatoirement différentes.':'ne sont pas reliés : la même couleur est permise (mais pas obligatoire).')); }},
+ {dom:'COL', gen:function(g){
+   return Q('COL','Le nombre chromatique χ(G) est…','',
+     ['le plus petit nombre de couleurs d\'une coloration propre','le nombre de sommets de degré maximal','le nombre d\'arêtes d\'un cycle eulérien','toujours égal à l\'ordre du graphe'],
+     'le plus petit nombre de couleurs d\'une coloration propre',
+     'χ(G) est le minimum de couleurs nécessaires pour que deux sommets adjacents ne partagent jamais une couleur.'); }}
+];
+
+function genChallenge(g, domWeights){
+  var avail=GENS.filter(function(x){ return x.dom!=='MAT'||!g.weighted; });
+  var pools={};
+  avail.forEach(function(x){ (pools[x.dom]=pools[x.dom]||[]).push(x); });
+  var doms=Object.keys(pools);
+  var w=domWeights||{};
+  var bag=[];
+  doms.forEach(function(d){ var weight=w[d]!==undefined?w[d]:1; for(var i=0;i<Math.max(1,weight);i++) bag.push(d); });
+  var tried={};
+  for(var t=0;t<40;t++){
+    var dom=pick(bag);
+    if(tried[dom]) continue; tried[dom]=1;
+    var gens=shuffle(pools[dom].slice());
+    for(var i=0;i<gens.length;i++){
+      var q=gens[i].gen(g);
+      if(q && q.correct>=0 && q.correct<q.opts.length && (q.opts.length===3||q.opts.length===4)){ return q; }
+    }
+  }
+  return null;
+}
+
+/* ---------- audit du réseau ---------- */
+function genAudit(g){
+  var comps=components(g).length, e=eulerInfo(g), d=degrees(g);
+  var odd=d.filter(function(x){return x%2===1;}).length;
+  var qs=[];
+  qs.push({q:'Question 1/4 — Quel est l\'ordre du graphe ?', opts:uniqOpts(g.n,[g.n+1,g.n-1,g.n+2]).map(String), correct:String(g.n),
+    explain:'Ordre = nombre de sommets = '+g.n+'.'});
+  qs.push({q:'Question 2/4 — Combien d\'arêtes ?', opts:uniqOpts(g.edges.length,[g.edges.length+1,g.edges.length-1,g.edges.length+2]).map(String), correct:String(g.edges.length),
+    explain:'Le graphe compte '+g.edges.length+' arêtes.'});
+  qs.push({q:'Question 3/4 — Le graphe est-il connexe ?', opts:['Oui, une seule composante','Non, 2 composantes','Non, 3 composantes ou plus'],
+    correct: comps===1?'Oui, une seule composante':(comps===2?'Non, 2 composantes':'Non, 3 composantes ou plus'),
+    explain:'Le graphe possède '+comps+' composante'+(comps>1?'s':'')+' connexe'+(comps>1?'s':'')+'.'});
+  qs.push({q:'Question 4/4 — Chaîne ou cycle eulérien ?', opts:['Cycle eulérien possible','Chaîne eulérienne (sans cycle)','Aucun des deux'],
+    correct: e.type===2?'Cycle eulérien possible':(e.type===1?'Chaîne eulérienne (sans cycle)':'Aucun des deux'),
+    explain:'Degrés impairs : '+odd+' ; connexe : '+(e.connexe?'oui':'non')+' ⇒ '+
+      (e.type===2?'cycle eulérien.':(e.type===1?'chaîne eulérienne seulement.':'ni chaîne ni cycle eulérien.')), fx:{odd:odd}});
+  return {qs:qs, idx:0, got:0};
+}
+
+/* ---------- état du jeu ---------- */
+var GOAL=30, MAXR=16, HANDMAX=3;
+var ACTION_DEFS={
+  ECH:{nm:'Échange', ico:'🤝', cls:'a-ech', ds:'Échanger une information avec un adversaire'},
+  OGI:{nm:'Ogive', ico:'🚀', cls:'a-ogi', ds:'Voler une information à un adversaire'},
+  MIR:{nm:'Miroir Magique', ico:'🪞', cls:'a-mir', ds:'Prêter une information pour 2 manches (+2 pts au retour)'}
+};
+function drawAction(){
+  var r=Math.random();
+  return r<0.40?'ECH':(r<0.70?'OGI':'MIR');
+}
+function newState(playerDefs, mode){
+  var st={
+    mode:mode||'hot', goal:GOAL, maxR:MAXR,
+    round:1, cur:0, turnCount:0,
+    players:playerDefs.map(function(p,i){ return {name:p.name, color:p.color, idx:i,
+      chal:0, bonus:0, hand:[drawAction()], base:[], domBonus:{}, auditUsed:false, connected:true, host:p.host||false}; }),
+    graph:null, deck:shuffle(INFO_CARDS.map(function(c){return c.id;})),
+    loans:[], challenge:null, audit:null, phase:'main',
+    log:[], over:null, lastEvt:null
+  };
+  st.graph=makeGraph(); st.graph.uid=1; st.seq=0;
+  logAdd(st,'◈ La partie commence. Premier graphe : '+st.graph.name+' ('+st.graph.kind+').');
+  return st;
+}
+function logAdd(st,msg){ st.log.unshift(msg); if(st.log.length>60) st.log.pop(); }
+function cardById(id){ return INFO_CARDS.find(function(c){return c.id===id;}); }
+function lentOut(st,cardId){ return st.loans.some(function(l){ return l.card===cardId; }); }
+function eligible(st,pIdx){ // cartes possédées, non prêtées
+  return st.players[pIdx].base.filter(function(id){ return !lentOut(st,id); });
+}
+function possession(st,pIdx){ // cartes possédées + cartes empruntées
+  var own=eligible(st,pIdx);
+  st.loans.forEach(function(l){ if(l.to===pIdx) own.push(l.card); });
+  return own;
+}
+function scoreOf(st,p){ return p.chal + p.bonus + possession(st,p.idx).reduce(function(s,id){ return s+cardById(id).pv; },0); }
+function drawInfo(st,dom){
+  var idx=st.deck.findIndex(function(id){ return cardById(id).dom===dom; });
+  if(idx<0) idx=st.deck.length?0:-1;
+  if(idx<0) return -1;
+  return st.deck.splice(idx,1)[0];
+}
+function checkDomBonus(st){
+  st.players.forEach(function(p){
+    var pos=possession(st,p.idx).map(function(id){ return cardById(id); });
+    DOMAINS.forEach(function(d){
+      if(p.domBonus[d]) return;
+      var all4=pos.filter(function(c){ return c.dom===d; });
+      if(all4.length>=4){ p.domBonus[d]=true; p.bonus+=5;
+        logAdd(st,'🏅 '+p.name+' complète le domaine '+DOM_NAME[d]+' : +5 pts !');
+        toast(st,'gold','🏅 '+p.name+' complète le domaine '+DOM_NAME[d]+' (+5) !'); }
+    });
+  });
+}
+function toast(st,kind,msg){ st.lastEvt={kind:kind, msg:msg}; }
+function fx(st,data){ st.fx=data||null; }
+function checkWin(st){
+  var done=false;
+  st.players.forEach(function(p){ if(scoreOf(st,p)>=st.goal) done=true; });
+  if(done) finish(st);
+}
+function finish(st){
+  var rank=st.players.slice().sort(function(a,b){ return scoreOf(st,b)-scoreOf(st,a); });
+  st.over={rank:rank.map(function(p){ return {name:p.name, color:p.color, score:scoreOf(st,p),
+    doms:Object.keys(p.domBonus).length, cards:possession(st,p.idx).length}; })};
+  logAdd(st,'🏁 Partie terminée. Vainqueur : '+st.over.rank[0].name+' !');
+}
+function nextGraph(st){
+  st.graph=makeGraph(); st.graph.uid=st.round; st.seq++;
+  st.fx=null;
+  logAdd(st,'◈ Manche '+st.round+' — nouveau graphe : '+st.graph.name+' ('+st.graph.kind+', '+st.graph.n+' sommets).');
+  // échéance des prêts
+  var expired=st.loans.filter(function(l){ return st.round>=l.until; });
+  st.loans=st.loans.filter(function(l){ return st.round<l.until; });
+  expired.forEach(function(l){
+    var to=st.players[l.to], from=st.players[l.from];
+    from.bonus+=2;
+    logAdd(st,'🪞 Le Miroir rend « '+cardById(l.card).tt+' » de '+to.name+' à '+from.name+' (+2 pts de gratitude).');
+    toast(st,'gold','🪞 '+from.name+' récupère « '+cardById(l.card).tt+' » (+2 pts).');
+  });
+  if(expired.length) checkDomBonus(st);
+}
+
+/* ---------- machine à états : actions ---------- */
+function applyAction(st, act, actorIdx){
+  var ev={ok:false, err:''};
+  var p=st.players[actorIdx];
+  if(st.over){ ev.err='Partie terminée.'; return ev; }
+  if(actorIdx!==st.cur){ ev.err='Ce n\'est pas votre tour.'; return ev; }
+  var next=null;
+
+  function endTurn(){
+    st.challenge=null; st.audit=null; st.phase='main';
+    // joueur suivant connecté
+    var i=st.cur, guard=0;
+    do{ i=(i+1)%st.players.length; guard++; } while(guard<=st.players.length && !st.players[i].connected);
+    if(st.turnCount>=st.players.length-1 || i<=st.cur){
+      // tour du tableau → nouvelle manche
+      if(st.round>=st.maxR){ finish(st); return; }
+      st.round++; st.turnCount=0; nextGraph(st);
+    } else st.turnCount++;
+    st.cur=i;
+    st.seq++;
+    var np=st.players[st.cur];
+    if(np.hand.length<HANDMAX) np.hand.push(drawAction());
+    checkWin(st);
+  }
+
+  switch(act.t){
+    case 'challenge':
+      if(st.phase!=='main'){ ev.err='Action impossible maintenant.'; return ev; }
+      var w={};
+      DOMAINS.forEach(function(d){ var c=eligible(st,actorIdx).filter(function(id){return cardById(id).dom===d;}).length; w[d]=Math.max(1,5-2*c); });
+      var ch=genChallenge(st.graph,w);
+      if(!ch){ ev.err='Aucun défi disponible sur ce graphe.'; return ev; }
+      st.challenge=ch; st.phase='challenge'; st.chT0=Date.now();
+      ev.ok=true; return ev;
+
+    case 'answer':
+      if(st.phase!=='challenge'||!st.challenge){ ev.err='Pas de défi en cours.'; return ev; }
+      var ch2=st.challenge;
+      var good = (act.pick===ch2.correct);
+      var dt=Math.round((Date.now()-st.chT0)/1000);
+      if(good){
+        var pts=3 + (dt<20?2:(dt<40?1:0));
+        p.chal+=pts;
+        var cardId=drawInfo(st,ch2.dom);
+        var extra='';
+        if(cardId>=0){ p.base.push(cardId); var c=cardById(cardId);
+          extra=' + carte « '+c.tt+' » ('+DOM_NAME[ch2.dom]+', '+c.pv+' pt'+(c.pv>1?'s':'')+')';
+          logAdd(st,'✅ '+p.name+' réussit un défi '+DOM_NAME[ch2.dom]+' (+'+pts+' pts'+extra+').');
+        } else { p.chal+=2; extra=' +2 pts (paquet épuisé)';
+          logAdd(st,'✅ '+p.name+' réussit un défi '+DOM_NAME[ch2.dom]+' (+'+(pts+2)+' pts'+extra+').'); }
+        toast(st,'good','✅ '+p.name+' : juste ! +'+pts+' pts'+extra);
+        checkDomBonus(st);
+        fx(st,ch2.fx);
+      } else {
+        logAdd(st,'❌ '+p.name+' échoue au défi '+DOM_NAME[ch2.dom]+'.');
+        toast(st,'bad','❌ '+p.name+' : la bonne réponse était « '+ch2.opts[ch2.correct]+' ».');
+        fx(st,ch2.fx);
+      }
+      st.lastResult={good:good, q:ch2, pick:act.pick, dt:dt, who:actorIdx};
+      endTurn(); checkWin(st); ev.ok=true; return ev;
+
+    case 'audit':
+      if(st.phase!=='main'||p.auditUsed){ ev.err='Audit déjà utilisé ou impossible.'; return ev; }
+      p.auditUsed=true; st.audit=genAudit(st.graph); st.phase='audit';
+      ev.ok=true; return ev;
+
+    case 'auditAnswer':
+      if(st.phase!=='audit'||!st.audit){ ev.err='Pas d\'audit en cours.'; return ev; }
+      var a=st.audit, q=a.qs[a.idx];
+      var okA=(String(act.pick)===String(q.correct));
+      if(okA) a.got++;
+      a.lastGood=okA; a.lastExplain=q.explain;
+      a.idx++;
+      if(a.idx>=a.qs.length){
+        var pts2=a.got*2 + (a.got===4?2:0);
+        p.chal+=pts2;
+        logAdd(st,'🔎 '+p.name+' termine l\'audit du réseau : '+a.got+'/4 (+'+pts2+' pts).');
+        toast(st, a.got===4?'gold':(a.got>=2?'good':'bad'), '🔎 Audit de '+p.name+' : '+a.got+'/4'+(a.got===4?' — sans faute !':''));
+        fx(st,{odd:eulerInfo(st.graph).odd});
+        st.lastResult={audit:true, got:a.got, who:actorIdx};
+        endTurn(); checkWin(st);
+      }
+      ev.ok=true; return ev;
+
+    case 'card':
+      if(st.phase!=='main'){ ev.err='Action impossible maintenant.'; return ev; }
+      var hi=p.hand.indexOf(act.kind);
+      if(hi<0){ ev.err='Carte absente de votre main.'; return ev; }
+      var target=act.target;
+      if(target===actorIdx||target<0||target>=st.players.length){ ev.err='Cible invalide.'; return ev; }
+      var tp=st.players[target];
+      if(act.kind==='ECH'){
+        var mine=eligible(st,actorIdx), theirs=eligible(st,target);
+        if(!mine.length||!theirs.length){ ev.err='Échange impossible : il faut que chacun possède une information.'; return ev; }
+        var give=mine.indexOf(act.card)>=0?act.card:mine[0];
+        var take=theirs[ri(0,theirs.length-1)];
+        p.base.splice(p.base.indexOf(give),1); tp.base.push(give);
+        tp.base.splice(tp.base.indexOf(take),1); p.base.push(take);
+        p.hand.splice(hi,1);
+        logAdd(st,'🤝 Échange : '+p.name+' donne « '+cardById(give).tt+' » et reçoit « '+cardById(take).tt+' » de '+tp.name+'.');
+        toast(st,'good','🤝 '+p.name+' échange « '+cardById(give).tt+' » contre « '+cardById(take).tt+' » avec '+tp.name+'.');
+      } else if(act.kind==='OGI'){
+        var t2=eligible(st,target);
+        if(!t2.length){ ev.err='Cible sans information : l\'ogive exploserait à vide.'; return ev; }
+        var stolen=t2[ri(0,t2.length-1)];
+        tp.base.splice(tp.base.indexOf(stolen),1); p.base.push(stolen);
+        p.hand.splice(hi,1);
+        logAdd(st,'🚀 Ogive : '+p.name+' vole « '+cardById(stolen).tt+' » à '+tp.name+' !');
+        toast(st,'bad','🚀 '+p.name+' vole « '+cardById(stolen).tt+' » à '+tp.name+' !');
+      } else if(act.kind==='MIR'){
+        var mine3=eligible(st,actorIdx);
+        if(!mine3.length){ ev.err='Prêt impossible : vous ne détenez aucune information.'; return ev; }
+        var lend=mine3.indexOf(act.card)>=0?act.card:mine3[0];
+        st.loans.push({card:lend, from:actorIdx, to:target, until:st.round+2});
+        p.hand.splice(hi,1);
+        logAdd(st,'🪞 Miroir Magique : '+p.name+' prête « '+cardById(lend).tt+' » à '+tp.name+' (jusqu\'à la manche '+(st.round+2)+').');
+        toast(st,'gold','🪞 '+p.name+' prête « '+cardById(lend).tt+' » à '+tp.name+'.');
+      } else { ev.err='Carte inconnue.'; return ev; }
+      checkDomBonus(st); checkWin(st);
+      if(!st.over) endTurn();
+      ev.ok=true; return ev;
+
+    case 'pass':
+      if(st.phase!=='main'){ ev.err='Terminez d\'abord l\'action en cours.'; return ev; }
+      logAdd(st,'⏭ '+p.name+' passe son tour.');
+      toast(st,'','⏭ '+p.name+' passe son tour.');
+      endTurn(); ev.ok=true; return ev;
+
+    case 'abandon':
+      p.connected=false;
+      logAdd(st,'🚪 '+p.name+' quitte la partie.');
+      var alive=st.players.filter(function(x){return x.connected;});
+      if(alive.length<2 && !st.over){ finish(st); }
+      else if(actorIdx===st.cur){ endTurn(); }
+      ev.ok=true; return ev;
+
+    default: ev.err='Action inconnue.'; return ev;
+  }
+}
+
+/* ---------- résumé du graphe (révélation) ---------- */
+function graphSummary(g){
+  var e=eulerInfo(g);
+  return {
+    n:g.n, m:g.edges.length, deg:degrees(g),
+    comps:components(g).length, complete:isComplete(g),
+    euler:['aucun','chaîne eulérienne','cycle eulérien'][e.type],
+    chrom:chromatic(g), weighted:g.weighted
+  };
+}
+
+return {
+  ri:ri, pick:pick, shuffle:shuffle, clone:clone, lbl:lbl,
+  makeGraph:makeGraph, adjMatrix:adjMatrix, degrees:degrees, components:components,
+  isComplete:isComplete, missingEdges:missingEdges, eulerInfo:eulerInfo, neighbors:neighbors,
+  hasEdge:hasEdge, edgeW:edgeW, dijkstra:dijkstra, chromatic:chromatic, coloring:coloring, graphSummary:graphSummary,
+  genChallenge:genChallenge, genAudit:genAudit, newState:newState, applyAction:applyAction,
+  scoreOf:scoreOf, possession:possession, eligible:eligible, cardById:cardById, lentOut:lentOut,
+  DOMAINS:DOMAINS, DOM_NAME:DOM_NAME, DOM_COLOR:DOM_COLOR, INFO_CARDS:INFO_CARDS,
+  ACTION_DEFS:ACTION_DEFS, GOAL:GOAL, MAXR:MAXR, HANDMAX:HANDMAX
+};
+})();
+</script>
+<script>
+'use strict';
+/* ============================================================
+   LE LABYRINTHE D'EULER — interface : moteur 3D, audio, écrans
+   ============================================================ */
+var $=function(id){ return document.getElementById(id); };
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+/* ---------- audio (WebAudio généré) ---------- */
+var SND={on:true, ctx:null};
+function snd(type){
+  if(!SND.on) return;
+  try{
+    if(!SND.ctx) SND.ctx=new (window.AudioContext||window.webkitAudioContext)();
+    var c=SND.ctx, t=c.currentTime, o=c.createOscillator(), gn=c.createGain();
+    o.connect(gn); gn.connect(c.destination);
+    var f0=440,f1=440,d=.12;
+    if(type==='good'){ f0=523; f1=784; d=.18; }
+    else if(type==='bad'){ f0=330; f1=165; d=.28; }
+    else if(type==='card'){ f0=660; f1=880; d=.10; }
+    else if(type==='gold'){ f0=523; f1=1046; d=.35; }
+    else if(type==='tick'){ f0=900; f1=900; d=.05; }
+    o.type = type==='bad' ? 'sawtooth' : 'sine';
+    o.frequency.setValueAtTime(f0,t);
+    o.frequency.exponentialRampToValueAtTime(f1,t+d);
+    gn.gain.setValueAtTime(.09,t);
+    gn.gain.exponentialRampToValueAtTime(.0001,t+d);
+    o.start(t); o.stop(t+d+.02);
+  }catch(e){}
+}
+
+/* ---------- moteur 3D (projection perspective maison) ---------- */
+function Renderer(canvas){
+  var self=this;
+  var ctx=canvas.getContext('2d');
+  var yaw=0.7, pitch=0.32, dist=3.1, auto=true, running=false;
+  var W=2,H=2, dpr=1, drag=null, raf=0, t0=0;
+  this.g=null; this.fx=null; this.uidSeen=-1;
+  // étoiles
+  var stars=[];
+  for(var i=0;i<150;i++) stars.push([Math.random(),Math.random(),Math.random()*.8+.2,Math.random()*1.4+.3]);
+
+  function resize(){
+    dpr=Math.min(2,window.devicePixelRatio||1);
+    var r=canvas.getBoundingClientRect();
+    W=Math.max(2,r.width); H=Math.max(2,r.height);
+    canvas.width=Math.round(W*dpr); canvas.height=Math.round(H*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  window.addEventListener('resize',function(){ if(canvas.offsetParent!==null||canvas.id==='stage') resize(); });
+  resize();
+
+  function project(p){
+    var cy=Math.cos(yaw), sy=Math.sin(yaw);
+    var x1=p[0]*cy+p[2]*sy, z1=-p[0]*sy+p[2]*cy;
+    var cp=Math.cos(pitch), sp=Math.sin(pitch);
+    var y2=p[1]*cp - z1*sp, z2=p[1]*sp + z1*cp;
+    var s=2.0/(dist - z2);
+    return { x:W/2 + x1*s*Math.min(W,H)*0.42, y:H/2 - y2*s*Math.min(W,H)*0.42, z:z2, s:s };
+  }
+  function projScale(){ return Math.min(W,H)*0.42; }
+
+  function draw(t){
+    raf=requestAnimationFrame(draw);
+    if(canvas.offsetParent===null && canvas.id==='bgCanvas'){ return; }
+    var dt=Math.min(.05,(t-t0)/1000)||.016; t0=t;
+    if(auto && !drag) yaw += dt*0.22;
+    if(!running){ cancelAnimationFrame(raf); raf=0; return; }
+    resize();
+    // fond
+    ctx.clearRect(0,0,W,H);
+    var neb=ctx.createRadialGradient(W*.5,H*.42,0,W*.5,H*.42,Math.max(W,H)*.75);
+    neb.addColorStop(0,'rgba(46,64,140,.22)'); neb.addColorStop(1,'rgba(5,8,20,0)');
+    ctx.fillStyle=neb; ctx.fillRect(0,0,W,H);
+    stars.forEach(function(s){
+      var x=(s[0]*W + yaw*22)%W; if(x<0)x+=W;
+      var a=s[2]*(.55+.45*Math.sin(t/900+s[0]*40));
+      ctx.fillStyle='rgba(190,205,255,'+a.toFixed(2)+')';
+      ctx.fillRect(x, s[1]*H, 1.4, 1.4);
+    });
+    var g=self.g; if(!g) return;
+    var P=g.pos.map(project);
+    var fxp = self.fx && self.fx.path ? self.fx.path : null;
+    var fxOdd = self.fx && (self.fx.odd!==undefined) ? LGY.degrees(g) : null;
+    var fxDeg = self.fx && self.fx.deg ? self.fx.deg : null;
+    var colInfo = self.fx && self.fx.col ? LGY.coloring(g) : null;
+    var pal=['#f87171','#fbbf24','#34d399','#22d3ee','#a78bfa','#f472b6','#84cc16','#fb923c','#38bdf8'];
+    // arêtes triées (peintre)
+    var es=g.edges.map(function(e,i){ var a=P[e[0]],b=P[e[1]]; return {a:a,b:b,e:e,i:i,z:(a.z+b.z)/2}; });
+    es.sort(function(x,y){ return x.z-y.z; });
+    es.forEach(function(E){
+      var onPath = fxp && isOnPath(fxp,E.e);
+      ctx.beginPath();
+      ctx.moveTo(E.a.x,E.a.y); ctx.lineTo(E.b.x,E.b.y);
+      var lw=Math.max(1.2, 2.6*Math.min(E.a.s,E.b.s));
+      ctx.lineWidth=lw;
+      if(onPath){
+        ctx.strokeStyle='rgba(251,191,36,'+(0.85+0.15*Math.sin(t/150))+')';
+        ctx.shadowColor='rgba(251,191,36,.9)'; ctx.shadowBlur=14;
+      } else {
+        ctx.strokeStyle='rgba(126,160,255,.55)';
+        ctx.shadowColor='rgba(100,140,255,.5)'; ctx.shadowBlur=6;
+      }
+      ctx.stroke(); ctx.shadowBlur=0;
+    });
+    // poids
+    if(g.weighted) es.forEach(function(E){
+      var mx=(E.a.x+E.b.x)/2, my=(E.a.y+E.b.y)/2;
+      var txt=String(E.e[2]);
+      ctx.font='bold 11px Segoe UI, sans-serif';
+      var w=ctx.measureText(txt).width+10;
+      ctx.fillStyle='rgba(8,12,30,.85)';
+      ctx.beginPath();
+      var rr=9;
+      ctx.roundRect ? ctx.roundRect(mx-w/2,my-rr,w,2*rr,7) : ctx.rect(mx-w/2,my-rr,w,2*rr);
+      ctx.fill();
+      ctx.strokeStyle='rgba(34,211,238,.4)'; ctx.lineWidth=1; ctx.stroke();
+      ctx.fillStyle='#7ee7f5'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(txt,mx,my+.5);
+    });
+    // sommets triés
+    var vs=P.map(function(p,i){ return {p:p,i:i}; });
+    vs.sort(function(a,b){ return a.p.z-b.p.z; });
+    vs.forEach(function(V){
+      var r=Math.max(9, 15*V.p.s);
+      var odd = fxOdd && fxOdd[V.i]%2===1;
+      var deg = fxDeg && fxDeg.indexOf(V.i)>=0;
+      var inCol = colInfo && colInfo.col;
+      var grad=ctx.createRadialGradient(V.p.x-r*.35,V.p.y-r*.35,r*.12,V.p.x,V.p.y,r);
+      if(colInfo){ grad.addColorStop(0,pal[inCol[V.i]%pal.length]); grad.addColorStop(1,shade(pal[inCol[V.i]%pal.length],-38)); }
+      else { grad.addColorStop(0,'#bfe0ff'); grad.addColorStop(.5,'#5f86e8'); grad.addColorStop(1,'#2a3f8f'); }
+      if(odd){ grad.addColorStop(0,'#fbcfe8'); grad.addColorStop(.5,'#e868a8'); grad.addColorStop(1,'#7a1f4f'); }
+      ctx.beginPath(); ctx.arc(V.p.x,V.p.y,r,0,7);
+      ctx.fillStyle=grad; ctx.fill();
+      ctx.shadowColor= odd?'rgba(244,114,182,.9)':'rgba(90,130,255,.55)';
+      ctx.shadowBlur= odd?16:10; ctx.fill(); ctx.shadowBlur=0;
+      if(deg||odd){ ctx.beginPath(); ctx.arc(V.p.x,V.p.y,r+4,0,7);
+        ctx.strokeStyle= odd?'rgba(244,114,182,.85)':'rgba(34,211,238,.9)'; ctx.lineWidth=2; ctx.stroke(); }
+      // label
+      ctx.font='bold '+Math.round(r*1.05)+'px Segoe UI, sans-serif';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillStyle='rgba(5,8,20,.9)';
+      ctx.fillText(LGY.lbl(V.i),V.p.x,V.p.y+r*.06);
+    });
+  }
+  function isOnPath(path,e){
+    for(var k=0;k<path.length-1;k++){
+      var a=path[k],b=path[k+1];
+      if((a===e[0]&&b===e[1])||(a===e[1]&&b===e[0])) return true;
+    }
+    return false;
+  }
+  function shade(hex,amt){
+    var c=parseInt(hex.slice(1),16);
+    var r=Math.max(0,Math.min(255,(c>>16)+amt)), g2=Math.max(0,Math.min(255,((c>>8)&255)+amt)), b=Math.max(0,Math.min(255,(c&255)+amt));
+    return 'rgb('+r+','+g2+','+b+')';
+  }
+
+  this.setGraph=function(g,fx){ this.g=g; this.fx=fx||null; };
+  this.setFx=function(fx){ this.fx=fx; };
+  this.start=function(){ if(!running){ running=true; t0=performance.now(); if(!raf) raf=requestAnimationFrame(draw); } };
+  this.stop=function(){ running=false; };
+  this.auto=function(v){ if(v===undefined) return auto; auto=v; return v; };
+  this.resetView=function(){ yaw=0.7; pitch=0.32; dist=3.1; };
+  this.rezoom=function(d){ dist=Math.max(1.9,Math.min(5,d)); };
+
+  // interactions
+  function down(x,y){ drag={x:x,y:y,yaw:yaw,pitch:pitch}; }
+  function move(x,y){
+    if(!drag) return;
+    yaw=drag.yaw+(x-drag.x)*0.008;
+    pitch=Math.max(-1.35,Math.min(1.35,drag.pitch+(y-drag.y)*0.006));
+    canvas.classList.add('drag');
+  }
+  function up(){ drag=null; canvas.classList.remove('drag'); }
+  canvas.addEventListener('mousedown',function(e){ down(e.clientX,e.clientY); });
+  window.addEventListener('mousemove',function(e){ move(e.clientX,e.clientY); });
+  window.addEventListener('mouseup',up);
+  canvas.addEventListener('touchstart',function(e){ if(e.touches.length===1) down(e.touches[0].clientX,e.touches[0].clientY); },{passive:true});
+  canvas.addEventListener('touchmove',function(e){ if(e.touches.length===1) move(e.touches[0].clientX,e.touches[0].clientY); },{passive:true});
+  canvas.addEventListener('touchend',up);
+  canvas.addEventListener('wheel',function(e){ e.preventDefault(); dist=Math.max(1.9,Math.min(5,dist+(e.deltaY>0?.15:-.15))); },{passive:false});
+  canvas.addEventListener('dblclick',function(){ self.resetView(); });
+}
+
+/* ---------- fond d'accueil ---------- */
+var bgR=null;
+function startHomeBg(){
+  if(!bgR){ bgR=new Renderer($('bgCanvas')); bgR.setGraph(LGY.makeGraph()); bgR.auto(true); }
+  bgR.start();
+}
+function stopHomeBg(){ if(bgR) bgR.stop(); }
+
+/* ---------- composants UI ---------- */
+function toastUI(kind,msg,ms){
+  var el=document.createElement('div');
+  el.className='toast '+(kind||'');
+  el.innerHTML=msg;
+  $('toastRoot').appendChild(el);
+  setTimeout(function(){ el.classList.add('out'); }, ms||3400);
+  setTimeout(function(){ el.remove(); }, (ms||3400)+600);
+}
+function openModal(html){ $('modalBox').innerHTML=html; $('modalRoot').classList.add('on'); }
+function closeModal(){ $('modalRoot').classList.remove('on'); $('modalBox').innerHTML=''; }
+
+/* ---------- préparation des joueurs (écran partagé) ---------- */
+var COLORS=['#22d3ee','#f472b6','#fbbf24','#34d399'];
+var setup={active:[true,true,false,false], names:['Joueur 1','Joueur 2','Joueur 3','Joueur 4']};
+function renderSetup(){
+  var html='';
+  for(var i=0;i<4;i++){
+    html+='<div class="plRow'+(setup.active[i]?'':' off')+'" data-i="'+i+'">'
+      +'<span class="swatch" style="color:'+COLORS[i]+';background:'+COLORS[i]+'" data-i="'+i+'"></span>'
+      +'<input type="text" maxlength="14" value="'+esc(setup.names[i])+'" data-i="'+i+'"'+(setup.active[i]?'':' disabled')+' />'
+      +'<span class="muted">'+(setup.active[i]?'✓ prêt':'— absent')+'</span></div>';
+  }
+  $('playersList').innerHTML=html;
+  var n=setup.active.filter(function(x){return x;}).length;
+  $('btnStart').disabled = n<2;
+  $('playersList').querySelectorAll('.swatch').forEach(function(s){
+    s.onclick=function(){ var i=+s.dataset.i; setup.active[i]=!setup.active[i]; renderSetup(); };
+  });
+  $('playersList').querySelectorAll('input').forEach(function(inp){
+    inp.oninput=function(){ setup.names[+inp.dataset.i]=inp.value||('Joueur '+(+inp.dataset.i+1)); };
+  });
+}
+'use strict';
+/* ============================================================
+   LE LABYRINTHE D'EULER — écran de jeu, modales, boucle de rendu
+   ============================================================ */
+var APP={mode:'hot', role:'hot', myIdx:0, st:null, R:null, memo:{}, passOpen:false};
+var sideTab='actions';
+
+function showScreen(id){
+  ['scrHome','scrSetup','scrGame'].forEach(function(s){ $(s).classList.toggle('hidden', s!==id); });
+}
+
+/* ---------- actions ---------- */
+function doAct(a, idx){
+  var actor = (idx===undefined)? APP.st.cur : idx;
+  if(APP.mode==='net' && APP.role==='client'){ netSend({t:'act', a:a}); return; }
+  var r=LGY.applyAction(APP.st, a, actor);
+  if(!r.ok){ toastUI('bad','⚠️ '+r.err); return; }
+  renderAll();
+}
+function canPlay(){ return APP.mode==='hot' || APP.st.cur===APP.myIdx; }
+function meIdx(){ return APP.mode==='hot' ? APP.st.cur : APP.myIdx; }
+
+/* ---------- rendu principal ---------- */
+function renderAll(){
+  var st=APP.st; if(!st) return;
+  if(APP.R.uidSeen!==st.graph.uid){
+    APP.R.setGraph(st.graph, null); APP.R.uidSeen=st.graph.uid;
+  }
+  APP.R.setFx(st.fx||null);
+  renderHUD(st); renderSide(st);
+  // toast d'état (une fois par séquence)
+  if(st.lastEvt && APP.memo.evt!==st.seq){ APP.memo.evt=st.seq;
+    toastUI(st.lastEvt.kind==='good'?'good':(st.lastEvt.kind==='bad'?'bad':(st.lastEvt.kind==='gold'?'gold':'')), st.lastEvt.msg);
+    if(st.lastEvt.kind==='good') snd('good');
+    else if(st.lastEvt.kind==='bad') snd('bad');
+    else if(st.lastEvt.kind==='gold') snd('gold');
+  }
+  // fin de partie
+  if(st.over){ if(!APP.memo.end){ APP.memo.end=1; showEnd(st); } return; }
+  // défi en cours
+  if(st.phase==='challenge' && st.challenge){
+    var key='ch-'+st.round+'-'+st.cur+'-'+st.challenge.q;
+    if(APP.memo.ch!==key){ APP.memo.ch=key; showChallenge(st); }
+    return;
+  }
+  if(st.phase==='audit' && st.audit){
+    var key2='au-'+st.round+'-'+st.cur+'-'+st.audit.idx;
+    if(APP.memo.au!==key2){ APP.memo.au=key2; showAuditQ(st); }
+    return;
+  }
+  // résultat du dernier défi / audit
+  if(st.lastResult && APP.memo.res!=='res-'+st.seq){
+    APP.memo.res='res-'+st.seq; showResult(st); return;
+  }
+  // relai d'appareil (écran partagé)
+  if(APP.mode==='hot' && APP.memo.turn!=='turn-'+st.seq){
+    APP.memo.turn='turn-'+st.seq;
+    if(!APP.memo.firstTurn){ APP.memo.firstTurn=true; }
+    else { showPass(st); return; }
+  }
+}
+
+function renderHUD(st){
+  var p=st.players[st.cur];
+  $('hudTurn').innerHTML='<span class="dot" style="background:'+p.color+'"></span>'+esc(p.name);
+  $('hudRound').textContent=st.round;
+  $('graphName').innerHTML='<b>'+esc(st.graph.name)+'</b> · '+esc(st.graph.kind)
+    +(st.graph.weighted?' · pondéré':'')+' · manche '+st.round+'/'+st.maxR;
+}
+
+/* ---------- panneau latéral ---------- */
+function renderSide(st){
+  var viewIdx = meIdx();
+  var vp=st.players[viewIdx];
+  var b='';
+  // scores
+  b+='<div class="sideSection"><h4>Score</h4>';
+  st.players.forEach(function(p){
+    var sc=LGY.scoreOf(st,p);
+    var doms={}; LGY.possession(st,p.idx).forEach(function(id){ var d=LGY.cardById(id).dom; doms[d]=(doms[d]||0)+1; });
+    var mini='';
+    LGY.DOMAINS.forEach(function(d){ if(doms[d]) mini+='<i style="background:'+LGY.DOM_COLOR[d]+'" title="'+LGY.DOM_NAME[d]+'"></i>'; });
+    b+='<div class="scoreRow'+(p.idx===st.cur?' current':'')+'">'
+      +'<span class="dot" style="background:'+p.color+'"></span>'
+      +'<span class="nm">'+esc(p.name)+(p.connected?'':' 🚪')+'</span>'
+      +'<span class="mini">'+mini+'</span>'
+      +'<span class="sc" style="color:'+p.color+'">'+sc+'</span></div>';
+  });
+  b+='<p class="muted">Objectif : '+st.goal+' pts · domaine complet : +5</p></div>';
+
+  if(sideTab==='actions'){
+    b+='<div class="sideSection"><h4>Tour de '+esc(vp.name)+'</h4>';
+    if(st.phase!=='main'){ b+='<p class="muted">Action en cours…</p></div>'; }
+    else if(!canPlay()){
+      var cp=st.players[st.cur];
+      b+='<p style="color:var(--gold)">⏳ Au tour de <b>'+esc(cp.name)+'</b>…</p><p class="muted">Préparez vos graphes !</p></div>';
+    } else {
+      b+='<div class="turnActions">'
+        +'<button class="bigAction" id="aDefi"><span class="bic">🎯</span><span>Lancer un défi<span class="small">QCM sur le graphe courant · +3 pts (+bonus rapidité) et une carte Information</span></span></button>'
+        +'<button class="bigAction" id="aAudit"'+(vp.auditUsed?' disabled':'')+'><span class="bic">🔎</span><span>Audit du réseau<span class="small">4 questions : ordre, arêtes, connexité, eulérien · '+(vp.auditUsed?'déjà utilisé':'+2 pts/bonne réponse, +2 sans faute')+'</span></span></button>';
+      b+='</div>';
+      b+='<div class="sideSection"><h4>Cartes action</h4><div class="handGrid">';
+      var elig=LGY.eligible(st,viewIdx);
+      var anyTarget=st.players.some(function(p){ return p.idx!==viewIdx && p.connected && LGY.eligible(st,p.idx).length>0; });
+      vp.hand.forEach(function(k,i){
+        var d=LGY.ACTION_DEFS[k];
+        var dis = (k!=='OGI' && !elig.length) || (k==='OGI' && !anyTarget);
+        b+='<button class="actionCard '+d.cls+'" data-k="'+k+'" '+(dis?'disabled':'')+' title="'+esc(d.ds)+'">'
+          +'<span class="ico">'+d.ico+'</span><span class="nm">'+d.nm+'</span><span class="ds">'+esc(dis?(k==='OGI'?'Aucune cible disponible (ou vous sans carte)':'Il vous faut une Information') : d.ds)+'</span></button>';
+      });
+      if(!vp.hand.length) b+='<p class="muted">Aucune carte en main.</p>';
+      b+='</div></div>';
+      b+='<div class="sideSection"><button class="btn small ghost" id="aPass">⏭ Passer le tour</button></div>';
+    }
+  }
+  else if(sideTab==='base'){
+    var pos=LGY.possession(st,viewIdx);
+    b+='<div class="sideSection"><h4>Base d\'informations de '+esc(vp.name)+' ('+pos.length+')</h4>';
+    if(!pos.length) b+='<p class="muted">Réussissez des défis pour collecter des informations.</p>';
+    else {
+      var byDom={};
+      pos.forEach(function(id){ var c=LGY.cardById(id); (byDom[c.dom]=byDom[c.dom]||[]).push(c); });
+      LGY.DOMAINS.forEach(function(d){
+        var arr=byDom[d]||[];
+        b+='<p style="font-size:.78rem;margin:.5rem 0 .25rem;color:'+LGY.DOM_COLOR[d]+'"><b>'+LGY.DOM_NAME[d]+'</b> · '+arr.length+'/4'+(arr.length>=4?' 🏅':'')+'</p>';
+        b+='<div class="baseGrid">';
+        arr.forEach(function(c){
+          var lent=LGY.lentOut(st,c.id);
+          var loan=st.loans.find(function(l){ return l.card===c.id && l.to===viewIdx; });
+          b+='<div class="infoCard dom-'+d+(lent?' lent':'')+'">'
+            +'<span class="pv">'+c.pv+' pt'+(c.pv>1?'s':'')+'</span>'
+            +'<span class="dom">'+LGY.DOM_NAME[d]+'</span>'
+            +'<div class="tt">'+esc(c.tt)+'</div><div class="fx">'+esc(c.fx)+'</div>'
+            +(lent?'<span class="loanTag">🪞 prêtée (retour manche '+esc(String(st.loans.find(function(l){return l.card===c.id;}).until))+')</span>':'')
+            +(loan?'<span class="loanTag">✨ empruntée</span>':'')
+            +'</div>';
+        });
+        b+='</div>';
+      });
+    }
+    b+='</div>';
+  }
+  else {
+    b+='<div class="sideSection"><h4>Journal de bord</h4><div class="logBox">';
+    st.log.forEach(function(l){ b+='<div>'+esc(l)+'</div>'; });
+    b+='</div></div>';
+  }
+  $('sideBody').innerHTML=b;
+  var ad=$('aDefi'); if(ad) ad.onclick=function(){ snd('card'); doAct({t:'challenge'}); };
+  var aa=$('aAudit'); if(aa) aa.onclick=function(){ snd('card'); doAct({t:'audit'}); };
+  var ap=$('aPass'); if(ap) ap.onclick=function(){ doAct({t:'pass'}); };
+  document.querySelectorAll('.actionCard').forEach(function(btn){
+    btn.onclick=function(){ snd('card'); pickTargetForCard(btn.dataset.k); };
+  });
+}
+
+/* ---------- modale : défi ---------- */
+function domChip(dom){
+  return '<span class="domTag" style="color:'+LGY.DOM_COLOR[dom]+';border-color:'+LGY.DOM_COLOR[dom]+'">'+LGY.DOM_NAME[dom]+'</span>';
+}
+function showChallenge(st){
+  var ch=st.challenge, actor=st.players[st.cur];
+  var playable=canPlay();
+  var b='<h3>🎯 Défi '+domChip(ch.dom)+'</h3>';
+  b+='<div class="qText">'+ch.q+(ch.sub?'<span class="qSub">'+ch.sub+'</span>':'')+'</div>';
+  if(st.graph.weighted && ch.dom==='DIJ') b+='<p class="muted">Les poids des arêtes sont indiqués sur le graphe 3D.</p>';
+  b+='<div class="qcm" id="qcmBox">';
+  ch.opts.forEach(function(o,i){
+    b+='<button data-i="'+i+'"'+(playable?'':' disabled')+'><span class="k">'+'1234'.charAt(i)+'</span>'+esc(o)+'</button>';
+  });
+  b+='</div>';
+  if(playable) b+='<p class="muted" style="margin-top:.8rem">Réponse de <b>'+esc(actor.name)+'</b> — chrono (bonus +2 si &lt;20 s, +1 si &lt;40 s)</p>';
+  else b+='<p class="muted" style="margin-top:.8rem">⏳ '+esc(actor.name)+' réfléchit…</p>';
+  if(playable){ b+='<div class="chrono" style="margin-top:.5rem">⏱ <div class="chronoBar"><i id="chronoFill" style="width:100%"></i></div> <span id="chronoTxt">0 s</span></div>'; }
+  openModal(b);
+  document.querySelectorAll('#qcmBox button').forEach(function(btn){
+    btn.onclick=function(){
+      snd('tick');
+      doAct({t:'answer', pick:+btn.dataset.i});
+    };
+  });
+  if(playable){
+    var t0=Date.now();
+    APP.memo.chronoInt=setInterval(function(){
+      var s=Math.round((Date.now()-t0)/1000);
+      var el=$('chronoFill'), tx=$('chronoTxt');
+      if(!el||!tx){ clearInterval(APP.memo.chronoInt); return; }
+      tx.textContent=s+' s';
+      el.style.width=Math.max(0,100-Math.min(100,s/1.2))+'%';
+    },250);
+  }
+}
+
+/* ---------- modale : audit ---------- */
+function showAuditQ(st){
+  var a=st.audit, q=a.qs[a.idx], actor=st.players[st.cur];
+  var playable=canPlay();
+  var b='<h3>🔎 Audit du réseau <span class="domTag" style="color:var(--gold);border-color:var(--gold)">question '+(a.idx+1)+'/4</span></h3>';
+  b+='<div class="qText">'+q.q+'</div>';
+  if(a.idx>0 && a.lastExplain!==undefined) b+='<p class="muted" style="margin-bottom:.6rem">'+(a.lastGood?'✅':'❌')+' '+esc(a.lastExplain)+'</p>';
+  b+='<div class="qcm" id="qcmBox">';
+  q.opts.forEach(function(o,i){
+    b+='<button data-i="'+i+'"'+(playable?'':' disabled')+'><span class="k">'+'1234'.charAt(i)+'</span>'+esc(o)+'</button>';
+  });
+  b+='</div>';
+  if(!playable) b+='<p class="muted" style="margin-top:.8rem">⏳ '+esc(actor.name)+' audite le réseau…</p>';
+  openModal(b);
+  document.querySelectorAll('#qcmBox button').forEach(function(btn){
+    btn.onclick=function(){ snd('tick'); doAct({t:'auditAnswer', pick:q.opts[+btn.dataset.i]}); };
+  });
+}
+
+/* ---------- modale : résultat ---------- */
+function showResult(st){
+  var r=st.lastResult;
+  if(r.audit){
+    var pts=r.got*2+(r.got===4?2:0);
+    var b='<h3>🔎 Audit terminé</h3><div class="verdict '+(r.got===4?'good':(r.got>=2?'good':'bad'))+'">'
+      +'<b>'+(r.got===4?'Sans faute !':(r.got>=2?'Correct dans l\'ensemble':'À retravailler'))+'</b>'
+      +'Réponses justes : '+r.got+'/4 · '+esc(st.players[r.who].name)+' gagne '+pts+' pts.<br>'
+      +'Un graphe complet a n(n−1)/2 arêtes ; connexe = une seule composante ; cycle eulérien = connexe et degrés tous pairs.</div>';
+    b+='<div style="text-align:center;margin-top:1rem"><button class="btn primary" onclick="closeModal();renderAll();">Continuer</button></div>';
+    openModal(b); snd(r.got>=3?'gold':(r.got>=2?'good':'bad'));
+    return;
+  }
+  var ch=r.q, good=r.good;
+  var b='<h3>'+(good?'✅':'❌')+' Défi '+domChip(ch.dom)+'</h3>';
+  b+='<div class="verdict '+(good?'good':'bad')+'"><b>'+(good?'Bonne réponse !':'Raté…')+'</b>';
+  if(good){ var pts=3+(r.dt<20?2:(r.dt<40?1:0));
+    b+='+'+pts+' pts pour '+esc(st.players[r.who].name)+' (répondu en '+r.dt+' s)';
+  } else {
+    b+='La bonne réponse était : <b>'+esc(ch.opts[ch.correct])+'</b>';
+  }
+  b+='<br>'+ch.explain+'</div>';
+  b+='<div style="text-align:center;margin-top:1rem"><button class="btn primary" onclick="closeModal();renderAll();">Continuer</button></div>';
+  openModal(b);
+}
+
+/* ---------- cartes action : ciblage ---------- */
+function pickTargetForCard(kind){
+  var st=APP.st, me=meIdx();
+  var targets=st.players.filter(function(p){
+    if(p.idx===me || !p.connected) return false;
+    if(kind==='MIR') return true;                 // prêter ne demande rien à la cible
+    return LGY.eligible(st,p.idx).length>0;       // échange et ogive exigent une information chez la cible
+  });
+  if(!targets.length){ toastUI('bad','⚠️ Aucune cible ne détient d\'information.'); return; }
+  var b='<h3>'+LGY.ACTION_DEFS[kind].ico+' '+LGY.ACTION_DEFS[kind].nm+'</h3>';
+  b+='<p class="muted">'+esc(LGY.ACTION_DEFS[kind].ds)+' — choisissez votre cible :</p><div class="pickGrid" style="margin-top:.8rem">';
+  targets.forEach(function(p){
+    b+='<div class="pickTarget" data-i="'+p.idx+'"><span class="dot" style="background:'+p.color+'"></span>'+esc(p.name)
+      +'<small>'+LGY.eligible(st,p.idx).length+' info(s)</small></div>';
+  });
+  b+='</div><div style="text-align:center;margin-top:1rem"><button class="btn ghost small" onclick="closeModal()">Annuler</button></div>';
+  openModal(b);
+  document.querySelectorAll('.pickTarget').forEach(function(el){
+    el.onclick=function(){
+      var target=+el.dataset.i;
+      if(kind==='OGI'){ closeModal(); doAct({t:'card', kind:'OGI', target:target}); }
+      else pickOwnCard(kind, target);
+    };
+  });
+}
+function pickOwnCard(kind, target){
+  var st=APP.st, me=meIdx();
+  var mine=LGY.eligible(st,me);
+  if(!mine.length){ toastUI('bad','⚠️ Vous ne détenez aucune information à '+(kind==='ECH'?'échanger':'prêter')+'.'); return; }
+  var b='<h3>'+LGY.ACTION_DEFS[kind].ico+' '+LGY.ACTION_DEFS[kind].nm+'</h3>';
+  b+='<p class="muted">'+(kind==='ECH'?'Quelle information donnez-vous':'Quelle information prêtez-vous')+' à <b>'+esc(st.players[target].name)+'</b> ?</p>';
+  b+='<div class="pickGrid" style="margin-top:.8rem">';
+  mine.forEach(function(id){
+    var c=LGY.cardById(id);
+    b+='<div class="pickTarget infoCard dom-'+c.dom+'" data-c="'+id+'" style="grid-column:span 1">'
+      +'<div><span class="dom" style="color:'+LGY.DOM_COLOR[c.dom]+'">'+LGY.DOM_NAME[c.dom]+' · '+c.pv+' pt</span>'
+      +'<div class="tt">'+esc(c.tt)+'</div></div></div>';
+  });
+  b+='</div><div style="text-align:center;margin-top:1rem"><button class="btn ghost small" onclick="closeModal()">Annuler</button></div>';
+  openModal(b);
+  document.querySelectorAll('#modalBox .pickTarget').forEach(function(el){
+    el.onclick=function(){ closeModal(); doAct({t:'card', kind:kind, target:target, card:+el.dataset.c}); };
+  });
+}
+
+/* ---------- relai d'appareil (écran partagé) ---------- */
+function showPass(st){
+  var p=st.players[st.cur];
+  var b='<div class="passDevice"><p class="muted">Passez l\'appareil à</p>'
+    +'<div class="who" style="color:'+p.color+'">'+esc(p.name)+'</div>'
+    +'<p class="hint">Manche '+st.round+' · '+LGY.scoreOf(st,p)+' pts · graphe : '+esc(st.graph.name)+'</p>'
+    +'<div style="margin-top:1.4rem"><button class="btn primary" onclick="closeModal();renderAll();">C\'est parti !</button></div></div>';
+  openModal(b);
+}
+
+/* ---------- fin de partie ---------- */
+function showEnd(st){
+  var rank=st.over.rank;
+  var medals=['🥇','🥈','🥉',' '];
+  var b='<h3>🏁 Partie terminée</h3><div class="endTitle" style="color:'+rank[0].color+'">'+esc(rank[0].name)+' domine le Labyrinthe !</div>';
+  b+='<div class="podium">';
+  rank.forEach(function(r,i){
+    b+='<div class="podRow'+(i===0?' first':'')+'"><span class="rank">'+medals[i]+'</span>'
+      +'<span class="dot" style="background:'+r.color+'"></span>'
+      +'<span class="pn">'+esc(r.name)+'</span>'
+      +'<span class="pd">'+r.cards+' info · '+r.doms+' domaine(s) complété(s) · objectif '+st.goal+' pts</span>'
+      +'<span class="ps">'+r.score+'</span></div>';
+  });
+  b+='</div>';
+  var sum=LGY.graphSummary(st.graph);
+  b+='<p class="muted" style="text-align:center">Dernier graphe « '+esc(st.graph.name)+' » : ordre '+sum.n+', '+sum.m+' arêtes, '
+    +sum.comps+' composante(s), '+(sum.complete?'complet':'non complet')+', '+sum.euler+', χ = '+sum.chrom+'.</p>';
+  b+='<div style="text-align:center;margin-top:1.2rem;display:flex;gap:.7rem;justify-content:center;flex-wrap:wrap">'
+    +'<button class="btn primary" onclick="location.reload()">Rejouer</button>'
+    +(APP.mode==='hot'?'':'<button class="btn ghost" onclick="netLeave()">Quitter</button>')
+    +'</div>';
+  openModal(b);
+  snd('gold');
+}
+
+/* ---------- matrice ---------- */
+function showMatrix(){
+  var st=APP.st, m=LGY.adjMatrix(st.graph);
+  var b='<h3>▦ Matrice d\'adjacence — <span style="color:var(--cyan)">'+esc(st.graph.name)+'</span></h3>';
+  b+='<p class="muted">m<sub>ij</sub> = 1 si les sommets i et j sont adjacents, 0 sinon (graphe non orienté : matrice symétrique).</p>';
+  b+='<div class="matrixWrap" style="margin-top:.8rem"><table class="matrix"><tr><th></th>';
+  for(var j=0;j<st.graph.n;j++) b+='<th>'+LGY.lbl(j)+'</th>';
+  b+='</tr>';
+  for(var i=0;i<st.graph.n;i++){
+    b+='<tr><th>'+LGY.lbl(i)+'</th>';
+    for(var j2=0;j2<st.graph.n;j2++) b+='<td class="'+(m[i][j2]?'one':'zro')+'">'+m[i][j2]+'</td>';
+    b+='</tr>';
+  }
+  b+='</table></div>';
+  b+='<div style="text-align:center;margin-top:1rem"><button class="btn small" onclick="closeModal()">Fermer</button></div>';
+  openModal(b);
+}
+
+/* ---------- règles ---------- */
+var RULES_HTML=
+ '<h3>📜 Règles du Labyrinthe d\'Euler</h3><div class="rules">'
++'<h4>1 · But du jeu</h4><p>De 2 à 4 explorateurs analysent des <b>graphes 3D</b> qui changent à chaque manche. '
++'On gagne des <b>points</b> en résolvant des défis et en collectionnant des <b>cartes Information</b> (8 domaines : vocabulaire, degrés, '
++'connexité, complétude, eulérien, matrices, Dijkstra, coloration). <b>Premier à 30 points</b> — ou meilleur score après 16 manches.</p>'
++'<h4>2 · Tour de jeu</h4><ul><li>À chaque tour vous piochez automatiquement une <b>carte Action</b> (max 3 en main).</li>'
++'<li>Vous choisissez <b>une seule</b> action : <b>Défi</b>, <b>Audit du réseau</b>, une carte Action, ou Passer.</li>'
++'<li>Le graphe 3D est commun : tournez-le (glisser), zoomez (molette), ouvrez la <b>matrice d\'adjacence</b> (▦) quand vous voulez.</li></ul>'
++'<h4>3 · Défis (+3 pts et une carte Information)</h4><p>Un QCM sur le graphe courant : ordre, arêtes, adjacence, degrés, chaînes, '
++'connexité, complétude, chaîne/cycle eulériens, matrice, plus court chemin (Dijkstra), coloration. Bonus rapidité : +2 si moins de 20 s, '
++'+1 si moins de 40 s. Chaque bonne réponse fait piocher une <b>carte Information</b> du domaine du défi (1 ou 2 pts, le savoir paie).</p>'
++'<h4>4 · Audit du réseau (une fois par partie)</h4><p>Quatre questions d\'affilée : ordre, arêtes, connexité, eulérien. '
++'+2 pts par bonne réponse, +2 en plus si sans faute.</p>'
++'<h4>5 · Cartes Action</h4><div class="cardLegend">'
++'<div class="legendCard lg-ech"><b>🤝 Échange</b>Donnez une de vos informations à un adversaire ; il vous en donne une en retour (au hasard).</div>'
++'<div class="legendCard lg-ogi"><b>🚀 Ogive</b>Volez une information au hasard à l\'adversaire visé. Sans pitié.</div>'
++'<div class="legendCard lg-mir"><b>🪞 Miroir Magique</b>Prêtez une information pour 2 manches : l\'emprunteur en profite (points et domaine), puis vous la récupérez avec +2 pts de gratitude.</div></div>'
++'<h4>6 · Domaines et bonus</h4><p>Réunir les <b>4 cartes d\'un même domaine</b> rapporte +5 pts immédiatement. Les cartes prêtées comptent '
++'pour l\'emprunteur pendant le prêt.</p>'
++'<h4>7 · Multijoueur</h4><p><b>Écran partagé</b> : chacun son tour sur le même appareil. <b>Réseau P2P</b> : l\'hôte crée un code de partie, '
++'les autres le rejoignent depuis leur propre navigateur (le réseau nécessite la version en ligne).</p>'
++'</div>'
++'<div style="text-align:center;margin-top:1rem"><button class="btn small" onclick="closeModal()">Fermer</button></div>';
+
+/* ---------- démarrage ---------- */
+function startHotGame(){
+  var defs=[];
+  for(var i=0;i<4;i++) if(setup.active[i]) defs.push({name:setup.names[i]||('Joueur '+(i+1)), color:COLORS[i]});
+  APP.mode='hot'; APP.role='hot'; APP.myIdx=0; APP.memo={};
+  APP.st=LGY.newState(defs,'hot');
+  stopHomeBg();
+  showScreen('scrGame');
+  if(!APP.R){ APP.R=new Renderer($('stage')); APP.R.auto(true); }
+  APP.R.uidSeen=-1; APP.R.start();
+  APP.memo.firstTurn=false;
+  renderAll();
+  renderAll();
+}
+</script>
+
+<script>
+'use strict';
+/* ============================================================
+   LE LABYRINTHE D'EULER — réseau P2P (hôte autoritaire) + amorçage
+   ============================================================ */
+var NET={peer:null, host:false, code:'', myIdx:0, lobby:[], conns:{}, started:false};
+
+function netStatus(msg, spin){
+  var el=$('netStatus'); if(el) el.innerHTML=(spin?'<span class="spin">⠋</span> ':'')+msg;
+}
+function netCode(){
+  var C='BCDFGHJKLMNPQRSTVWXZ', V='AEIOU', s='';
+  for(var i=0;i<2;i++) s+=C[Math.floor(Math.random()*C.length)]+V[Math.floor(Math.random()*V.length)];
+  return s+Math.floor(Math.random()*10);
+}
+function netDestroy(){ try{ if(NET.peer) NET.peer.destroy(); }catch(e){} NET.peer=null; NET.host=false; NET.lobby=[]; NET.conns={}; NET.started=false; }
+function netSend(o){ try{ if(NET.hostConn && NET.hostConn.open) NET.hostConn.send(o); }catch(e){} }
+function netLeave(){ netDestroy(); location.reload(); }
+
+function netEnsure(cb){
+  if(window.Peer) return cb(true);
+  var urls=['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',
+            'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
+            'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js'];
+  (function tryUrl(i){
+    if(i>=urls.length){
+      netStatus('⚠️ Module réseau indisponible ici (aperçu hors-ligne). Utilisez l\'écran partagé, ou la version en ligne.');
+      toastUI('bad','🌐 Réseau indisponible dans cet environnement : jouez à l\'écran partagé ou en ligne.');
+      return cb(false);
+    }
+    netStatus('Chargement du module réseau…', true);
+    var s=document.createElement('script'); s.src=urls[i];
+    s.onload=function(){ if(window.Peer) cb(true); else tryUrl(i+1); };
+    s.onerror=function(){ tryUrl(i+1); };
+    document.head.appendChild(s);
+  })(0);
+}
+
+/* ---- héberger ---- */
+function netHost(){
+  var name=($('netName').value||'Hôte').slice(0,14);
+  NET.host=true; NET.code=netCode(); NET.lobby=[{idx:0,name:name,color:COLORS[0],host:true,connected:true}];
+  netStatus('Création de la salle…', true);
+  netEnsure(function(ok){
+    if(!ok){ NET.host=false; return; }
+    var peer=new Peer('laby-euler-'+NET.code,{debug:0});
+    NET.peer=peer;
+    peer.on('open',function(){
+      netRenderLobby('Salle créée. Code : <b style="color:var(--gold)">'+NET.code+'</b> — communiquez-le aux autres joueurs.');
+      snd('card');
+    });
+    peer.on('error',function(e){
+      if(e && e.type==='unavailable-id'){ NET.code=netCode(); peer.destroy(); return netHost(); }
+      netStatus('⚠️ Erreur réseau : '+esc(e.type||'inconnue'));
+    });
+    peer.on('connection',function(conn){
+      conn.on('open',function(){ conn._opened=true; });
+      conn.on('data',function(d){ netOnHostData(conn,d); });
+      conn.on('close',function(){ netDropConn(conn); });
+    });
+  });
+}
+/* ---- rejoindre ---- */
+function netJoin(){
+  var code=$('joinCode').value.trim().toUpperCase();
+  var name=($('netName').value||('Invité')).slice(0,14);
+  if(code.length<4){ netStatus('Entrez le code donné par l\'hôte.'); return; }
+  netStatus('Connexion à la salle '+code+'…', true);
+  netEnsure(function(ok){
+    if(!ok) return;
+    var peer=new Peer({debug:0});
+    NET.peer=peer; NET.host=false;
+    peer.on('open',function(){
+      var conn=peer.connect('laby-euler-'+code,{reliable:true});
+      NET.hostConn=conn;
+      conn.on('open',function(){ conn.send({t:'join', name:name}); });
+      conn.on('data',function(d){ netOnClientData(d); });
+      conn.on('close',function(){
+        if(!NET.started){ netStatus('⚠️ L\'hôte a fermé la salle.'); toastUI('bad','⚠️ L\'hôte a fermé la salle.'); }
+        else { toastUI('bad','⚠️ Connexion avec l\'hôte perdue.'); setTimeout(function(){location.reload();},2500); }
+      });
+    });
+    peer.on('error',function(e){
+      netStatus('⚠️ Impossible de rejoindre ('+(e&&e.type?e.type:'erreur')+'). Vérifiez le code.');
+    });
+  });
+}
+
+function netOnHostData(conn,d){
+  if(!d||typeof d!=='object') return;
+  if(d.t==='join' && !NET.started){
+    if(NET.lobby.length>=4){ conn.send({t:'full'}); return; }
+    var idx=NET.lobby.length;
+    conn._idx=idx;
+    NET.lobby.push({idx:idx, name:String(d.name||('Invité '+idx)).slice(0,14), color:COLORS[idx], connected:true, conn:conn});
+    NET.conns[idx]=conn;
+    conn.send({t:'welcome', idx:idx});
+    netBroadcastLobby();
+    snd('card');
+  } else if(d.t==='act' && NET.started && APP.st){
+    var p=NET.lobby.find(function(x){ return x.conn===conn; });
+    if(p && p.idx===APP.st.cur){
+      var r=LGY.applyAction(APP.st, d.a, APP.st.cur);
+      if(r.ok){ netBroadcastState(); } else { conn.send({t:'err', msg:r.err}); }
+    }
+  } else if(d.t==='quit'){ netDropConn(conn); }
+}
+function netDropConn(conn){
+  var p=NET.lobby.find(function(x){ return x.conn===conn; });
+  NET.lobby=NET.lobby.filter(function(x){ return x.conn!==conn; });
+  if(p) delete NET.conns[p.idx];
+  if(!NET.started){ netBroadcastLobby(); }
+  else if(p && APP.st && !APP.st.over){
+    LGY.applyAction(APP.st,{t:'abandon'},p.idx);
+    netBroadcastState();
+  }
+}
+function netBroadcastLobby(){
+  var list=NET.lobby.map(function(p){ return {name:p.name, color:p.color, connected:true}; });
+  Object.keys(NET.conns).forEach(function(k){ try{ NET.conns[k].send({t:'lobby', players:list}); }catch(e){} });
+  netRenderLobby('');
+}
+function netRenderLobby(statusMsg){
+  var b='';
+  if(statusMsg) b+='<p style="margin-bottom:.7rem">'+statusMsg+'</p>';
+  b+='<div class="sideSection"><h4>Joueurs connectés ('+NET.lobby.length+'/4)</h4>';
+  NET.lobby.forEach(function(p){
+    b+='<div class="scoreRow"><span class="dot" style="background:'+p.color+'"></span><span class="nm">'+esc(p.name)+(p.host?' 👑':'')+'</span></div>';
+  });
+  b+='</div>';
+  if(NET.host){
+    b+='<div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center">'
+      +'<button class="btn primary" id="netStart"'+(NET.lobby.length<2?' disabled':'')+'>▶ Lancer la partie</button>'
+      +'<button class="btn ghost small" id="netCancel">Annuler</button></div>';
+    if(NET.lobby.length<2) b+='<p class="muted" style="margin-top:.5rem">Attendez au moins un autre joueur (code : <b>'+NET.code+'</b>).</p>';
+  } else b+='<p class="muted">En attente que l\'hôte lance la partie…</p>';
+  b+='<p class="muted" style="margin-top:.8rem">Astuce : le même code marche depuis n\'importe quel navigateur connecté à Internet.</p>';
+  $('netLobby').innerHTML=b;
+  var ns=$('netStart'); if(ns) ns.onclick=netStartGame;
+  var nc=$('netCancel'); if(nc) nc.onclick=function(){ netDestroy(); netShowSetupUI(); };
+}
+function netStartGame(){
+  if(NET.lobby.length<2) return;
+  var defs=NET.lobby.map(function(p){ return {name:p.name, color:p.color}; });
+  NET.started=true;
+  APP.mode='net'; APP.role='host'; APP.myIdx=0; APP.memo={};
+  APP.st=LGY.newState(defs,'net');
+  stopHomeBg(); showScreen('scrGame');
+  if(!APP.R){ APP.R=new Renderer($('stage')); APP.R.auto(true); }
+  APP.R.uidSeen=-1; APP.R.start(); APP.memo.firstTurn=false;
+  netBroadcastState();
+  renderAll();
+}
+function netBroadcastState(){
+  Object.keys(NET.conns).forEach(function(k){
+    try{ NET.conns[k].send({t:'state', st:APP.st}); }catch(e){}
+  });
+}
+function netOnClientData(d){
+  if(!d||typeof d!=='object') return;
+  if(d.t==='welcome'){ NET.myIdx=d.idx; netStatus('Connecté ! En attente des autres joueurs…'); }
+  else if(d.t==='full'){ netStatus('⚠️ Salle complète (4 joueurs).'); }
+  else if(d.t==='err'){ toastUI('bad','⚠️ '+esc(d.msg)); }
+  else if(d.t==='lobby'){ NET.lobbyList=d.players; netRenderLobbyClient(d.players); }
+  else if(d.t==='state'){
+    APP.st=d.st;
+    if($('scrGame').classList.contains('hidden')){
+      APP.mode='net'; APP.role='client'; APP.myIdx=NET.myIdx; APP.memo={};
+      stopHomeBg(); showScreen('scrGame');
+      if(!APP.R){ APP.R=new Renderer($('stage')); APP.R.auto(true); }
+      APP.R.uidSeen=-1; APP.R.start(); APP.memo.firstTurn=false;
+    }
+    renderAll();
+  }
+}
+function netRenderLobbyClient(players){
+  var b='<p style="margin-bottom:.7rem">Connecté à la salle. Joueurs :</p>';
+  players.forEach(function(p){ b+='<div class="scoreRow"><span class="dot" style="background:'+p.color+'"></span><span class="nm">'+esc(p.name)+'</span></div>'; });
+  b+='<p class="muted">En attente que l\'hôte lance la partie…</p>';
+  $('netLobby').innerHTML=b;
+}
+function netShowSetupUI(){
+  $('setupNetBox').classList.remove('hidden');
+  $('playersList').classList.add('hidden');
+  $('btnStart').classList.add('hidden');
+  $('setupHint').classList.add('hidden');
+  var b='<div class="sideSection" style="margin-top:.9rem"><h4>Votre nom</h4>'
+    +'<input type="text" id="netName" maxlength="14" placeholder="Votre nom" style="width:100%;background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:.95rem;outline:none" /></div>'
+    +'<div id="netLobby"></div>';
+  $('setupPlayers').insertAdjacentHTML('beforeend', b);
+  netStatus('');
+}
+function netShowHotUI(){
+  $('setupNetBox').classList.add('hidden');
+  $('playersList').classList.remove('hidden');
+  $('btnStart').classList.remove('hidden');
+  $('setupHint').classList.remove('hidden');
+  var nl=$('netLobby'); if(nl) nl.remove();
+  var nn=$('netName'); if(nn) nn.parentElement.remove();
+  netDestroy();
+}
+
+/* ============================================================
+   AMORÇAGE — câblage des boutons
+   ============================================================ */
+window.addEventListener('DOMContentLoaded',function(){
+  showScreen('scrHome');
+  startHomeBg();
+
+  $('btnHot').onclick=function(){ APP.mode='hot'; netShowHotUI(); $('setupTitle').textContent='⚙️ Écran partagé — qui joue ?'; renderSetup(); showScreen('scrSetup'); };
+  $('btnNet').onclick=function(){ APP.mode='net'; $('setupTitle').textContent='🌐 Réseau — rejoindre ou héberger'; netShowSetupUI(); showScreen('scrSetup'); };
+  $('btnBackHome').onclick=function(){ netDestroy(); showScreen('scrHome'); startHomeBg(); };
+  $('btnStart').onclick=startHotGame;
+  $('btnHost').onclick=netHost;
+  $('btnJoin').onclick=netJoin;
+  $('joinCode').addEventListener('keydown',function(e){ if(e.key==='Enter') netJoin(); });
+  $('btnRules').onclick=$('btnRules2').onclick=function(){ openModal(RULES_HTML); snd('card'); };
+  $('btnSound').onclick=function(){ SND.on=!SND.on; $('btnSound').textContent=SND.on?'🔊':'🔇'; };
+  $('optSound').onchange=function(){ SND.on=$('optSound').checked; };
+  $('btnQuit').onclick=function(){ if(confirm('Quitter le Labyrinthe ?')) location.reload(); };
+
+  $('tabActions').onclick=function(){ sideTab='actions'; tabSwitch(); };
+  $('tabBase').onclick=function(){ sideTab='base'; tabSwitch(); };
+  $('tabLog').onclick=function(){ sideTab='log'; tabSwitch(); };
+  function tabSwitch(){
+    $('tabActions').classList.toggle('on', sideTab==='actions');
+    $('tabBase').classList.toggle('on', sideTab==='base');
+    $('tabLog').classList.toggle('on', sideTab==='log');
+    renderSide(APP.st);
+  }
+  $('btnRot').onclick=function(){ var on=APP.R.auto(!APP.R.auto()); $('btnRot').style.borderColor=on?'var(--cyan)':'var(--line2)'; };
+  $('btnMatrix').onclick=function(){ snd('card'); showMatrix(); };
+  $('btnReset').onclick=function(){ APP.R.resetView(); };
+
+  // fermeture des modales par fond
+  $('modalRoot').addEventListener('click',function(e){ if(e.target===$('modalRoot') && !APP.st) closeModal(); });
+});
+</script>
+<script>
+/* Suivi d'usage anonyme et invisible v2 (compteurs publics CountAPI, aucune donnee personnelle, aucune inscription).
+   Incremente 15 compteurs d'usage : document, depot et global, chacun sur 5 periodes (total, annee, mois, semaine ISO, jour).
+   Ajoute 4 compteurs de dispersion : un identifiant aleatoire LOCAL (localStorage, jamais transmis) range anonymement
+   dans 1 panier parmi 64 (total, annee, mois, jour), pour estimer le nombre de postes distincts sans donnee personnelle.
+   Page d'analyse : STATISTIQUES_GITHUB.html a la racine de SEPT2026-JUIN2027. Rien ne s'affiche sur la page. */
+(function(){
+  try{
+    var IDS=["h450","r26","GLOBAL"];
+    var B="ymc7k2x9";
+    var seen=B+"_v_"+IDS[0];
+    if(sessionStorage.getItem(seen))return;
+    sessionStorage.setItem(seen,"1");
+    var d=new Date();
+    var y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),j=String(d.getDate()).padStart(2,"0");
+    var t=new Date(Date.UTC(y,d.getMonth(),d.getDate()));
+    t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));
+    var ys=new Date(Date.UTC(t.getUTCFullYear(),0,1));
+    var w=Math.ceil(((t-ys)/86400000+1)/7);
+    var P=["total",String(y),y+"-"+m,y+"-W"+String(w).padStart(2,"0"),y+"-"+m+"-"+j];
+    var U="https://countapi.mileshilliard.com/api/v1/hit/";
+    for(var a=0;a<3;a++)for(var b2=0;b2<5;b2++)
+      fetch(U+B+"_"+IDS[a]+"_"+P[b2]).catch(function(){});
+    try{
+      var L=window.localStorage;
+      var did=L.getItem(B+"_did");
+      if(!did){
+        var h=function(){try{var o=new Uint8Array(1);crypto.getRandomValues(o);return String("0"+o[0].toString(16)).slice(-2);}catch(e){return String("0"+Math.floor(Math.random()*256).toString(16)).slice(-2);}};
+        did=h()+h();
+        L.setItem(B+"_did",did);
+      }
+      var bk="D"+String(parseInt(did.slice(0,2),16)%64).padStart(2,"0");
+      fetch(U+B+"_"+bk).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y+"-"+m).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y+"-"+m+"-"+j).catch(function(){});
+    }catch(e){}
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

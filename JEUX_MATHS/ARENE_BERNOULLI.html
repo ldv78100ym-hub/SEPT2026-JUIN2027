@@ -1,5 +1,6 @@
 
 
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -7,7 +8,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>L'Arène de Bernoulli — Jeu de probabilités 3D (4 joueurs)</title>
 <!--
-  L'ARÈNE DE BERNOULLI — version 1.2 (01/12/2026)
+  L'ARÈNE DE BERNOULLI — version 1.3 (01/12/2026)
+  v1.3 : règles explicites restructurées + démo « fausse partie » commentée
+  (3 joueurs virtuels, étape par étape, jamais identique : tout est tiré au hasard).
   v1.2 : recentrage sur le cœur du programme (Bernoulli, schéma, binomiale),
   suppression du domaine « Géométrique » (6 domaines, 24 cartes, 49 défis).
   v1.1 : fond éclairci + interface entièrement responsive (mobile/tablette/desktop).
@@ -370,6 +373,7 @@ sup{font-size:.72em}
       <button class="menubtn" id="btnJoin">🔗 Rejoindre une arène<small>Entrez le code de salle donné par l'hôte</small></button>
       <button class="menubtn" id="btnHotseat">🖥️ Écran partagé<small>2 à 4 joueurs sur le même ordinateur, tour par tour</small></button>
       <button class="menubtn" id="btnRulesMenu">📜 Règles &amp; Lexique<small>Comment jouer, et tout le vocabulaire de l'Arène</small></button>
+      <button class="menubtn" id="btnDemoMenu">🎬 Démo : une fausse partie<small>Trois joueurs virtuels vous montrent comment jouer, étape par étape (différente à chaque fois)</small></button>
     </div>
     <p class="status" style="margin-top:14px;text-align:center">Le mode réseau nécessite Internet (chargement de PeerJS). En mode écran partagé, tout fonctionne hors ligne.</p>
   </div>
@@ -394,11 +398,11 @@ const DOMKEYS = Object.keys(DOMAINS);
 const SAVOIR = [
   {id:"b1",dom:"bern",title:"Épreuve de Bernoulli",txt:"Une expérience aléatoire à <b>deux issues</b> : succès (probabilité <b>p</b>) ou échec (probabilité <b>1−p</b>)."},
   {id:"b2",dom:"bern",title:"Loi de Bernoulli B(p)",txt:"X = 1 si succès, X = 0 si échec. <b>P(X=1)=p</b> et <b>P(X=0)=1−p</b>."},
+
   {id:"b3",dom:"bern",title:"Espérance de Bernoulli",txt:"<b>E(X) = p</b> : l'espérance est la probabilité du succès."},
   {id:"b4",dom:"bern",title:"Variance & écart type",txt:"<b>V(X) = p(1−p)</b> et <b>σ(X) = √(p(1−p))</b>."},
   {id:"a1",dom:"arb",title:"Schéma de Bernoulli",txt:"Répétition de <b>n épreuves identiques et indépendantes</b> de même paramètre p."},
   {id:"a2",dom:"arb",title:"Règle des chemins",txt:"La probabilité d'un chemin de l'arbre est le <b>produit</b> des probabilités de ses branches."},
-
   {id:"a3",dom:"arb",title:"Compter les succès",txt:"P(exactement k succès) = <b>(nombre de chemins à k succès)</b> × p<sup>k</sup>(1−p)<sup>n−k</sup>."},
   {id:"a4",dom:"arb",title:"Indépendance",txt:"A et B indépendants ⇔ <b>P(A∩B) = P(A)×P(B)</b>."},
   {id:"c1",dom:"cnt",title:"Coefficient binomial",txt:"<b>C(n,k) = n!/(k!(n−k)!)</b> : nombre de paquets de k éléments parmi n (ordre sans importance), ou de chemins à k succès."},
@@ -795,11 +799,11 @@ function publicState(viewerId){
       defiPub.help=G.players[curIdx()].hand.filter(id=>SAV[id].dom===q.dom).map(id=>({title:SAV[id].title,txt:SAV[id].txt}));
     }
   }
+
   let draftPub=null;
   if(G.draft){draftPub={deadline:G.draft.deadline,opts:G.draft.opts.map(q=>({dom:DEFIS[q].dom,lvl:DEFIS[q].lvl})),who:curIdx()};}
   let tradePub=null;
   if(G.trade){
-
     const tr=G.trade; const amITo=vid===G.players[tr.to].id; const amIFrom=vid===G.players[tr.from].id;
     tradePub={from:tr.from,to:tr.to,wantDom:tr.wantDom,deadline:tr.deadline,
       offer:(amITo||amIFrom)?tr.offerIds.map(id=>({id:id,dom:SAV[id].dom,title:SAV[id].title,txt:SAV[id].txt})):null,
@@ -1196,11 +1200,11 @@ function showTradeModal(step){
     const on=st.sel.includes(c.id);
     h+='<button class="scard" data-offer="'+c.id+'" style="--dc:'+DOMAINS[c.dom].color+(on?';outline:2px solid var(--gold2);transform:translateY(-3px)':'')+'">'
       +'<div class="ic">'+DOMAINS[c.dom].icon+'</div><div class="t">'+esc(c.title)+'</div><div class="d">'+DOMAINS[c.dom].name+'</div></button>';
+
   });
   h+='</div><p class="status" style="margin-top:10px">Domaine demandé en échange :</p><div class="domchips" style="justify-content:center">';
   DOMKEYS.forEach(d=>{ if(t.domCounts[d])h+='<button class="domchip '+(st.dom===d?'owned':'')+'" data-dom="'+d+'" style="--dc:'+DOMAINS[d].color+'">'+DOMAINS[d].icon+' '+DOMAINS[d].name+' ×'+t.domCounts[d]+'</button>'; });
   h+='</div><div style="display:flex;gap:10px;justify-content:center;margin-top:14px">'
-
    +'<button class="btn" id="trGo" '+((st.sel.length&&st.dom)?'':'disabled')+'>🔁 Envoyer l\'offre</button>'
    +'<button class="btn ghost" id="trBack">◀ Retour</button></div>';
   showM(h);
@@ -1315,18 +1319,30 @@ function showStart(ev){
 
 /* ---------- règles & lexique ---------- */
 const RULES_HTML = '<div class="mhead"><div class="mtitle">📜 Règles de l\'Arène</div></div>'
+ +'<div style="text-align:center;margin:2px 0 12px"><button class="btn" onclick="demoStart()">🎬 Voir une fausse partie : trois joueurs virtuels vous montrent tout, étape par étape</button><br /><span class="status" style="display:inline-block;margin-top:4px">Relancez-la autant de fois que vous voulez : la démo est différente à chaque fois.</span></div>'
  +'<ul class="rules-list">'
- +'<li><b>Objectif :</b> atteindre <b>40 points de Gloire</b>, ou avoir le meilleur score après <b>10 manches</b>. En fin de partie : <b>bonus « Maître des Savoirs »</b> = +1 Gloire par domaine que tu possèdes (jusqu\'à +6).</li>'
- +'<li><b>Les cartes Savoir</b> (24 cartes, 4 par domaine) sont la clé du jeu : elles donnent <b>l\'aide + 4 Gloire</b> sur les Défis de leur domaine, rendent les <b>vols plus sûrs</b> (p = 0,6), servent à <b>marchander</b> et comptent au bonus final.</li>'
- +'<li><b>À ton tour</b>, choisis <b>une seule action</b> :'
- +'<ul><li>🂠 <b>Piocher</b> 2 cartes Savoir (tant que la pioche n\'est pas vide) ;</li>'
- +'<li>⚔️ <b>Relever un Défi</b> : 3 épreuves te sont proposées, choisis-en une. Avec une carte Savoir du domaine : l\'aide s\'affiche et la réussite vaut <b>+4</b>. Sans carte : <b>+6</b> mais à l\'aveugle ! 45 secondes pour répondre ;</li>'
- +'<li>🗡️ <b>Voler</b> une carte : choisis une cible et un domaine. Le vol est une <b>épreuve de Bernoulli</b> : p = <b>0,6</b> si tu possèdes le domaine, sinon <b>0,4</b>. Succès : tu voles 1 carte du domaine et gagnes +1 Gloire. Échec : la cible gagne +1 Gloire de riposte ;</li>'
- +'<li>🔁 <b>Marchander</b> : propose 1 ou 2 de tes cartes contre 1 carte du domaine de ton choix. La cible choisit laquelle donner… ou refuse.</li></ul></li>'
- +'<li><b>Information</b> : les mains des adversaires sont <b>cachées</b> (seuls les compteurs par domaine sont publics). Observe les pastilles sur les socles !</li>'
- +'<li><b>Modes</b> : réseau (chaque joueur sur son ordinateur, rejoint via le code de salle, aucune donnée envoyée à un serveur de jeu) ou écran partagé (on se passe l\'ordinateur à chaque tour).</li>'
+ +'<li><b>1. Comment on gagne 🏆</b> : la partie s\'arrête dès qu\'un joueur atteint <b>40 points de Gloire</b>. Sinon, après <b>10 manches</b>, le meilleur score l\'emporte. À la fin : <b>bonus « Maître des Savoirs »</b> = +1 Gloire par domaine que tu possèdes (jusqu\'à +6).</li>'
+ +'<li><b>2. Les cartes Savoir 🃏</b> (24 cartes, 4 par domaine, 6 domaines) sont la clé du jeu. En ta possession, une carte Savoir :'
+ +'<ul><li>affiche <b>l\'aide</b> (la formule !) pendant un Défi de son domaine → réussite = <b>+4 Gloire</b> ;</li>'
+ +'<li>rend les <b>Vols plus sûrs</b> : p = <b>0,6</b> au lieu de 0,4 ;</li>'
+ +'<li>peut être proposée en <b>échange</b> au Marché ;</li>'
+ +'<li>compte au <b>bonus final</b> (+1 Gloire par domaine possédé).</li></ul>'
+ +'<i>Ta main est cachée : les autres ne voient que tes compteurs par domaine (les pastilles sur ton socle). On gagne des cartes en Piochant, en Volant ou en Marchandant.</i></li>'
+ +'<li><b>3. Un tour de jeu, concrètement 🎬</b> :'
+ +'<ul><li>① c\'est ton nom qui est surligné (en haut et sur ton socle) ;</li>'
+ +'<li>② le panneau de droite te propose <b>4 boutons</b> : tu choisis <b>une seule action</b> ;</li>'
+ +'<li>③ l\'effet est immédiat : Gloire, cartes et journal se mettent à jour ;</li>'
+ +'<li>④ c\'est au tour du joueur suivant. Une manche = un tour de chacun.</li></ul></li>'
+ +'<li><b>4. Les quatre actions</b> :'
+ +'<ul><li>🂠 <b>Piocher</b> : prends <b>2 cartes Savoir</b> dans la pioche commune (tant qu\'elle n\'est pas vide). Simple et sans risque : le bon réflexe pour démarrer.</li>'
+ +'<li>⚔️ <b>Relever un Défi</b> : <b>3 épreuves</b> (difficulté 1 à 3) te sont proposées, choisis-en une. Tu as <b>45 secondes</b> pour un QCM à 4 choix. <b>Avec</b> une carte du domaine : l\'aide s\'affiche et la bonne réponse vaut <b>+4</b>. <b>Sans</b> carte du domaine : <b>+6</b> mais aucune aide (à l\'aveugle). Mauvaise réponse ou temps écoulé : <b>tu ne perds rien</b>.</li>'
+ +'<li>🗡️ <b>Voler</b> : choisis une cible et un domaine. Le vol est une <b>épreuve de Bernoulli</b> : p = <b>0,6</b> si tu possèdes le domaine, <b>0,4</b> sinon. La pièce 3D décide. <b>Succès</b> : tu prends 1 carte du domaine à la cible et +1 Gloire. <b>Échec</b> : la cible gagne +1 Gloire de riposte.</li>'
+ +'<li>🔁 <b>Marchander</b> : propose <b>1 ou 2 de tes cartes</b> contre <b>1 carte</b> du domaine de ton choix. La cible choisit librement laquelle donner… ou refuse : personne n\'est obligé de marchander.</li></ul></li>'
+ +'<li><b>5. Lire l\'écran 📊</b> : la <b>gemme centrale</b> indique la manche et la pioche restante ; les <b>pastilles</b> sur les socles comptent les cartes de chaque domaine ; les <b>chips en haut</b> affichent la Gloire et le nombre de cartes ; le <b>journal</b> (en bas) raconte tout ce qui se passe.</li>'
+ +'<li><b>6. Modes de jeu</b> : <b>réseau</b> (chacun sur son ordinateur, code de salle à partager, aucune donnée envoyée à un serveur de jeu) ou <b>écran partagé</b> (un seul ordinateur que l\'on se passe à chaque tour, la main reste cachée par l\'écran de passage).</li>'
  +'</ul>'
- +'<div style="text-align:center"><button class="btn" onclick="hideOverlay()">Fermer</button></div>';
+ +'<p class="status" style="text-align:center">💡 Première partie ? Pioche 2 ou 3 tours pour te construire une main, puis mise sur tes domaines forts : défis assistés, vols à p = 0,6, marchés ciblés.</p>'
+ +'<div style="text-align:center;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn" onclick="demoStart()">🎬 Lancer la fausse partie</button><button class="btn ghost" onclick="hideOverlay()">Fermer</button></div>';
 const LEX_HTML = '<div class="mhead"><div class="mtitle">📖 Lexique des domaines</div></div>'
  +'<p class="status">Les 6 domaines de l\'Arène. Les <b>cartes Savoir</b> correspondantes contiennent les formules exactes : gagne-les par la pioche, le marché… ou le vol !</p>'
  +'<div class="lexico">'
@@ -1334,6 +1350,149 @@ const LEX_HTML = '<div class="mhead"><div class="mtitle">📖 Lexique des domain
    +'<table class="tbl">'+SAVOIR.filter(c=>c.dom===d).map(c=>'<tr><td>🃏 '+esc(c.title)+'</td></tr>').join('')+'</table></div>').join('')
  +'</div>'
  +'<div style="text-align:center;margin-top:10px"><button class="btn" onclick="hideOverlay()">Fermer</button></div>';
+
+/* ---------- démo : fausse partie commentée (jamais deux fois identique) ---------- */
+const DEMO_NAMES = [['Alba',1],['Milo',0],['Zoé',1],['Nino',0],['Iris',1],['Théo',0],['Léa',1],['Marco',0],['Sacha',0],['Nora',1]];
+let DEMO = null;
+function demoShuffle(a){ const b=a.slice(); for(let i=b.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const t=b[i]; b[i]=b[j]; b[j]=t; } return b; }
+function demoPick(a){ return a[Math.floor(Math.random()*a.length)]; }
+function demoDice(){ return (1+Math.floor(Math.random()*6)) + (1+Math.floor(Math.random()*6)); }
+function demoHero(p){ return HEROES[p.hero]||HEROES[0]; }
+function pr(p,cap){ const w=p.f?'elle':'il'; return cap?w.charAt(0).toUpperCase()+w.slice(1):w; }
+function demoCardHtml(c){ const dm=DOMAINS[c.dom];
+  return '<div class="scard" style="--dc:'+dm.color+'"><span class="ic">'+dm.icon+'</span><div class="t">'+c.title+'</div><div class="d">'+dm.name+'</div></div>';
+}
+function demoPanel(){ const D=DEMO; let h='<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:6px 0 12px">';
+  D.P.forEach((p,i)=>{ const hd=demoHero(p);
+    h+='<span class="chip'+(i===D.cur?' active':'')+'" style="--gl:'+Math.min(p.g,40)+'"><span class="heroicon">'+hd.icon+'</span><b>'+p.name+'</b><span class="gloire">'+p.g+'</span><span class="cards">🂠'+p.hand.length+'</span></span>';
+  });
+  h+='<span class="chip"><span class="heroicon">🂠</span><b>Pioche</b><span class="gloire" style="min-width:auto">'+D.deck+'</span></span></div>';
+  return h;
+}
+function demoStart(){
+  const P = demoShuffle(DEMO_NAMES).slice(0,3).map(n=>({name:n[0], f:n[1], hero:0, g:0, hand:[], dice:demoDice()}));
+  const hIdx = demoShuffle([0,1,2,3]);
+  P.forEach((p,i)=>p.hero=hIdx[i]);
+  P.sort((a,b)=>b.dice-a.dice);
+  const used={}; let deck=24; let cur=-1;
+  const draw=p=>{ const avail=SAVOIR.filter(c=>!used[c.id]); if(!avail.length) return null; const c=demoPick(avail); used[c.id]=1; deck--; p.hand.push(c); return c; };
+  const hasDom=(p,d)=>p.hand.some(c=>c.dom===d);
+  const domsOf=p=>{ const s=new Set(); p.hand.forEach(c=>s.add(c.dom)); return [...s]; };
+  const steps=[];
+  const add=(title,body)=>steps.push({title,body,cur});
+  const piocherStep=(p,manche)=>{ manche=manche||'1';
+    const c1=draw(p), c2=draw(p);
+    add('Manche '+manche+' · Tour de '+demoHero(p).icon+' '+p.name+' : 🂠 Piocher',
+     '<p><b>C\'est le tour de '+p.name+'.</b> Il choisit <b>Piocher</b> : il prend <b>2 cartes Savoir</b> dans la pioche commune. Elles rejoignent sa <b>main cachée</b> : les adversaires ne voient pas lesquelles, seulement ses compteurs par domaine (les pastilles sur son socle).</p>'
+     +'<div class="handgrid" style="grid-template-columns:1fr 1fr">'+demoCardHtml(c1)+demoCardHtml(c2)+'</div>'
+     +'<p class="status">💡 Pourquoi piocher d\'abord ? Sans carte Savoir : pas d\'aide dans les défis (donc moins de Gloire) et des vols moins sûrs (p = 0,4). La pioche est presque toujours le bon premier réflexe.</p>');
+  };
+  // étape 0 : présentation + dés
+  add('🎬 Bienvenue dans une fausse partie !',
+   '<p>Voici une <b>partie de démonstration</b> : trois joueurs virtuels jouent sous vos yeux, <b>une action à la fois</b>, avec la règle expliquée à chaque étape.</p>'
+   +'<p>Chaque joueur lance deux dés : le plus grand total commence.</p>'
+   +'<p style="text-align:center">'+P.map(p=>'<b>'+demoHero(p).icon+' '+p.name+'</b> 🎲 '+p.dice).join(' &nbsp;·&nbsp; ')+'</p>'
+   +'<p class="status">D\'où l\'ordre de jeu : <b>'+P.map(p=>p.name).join(' → ')+'</b>. Gardez un œil sur les compteurs ci-dessus : <b>la Gloire</b> et <b>le nombre de cartes 🂠</b> de chacun, plus la pioche restante.</p>');
+  // manche 1 : chacun pioche
+  P.forEach((p,i)=>{ cur=i; piocherStep(p); });
+  // manche 2 : les quatre autres actions, dans un ordre tiré au sort, + un tour bonus aléatoire
+  const suite=demoShuffle(['defiAide','defiAveugle','voler','marchander','piocher2']);
+  let actor=0;
+  suite.forEach(kind=>{
+    const p=P[actor%3]; cur=actor%3; actor++;
+    if(kind==='piocher2'){ piocherStep(p,'2'); return; }
+    if(kind==='defiAide' || kind==='defiAveugle'){
+      const aided=(kind==='defiAide');
+      let dom;
+      if(aided){ dom=demoPick(domsOf(p)); }
+      else { const autres=DOMKEYS.filter(d=>!hasDom(p,d)); dom=demoPick(autres.length?autres:DOMKEYS); }
+      const d=demoPick(DEFIS.filter(x=>x.dom===dom));
+      const ok=Math.random() < (aided?0.75:0.5);
+      let b='<p><b>C\'est le tour de '+p.name+'</b> : '+pr(p)+' choisit <b>⚔️ Relever un Défi</b>. Trois épreuves lui sont proposées (difficulté 1 à 3) ; '+pr(p)+' en garde une en <b>'+DOMAINS[dom].icon+' '+DOMAINS[dom].name+'</b>. '+pr(p,1)+' a <b>45 secondes</b> pour ce QCM à 4 choix.</p>';
+      if(aided){
+        const card=demoPick(p.hand.filter(c=>c.dom===dom));
+        b+='<p>Comme '+pr(p)+' possède une carte Savoir de ce domaine, <b>l\'aide s\'affiche</b> (c\'est la formule, pas la réponse !) et la bonne réponse vaut <b>+4 Gloire</b>.</p>'
+         +'<div class="helpcard" style="--dc:'+DOMAINS[dom].color+'"><div class="ht">🃏 Aide affichée à l\'écran : '+card.title+'</div>'+card.txt+'</div>';
+      } else {
+        b+='<p>Il n\'a <b>aucune carte de ce domaine</b> : pas d\'aide, on joue <b>à l\'aveugle</b>... mais la bonne réponse vaut <b>+6 Gloire</b> !</p>'
+         +'<p class="status">🙈 Rappel : une mauvaise réponse ne fait <b>rien perdre</b>. Le risque est de ne rien gagner.</p>';
+      }
+      b+='<div class="qtext">'+d.q+'</div>'
+       +'<div class="optgrid">'+d.opts.map((o,i)=>'<button class="opt'+(i===d.ans?' correct':'')+'" disabled><span class="ol">'+'ABCD'[i]+'</span>'+o+'</button>').join('')+'</div>'
+       +(ok
+         ?'<p class="status">⏱️ Le temps court... <b style="color:#7ee2a8">✅ Bonne réponse ! +'+(aided?4:6)+' Gloire</b> pour '+p.name+'.</p>'
+         :'<p class="status">⏱️ Le temps court... <b style="color:#f08c8c">❌ Raté !</b> Aucune Gloire, mais aucune perte non plus : on peut retenter un défi à un autre tour.</p>')
+       +'<div class="expl"><b>Pourquoi ?</b> '+d.expl+'</div>';
+      if(ok) p.g += (aided?4:6);
+      add('Manche 2 · Tour de '+demoHero(p).icon+' '+p.name+' : ⚔️ Défi '+(aided?'(avec carte Savoir, +4)':'(à l\'aveugle, +6)'), b);
+      return;
+    }
+    if(kind==='voler'){
+      const t=demoPick(P.filter(q=>q!==p&&q.hand.length>0));
+      const dom=demoPick(domsOf(t));
+      const knows=hasDom(p,dom); const pp=knows?0.6:0.4;
+      const ok=Math.random()<pp;
+      let b='<p><b>C\'est le tour de '+p.name+'</b> : '+pr(p)+' choisit <b>🗡️ Voler</b>. '+pr(p,1)+' désigne une cible ('+demoHero(t).icon+' '+t.name+') et un domaine ('+DOMAINS[dom].icon+' '+DOMAINS[dom].name+') que '+t.name+' détient.</p>'
+       +'<p><b>La règle, à connaître par cœur :</b> le vol est une <b>épreuve de Bernoulli</b>. Probabilité de succès affichée à l\'écran : <b>p = '+(knows?'0,6':'0,4')+'</b> '+(knows?'car '+pr(p)+' possède déjà une carte de ce domaine.':'car '+pr(p)+' ne possède pas ce domaine.')+' La pièce 3D tourne...</p>'
+       +'<p style="text-align:center;font-size:1.5rem;font-family:Georgia,serif">🪙 La pièce tourne...</p>';
+      if(ok){
+        const idx=t.hand.findIndex(c=>c.dom===dom); const stolen=t.hand.splice(idx,1)[0]; p.hand.push(stolen); p.g+=1;
+        b+='<p class="status"><b style="color:#7ee2a8">✅ FACE : vol réussi !</b> '+p.name+' prend <b>1 carte '+DOMAINS[dom].name+'</b> ('+stolen.title+') à '+t.name+' et gagne <b>+1 Gloire</b>.</p>';
+      } else {
+        t.g+=1;
+        b+='<p class="status"><b style="color:#f08c8c">❌ PILE : vol raté !</b> Aucune carte ne change de main, mais '+t.name+' gagne <b>+1 Gloire</b> de riposte : l\'échec du voleur profite à la cible.</p>';
+      }
+      b+='<p class="status">💡 À retenir : avec p = 0,6, environ 6 vols sur 10 réussissent en moyenne. Voler sans posséder le domaine (p = 0,4) donne plus de Gloire à la cible qu\'au voleur : c\'est un pari risqué !</p>';
+      add('Manche 2 · Tour de '+demoHero(p).icon+' '+p.name+' : 🗡️ Voler', b);
+      return;
+    }
+    if(kind==='marchander'){
+      const t=demoPick(P.filter(q=>q!==p&&q.hand.length>0));
+      const want=demoPick(domsOf(t));
+      const nOff=Math.min(1+Math.floor(Math.random()*2), p.hand.length);
+      const off=demoShuffle(p.hand).slice(0,nOff);
+      const accept=Math.random()<0.5;
+      let b='<p><b>C\'est le tour de '+p.name+'</b> : '+pr(p)+' choisit <b>🔁 Marchander</b>. '+pr(p,1)+' propose <b>'+nOff+' carte'+(nOff>1?'s':'')+'</b> à '+demoHero(t).icon+' '+t.name+' en échange d\'une carte <b>'+DOMAINS[want].icon+' '+DOMAINS[want].name+'</b> :</p>'
+       +'<div class="handgrid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">'+off.map(demoCardHtml).join('')+'</div>'
+       +'<p style="text-align:center">💬 « Je te donne '+(nOff>1?'ces cartes':'cette carte')+' contre une carte '+DOMAINS[want].name+' ? »</p>';
+      if(accept){
+        const idx=t.hand.findIndex(c=>c.dom===want); const got=t.hand.splice(idx,1)[0];
+        off.forEach(c=>{ const j=p.hand.indexOf(c); if(j>=0)p.hand.splice(j,1); t.hand.push(c); });
+        p.hand.push(got);
+        b+='<p class="status"><b style="color:#7ee2a8">'+t.name+' accepte l\'échange !</b> '+pr(t,1)+' choisit librement quelle carte '+DOMAINS[want].name+' donner (la cible garde toujours ce choix). '+p.name+' complète sa collection... et '+t.name+' repart avec l\'offre.</p>';
+      } else {
+        b+='<p class="status"><b style="color:#f08c8c">'+t.name+' réfléchit... et refuse !</b> C\'est son droit : personne n\'est jamais obligé d\'accepter un marché. Le tour est joué, rien ne change.</p>';
+      }
+      b+='<p class="status">💡 Le marché demande de regarder les pastilles des autres : deviner ce qu\'ils possèdent, c\'est déjà faire des probabilités conditionnelles !</p>';
+      add('Manche 2 · Tour de '+demoHero(p).icon+' '+p.name+' : 🔁 Marchander', b);
+      return;
+    }
+  });
+  // récapitulatif
+  cur=-1;
+  const classement=P.slice().sort((a,b)=>b.g-a.g);
+  add('🏁 Fin de la fausse partie : récapitulons',
+   '<p>Fin de cet extrait ! (Une vraie partie continue jusqu\'à <b>40 Gloire</b> ou <b>10 manches</b>.)</p>'
+   +'<table class="tbl" style="width:100%"><tr><td style="padding:8px">'+classement.map((p,r)=>'<b>'+(r+1)+'. '+demoHero(p).icon+' '+p.name+'</b> — '+p.g+' Gloire · 🂠 '+p.hand.length+' cartes · domaines : '+(domsOf(p).map(d=>DOMAINS[d].icon+' '+DOMAINS[d].name).join(', ')||'aucun')).join('</td></tr><tr><td style="padding:8px">')+'</td></tr></table>'
+   +'<p>On ajouterait ensuite le <b>bonus « Maître des Savoirs »</b> : <b>+1 Gloire par domaine possédé</b>, ce qui peut renverser un classement serré !</p>'
+   +'<p class="status" style="text-align:center">Vous savez maintenant jouer ! 🎬 Relancez la démo autant de fois que vous voulez : <b>elle est différente à chaque fois</b> (dés, cartes, défis, vols, marchés... tout est tiré au hasard).</p>');
+  DEMO={steps, i:0, P, deck, cur:0};
+  demoRender();
+}
+function demoNext(){ if(!DEMO)return; DEMO.i=Math.min(DEMO.i+1,DEMO.steps.length-1); demoRender(); }
+function demoRender(){
+  const D=DEMO; const s=D.steps[D.i]; D.cur=(s.cur===undefined?-1:s.cur);
+  const last=D.i>=D.steps.length-1;
+  let h='<div class="mhead"><div class="mtitle">'+s.title+'</div><span style="color:var(--muted);font-size:.78rem">Étape '+(D.i+1)+'/'+D.steps.length+'</span></div>'
+   +demoPanel()
+   +s.body
+   +'<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px">';
+  if(D.i===0){ h+='<button class="btn" onclick="demoNext()">▶ C\'est parti !</button>'; }
+  else if(last){ h+='<button class="btn" onclick="demoStart()">🔄 Revoir une autre fausse partie</button><button class="btn ghost" onclick="hideOverlay()">J\'ai compris, fermer</button>'; }
+  else { h+='<button class="btn" onclick="demoNext()">▶ Étape suivante</button><button class="btn ghost small" onclick="demoStart()">↺ Autre démo</button>'; }
+  h+='</div>';
+  showM(h);
+}
 
 /* ================= MENUS ================= */
 function backToMenu(){ location.reload(); }
@@ -1442,12 +1601,14 @@ function initBg(){
   }
   $('bg3d').innerHTML=h;
 }
+
 window.addEventListener('DOMContentLoaded',()=>{
   initBg();
   $('btnHost').onclick=()=>setupScreen('host');
   $('btnJoin').onclick=()=>setupScreen('join');
   $('btnHotseat').onclick=()=>setupScreen('hotseat');
   $('btnRulesMenu').onclick=()=>showM(RULES_HTML);
+  $('btnDemoMenu').onclick=()=>demoStart();
   $('btnRules').onclick=()=>showM(RULES_HTML);
   $('btnLex').onclick=()=>showM(LEX_HTML);
   $('btnQuit').onclick=()=>{ if(confirm('Quitter l\'Arène ?'))location.reload(); };

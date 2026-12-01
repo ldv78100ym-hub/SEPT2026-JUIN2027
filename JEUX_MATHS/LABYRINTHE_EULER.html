@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Le Labyrinthe d'Euler — Jeu de graphes 3D (2 à 4 joueurs)</title>
 <!--
-  LE LABYRINTHE D'EULER — version 1.0 (01/12/2026)
+  LE LABYRINTHE D'EULER — version 1.1 (01/12/2026)
+  v1.1 : le graphe 3D reste TOUJOURS visible (fenêtres en panneau latéral, plus de fond qui masque) ;
+  ajout du 📖 Lexique (toutes les notions expliquées), accessible à l'accueil, en jeu et pendant un défi.
   Jeu de cartes et de défis 3D pour 2 à 4 joueurs sur les graphes :
   sommets, arêtes, ordre, degré, sommets adjacents, chaîne et sa longueur, graphes connexes et complets,
   matrice d'adjacence, chaîne eulérienne, cycle eulérien, algorithme de Dijkstra, coloration.
@@ -194,13 +196,18 @@ table.matrix td{width:26px;height:26px;text-align:center;border:1px solid var(--
 table.matrix td.one{background:rgba(34,211,238,.22);color:var(--cyan);font-weight:800}
 table.matrix td.zro{color:var(--dim2)}
 
-/* ---------- modales ---------- */
-#modalRoot{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;
-  background:rgba(3,5,14,.66);backdrop-filter:blur(5px);padding:1rem}
+/* ---------- fenêtres latérales (le graphe 3D reste TOUJOURS visible) ---------- */
+#modalRoot{position:fixed;inset:0;z-index:50;display:none;align-items:stretch;justify-content:flex-end;
+  pointer-events:none}
 #modalRoot.on{display:flex}
-.modal{width:min(640px,96vw);max-height:92vh;overflow-y:auto;padding:1.4rem 1.5rem;
-  animation:pop .28s cubic-bezier(.34,1.4,.64,1)}
-@keyframes pop{from{transform:scale(.92) translateY(12px);opacity:0}to{transform:none;opacity:1}}
+.modal{width:min(540px,94vw);max-height:100vh;overflow-y:auto;padding:1.4rem 1.5rem;
+  animation:slideIn .3s cubic-bezier(.34,1.2,.64,1);
+  pointer-events:auto;backdrop-filter:blur(16px);
+  border-radius:var(--r) 0 0 var(--r);
+  box-shadow:-18px 0 60px rgba(0,0,0,.55);
+  background:linear-gradient(180deg, rgba(13,20,44,.97), rgba(9,14,34,.97))}
+@keyframes slideIn{from{transform:translateX(70px);opacity:0}to{transform:none;opacity:1}}
+.modal h3{padding-right:1.5rem}
 .modal h3{font-size:1.25rem;margin-bottom:.6rem;display:flex;align-items:center;gap:.5rem}
 .modal .domTag{font-size:.68rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
   padding:.2rem .7rem;border-radius:999px;border:1px solid var(--line2)}
@@ -267,6 +274,23 @@ table.matrix td.zro{color:var(--dim2)}
 .podRow .pd{color:var(--dim);font-size:.8rem}
 .podRow .ps{font-weight:900;font-size:1.25rem}
 
+/* ---------- lexique ---------- */
+.lexNav{display:flex;flex-wrap:wrap;gap:.35rem;margin:.5rem 0 .9rem}
+.lexNav button{cursor:pointer;font-size:.72rem;font-weight:700;padding:.3rem .7rem;border-radius:999px;
+  border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--dim);transition:color .15s,border-color .15s}
+.lexNav button:hover{color:var(--txt);border-color:var(--cyan)}
+.lexGroup h4{font-size:.8rem;text-transform:uppercase;letter-spacing:.1em;margin:1rem 0 .5rem;color:var(--cyan)}
+.lexEntry{border:1px solid var(--line);border-left:3px solid var(--cyan);border-radius:10px;
+  padding:.55rem .8rem;background:rgba(255,255,255,.03);margin-bottom:.45rem}
+.lexEntry h5{font-size:.92rem;margin-bottom:.15rem}
+.lexEntry p{font-size:.8rem;color:var(--dim);line-height:1.5}
+.lexEntry .ex{font-size:.77rem;color:var(--gold);margin-top:.25rem;display:block}
+.lexTop{position:sticky;top:-1.4rem;margin:-1.4rem -1.5rem .6rem;padding:.9rem 1.5rem .8rem;
+  background:linear-gradient(180deg, rgba(13,20,44,.99), rgba(13,20,44,.92));
+  border-bottom:1px solid var(--line);z-index:2}
+.lexTop h3{margin-bottom:.4rem}
+.lexBackBar{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.8rem}
+
 /* ---------- relai hot-seat ---------- */
 .passDevice{text-align:center;padding:2rem 1rem}
 .passDevice .who{font-size:1.6rem;font-weight:800;margin:.6rem 0}
@@ -291,6 +315,9 @@ table.matrix td.zro{color:var(--dim2)}
   .side{border-left:none;border-top:1px solid var(--line)}
   .players{grid-template-columns:1fr}
   .rules .cardLegend{grid-template-columns:1fr}
+  #modalRoot{align-items:flex-end}
+  .modal{width:100%;max-height:47vh;border-radius:var(--r) var(--r) 0 0;
+    box-shadow:0 -18px 60px rgba(0,0,0,.55)}
 }
 </style>
 </head>
@@ -310,6 +337,7 @@ table.matrix td.zro{color:var(--dim2)}
       <button class="btn primary" id="btnHot">👥 Écran partagé</button>
       <button class="btn" id="btnNet">🌐 Réseau (P2P)</button>
       <button class="btn ghost" id="btnRules">📜 Règles du jeu</button>
+      <button class="btn ghost" id="btnLex">📖 Lexique</button>
     </div>
     <p class="menuNote">Écran partagé : tous les joueurs autour du même appareil. Réseau : chaque joueur
       sur sa propre machine (l'hôte crée un code de partie, les autres le rejoignent).</p>
@@ -351,6 +379,7 @@ table.matrix td.zro{color:var(--dim2)}
       <span>Objectif <b>30 pts</b></span>
     </div>
     <span style="flex:1"></span>
+    <button class="btn small ghost" id="btnLex2">📖 Lexique</button>
     <button class="btn small ghost" id="btnRules2">📜 Règles</button>
     <button class="btn small ghost" id="btnSound">🔊</button>
     <button class="btn small ghost" id="btnQuit">✕</button>
@@ -1525,6 +1554,7 @@ function showChallenge(st){
   var b='<h3>🎯 Défi '+domChip(ch.dom)+'</h3>';
   b+='<div class="qText">'+ch.q+(ch.sub?'<span class="qSub">'+ch.sub+'</span>':'')+'</div>';
   if(st.graph.weighted && ch.dom==='DIJ') b+='<p class="muted">Les poids des arêtes sont indiqués sur le graphe 3D.</p>';
+  b+='<div style="margin-bottom:.6rem"><button class="btn small ghost" id="btnLexCh">📖 Lexique (le graphe reste visible)</button></div>';
   b+='<div class="qcm" id="qcmBox">';
   ch.opts.forEach(function(o,i){
     b+='<button data-i="'+i+'"'+(playable?'':' disabled')+'><span class="k">'+'1234'.charAt(i)+'</span>'+esc(o)+'</button>';
@@ -1534,6 +1564,7 @@ function showChallenge(st){
   else b+='<p class="muted" style="margin-top:.8rem">⏳ '+esc(actor.name)+' réfléchit…</p>';
   if(playable){ b+='<div class="chrono" style="margin-top:.5rem">⏱ <div class="chronoBar"><i id="chronoFill" style="width:100%"></i></div> <span id="chronoTxt">0 s</span></div>'; }
   openModal(b);
+  var blc=$('btnLexCh'); if(blc) blc.onclick=function(){ showLexique(true); };
   document.querySelectorAll('#qcmBox button').forEach(function(btn){
     btn.onclick=function(){
       snd('tick');
@@ -1695,6 +1726,81 @@ function showMatrix(){
   openModal(b);
 }
 
+/* ---------- lexique ---------- */
+var LEX_GROUPS=[
+ {t:'Vocabulaire', e:[
+  {n:'Graphe, sommet, arête', d:'Un graphe est un ensemble de sommets (les points, souvent notés A, B, C…) reliés par des arêtes (les traits).', x:'A—B : A et B sont deux sommets, le trait qui les relie est une arête.'},
+  {n:'Sommets adjacents', d:'Deux sommets sont adjacents lorsqu\'ils sont reliés par une arête : on dit aussi qu\'ils sont voisins.', x:'Dans A—B—C, A et B sont adjacents, mais A et C ne le sont pas.'},
+  {n:'Ordre d\'un graphe', d:'L\'ordre d\'un graphe est le nombre de ses sommets.', x:'Un graphe dont les sommets sont A, B, C, D est d\'ordre 4.'},
+  {n:'Chaîne', d:'Une chaîne est une suite d\'arêtes consécutives qui relie deux sommets (on peut passer par des sommets intermédiaires).', x:'A—B—C est une chaîne qui relie A à C en passant par B.'},
+  {n:'Longueur d\'une chaîne', d:'La longueur d\'une chaîne est le nombre d\'arêtes qu\'elle emprunte (on ne compte pas les sommets !).', x:'A—B—C emprunte 2 arêtes : sa longueur vaut 2.'},
+  {n:'Chaîne fermée (cycle)', d:'Une chaîne est fermée (on dit aussi un cycle) lorsqu\'elle revient à son sommet de départ.', x:'A—B—C—A est une chaîne fermée de longueur 3.'}
+ ]},
+ {t:'Degrés', e:[
+  {n:'Degré d\'un sommet', d:'Le degré d\'un sommet est le nombre d\'arêtes qui le touchent (le nombre de ses voisins).', x:'Si 3 arêtes partent de B, le degré de B vaut 3.'},
+  {n:'Sommet isolé', d:'Un sommet de degré 0 est dit isolé : aucune arête ne le relie au reste du graphe.', x:'Un point D sans aucun trait qui y arrive est isolé.'},
+  {n:'Lemme des poignées de main', d:'La somme des degrés de tous les sommets vaut toujours 2 × le nombre d\'arêtes (chaque arête compte pour 2).', x:'Un graphe avec 5 arêtes a une somme des degrés égale à 10.'},
+  {n:'Degré maximal', d:'Dans un graphe d\'ordre n (sans boucle), le plus grand degré possible est n − 1 : un sommet ne peut pas être adjacent à lui-même.', x:'Dans un graphe d\'ordre 6, aucun sommet ne peut avoir un degré supérieur à 5.'}
+ ]},
+ {t:'Connexité & complétude', e:[
+  {n:'Graphe connexe', d:'Un graphe est connexe lorsque, depuis n\'importe quel sommet, on peut atteindre n\'importe quel autre sommet en suivant une chaîne.', x:'Deux îlots séparés de sommets ⇒ le graphe n\'est pas connexe.'},
+  {n:'Composante connexe', d:'Une composante connexe est un « morceau » maximal du graphe : un ensemble de sommets tous reliés entre eux, et séparés du reste.', x:'Un graphe formé de 2 îlots possède 2 composantes connexes.'},
+  {n:'Graphe complet', d:'Un graphe est complet lorsque chaque sommet est adjacent à tous les autres. Le graphe complet à n sommets se note K_n.', x:'K_3 est le triangle ; K_4 est le graphe des 4 sommets tous reliés.'},
+  {n:'Arêtes de K_n', d:'Le graphe complet K_n possède n(n−1)/2 arêtes, et chaque sommet y est de degré n − 1.', x:'K_5 : 5×4/2 = 10 arêtes, chaque sommet de degré 4.'}
+ ]},
+ {t:'Chaînes & cycles eulériens', e:[
+  {n:'Chaîne eulérienne', d:'Une chaîne eulérienne traverse chaque arête du graphe une fois, et une seule. (C\'est le problème des 7 ponts de Königsberg, résolu par Euler !)', x:'Si un graphe possède une chaîne eulérienne, on peut « dessiner » tout le graphe sans lever le crayon.'},
+  {n:'Cycle eulérien', d:'Un cycle eulérien est une chaîne eulérienne qui revient à son point de départ (chaîne fermée eulérienne).', x:'On dessine tout le graphe sans lever le crayon ET on revient au départ.'},
+  {n:'Théorème d\'Euler', d:'Un graphe connexe possède un cycle eulérien ⇔ tous ses sommets sont de degré pair. Il possède une chaîne eulérienne (sans cycle) ⇔ exactement 2 sommets sont de degré impair. Sinon (plus de 2 impairs, ou graphe non connexe) : aucun des deux.', x:'0 sommet impair ⇒ cycle eulérien · 2 sommets impairs ⇒ chaîne eulérienne (elle part de l\'un et arrive à l\'autre) · 4 sommets impairs ou plus ⇒ impossible.'}
+ ]},
+ {t:'Matrice d\'adjacence', e:[
+  {n:'Coefficient m_ij', d:'La matrice d\'adjacence d\'un graphe à n sommets est un tableau n×n : m_ij = 1 si les sommets i et j sont adjacents, 0 sinon.', x:'m_BC = 1 si B et C sont reliés par une arête, 0 sinon.'},
+  {n:'Symétrie', d:'Pour un graphe non orienté, la matrice d\'adjacence est symétrique (m_ij = m_ji) et sa diagonale est nulle (un sommet n\'est pas adjacent à lui-même).', x:'Le tableau se lit pareil de gauche à droite et de haut en bas.'},
+  {n:'Ligne et degré', d:'La somme des coefficients de la ligne d\'un sommet est égale au degré de ce sommet.', x:'Si la ligne de B contient trois 1, alors B est de degré 3.'},
+  {n:'Total des 1', d:'La matrice contient en tout 2 × (nombre d\'arêtes) coefficients égaux à 1 : chaque arête apparaît deux fois (symétrie).', x:'Un graphe à 6 arêtes donne une matrice avec douze 1.'}
+ ]},
+ {t:'Dijkstra (plus courts chemins)', e:[
+  {n:'Graphe pondéré', d:'Un graphe est pondéré lorsque chaque arête porte un nombre : son poids (une distance, un coût, une durée…).', x:'L\'arête A—B peut avoir le poids 7 : la « traverser » coûte 7.'},
+  {n:'Longueur d\'un chemin pondéré', d:'Dans un graphe pondéré, la longueur d\'un chemin est la somme des poids des arêtes empruntées.', x:'A—B (poids 2) puis B—C (poids 3) : le chemin A→B→C a pour longueur 5.'},
+  {n:'Algorithme de Dijkstra', d:'Dijkstra calcule le plus court chemin depuis un sommet de départ vers tous les autres (poids positifs obligatoires). À chaque étape, on valide le sommet non encore traité dont la distance est la plus petite, puis on met à jour ses voisins.', x:'Sur le graphe 3D du jeu, les poids sont affichés sur les arêtes : comparez les sommes pour trouver le plus court chemin !'}
+ ]},
+ {t:'Coloration', e:[
+  {n:'Coloration propre', d:'Colorier proprement un graphe, c\'est donner une couleur à chaque sommet pour que deux sommets adjacents n\'aient jamais la même couleur.', x:'Deux sommets non adjacents peuvent, sans obligation, partager une couleur.'},
+  {n:'Nombre chromatique χ', d:'Le nombre chromatique χ(G) est le plus petit nombre de couleurs nécessaires pour une coloration propre du graphe G.', x:'Un arbre se colorie avec 2 couleurs : son χ vaut 2.'},
+  {n:'Repères utiles', d:'Un graphe avec au moins une arête a χ ≥ 2 ; χ(K_n) = n (graphe complet) ; et toujours χ ≤ 1 + Δ, où Δ est le plus grand degré du graphe.', x:'K_3 (triangle) a χ = 3 : ses 3 sommets sont tous adjacents deux à deux.'}
+ ]}
+];
+function lexHtml(){
+  var b='<div class="lexTop"><h3>📖 Lexique du Labyrinthe</h3><div class="lexNav">';
+  LEX_GROUPS.forEach(function(gr,i){ b+='<button data-t="lex'+i+'">'+esc(gr.t)+'</button>'; });
+  b+='</div></div>';
+  LEX_GROUPS.forEach(function(gr,i){
+    b+='<div class="lexGroup" id="lex'+i+'"><h4>'+esc(gr.t)+'</h4>';
+    gr.e.forEach(function(en){
+      b+='<div class="lexEntry"><h5>'+esc(en.n)+'</h5><p>'+esc(en.d)+'</p>'
+        +(en.x?'<span class="ex">💡 '+esc(en.x)+'</span>':'')+'</div>';
+    });
+    b+='</div>';
+  });
+  b+='<div class="lexBackBar">';
+  if(APP.lexFrom==='challenge' && APP.st && APP.st.phase==='challenge')
+    b+='<button class="btn primary small" onclick="lexBack()">← Revenir au défi</button>';
+  b+='<button class="btn small" onclick="'+(APP.lexFrom==='challenge'?'lexBack()':'closeModal();renderAll();')+'">Fermer ✕</button></div>';
+  return b;
+}
+function showLexique(fromChallenge){
+  APP.lexFrom = fromChallenge ? 'challenge' : null;
+  openModal(lexHtml());
+  document.querySelectorAll('.lexNav button').forEach(function(bt){
+    bt.onclick=function(){ var el=$(bt.dataset.t); if(el&&el.scrollIntoView) el.scrollIntoView({behavior:'smooth'}); };
+  });
+  snd('card');
+}
+function lexBack(){
+  if(APP.lexFrom==='challenge' && APP.st && APP.st.phase==='challenge'){ APP.lexFrom=null; showChallenge(APP.st); }
+  else { APP.lexFrom=null; closeModal(); renderAll(); }
+}
+
 /* ---------- règles ---------- */
 var RULES_HTML=
  '<h3>📜 Règles du Labyrinthe d\'Euler</h3><div class="rules">'
@@ -1717,8 +1823,13 @@ var RULES_HTML=
 +'pour l\'emprunteur pendant le prêt.</p>'
 +'<h4>7 · Multijoueur</h4><p><b>Écran partagé</b> : chacun son tour sur le même appareil. <b>Réseau P2P</b> : l\'hôte crée un code de partie, '
 +'les autres le rejoignent depuis leur propre navigateur (le réseau nécessite la version en ligne).</p>'
++'<h4>7 · Lexique</h4><p>Le bouton <b>📖 Lexique</b> (accueil, barre du haut, et même pendant un défi) rappelle '
++'toutes les définitions : sommets, arêtes, adjacent, ordre, degré, chaîne et longueur, connexité, graphes complets, '
++'eulérien, matrice d\'adjacence, Dijkstra, coloration.</p>'
 +'</div>'
-+'<div style="text-align:center;margin-top:1rem"><button class="btn small" onclick="closeModal()">Fermer</button></div>';
++'<div style="text-align:center;margin-top:1rem;display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap">'
++'<button class="btn small" onclick="showLexique(false)">📖 Ouvrir le lexique</button>'
++'<button class="btn small" onclick="closeModal()">Fermer</button></div>';
 
 /* ---------- démarrage ---------- */
 function startHotGame(){
@@ -1953,6 +2064,7 @@ window.addEventListener('DOMContentLoaded',function(){
   $('btnJoin').onclick=netJoin;
   $('joinCode').addEventListener('keydown',function(e){ if(e.key==='Enter') netJoin(); });
   $('btnRules').onclick=$('btnRules2').onclick=function(){ openModal(RULES_HTML); snd('card'); };
+  $('btnLex').onclick=$('btnLex2').onclick=function(){ showLexique(false); };
   $('btnSound').onclick=function(){ SND.on=!SND.on; $('btnSound').textContent=SND.on?'🔊':'🔇'; };
   $('optSound').onchange=function(){ SND.on=$('optSound').checked; };
   $('btnQuit').onclick=function(){ if(confirm('Quitter le Labyrinthe ?')) location.reload(); };
@@ -1969,9 +2081,6 @@ window.addEventListener('DOMContentLoaded',function(){
   $('btnRot').onclick=function(){ var on=APP.R.auto(!APP.R.auto()); $('btnRot').style.borderColor=on?'var(--cyan)':'var(--line2)'; };
   $('btnMatrix').onclick=function(){ snd('card'); showMatrix(); };
   $('btnReset').onclick=function(){ APP.R.resetView(); };
-
-  // fermeture des modales par fond
-  $('modalRoot').addEventListener('click',function(e){ if(e.target===$('modalRoot') && !APP.st) closeModal(); });
 });
 </script>
 <script>

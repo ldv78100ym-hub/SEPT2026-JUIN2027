@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -5,7 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>L'Arène de Bernoulli — Jeu de probabilités 3D (4 joueurs)</title>
 <!--
-  L'ARÈNE DE BERNOULLI — version 1.0 (01/12/2026)
+  L'ARÈNE DE BERNOULLI — version 1.1 (01/12/2026)
+  v1.1 : fond éclairci + interface entièrement responsive (mobile/tablette/desktop).
   Jeu de cartes compétitif 3D pour 4 joueurs : loi de Bernoulli, schéma de Bernoulli,
   dénombrement & coefficients binomiaux, loi binomiale, espérance/écart type,
   loi géométrique & uniforme, probabilités conditionnelles & Bayes.
@@ -14,8 +16,8 @@
 -->
 <style>
 :root{
-  --bg:#0b0a14; --bg2:#14102a; --panel:#161228; --panel2:#1d1836;
-  --gold:#d4a017; --gold2:#f3c744; --ink:#efe9d8; --muted:#9b93b8;
+  --bg:#2e2850; --bg2:#3a3262; --panel:#2e2752; --panel2:#372f60;
+  --gold:#d4a017; --gold2:#f3c744; --ink:#f5f1e4; --muted:#b5add6;
   --red:#e5484d; --blue:#3b82f6; --green:#10b981; --amber:#f59e0b;
   --purple:#8b5cf6; --teal:#14b8a6; --orange:#f97316; --pink:#ec4899;
   --radius:14px;
@@ -27,9 +29,9 @@ body{
   font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
   color:var(--ink);
   background:
-    radial-gradient(ellipse at 20% -10%, rgba(139,92,246,.16), transparent 55%),
-    radial-gradient(ellipse at 85% 110%, rgba(212,160,23,.10), transparent 55%),
-    linear-gradient(160deg,#0b0a14 0%,#120e22 50%,#0b0a14 100%);
+    radial-gradient(ellipse at 20% -10%, rgba(139,92,246,.22), transparent 55%),
+    radial-gradient(ellipse at 85% 110%, rgba(212,160,23,.14), transparent 55%),
+    linear-gradient(160deg,#2e2850 0%,#3a3262 50%,#2e2850 100%);
   overflow:hidden;
 }
 button{font:inherit;cursor:pointer}
@@ -38,14 +40,14 @@ sup{font-size:.72em}
 
 /* ---------- fond animé ---------- */
 #bg3d{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
-.sym{position:absolute;color:rgba(212,160,23,.10);font-family:Georgia,serif;font-weight:bold;
+.sym{position:absolute;color:rgba(212,160,23,.14);font-family:Georgia,serif;font-weight:bold;
   animation:floaty linear infinite;user-select:none;text-shadow:0 0 18px rgba(139,92,246,.15)}
 @keyframes floaty{from{transform:translateY(110vh) rotate(0deg)}to{transform:translateY(-15vh) rotate(24deg)}}
 
 /* ---------- structure ---------- */
 #app{position:relative;z-index:1;height:100vh;display:grid;grid-template-rows:auto 1fr}
 #topbar{display:flex;align-items:center;gap:14px;padding:8px 16px;
-  background:linear-gradient(180deg,rgba(29,24,54,.95),rgba(22,18,40,.88));
+  background:linear-gradient(180deg,rgba(64,54,116,.95),rgba(50,42,94,.88));
   border-bottom:1px solid rgba(212,160,23,.35);flex-wrap:wrap}
 #topbar .logo{font-family:Georgia,serif;font-size:1.15rem;font-weight:bold;white-space:nowrap;
   background:linear-gradient(90deg,#f3c744,#d4a017 55%,#f3c744);
@@ -61,13 +63,43 @@ sup{font-size:.72em}
 .topbtns{display:flex;gap:8px}
 
 #layout{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:12px;padding:10px 14px 12px;min-height:0}
-@media (max-width:1000px){body{overflow:auto}#layout{grid-template-columns:1fr;grid-template-rows:1fr auto}}
+/* ---------- responsive ---------- */
+@media (max-width:1000px){
+  body{overflow:auto}
+  #app{height:auto;min-height:100vh}
+  #layout{grid-template-columns:1fr;grid-template-rows:auto auto;padding:10px}
+  #arenaCol{grid-template-rows:auto auto;gap:8px}
+  #stage{height:52vh;min-height:320px}
+  #logbox{max-height:200px;min-height:96px}
+}
+@media (max-width:720px){
+  #world{transform:rotateX(55deg) scale(.62)}
+  #layout{padding:8px}
+  #topbar{gap:8px;padding:6px 10px}
+  .gtitle{font-size:1.55rem}
+  .cardbox{padding:18px 16px}
+  .mbox{padding:16px 14px}
+  .heropick{grid-template-columns:repeat(2,1fr)}
+  .roomcode{font-size:1.35rem;letter-spacing:.22em}
+  .coin{width:104px;height:104px}
+  .draftcard{min-height:auto;padding:12px 8px}
+}
+@media (max-width:460px){
+  :root{font-size:14px}
+  #world{transform:rotateX(55deg) scale(.48)}
+  #stage{height:56vw;min-height:260px}
+  .handgrid{grid-template-columns:repeat(2,1fr)}
+  .draftgrid{grid-template-columns:1fr}
+  .actiongrid .btn{padding:9px 8px}
+  .topbtns .btn{padding:6px 8px;font-size:.78rem}
+  .gtitle{font-size:1.3rem}
+}
 
 /* ---------- scène 3D ---------- */
 #arenaCol{display:grid;grid-template-rows:minmax(0,1fr) 128px;gap:10px;min-height:0}
 #stage{position:relative;border-radius:var(--radius);overflow:hidden;
   border:1px solid rgba(212,160,23,.25);
-  background:radial-gradient(ellipse at 50% 30%, #241a4d 0%, #12102a 55%, #0a0817 100%);
+  background:radial-gradient(ellipse at 50% 30%, #554496 0%, #3c3468 55%, #2b2450 100%);
   perspective:1150px}
 #stage::before{content:'';position:absolute;inset:0;pointer-events:none;
   background:radial-gradient(circle at 50% 118%, rgba(212,160,23,.14), transparent 45%)}
@@ -75,10 +107,10 @@ sup{font-size:.72em}
   transform:rotateX(55deg);transform-style:preserve-3d;transition:transform 1.2s ease}
 .floor{position:absolute;inset:14px;border-radius:50%;
   background:
-   radial-gradient(circle at 50% 40%, rgba(122,92,255,.30), transparent 62%),
-   radial-gradient(circle at 50% 50%, #191331 0%, #100c22 58%, #0a0714 100%);
+   radial-gradient(circle at 50% 40%, rgba(122,92,255,.35), transparent 62%),
+   radial-gradient(circle at 50% 50%, #3d3370 0%, #2f2758 58%, #262048 100%);
   border:2px solid rgba(212,160,23,.5);
-  box-shadow:0 0 70px rgba(122,92,255,.30), inset 0 0 90px rgba(0,0,0,.85)}
+  box-shadow:0 0 70px rgba(122,92,255,.35), inset 0 0 90px rgba(0,0,0,.5)}
 .ring{position:absolute;border-radius:50%;border:1px dashed rgba(212,160,23,.28);pointer-events:none}
 .ring.r1{inset:60px}.ring.r2{inset:105px}.ring.r3{inset:150px;animation:rot 26s linear infinite}
 .ring.r4{inset:195px;animation:rot 19s linear infinite reverse;border-color:rgba(139,92,246,.35)}
@@ -89,9 +121,9 @@ sup{font-size:.72em}
 .pod{position:absolute;left:50%;top:50%;width:126px;height:132px;margin:-126px 0 0 -63px;
   transform-origin:50% 100%;transform:rotateZ(var(--a)) translateY(-206px) rotateZ(calc(-1*var(--a))) rotateX(-55deg)}
 .pedestal{position:absolute;inset:0;border-radius:12px 12px 6px 6px;padding:8px 7px 6px;text-align:center;
-  background:linear-gradient(180deg,rgba(41,32,74,.96),rgba(20,16,40,.96));
+  background:linear-gradient(180deg,rgba(84,70,150,.96),rgba(52,44,104,.96));
   border:1.5px solid var(--pc,#888);border-bottom:4px solid var(--pc,#888);
-  box-shadow:0 8px 26px rgba(0,0,0,.6), inset 0 0 22px rgba(0,0,0,.55);
+  box-shadow:0 8px 26px rgba(0,0,0,.35), inset 0 0 22px rgba(0,0,0,.3);
   transition:.35s;display:flex;flex-direction:column;align-items:center;gap:2px}
 .pod.active .pedestal{transform:translateY(-12px);
   box-shadow:0 0 34px var(--pc), 0 10px 30px rgba(0,0,0,.6);border-width:2px}
@@ -125,11 +157,11 @@ sup{font-size:.72em}
   color:rgba(243,199,68,.85);font-size:.78rem;letter-spacing:.14em;text-transform:uppercase}
 .dais .dsub{position:absolute;top:104px;left:0;right:0;text-align:center;color:var(--muted);font-size:.72rem}
 .pillar{position:absolute;bottom:0;width:12px;height:54px;border-radius:4px;
-  background:linear-gradient(180deg,#3a2d66,#17112e);border:1px solid rgba(212,160,23,.35)}
+  background:linear-gradient(180deg,#4d3f8a,#332a66);border:1px solid rgba(212,160,23,.35)}
 .pillar.l{left:22px}.pillar.r{right:22px}
 
 /* journal */
-#logbox{border-radius:var(--radius);border:1px solid rgba(255,255,255,.10);background:rgba(16,13,31,.75);
+#logbox{border-radius:var(--radius);border:1px solid rgba(255,255,255,.14);background:rgba(45,38,80,.78);
   padding:8px 12px;overflow-y:auto;font-size:.85rem;scrollbar-width:thin}
 #logbox .l{margin:2px 0;line-height:1.35;opacity:.92;animation:fadein .4s}
 #logbox .l.sys{color:var(--muted);font-style:italic}
@@ -140,7 +172,7 @@ sup{font-size:.72em}
 @keyframes fadein{from{opacity:0;transform:translateY(4px)}to{opacity:.92}}
 
 /* ---------- panneau droit ---------- */
-#panel{border-radius:var(--radius);border:1px solid rgba(212,160,23,.25);background:linear-gradient(180deg,var(--panel),#120f26);
+#panel{border-radius:var(--radius);border:1px solid rgba(212,160,23,.30);background:linear-gradient(180deg,var(--panel),#29234e);
   padding:12px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;min-height:0;scrollbar-width:thin}
 .ptitle{font-family:Georgia,serif;color:var(--gold2);font-size:1.02rem;display:flex;align-items:center;gap:8px}
 .turnbanner{padding:10px 12px;border-radius:12px;font-weight:700;font-size:.98rem;
@@ -175,10 +207,10 @@ sup{font-size:.72em}
 
 /* ---------- écrans / menus ---------- */
 .screen{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:20px;
-  background:radial-gradient(ellipse at 50% 20%, rgba(60,40,130,.55), rgba(8,6,18,.92) 70%);backdrop-filter:blur(6px);overflow:auto}
+  background:radial-gradient(ellipse at 50% 20%, rgba(80,60,150,.55), rgba(40,34,78,.92) 70%);backdrop-filter:blur(6px);overflow:auto}
 .screen.hidden{display:none}
 .cardbox{width:min(680px,94vw);border-radius:20px;padding:26px 28px;position:relative;
-  background:linear-gradient(180deg,#1e1738,#140f2b 70%);
+  background:linear-gradient(180deg,#342b62,#26204c 70%);
   border:1.5px solid rgba(212,160,23,.5);box-shadow:0 24px 80px rgba(0,0,0,.7), 0 0 50px rgba(122,92,255,.18);
   max-height:92vh;overflow-y:auto;scrollbar-width:thin}
 .gtitle{font-family:Georgia,serif;font-size:2rem;font-weight:bold;text-align:center;line-height:1.15;
@@ -214,10 +246,10 @@ sup{font-size:.72em}
 
 /* ---------- overlays jeu ---------- */
 #overlay{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;padding:18px;
-  background:rgba(6,4,14,.72);backdrop-filter:blur(4px)}
+  background:rgba(45,38,80,.72);backdrop-filter:blur(4px)}
 #overlay.on{display:flex}
 .mbox{width:min(760px,96vw);max-height:92vh;overflow-y:auto;scrollbar-width:thin;border-radius:18px;padding:22px 24px;
-  background:linear-gradient(180deg,#211a40,#150f2c);border:1.5px solid rgba(212,160,23,.5);
+  background:linear-gradient(180deg,#38306a,#2a2456);border:1.5px solid rgba(212,160,23,.5);
   box-shadow:0 26px 90px rgba(0,0,0,.8)}
 .mhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
 .mtitle{font-family:Georgia,serif;font-size:1.25rem;color:var(--gold2);display:flex;align-items:center;gap:9px}
@@ -366,6 +398,7 @@ const SAVOIR = [
   {id:"a2",dom:"arb",title:"Règle des chemins",txt:"La probabilité d'un chemin de l'arbre est le <b>produit</b> des probabilités de ses branches."},
   {id:"a3",dom:"arb",title:"Compter les succès",txt:"P(exactement k succès) = <b>(nombre de chemins à k succès)</b> × p<sup>k</sup>(1−p)<sup>n−k</sup>."},
   {id:"a4",dom:"arb",title:"Indépendance",txt:"A et B indépendants ⇔ <b>P(A∩B) = P(A)×P(B)</b>."},
+
   {id:"c1",dom:"cnt",title:"Coefficient binomial",txt:"<b>C(n,k) = n!/(k!(n−k)!)</b> : nombre de paquets de k éléments parmi n (ordre sans importance), ou de chemins à k succès."},
   {id:"c2",dom:"cnt",title:"Triangle de Pascal",txt:"<b>C(n,k) = C(n−1,k−1) + C(n−1,k)</b> : chaque case est la somme des deux cases au-dessus."},
   {id:"c3",dom:"cnt",title:"Symétrie",txt:"<b>C(n,k) = C(n,n−k)</b> : choisir k revient à en laisser n−k."},
@@ -398,7 +431,6 @@ const HEROES = [
 
 /* Chaque défi : dom, lvl (1 à 3), q (HTML), opts[4] (HTML), ans (0-3), expl (HTML) */
 const DEFIS = [
-
  {dom:"bern",lvl:1,q:"Une épreuve de Bernoulli de paramètre p = 0,3 est répétée. X = 1 en cas de succès, X = 0 sinon. Que vaut E(X) ?",
   opts:["0,3","0,7","0,09","0,3 × 0,7"],ans:0,
   expl:"Pour une loi de Bernoulli, <b>E(X) = p = 0,3</b> : en moyenne, sur un grand nombre de répétitions, on obtient le succès dans 30&nbsp;% des cas."},
@@ -767,6 +799,7 @@ function hostTick(){
 }
 
 /* ================= SANITISATION (état public) ================= */
+
 function publicState(viewerId){
   const cur=G.phase==='turn'||G.phase==='draft'||G.phase==='defi'||G.phase==='result'?curIdx():-1;
   const hotseatViewer = G.mode==='hotseat' ? (G.phase==='trade'&&G.trade?G.trade.to:cur) : -1;
@@ -799,7 +832,6 @@ function publicState(viewerId){
       offerCount:tr.offerIds.length};
     if(amITo){tradePub.myGive=G.players[tr.to].hand.filter(id=>SAV[id].dom===tr.wantDom).map(id=>({id:id,title:SAV[id].title,txt:SAV[id].txt}));}
   }
-
   return {mode:G.mode,phase:G.phase,players:players,cur:cur,deck:G.deck.length,
           round:G.round,maxRounds:G.maxRounds,goal:G.goal,
           defi:defiPub,draft:draftPub,trade:tradePub,
@@ -1168,6 +1200,7 @@ function showStealModal(step){
   $('stGo').onclick=()=>{ hideOverlay(); localAct({kind:'steal',ti:st.ti,dom:st.dom}); };
   $('stBack2').onclick=()=>showStealModal({ti:st.ti,dom:null});
 }
+
 function showTradeModal(step){
   const me=myIdx(); if(me<0)return;
   let st=step||{ti:-1,sel:[],dom:null};
@@ -1200,7 +1233,6 @@ function showTradeModal(step){
   $('mbox').querySelectorAll('[data-offer]').forEach(el=>{
     el.onclick=()=>{
       const id=el.dataset.offer; let sel=st.sel.slice();
-
       if(sel.includes(id))sel=sel.filter(x=>x!==id); else if(sel.length<2)sel.push(id);
       showTradeModal({ti:st.ti,sel:sel,dom:st.dom});
     };

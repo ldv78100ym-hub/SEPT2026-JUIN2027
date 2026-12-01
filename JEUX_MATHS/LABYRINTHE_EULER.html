@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Le Labyrinthe d'Euler — Jeu de graphes 3D (2 à 4 joueurs)</title>
 <!--
-  LE LABYRINTHE D'EULER — version 1.2 (01/12/2026)
+  LE LABYRINTHE D'EULER — version 1.3 (01/12/2026)
+  v1.3 : ▦ course à la matrice — la matrice d'adjacence est à construire par les joueurs, proposée à tous
+  en même temps (réseau : course simultanée, premier correct ; écran partagé : chacun son tour au chrono,
+  le plus rapide) ; +5 pts au vainqueur, +2 sans faute, 3 essais ; les vortex apparaissent 6 fois sur 10 ;
+  nouveaux défis : nombre de chaînes de longueur donnée (puissances M^n de la matrice d'adjacence).
   v1.2 : notion de boucle (vortex 🌀) — arête qui relie un sommet à lui-même, compte 2 fois dans le degré,
   1 sur la diagonale de la matrice ; graphes aléatoires à chaque session : à la fin de chaque manche,
   chaque joueur vote, le graphe n'est conservé que si l'unanimité décide de le garder.
@@ -198,6 +202,9 @@ table.matrix td{width:26px;height:26px;text-align:center;border:1px solid var(--
   border-radius:4px;color:var(--dim)}
 table.matrix td.one{background:rgba(34,211,238,.22);color:var(--cyan);font-weight:800}
 table.matrix td.zro{color:var(--dim2)}
+table.matrix td.mrCell{cursor:pointer;user-select:none;transition:background .12s,border-color .12s}
+table.matrix td.mrCell:hover{border-color:var(--cyan);background:rgba(34,211,238,.12)}
+.mrChip{display:inline-flex;align-items:center;gap:.35rem;padding:.22rem .6rem;border:1px solid var(--line2);border-radius:999px;font-size:.78rem}
 
 /* ---------- fenêtres latérales (le graphe 3D reste TOUJOURS visible) ---------- */
 #modalRoot{position:fixed;inset:0;z-index:50;display:none;align-items:stretch;justify-content:flex-end;
@@ -445,6 +452,16 @@ function loops(g){ // nombre de boucles (vortex)
   return g.edges.filter(function(e){ return e[0]===e[1]; }).length;
 }
 function hasLoop(g,u){ return g.edges.some(function(e){ return e[0]===u && e[1]===u; }); }
+function matPow(g,k){ // puissance k-ième de la matrice d'adjacence (coefficients entiers)
+  var n=g.n, A=adjMatrix(g), R=A.map(function(row){ return row.slice(); });
+  for(var t=0;t<k-1;t++){
+    var nx=[];
+    for(var i=0;i<n;i++){ nx.push([]);
+      for(var j=0;j<n;j++){ var s=0; for(var w=0;w<n;w++) s+=R[i][w]*A[w][j]; nx[i].push(s); } }
+    R=nx;
+  }
+  return R;
+}
 function components(g){
   var seen=new Array(g.n).fill(false), comps=[];
   for(var s=0;s<g.n;s++){
@@ -594,7 +611,7 @@ function makeConnexe(){ // vise souvent un graphe eulérien-friendly
 function addLoops(g){ // boucles (vortex) sur des sommets non isolés, graphes non pondérés
   if(g.weighted) return g;
   var r=Math.random();
-  var max = r<0.14?2:(r<0.45?1:0);
+  var max = r<0.18?2:(r<0.60?1:0); // un vortex apparaît 6 fois sur 10 (dont 18 % avec deux vortex)
   var eligible=[];
   for(var u=0;u<g.n;u++)
     if(!hasLoop(g,u) && g.edges.some(function(e){ return (e[0]===u||e[1]===u) && e[0]!==e[1]; })) eligible.push(u);
@@ -869,6 +886,22 @@ var GENS=[
    return Q('MAT','Dans la matrice d\'adjacence, que vaut le coefficient diagonal m('+lbl(u)+','+lbl(u)+') ?','(regardez si '+lbl(u)+' porte un vortex)',
      uniqOpts(v,[1,0,2]), v,
      'm('+lbl(u)+','+lbl(u)+') = '+v+' : la diagonale porte un 1 seulement lorsque le sommet possède une boucle (vortex).'); }},
+ {dom:'MAT', gen:function(g){ // nombre de chaînes de longueur k = coefficient de M^k
+   if(g.weighted) return null;
+   var k=ri(2,3), u=ri(0,g.n-1), v=ri(0,g.n-1);
+   var P=matPow(g,k), val=P[u][v], tries=0;
+   while((val<1||val>18) && tries++<30){ u=ri(0,g.n-1); v=ri(0,g.n-1); val=P[u][v]; }
+   if(val<1||val>18) return null;
+   var cands=[val+1,(val>1?val-1:val+2),val+2,(val>2?val-2:val+3)];
+   return Q('MAT','Combien de chaînes de longueur '+k+' relient '+lbl(u)+' à '+lbl(v)+' ?','(une chaîne peut repasser par un même sommet ; pensez à la puissance '+k+' de la matrice)',
+     uniqOpts(val,cands), val,
+     'Le nombre de chaînes de longueur '+k+' de '+lbl(u)+' à '+lbl(v)+' est le coefficient ('+lbl(u)+','+lbl(v)+') de la puissance '+k+'-ième de la matrice d\'adjacence : il vaut '+val+'.'
+       +(hasLoop(g,u)||hasLoop(g,v)||(u===v)?' Comptez aussi les chaînes qui empruntent un vortex (un vortex de X vers X permet de rester sur X).':'')); }},
+ {dom:'MAT', gen:function(g){ // théorie : puissances de la matrice
+   return Q('MAT','Le nombre de chaînes de longueur n entre deux sommets d\'un graphe se lit…','',
+     ['dans le coefficient correspondant de la puissance n-ième de la matrice d\'adjacence','sur la diagonale de la matrice d\'adjacence','dans le degré maximal du graphe','dans le nombre de composantes connexes'],
+     'dans le coefficient correspondant de la puissance n-ième de la matrice d\'adjacence',
+     'Puissance magique des matrices : le coefficient (i,j) de M^n donne le nombre de chaînes de longueur n allant du sommet i au sommet j.'); }},
  {dom:'MAT', gen:function(g){
    return Q('MAT','La matrice d\'adjacence d\'un graphe non orienté est toujours…','',
      ['symétrique','antisymétrique','triangulaire','nulle sur la première ligne'],
@@ -968,7 +1001,7 @@ function genAudit(g){
 }
 
 /* ---------- état du jeu ---------- */
-var GOAL=30, MAXR=16, HANDMAX=3;
+var GOAL=30, MAXR=16, HANDMAX=3, MRACE_MS=120000;
 var ACTION_DEFS={
   ECH:{nm:'Échange', ico:'🤝', cls:'a-ech', ds:'Échanger une information avec un adversaire'},
   OGI:{nm:'Ogive', ico:'🚀', cls:'a-ogi', ds:'Voler une information à un adversaire'},
@@ -1057,7 +1090,7 @@ function nextGraph(st){
 function startVote(st, firstIdx){
   var order=[], np=st.players.length, k=firstIdx, guard=0;
   do{ if(st.players[k].connected) order.push(k); k=(k+1)%np; guard++; } while(k!==firstIdx && guard<=np+1);
-  if(!order.length){ nextGraph(st); st.cur=0; st.seq++; return; }
+  if(!order.length){ nextGraph(st); st.cur=0; st.seq++; maybeMatrixRace(st); return; }
   st.phase='vote';
   st.vote={order:order, cur:0, votes:[]};
   st.cur=order[0];
@@ -1078,6 +1111,76 @@ function resolveVote(st){
   st.cur=first; st.seq++;
   var np=st.players[st.cur];
   if(np.hand.length<HANDMAX) np.hand.push(drawAction());
+  maybeMatrixRace(st);
+}
+
+/* ---------- course à la matrice (tous les joueurs, simultané en réseau) ---------- */
+function maybeMatrixRace(st){ // ~une manche sur deux, graphes non pondérés à 6 sommets maximum
+  if(st.over || st.round<2) return;
+  if(st.graph.weighted || st.graph.n>6) return;
+  if(Math.random()<0.5) startMatrixRace(st);
+}
+function startMatrixRace(st){
+  var order=st.players.filter(function(p){ return p.connected; }).map(function(p){ return p.idx; });
+  if(!order.length) return;
+  var t0=Date.now();
+  st.mrace={ n:st.graph.n, correct:adjMatrix(st.graph), attempts:{}, out:{}, time:{},
+    order:order, fill:0, t0:t0, deadline:(st.mode==='net'? t0+MRACE_MS : null) };
+  order.forEach(function(i){ st.mrace.attempts[i]=0; });
+  st.phase='mrace';
+  if(st.mode==='hot') st.cur=order[0];
+  st.seq++;
+  logAdd(st,'▦ Manche '+st.round+' — course à la matrice d\'adjacence ! Le premier qui la remplit correctement marque.');
+  toast(st,'gold','▦ Course à la matrice : remplissez la matrice du graphe « '+st.graph.name+' » !');
+}
+function mrCellsOk(cells,n){ // validation stricte : n lignes de n valeurs 0/1
+  if(!Array.isArray(cells)||cells.length!==n) return false;
+  for(var i=0;i<n;i++){
+    if(!Array.isArray(cells[i])||cells[i].length!==n) return false;
+    for(var j=0;j<n;j++) if(cells[i][j]!==0 && cells[i][j]!==1) return false;
+  }
+  return true;
+}
+function mrMatEq(a,b){
+  for(var i=0;i<a.length;i++) for(var j=0;j<a.length;j++) if(a[i][j]!==b[i][j]) return false;
+  return true;
+}
+function mrAdvance(st){ // écran partagé : remplisseur suivant (on saute les éliminés)
+  var mr=st.mrace;
+  do{ mr.fill++; } while(mr.fill<mr.order.length && mr.out[mr.order[mr.fill]]);
+  if(mr.fill>=mr.order.length){ resolveMrace(st); return; }
+  mr.t0=Date.now();
+  st.cur=mr.order[mr.fill];
+  st.seq++;
+}
+function resolveMrace(st, w){ // w : gagnant, null : personne, undefined : hot → le plus rapide
+  var mr=st.mrace;
+  if(w===undefined && st.mode==='hot'){
+    w=null; var bt=Infinity;
+    mr.order.forEach(function(i){ if(mr.time[i]!==undefined && mr.time[i]<bt){ bt=mr.time[i]; w=i; } });
+  }
+  if(w===undefined) w=null;
+  var pts=0;
+  if(w!==null){
+    pts=5+(mr.attempts[w]===0?2:0);
+    st.players[w].bonus+=pts;
+    logAdd(st,'▦ '+st.players[w].name+' remporte la course à la matrice (+'+pts+' pts'+(mr.attempts[w]===0?', sans faute !':'')+').');
+    toast(st,'gold','▦ '+st.players[w].name+' remporte la course à la matrice : +'+pts+' pts !');
+  } else {
+    logAdd(st,'▦ Course à la matrice : personne n\'a rempli correctement.');
+    toast(st,'bad','▦ Course à la matrice : personne ne marque.');
+  }
+  st.lastResult={ mrace:{ winner:w, pts:pts, n:mr.n, correct:mr.correct,
+    attempts:mr.attempts, times:mr.time } };
+  st.mrace=null; st.phase='main';
+  // reprise de la manche : premier joueur encore connecté
+  var rc=(st.roundStart!=null && st.roundStart<st.players.length)?st.roundStart:st.cur;
+  if(!st.players[rc] || !st.players[rc].connected){
+    for(var g2=0;g2<st.players.length;g2++){ var k=(rc+g2)%st.players.length; if(st.players[k].connected){ rc=k; break; } }
+  }
+  st.cur=rc;
+  st.seq++;
+  checkWin(st);
 }
 
 /* ---------- machine à états : actions ---------- */
@@ -1085,7 +1188,7 @@ function applyAction(st, act, actorIdx){
   var ev={ok:false, err:''};
   var p=st.players[actorIdx];
   if(st.over){ ev.err='Partie terminée.'; return ev; }
-  if(actorIdx!==st.cur){ ev.err='Ce n\'est pas votre tour.'; return ev; }
+  if(actorIdx!==st.cur && !(st.phase==='mrace' && st.mrace)){ ev.err='Ce n\'est pas votre tour.'; return ev; }
   var next=null;
 
   function endTurn(){
@@ -1219,6 +1322,45 @@ function applyAction(st, act, actorIdx){
       else { st.cur=st.vote.order[st.vote.cur]; st.seq++; }
       ev.ok=true; return ev;
 
+    case 'mraceSubmit':
+      if(st.phase!=='mrace'||!st.mrace){ ev.err='Pas de course en cours.'; return ev; }
+      var mrA=st.mrace;
+      if(!p.connected){ ev.err='Vous avez quitté la partie.'; return ev; }
+      if(mrA.out[actorIdx]){ ev.err='Vous êtes éliminé de la course.'; return ev; }
+      if(mrA.time[actorIdx]!==undefined){ ev.err='Vous avez déjà validé une matrice correcte.'; return ev; }
+      if(st.mode==='hot' && actorIdx!==mrA.order[mrA.fill]){ ev.err='Ce n\'est pas votre tour de remplir.'; return ev; }
+      if(!mrCellsOk(act.cells, mrA.n)){ ev.err='Matrice invalide.'; return ev; }
+      if(mrMatEq(act.cells, mrA.correct)){
+        mrA.time[actorIdx]=Date.now()-mrA.t0;
+        if(st.mode==='hot'){ mrAdvance(st); }
+        else { resolveMrace(st, actorIdx); }
+      } else {
+        mrA.attempts[actorIdx]++;
+        logAdd(st,'❌ '+p.name+' propose une matrice incorrecte ('+Math.max(0,3-mrA.attempts[actorIdx])+' essai(s) restant(s)).');
+        toast(st,'bad','❌ Matrice incorrecte pour '+p.name+' !');
+        if(mrA.attempts[actorIdx]>=3){
+          mrA.out[actorIdx]=true;
+          logAdd(st,'🚫 '+p.name+' est éliminé de la course à la matrice.');
+          if(st.mode==='hot'){
+            if(mrA.order[mrA.fill]===actorIdx){ mrAdvance(st); }
+            else st.seq++;
+          } else {
+            var mrRest=st.players.filter(function(x){ return x.connected && !mrA.out[x.idx]; });
+            if(!mrRest.length) resolveMrace(st, null);
+            else st.seq++;
+          }
+        } else st.seq++;
+      }
+      ev.ok=true; return ev;
+
+    case 'mraceTimeout':
+      if(st.phase!=='mrace'||!st.mrace){ ev.err='Pas de course en cours.'; return ev; }
+      if(st.mode!=='net'){ ev.err='Hors course chronométrée.'; return ev; }
+      var mrB=st.mrace;
+      if(mrB.deadline && Date.now()<mrB.deadline){ ev.err='La course n\'est pas terminée.'; return ev; }
+      resolveMrace(st, null);
+      ev.ok=true; return ev;
+
     case 'abandon':
       p.connected=false;
       logAdd(st,'🚪 '+p.name+' quitte la partie.');
@@ -1231,6 +1373,18 @@ function applyAction(st, act, actorIdx){
           if(st.vote.cur>pos) st.vote.cur--;
           if(!st.vote.order.length){ st.vote=null; st.phase='main'; nextGraph(st); st.cur=st.roundStart||0; st.seq++; }
           else if(st.vote.cur>=st.vote.order.length){ resolveVote(st); }
+        }
+      }
+      else if(st.phase==='mrace' && st.mrace){
+        var mrC=st.mrace;
+        mrC.out[actorIdx]=true;
+        if(st.mode==='hot'){
+          if(mrC.order[mrC.fill]===actorIdx){ mrAdvance(st); }
+          else st.seq++;
+        } else {
+          var mrRest2=st.players.filter(function(x){ return x.connected && !mrC.out[x.idx]; });
+          if(!mrRest2.length) resolveMrace(st, null);
+          else st.seq++;
         }
       }
       else if(actorIdx===st.cur){ endTurn(); }
@@ -1255,7 +1409,8 @@ return {
   ri:ri, pick:pick, shuffle:shuffle, clone:clone, lbl:lbl,
   makeGraph:makeGraph, adjMatrix:adjMatrix, degrees:degrees, components:components,
   isComplete:isComplete, missingEdges:missingEdges, eulerInfo:eulerInfo, neighbors:neighbors,
-  loops:loops, hasLoop:hasLoop, distinctEdges:distinctEdges,
+  loops:loops, hasLoop:hasLoop, distinctEdges:distinctEdges, matPow:matPow, mrCellsOk:mrCellsOk,
+  startMatrixRace:startMatrixRace, maybeMatrixRace:maybeMatrixRace,
   hasEdge:hasEdge, edgeW:edgeW, dijkstra:dijkstra, chromatic:chromatic, coloring:coloring, graphSummary:graphSummary,
   genChallenge:genChallenge, genAudit:genAudit, newState:newState, applyAction:applyAction,
   scoreOf:scoreOf, possession:possession, eligible:eligible, cardById:cardById, lentOut:lentOut,
@@ -1559,12 +1714,14 @@ function renderAll(){
   if(st.lastResult && APP.memo.res!=='res-'+st.seq){
     APP.memo.res='res-'+st.seq; showResult(st); return;
   }
-  // relai d'appareil (écran partagé)
-  if(APP.mode==='hot' && APP.memo.turn!=='turn-'+st.seq){
+  // relai d'appareil (écran partagé) — jamais pendant la course à la matrice (gérée ci-dessous)
+  if(APP.mode==='hot' && st.phase!=='mrace' && APP.memo.turn!=='turn-'+st.seq){
     APP.memo.turn='turn-'+st.seq;
     if(!APP.memo.firstTurn){ APP.memo.firstTurn=true; }
     else { showPass(st); return; }
   }
+  // course à la matrice (tous les joueurs en même temps)
+  if(st.phase==='mrace' && st.mrace){ renderMrace(st); return; }
 }
 
 function renderHUD(st){
@@ -1661,6 +1818,86 @@ function renderSide(st){
   });
 }
 
+/* ---------- modale : course à la matrice ---------- */
+function mrStatusHtml(st){
+  var mr=st.mrace, b='';
+  st.players.forEach(function(p){
+    if(!p.connected) return;
+    var tag;
+    if(mr.out[p.idx]) tag='🚫';
+    else if(mr.time[p.idx]!==undefined) tag='✓ '+(mr.time[p.idx]/1000).toFixed(1)+' s';
+    else tag='❤️❤️❤️'.slice(0,(3-mr.attempts[p.idx])*2);
+    b+='<span class="mrChip"><span class="dot" style="background:'+p.color+'"></span>'+esc(p.name)+' '+tag+'</span>';
+  });
+  return b;
+}
+function renderMrace(st){
+  var mr=st.mrace;
+  var fkey='mr-'+st.round+'-'+(st.mode==='hot'? mr.order[mr.fill] : 'all');
+  if(st.mode==='hot' && APP.memo.mrPass!==fkey){ APP.memo.mrPass=fkey; showPass(st); return; } // passe l'appareil au remplisseur
+  APP.memo.mrPass=fkey;
+  if(APP.memo.mrCellsFor!==fkey){ APP.memo.mrCellsFor=fkey; APP.memo.mrCells=null; }
+  if(!APP.memo.mrCells || APP.memo.mrCells.length!==mr.n){
+    APP.memo.mrCells=[];
+    for(var i=0;i<mr.n;i++){ APP.memo.mrCells.push([]); for(var j=0;j<mr.n;j++) APP.memo.mrCells[i].push(0); }
+  }
+  showMracePanel(st);
+}
+function showMracePanel(st){
+  var mr=st.mrace, n=mr.n;
+  var me=(st.mode==='hot')? st.cur : APP.myIdx;
+  var myOut=mr.out[me];
+  var b='<h3>▦ Course à la matrice <span class="domTag" style="color:var(--gold);border-color:var(--gold)">manche '+st.round+'</span></h3>';
+  b+='<div class="qText">Remplissez la <b>matrice d\'adjacence</b> du graphe « '+esc(st.graph.name)+' » ('+n+' sommets, les vortex 🌀 comptent !).'
+    +'<span class="qSub">'+(st.mode==='net'
+      ? 'Tous les joueurs remplissent <b>en même temps</b> : le premier correct remporte la course !'
+      : 'Chacun remplit à son tour, chrono en main : le plus rapide remporte la course !')
+    +' Cliquez une case pour basculer 0 / 1. Récompense : <b>+5 pts</b> pour le vainqueur, <b>+2 pts</b> de bonus sans aucune erreur (3 essais maximum).</span></div>';
+  b+='<div style="display:flex;flex-wrap:wrap;align-items:center;gap:.2rem;margin-bottom:.4rem">'+mrStatusHtml(st)+'</div>';
+  b+='<p class="muted" style="margin:0 0 .3rem">⏱ <span id="mrChrono">0 s</span>'+(st.mode==='hot'?' — chrono personnel':' — course commune')+'</p>';
+  b+='<div class="matrixWrap" style="margin:.4rem 0 .8rem"><table class="matrix" id="mraceGrid"><tr><th></th>';
+  for(var j=0;j<n;j++) b+='<th>'+LGY.lbl(j)+'</th>';
+  b+='</tr>';
+  for(var i=0;i<n;i++){
+    b+='<tr><th>'+LGY.lbl(i)+'</th>';
+    for(var j2=0;j2<n;j2++){
+      var v=APP.memo.mrCells[i][j2];
+      b+='<td class="'+(v?'one':'zro')+' mrCell" data-i="'+i+'" data-j="'+j2+'">'+v+'</td>';
+    }
+    b+='</tr>';
+  }
+  b+='</table></div>';
+  if(!myOut){
+    b+='<div style="display:flex;gap:.6rem;flex-wrap:wrap">'
+      +'<button class="btn primary" id="mrSubmit">Valider ma matrice ✓</button>'
+      +'<button class="btn ghost small" id="mrClear">Tout remettre à 0</button></div>';
+  } else b+='<p class="muted" style="margin-top:.4rem">🚫 Vous êtes éliminé de la course : regardez les autres joueurs remplir…</p>';
+  openModal(b);
+  document.querySelectorAll('#mraceGrid td.mrCell').forEach(function(c){
+    c.onclick=function(){
+      var i2=+c.dataset.i, j3=+c.dataset.j;
+      APP.memo.mrCells[i2][j3]=APP.memo.mrCells[i2][j3]?0:1;
+      var v2=APP.memo.mrCells[i2][j3];
+      c.textContent=String(v2); c.className=(v2?'one':'zro')+' mrCell';
+      snd('tick');
+    };
+  });
+  var sub=$('mrSubmit');
+  if(sub) sub.onclick=function(){
+    snd('tick');
+    doAct({t:'mraceSubmit', cells:APP.memo.mrCells.map(function(r){ return r.slice(); })},
+      st.mode==='hot'?undefined:APP.myIdx);
+  };
+  var clr=$('mrClear');
+  if(clr) clr.onclick=function(){ APP.memo.mrCells=null; renderAll(); };
+  if(APP.memo.mrChronoInt) clearInterval(APP.memo.mrChronoInt);
+  APP.memo.mrChronoInt=setInterval(function(){
+    var el=$('mrChrono');
+    if(!el || !APP.st || !APP.st.mrace){ clearInterval(APP.memo.mrChronoInt); APP.memo.mrChronoInt=null; return; }
+    el.textContent=Math.round((Date.now()-APP.st.mrace.t0)/1000)+' s';
+  },250);
+}
+
 /* ---------- modale : vote « garder ou changer de graphe » ---------- */
 function showVote(st){
   var v=st.vote, voter=st.players[v.order[v.cur]];
@@ -1742,6 +1979,32 @@ function showAuditQ(st){
 /* ---------- modale : résultat ---------- */
 function showResult(st){
   var r=st.lastResult;
+  if(r.mrace){
+    var mr=r.mrace, win=mr.winner;
+    var b='<h3>▦ Course à la matrice — résultat</h3>';
+    b+='<div class="verdict '+(win!==null?'good':'bad')+'"><b>'
+      +(win!==null
+        ? esc(st.players[win].name)+' remporte la course ! +'+mr.pts+' pts'+(mr.attempts[win]===0?' (sans faute)':'')
+        : 'Personne n\'a rempli la matrice correctement…')+'</b><br>';
+    var tl=[];
+    Object.keys(mr.times).forEach(function(k){ if(st.players[k]) tl.push(st.players[k].name+' : '+(mr.times[k]/1000).toFixed(1)+' s'); });
+    if(tl.length) b+='Temps : '+tl.join(' · ');
+    else b+='Aucune matrice correcte proposée.';
+    b+='</div>';
+    b+='<p class="muted" style="margin:.7rem 0 .2rem">La matrice d\'adjacence du graphe était :</p>';
+    b+='<div class="matrixWrap" style="margin-top:.3rem"><table class="matrix"><tr><th></th>';
+    for(var j=0;j<mr.n;j++) b+='<th>'+LGY.lbl(j)+'</th>';
+    b+='</tr>';
+    for(var i=0;i<mr.n;i++){
+      b+='<tr><th>'+LGY.lbl(i)+'</th>';
+      for(var j2=0;j2<mr.n;j2++) b+='<td class="'+(mr.correct[i][j2]?'one':'zro')+'">'+mr.correct[i][j2]+'</td>';
+      b+='</tr>';
+    }
+    b+='</table></div>';
+    b+='<div style="text-align:center;margin-top:1rem"><button class="btn primary" onclick="closeModal();renderAll();">Continuer</button></div>';
+    openModal(b); snd(win!==null?'gold':'bad');
+    return;
+  }
   if(r.audit){
     var pts=r.got*2+(r.got===4?2:0);
     var b='<h3>🔎 Audit terminé</h3><div class="verdict '+(r.got===4?'good':(r.got>=2?'good':'bad'))+'">'
@@ -1896,7 +2159,8 @@ var LEX_GROUPS=[
   {n:'Coefficient m_ij', d:'La matrice d\'adjacence d\'un graphe à n sommets est un tableau n×n : m_ij = 1 si les sommets i et j sont adjacents, 0 sinon.', x:'m_BC = 1 si B et C sont reliés par une arête, 0 sinon.'},
   {n:'Symétrie', d:'Pour un graphe non orienté, la matrice d\'adjacence est symétrique (m_ij = m_ji) et sa diagonale est nulle, sauf aux vortex : une boucle sur le sommet i donne m_ii = 1 (le sommet est adjacent à lui-même).', x:'Le tableau se lit pareil de gauche à droite et de haut en bas ; un 1 sur la diagonale signale un vortex.'},
   {n:'Ligne et degré', d:'La somme des coefficients de la ligne d\'un sommet est égale au degré de ce sommet (hors vortex : chaque vortex ajoute 2 au degré mais un seul 1 sur la diagonale).', x:'Si la ligne de B contient trois 1 (sans vortex sur B), alors B est de degré 3.'},
-  {n:'Total des 1', d:'La matrice contient en tout 2 × (nombre d\'arêtes) coefficients égaux à 1 : chaque arête apparaît deux fois (symétrie). Exception : un vortex n\'ajoute qu\'un seul 1 (sur la diagonale).', x:'Un graphe à 6 arêtes dont 1 vortex donne une matrice avec 11 uns.'}
+  {n:'Total des 1', d:'La matrice contient en tout 2 × (nombre d\'arêtes) coefficients égaux à 1 : chaque arête apparaît deux fois (symétrie). Exception : un vortex n\'ajoute qu\'un seul 1 (sur la diagonale).', x:'Un graphe à 6 arêtes dont 1 vortex donne une matrice avec 11 uns.'},
+  {n:'Puissances de M et chaînes', d:'Le coefficient (i, j) de la puissance n-ième de la matrice d\'adjacence, notée M^n, donne le nombre de chaînes de longueur n allant du sommet i au sommet j (une chaîne peut repasser par un même sommet, et emprunter un vortex).', x:'Si M² vaut 2 au coefficient (A, C), il existe exactement 2 chaînes de longueur 2 reliant A à C.'}
  ]},
  {t:'Dijkstra (plus courts chemins)', e:[
   {n:'Graphe pondéré', d:'Un graphe est pondéré lorsque chaque arête porte un nombre : son poids (une distance, un coût, une durée…).', x:'L\'arête A—B peut avoir le poids 7 : la « traverser » coûte 7.'},
@@ -1950,23 +2214,27 @@ var RULES_HTML=
 +'<h4>2 · Tour de jeu</h4><ul><li>À chaque tour vous piochez automatiquement une <b>carte Action</b> (max 3 en main).</li>'
 +'<li>Vous choisissez <b>une seule</b> action : <b>Défi</b>, <b>Audit du réseau</b>, une carte Action, ou Passer.</li>'
 +'<li>Le graphe 3D est commun : tournez-le (glisser), zoomez (molette), ouvrez la <b>matrice d\'adjacence</b> (▦) quand vous voulez.</li>'
-+'<li>Fin de manche : <b>vote</b> 🌀 — chaque joueur choisit « Garder ce graphe » ou « Nouveau graphe ». Il n\'est conservé que si l\'<b>unanimité</b> vote « Garder » ; un seul « Nouveau » suffit à changer. Attention, un vortex 🌀 (boucle) peut apparaître : il compte deux fois dans le degré !</li></ul>'
-+'<h4>3 · Défis (+3 pts et une carte Information)</h4><p>Un QCM sur le graphe courant : ordre, arêtes, adjacence, degrés, chaînes, '
-+'connexité, complétude, chaîne/cycle eulériens, matrice, plus court chemin (Dijkstra), coloration. Bonus rapidité : +2 si moins de 20 s, '
++'<li>Fin de manche : <b>vote</b> 🌀 — chaque joueur choisit « Garder ce graphe » ou « Nouveau graphe ». Il n\'est conservé que si l\'<b>unanimité</b> vote « Garder » ; un seul « Nouveau » suffit à changer. Attention, un vortex 🌀 (boucle) apparaît <b>6 fois sur 10</b> : il compte deux fois dans le degré !</li></ul>'
++'<h4>3 · ▦ Course à la matrice (environ une manche sur deux)</h4><p>Au début de certaines manches, la <b>matrice d\'adjacence est à construire par les joueurs</b> '
++'(cliquez les cases pour placer des 1). Proposée <b>à tous les joueurs en même temps</b> : en réseau chacun remplit sur son écran, à l\'écran partagé chacun passe l\'appareil à son tour sous le chrono. '
++'Le premier qui la remplit <b>correctement</b> marque <b>+5 pts</b>, <b>+2 pts</b> de bonus sans aucune erreur (3 essais, puis éliminé). Les vortex 🌀 comptent : un 1 sur la diagonale !</p>'
++'<h4>4 · Défis (+3 pts et une carte Information)</h4><p>Un QCM sur le graphe courant : ordre, arêtes, adjacence, degrés, chaînes, '
++'connexité, complétude, chaîne/cycle eulériens, matrice (coefficients, diagonale, nombre de chaînes de longueur donnée via les puissances de M), '
++'plus court chemin (Dijkstra), coloration. Bonus rapidité : +2 si moins de 20 s, '
 +'+1 si moins de 40 s. Chaque bonne réponse fait piocher une <b>carte Information</b> du domaine du défi (1 ou 2 pts, le savoir paie).</p>'
-+'<h4>4 · Audit du réseau (une fois par partie)</h4><p>Quatre questions d\'affilée : ordre, arêtes, connexité, eulérien. '
++'<h4>5 · Audit du réseau (une fois par partie)</h4><p>Quatre questions d\'affilée : ordre, arêtes, connexité, eulérien. '
 +'+2 pts par bonne réponse, +2 en plus si sans faute.</p>'
-+'<h4>5 · Cartes Action</h4><div class="cardLegend">'
++'<h4>6 · Cartes Action</h4><div class="cardLegend">'
 +'<div class="legendCard lg-ech"><b>🤝 Échange</b>Donnez une de vos informations à un adversaire ; il vous en donne une en retour (au hasard).</div>'
 +'<div class="legendCard lg-ogi"><b>🚀 Ogive</b>Volez une information au hasard à l\'adversaire visé. Sans pitié.</div>'
 +'<div class="legendCard lg-mir"><b>🪞 Miroir Magique</b>Prêtez une information pour 2 manches : l\'emprunteur en profite (points et domaine), puis vous la récupérez avec +2 pts de gratitude.</div></div>'
-+'<h4>6 · Domaines et bonus</h4><p>Réunir les <b>4 cartes d\'un même domaine</b> rapporte +5 pts immédiatement. Les cartes prêtées comptent '
++'<h4>7 · Domaines et bonus</h4><p>Réunir les <b>4 cartes d\'un même domaine</b> rapporte +5 pts immédiatement. Les cartes prêtées comptent '
 +'pour l\'emprunteur pendant le prêt.</p>'
-+'<h4>7 · Multijoueur</h4><p><b>Écran partagé</b> : chacun son tour sur le même appareil. <b>Réseau P2P</b> : l\'hôte crée un code de partie, '
++'<h4>8 · Multijoueur</h4><p><b>Écran partagé</b> : chacun son tour sur le même appareil. <b>Réseau P2P</b> : l\'hôte crée un code de partie, '
 +'les autres le rejoignent depuis leur propre navigateur (le réseau nécessite la version en ligne).</p>'
-+'<h4>8 · Lexique</h4><p>Le bouton <b>📖 Lexique</b> (accueil, barre du haut, et même pendant un défi) rappelle '
++'<h4>9 · Lexique</h4><p>Le bouton <b>📖 Lexique</b> (accueil, barre du haut, et même pendant un défi) rappelle '
 +'toutes les définitions : sommets, arêtes, adjacent, ordre, degré, boucle (vortex), chaîne et longueur, connexité, graphes complets, '
-+'eulérien, matrice d\'adjacence, Dijkstra, coloration.</p>'
++'eulérien, matrice d\'adjacence et ses puissances (chaînes de longueur donnée), Dijkstra, coloration.</p>'
 +'</div>'
 +'<div style="text-align:center;margin-top:1rem;display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap">'
 +'<button class="btn small" onclick="showLexique(false)">📖 Ouvrir le lexique</button>'
@@ -2089,8 +2357,8 @@ function netOnHostData(conn,d){
     snd('card');
   } else if(d.t==='act' && NET.started && APP.st){
     var p=NET.lobby.find(function(x){ return x.conn===conn; });
-    if(p && p.idx===APP.st.cur){
-      var r=LGY.applyAction(APP.st, d.a, APP.st.cur);
+    if(p && (p.idx===APP.st.cur || (APP.st.phase==='mrace' && APP.st.mrace))){ // course à la matrice : tous les joueurs agissent
+      var r=LGY.applyAction(APP.st, d.a, p.idx);
       if(r.ok){ netBroadcastState(); } else { conn.send({t:'err', msg:r.err}); }
     }
   } else if(d.t==='quit'){ netDropConn(conn); }
@@ -2142,9 +2410,19 @@ function netStartGame(){
   renderAll();
 }
 function netBroadcastState(){
+  var s=netSanitizeState();
   Object.keys(NET.conns).forEach(function(k){
-    try{ NET.conns[k].send({t:'state', st:APP.st}); }catch(e){}
+    try{ NET.conns[k].send({t:'state', st:s}); }catch(e){}
   });
+}
+function netSanitizeState(){ // ne jamais diffuser les réponses (défis en cours, matrice de la course)
+  var s=JSON.parse(JSON.stringify(APP.st));
+  try{
+    if(s.challenge){ s.challenge.correct=-1; s.challenge.correctStr=''; }
+    if(s.audit && s.audit.qs) s.audit.qs.forEach(function(q){ q.correct=''; });
+    if(s.mrace){ s.mrace.correct=null; }
+  }catch(e){}
+  return s;
 }
 function netOnClientData(d){
   if(!d||typeof d!=='object') return;
@@ -2220,8 +2498,20 @@ window.addEventListener('DOMContentLoaded',function(){
     renderSide(APP.st);
   }
   $('btnRot').onclick=function(){ var on=APP.R.auto(!APP.R.auto()); $('btnRot').style.borderColor=on?'var(--cyan)':'var(--line2)'; };
-  $('btnMatrix').onclick=function(){ snd('card'); showMatrix(); };
+  $('btnMatrix').onclick=function(){
+    if(APP.st && APP.st.phase==='mrace'){ toastUI('bad','▦ La matrice est masquée pendant la course : remplissez-la vous-même !'); return; }
+    snd('card'); showMatrix();
+  };
   $('btnReset').onclick=function(){ APP.R.resetView(); };
+  // hôte :veille sur le délai de la course à la matrice (réseau)
+  setInterval(function(){
+    if(NET.host && NET.started && APP.st && !APP.st.over && APP.st.phase==='mrace' && APP.st.mrace && APP.st.mrace.deadline){
+      if(Date.now()>=APP.st.mrace.deadline){
+        var r=LGY.applyAction(APP.st,{t:'mraceTimeout'}, APP.myIdx);
+        if(r.ok){ netBroadcastState(); renderAll(); }
+      }
+    }
+  },2000);
 });
 </script>
 <script>

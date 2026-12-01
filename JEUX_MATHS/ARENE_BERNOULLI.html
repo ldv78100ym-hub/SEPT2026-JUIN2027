@@ -9,7 +9,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>L'Arène de Bernoulli — Jeu de probabilités 3D (4 joueurs)</title>
 <!--
-  L'ARÈNE DE BERNOULLI — version 1.4 (01/12/2026)
+  L'ARÈNE DE BERNOULLI — version 1.5 (01/12/2026)
+  v1.5 : rendu uniforme « mini-TeX » de toutes les formules (cartes Savoir, défis,
+  solutions, fiches du lexique, runes de l'arène) : police serif, variables en
+  italique, opérateurs espacés, \binom empilé, \frac, \sqrt, exposants/indices —
+  même rendu visuel que LaTeX, sans dépendance externe (fichier autonome,
+  fonctionne hors ligne). Notation \binom{n}{k} généralisée à la place de C(n,k).
   v1.4 : journal d'apprentissage par joueur (actions, défis, erreurs, solutions expliquées,
   consultable pendant et après la partie) + lexique survolable : survoler ou toucher un
   terme mathématique souligné ouvre sa fiche pédagogique (définition, formule, exemple,
@@ -324,6 +329,25 @@ sup{font-size:.72em}
 .hans b.ok{color:#7ee2a8}.hans b.ko{color:#f08c8c}
 .hexpl{margin-top:8px;padding:8px 10px;border-radius:10px;font-size:.84rem;line-height:1.5;
   background:rgba(139,92,246,.10);border:1px solid rgba(139,92,246,.35)}
+/* formules mathématiques au rendu LaTeX (mini-TeX) */
+.mathv{font-family:Georgia,'Times New Roman',serif;white-space:nowrap;letter-spacing:.01em;font-style:normal}
+.mathv i{font-style:italic;letter-spacing:0}
+.mathv .mrm{font-style:normal}
+.mathv .mop{padding:0 .17em}
+.mathv sup.msup{font-size:.67em;vertical-align:.62em;line-height:0;position:relative;top:-.1em;padding:0 .04em}
+.mathv sub.msub{font-size:.67em;vertical-align:-.22em;line-height:0;padding:0 .04em}
+.mathv .mfrac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:-.62em;
+  margin:0 .13em;font-size:.92em;line-height:1.16;text-align:center}
+.mathv .mfrac>.mnum{border-bottom:1.5px solid currentColor;padding:0 .24em}
+.mathv .mfrac>.mden{padding:0 .24em}
+.mathv .mbinom{display:inline-flex;align-items:center;vertical-align:-.66em;margin:0 .07em}
+.mathv .mstack{display:inline-flex;flex-direction:column;align-items:center;line-height:1.14;
+  font-size:.88em;padding:0 .1em;text-align:center}
+.mathv .mpar{display:inline-block;font-size:1.5em;transform:scaleY(1.58);transform-origin:center;line-height:1}
+.mathv .msqrt{display:inline-flex;align-items:flex-start;white-space:nowrap}
+.mathv .mrad{font-size:1.24em;line-height:1}
+.mathv .mrin{border-top:1.5px solid currentColor;padding:0 .16em;margin-left:-.04em}
+.mathv .mbar{text-decoration:overline}
 /* pièce 3D */
 .coinwrap{perspective:800px;display:flex;justify-content:center;margin:18px 0}
 .coin{position:relative;width:132px;height:132px;transform-style:preserve-3d;transition:transform 1.5s cubic-bezier(.2,.7,.25,1)}
@@ -374,6 +398,7 @@ sup{font-size:.72em}
 </head>
 <body>
 <div id="bg3d"></div>
+
 <div id="app">
   <header id="topbar" class="hidden">
     <span class="logo">⚔️ L'Arène de Bernoulli</span>
@@ -397,7 +422,6 @@ sup{font-size:.72em}
 <div class="gover" id="glosslayer"><div class="gbox" id="glossbox"></div></div>
 <div id="passoverlay"><div class="pw">🎭</div><h2 id="passTitle"></h2><p id="passText"></p><button class="btn" id="passBtn"></button></div>
 <div id="toasts"></div>
-
 
 <div class="screen" id="screen-menu">
   <div class="cardbox">
@@ -427,7 +451,7 @@ const DOMAINS = {
   bern:{name:"Bernoulli", icon:"🪙", color:"#f3c744", tag:"Épreuve & loi de Bernoulli", notions:["epreuve","loiBern","variance"]},
   arb :{name:"Schéma",  icon:"🌳", color:"#22c55e", tag:"Schéma de Bernoulli & arbres", notions:["schema","indep"]},
   cnt :{name:"Dénombrement", icon:"🔢", color:"#f97316", tag:"Coefficients binomiaux & Pascal", notions:["coef","pascal","fact"]},
-  bin :{name:"Binomiale", icon:"🎯", color:"#e5484d", tag:"Loi binomiale B(n,p)", notions:["binom"]},
+  bin :{name:"Binomiale", icon:"🎯", color:"#e5484d", tag:"Loi binomiale $B(n,p)$", notions:["binom"]},
   esp :{name:"Espérance", icon:"📊", color:"#3b82f6", tag:"Espérance, écart type, échantillonnage", notions:["esp","ecart","variance"]},
   cond:{name:"Conditionnel", icon:"🔀", color:"#14b8a6", tag:"Conditionnement & Bayes", notions:["cond","bayes","totales"]}
 };
@@ -438,88 +462,88 @@ const DOMKEYS = Object.keys(DOMAINS);
    je = où ça apparaît dans l'Arène, m = méthode pas à pas. */
 const GLOSS = {
   epreuve:{t:"Épreuve de Bernoulli",ic:"🪙",col:"#f3c744",ph:["épreuves? de Bernoulli"],
-    d:"Une expérience aléatoire qui n'a que <b>deux issues</b> possibles : un <b>succès</b> (probabilité <b>p</b>) et un <b>échec</b> (probabilité <b>1−p</b>). C'est toi qui choisis ce qu'on appelle « succès » : c'est l'événement qui t'intéresse.",
-    f:"P(succès) = p &nbsp;·&nbsp; P(échec) = 1−p &nbsp;·&nbsp; 0 &lt; p &lt; 1",
-    ex:"Lancer une pièce : « face » est le succès, p = 0,5. Jeter un dé : succès = « obtenir 6 », p = 1/6 et échec = « ne pas obtenir 6 », 1−p = 5/6.",
-    je:"Chaque <b>Vol</b> de l'Arène est une épreuve de Bernoulli : succès = tu voles la carte (p = 0,6 si tu possèdes le domaine, 0,4 sinon), échec = la cible gagne +1 Gloire de riposte.",
-    m:"① Compte les issues : il en faut exactement deux. ② Nomme le succès. ③ Écris p, puis 1−p. ④ Vérifie : p + (1−p) = 1."},
+    d:"Une expérience aléatoire qui n'a que <b>deux issues</b> possibles : un <b>succès</b> (probabilité <b>$p$</b>) et un <b>échec</b> (probabilité <b>$1-p$</b>). C'est toi qui choisis ce qu'on appelle « succès » : c'est l'événement qui t'intéresse.",
+    f:"$P(\\text{succès})=p$ · $P(\\text{échec})=1-p$ · $0&lt;p&lt;1$",
+    ex:"Lancer une pièce : « face » est le succès, $p=0,5$. Jeter un dé : succès = « obtenir 6 », $p=\\frac{1}{6}$ et échec = « ne pas obtenir 6 », $1-p=\\frac{5}{6}$.",
+    je:"Chaque <b>Vol</b> de l'Arène est une épreuve de Bernoulli : succès = tu voles la carte ($p=0,6$ si tu possèdes le domaine, $0,4$ sinon), échec = la cible gagne +1 Gloire de riposte.",
+    m:"① Compte les issues : il en faut exactement deux. ② Nomme le succès. ③ Écris $p$, puis $1-p$. ④ Vérifie : $p+(1-p)=1$."},
   loiBern:{t:"Loi de Bernoulli B(p)",ic:"🪙",col:"#f3c744",ph:["loi de Bernoulli"],
-    d:"La variable aléatoire <b>X</b> qui vaut <b>1 si succès</b> et <b>0 si échec</b>. Un seul paramètre la décrit entièrement : P(X=1) = p et P(X=0) = 1−p.",
-    f:"P(X=1) = p &nbsp;·&nbsp; P(X=0) = 1−p<br/>E(X) = p &nbsp;·&nbsp; V(X) = p(1−p) &nbsp;·&nbsp; σ(X) = √(p(1−p))",
-    ex:"Avec p = 0,3 : P(X=1)=0,3 ; E(X)=0,3 ; V(X)=0,3×0,7=0,21 ; σ(X)=√0,21≈0,458.",
-    je:"Le Vol suit une loi de Bernoulli : X = 1 si le vol réussit. Avec p = 0,6 : E(X)=0,6 Gloire « attendue » par tentative, V(X)=0,24.",
-    m:"① Prouve que l'expérience est de Bernoulli (deux issues). ② Définis X (=1 succès, =0 échec). ③ Donne p. ④ En déduis E(X) et V(X) avec les formules."},
+    d:"La variable aléatoire <b>$X$</b> qui vaut <b>1 si succès</b> et <b>0 si échec</b>. Un seul paramètre la décrit entièrement : $P(X=1)=p$ et $P(X=0)=1-p$.",
+    f:"$P(X=1)=p$ · $P(X=0)=1-p$<br/>$E(X)=p$ · $V(X)=p(1-p)$ · $\\sigma(X)=\\sqrt{p(1-p)}$",
+    ex:"Avec $p=0,3$ : $P(X=1)=0,3$ ; $E(X)=0,3$ ; $V(X)=0,3\\times0,7=0,21$ ; $\\sigma(X)=\\sqrt{0,21}\\approx0,458$.",
+    je:"Le Vol suit une loi de Bernoulli : $X=1$ si le vol réussit. Avec $p=0,6$ : $E(X)=0,6$ Gloire « attendue » par tentative, $V(X)=0,24$.",
+    m:"① Prouve que l'expérience est de Bernoulli (deux issues). ② Définis $X$ (=1 succès, =0 échec). ③ Donne $p$. ④ En déduis $E(X)$ et $V(X)$ avec les formules."},
   schema:{t:"Schéma de Bernoulli",ic:"🌳",col:"#22c55e",ph:["schémas? de Bernoulli"],
-    d:"Répéter <b>n fois</b> la <b>même</b> épreuve de Bernoulli, de façon <b>indépendante</b>, avec le même paramètre p. L'arbre de probabilités à n niveaux le représente : chaque chemin est une suite de résultats.",
-    f:"n répétitions identiques + indépendantes + même p<br/>⇒ le nombre de succès suit la loi binomiale B(n, p)",
-    ex:"On lance 5 fois la même pièce (p = 0,5) : les 5 lancers forment un schéma de Bernoulli. Le chemin « face, pile, pile, face, face » a pour probabilité 0,5⁵ = 1/32 (règle des chemins : on multiplie les branches).",
-    je:"Une suite de Vols avec le même p forme un schéma de Bernoulli. La carte Savoir 🌳 « Schéma de Bernoulli » te le rappelle pendant les Défis.",
-    m:"① Même expérience à chaque fois ? ② Répétitions indépendantes ? ③ Toujours le même p ? Si oui : schéma de Bernoulli, et on compte les succès avec B(n, p)."},
+    d:"Répéter <b>$n$ fois</b> la <b>même</b> épreuve de Bernoulli, de façon <b>indépendante</b>, avec le même paramètre $p$. L'arbre de probabilités à $n$ niveaux le représente : chaque chemin est une suite de résultats.",
+    f:"$n$ répétitions identiques + indépendantes + même $p$<br/>⇒ le nombre de succès suit la loi binomiale $B(n,p)$",
+    ex:"On lance 5 fois la même pièce ($p=0,5$) : les 5 lancers forment un schéma de Bernoulli. Le chemin « face, pile, pile, face, face » a pour probabilité $0,5^{5}=\\frac{1}{32}$ (règle des chemins : on multiplie les branches).",
+    je:"Une suite de Vols avec le même $p$ forme un schéma de Bernoulli. La carte Savoir 🌳 « Schéma de Bernoulli » te le rappelle pendant les Défis.",
+    m:"① Même expérience à chaque fois ? ② Répétitions indépendantes ? ③ Toujours le même $p$ ? Si oui : schéma de Bernoulli, et on compte les succès avec $B(n,p)$."},
   binom:{t:"Loi binomiale B(n, p)",ic:"🎯",col:"#e5484d",ph:["loi binomiale","lois binomiales"],
-    d:"La loi du <b>nombre de succès</b> X dans un schéma de Bernoulli à n répétitions. Réflexe : « je compte les succès parmi n essais identiques et indépendants de même probabilité p ».",
-    f:"P(X=k) = C(n,k) × p<sup>k</sup> × (1−p)<sup>n−k</sup><br/>E(X) = np &nbsp;·&nbsp; V(X) = np(1−p) &nbsp;·&nbsp; σ(X) = √(np(1−p))",
-    ex:"10 lancers de dé, succès = « 6 », p = 1/6. P(X=2) = C(10,2)×(1/6)²×(5/6)⁸ ≈ 45×0,0278×0,2326 ≈ 0,29. E(X) = 10/6 ≈ 1,67 six « attendus » en moyenne.",
+    d:"La loi du <b>nombre de succès</b> $X$ dans un schéma de Bernoulli à $n$ répétitions. Réflexe : « je compte les succès parmi $n$ essais identiques et indépendants de même probabilité $p$ ».",
+    f:"$P(X=k)=\\binom{n}{k}\\,p^{k}\\,(1-p)^{n-k}$<br/>$E(X)=np$ · $V(X)=np(1-p)$ · $\\sigma(X)=\\sqrt{np(1-p)}$",
+    ex:"10 lancers de dé, succès = « 6 », $p=\\frac{1}{6}$. $P(X=2)=\\binom{10}{2}\\times\\frac{1}{6}^{2}\\times\\frac{5}{6}^{8}\\approx45\\times0,0278\\times0,2326\\approx0,29$. $E(X)=\\frac{10}{6}\\approx1,67$ six « attendus » en moyenne.",
     je:"Les Défis 🎯 Binomiale demandent exactement ce calcul. Les cartes Savoir du domaine contiennent la formule : gagne-les pour l'afficher pendant l'épreuve.",
-    m:"① Vérifie le schéma de Bernoulli (n, identique, indépendant, même p). ② Repère n et p. ③ Choisis k. ④ Applique P(X=k) = C(n,k)·p<sup>k</sup>·(1−p)<sup>n−k</sup>."},
-  coef:{t:"Coefficient binomial C(n,k)",ic:"🔢",col:"#f97316",ph:["coefficients? binomiaux?"],
-    d:"C(n,k) — « k parmi n » — <b>compte les chemins</b> de l'arbre qui mènent à exactement k succès en n répétitions. C'est aussi le nombre de façons de choisir k objets parmi n, <b>sans ordre</b>.",
-    f:"C(n,k) = n! / (k!·(n−k)!)<br/>C(n,0) = C(n,n) = 1 &nbsp;·&nbsp; C(n,1) = n &nbsp;·&nbsp; C(n,k) = C(n,n−k)",
-    ex:"C(4,2) = 4!/(2!·2!) = 24/4 = 6 : les 6 paires possibles parmi 4 joueurs. Dans un arbre à 4 niveaux, 6 chemins contiennent exactement 2 succès.",
+    m:"① Vérifie le schéma de Bernoulli ($n$, identique, indépendant, même $p$). ② Repère $n$ et $p$. ③ Choisis $k$. ④ Applique $P(X=k)=\\binom{n}{k}\\cdot p^{k}\\cdot(1-p)^{n-k}$."},
+  coef:{t:"Coefficient binomial $\\binom{n}{k}$",ic:"🔢",col:"#f97316",ph:["coefficients? binomiaux?"],
+    d:"$\\binom{n}{k}$ — « $k$ parmi $n$ » — <b>compte les chemins</b> de l'arbre qui mènent à exactement $k$ succès en $n$ répétitions. C'est aussi le nombre de façons de choisir $k$ objets parmi $n$, <b>sans ordre</b>.",
+    f:"$\\binom{n}{k}=\\frac{n!}{k!\\cdot(n-k)!}$<br/>$\\binom{n}{0}=\\binom{n}{n}=1$ · $\\binom{n}{1}=n$ · $\\binom{n}{k}=\\binom{n}{n-k}$",
+    ex:"$\\binom{4}{2}=\\frac{4!}{2!\\cdot2!}=\\frac{24}{4}=6$ : les 6 paires possibles parmi 4 joueurs. Dans un arbre à 4 niveaux, 6 chemins contiennent exactement 2 succès.",
     je:"Indispensable dans les Défis 🎯 et 🔢 : il compte pour toi les cas favorables sans avoir à les lister un par un.",
-    m:"① Symétrie : C(n,k)=C(n,n−k), prends le plus petit. ② Petites valeurs : lis le triangle de Pascal. ③ Avec les factorielles : simplifie la fraction AVANT de calculer."},
+    m:"① Symétrie : $\\binom{n}{k}=\\binom{n}{n-k}$, prends le plus petit. ② Petites valeurs : lis le triangle de Pascal. ③ Avec les factorielles : simplifie la fraction AVANT de calculer."},
   pascal:{t:"Triangle de Pascal",ic:"🔢",col:"#f97316",ph:["triangle de Pascal"],
     d:"Un tableau triangulaire des coefficients binomiaux : chaque case est la <b>somme des deux cases situées au-dessus</b>. Il évite tout calcul de factorielle pour les petites valeurs.",
-    f:"C(n,k) = C(n−1,k−1) + C(n−1,k)<br/>Lignes : 1 ; 1 1 ; 1 2 1 ; 1 3 3 1 ; 1 4 6 4 1…",
-    ex:"Ligne n = 4 : 1, 4, 6, 4, 1 — on lit C(4,2) = 6 directement, sans aucune factorielle.",
+    f:"$\\binom{n}{k}=\\binom{n-1}{k-1}+\\binom{n-1}{k}$<br/>Lignes : 1 ; 1 1 ; 1 2 1 ; 1 3 3 1 ; 1 4 6 4 1…",
+    ex:"Ligne $n=4$ : 1, 4, 6, 4, 1 — on lit $\\binom{4}{2}=6$ directement, sans aucune factorielle.",
     je:"Carte Savoir « Triangle de Pascal » du domaine 🔢 : son contenu s'affiche comme aide pendant les Défis de dénombrement.",
-    m:"① Place les 1 sur les deux bords. ② Chaque case = somme des deux du dessus. ③ Lis C(n,k) à la ligne n, position k (en comptant à partir de 0)."},
+    m:"① Place les 1 sur les deux bords. ② Chaque case = somme des deux du dessus. ③ Lis $\\binom{n}{k}$ à la ligne $n$, position $k$ (en comptant à partir de 0)."},
   fact:{t:"Factorielle n!",ic:"🔢",col:"#f97316",ph:["factorielles?"],
-    d:"Le produit des entiers de 1 à n : n! = n×(n−1)×…×2×1. Elle compte le nombre de <b>façons d'ordonner</b> n objets distincts. Convention fondamentale : <b>0! = 1</b>.",
-    f:"n! = n×(n−1)×…×2×1 &nbsp;·&nbsp; 0! = 1<br/>(n+1)! = (n+1)×n!",
-    ex:"4! = 24 : il existe 24 ordres possibles pour faire jouer 4 héros. La rune « 0! = 1 » de l'Arène est sérieuse : il n'y a qu'une seule façon de ne rien ordonner.",
-    je:"Elle apparaît dans la formule de C(n,k) et dans les Défis 🔢. Réflexe : garde les factorielles et simplifie la fraction avant tout calcul.",
-    m:"① Si n est petit : développe le produit. ② Sinon : garde la forme factorielle et SIMPLIFIE. ③ Retiens : 0! = 1 et 1! = 1."},
+    d:"Le produit des entiers de 1 à $n$ : $n!=n\\times(n-1)\\times\\cdots\\times2\\times1$. Elle compte le nombre de <b>façons d'ordonner</b> $n$ objets distincts. Convention fondamentale : <b>$0!=1$</b>.",
+    f:"$n!=n\\times(n-1)\\times\\cdots\\times2\\times1$ · $0!=1$<br/>$(n+1)!=(n+1)\\times n!$",
+    ex:"$4!=24$ : il existe 24 ordres possibles pour faire jouer 4 héros. La rune « $0!=1$ » de l'Arène est sérieuse : il n'y a qu'une seule façon de ne rien ordonner.",
+    je:"Elle apparaît dans la formule de $\\binom{n}{k}$ et dans les Défis 🔢. Réflexe : garde les factorielles et simplifie la fraction avant tout calcul.",
+    m:"① Si $n$ est petit : développe le produit. ② Sinon : garde la forme factorielle et SIMPLIFIE. ③ Retiens : $0!=1$ et $1!=1$."},
   esp:{t:"Espérance E(X)",ic:"📊",col:"#3b82f6",ph:["espérances?"],
     d:"La <b>valeur moyenne</b> de X si on répétait l'expérience un très grand nombre de fois : une prévision de long terme, pas une promesse sur un tirage isolé.",
-    f:"E(X) = Σ xᵢ·P(X=xᵢ)<br/>Pour B(n,p) : E(X) = np &nbsp;·&nbsp; pour Bernoulli : E(X) = p",
-    ex:"20 lancers de dé, succès = « 6 » : E(X) = 20×(1/6) ≈ 3,33. On « attend » environ 3 six — mais il peut y en avoir 1 comme 6.",
-    je:"« Voler ou piocher ? » L'espérance du vol est 0,6 carte + 0,6 Gloire environ, contre 2 cartes sûres à la pioche : elle aide à décider rationnellement.",
-    m:"① Identifie la loi (Bernoulli ? binomiale ?). ② Applique la formule (p ou np). ③ Interprète en français : « en moyenne, … »."},
+    f:"$E(X)=\\sum x_{i}\\cdot P(X=x_{i})$<br/>Pour $B(n,p)$ : $E(X)=np$ · pour Bernoulli : $E(X)=p$",
+    ex:"20 lancers de dé, succès = « 6 » : $E(X)=20\\times\\frac{1}{6}\\approx3,33$. On « attend » environ 3 six — mais il peut y en avoir 1 comme 6.",
+    je:"« Voler ou piocher ? » L'espérance du vol est $0,6$ carte + $0,6$ Gloire environ, contre 2 cartes sûres à la pioche : elle aide à décider rationnellement.",
+    m:"① Identifie la loi (Bernoulli ? binomiale ?). ② Applique la formule ($p$ ou $np$). ③ Interprète en français : « en moyenne, … »."},
   ecart:{t:"Écart type σ(X)",ic:"📊",col:"#3b82f6",ph:["écarts? types?"],
     d:"La mesure de la <b>dispersion</b> autour de l'espérance : plus σ est grand, plus les résultats s'écartent souvent de la moyenne. C'est la racine carrée de la variance.",
-    f:"σ(X) = √(V(X))<br/>Pour B(n,p) : σ(X) = √(np(1−p))",
-    ex:"B(20 ; 1/6) : V = 20×(1/6)×(5/6) ≈ 2,78, donc σ ≈ 1,67. Le nombre de six se balade typiquement autour de 3,33 ± 1,67.",
-    je:"Les Défis 📡 demandent souvent E puis σ. La carte « Variance & écart type » affiche les formules exactes pendant l'épreuve.",
+    f:"$\\sigma(X)=\\sqrt{V(X)}$<br/>Pour $B(n,p)$ : $\\sigma(X)=\\sqrt{np(1-p)}$",
+    ex:"$B(20\\,;\\frac{1}{6})$ : $V=20\\times\\frac{1}{6}\\times\\frac{5}{6}\\approx2,78$, donc $\\sigma\\approx1,67$. Le nombre de six se balade typiquement autour de $3,33\\pm1,67$.",
+    je:"Les Défis 📊 demandent souvent $E$ puis $\\sigma$. La carte « Variance & écart type » affiche les formules exactes pendant l'épreuve.",
     m:"① Calcule d'abord V(X). ② Prends la racine carrée EN DERNIER. ③ σ est dans la même unité que X (ce n'est pas une probabilité)."},
   variance:{t:"Variance V(X)",ic:"📊",col:"#3b82f6",ph:["variances?"],
-    d:"La moyenne des carrés des écarts à l'espérance : V(X) = E((X−E(X))²). Elle mesure la dispersion, mais « au carré » : on l'utilise surtout comme étape vers l'écart type.",
-    f:"V(X) = np(1−p) pour B(n,p)<br/>V(X) = p(1−p) pour Bernoulli &nbsp;·&nbsp; σ(X) = √(V(X))",
-    ex:"Bernoulli p = 0,6 : V = 0,6×0,4 = 0,24. Pour B(5 ; 0,6) : V = 5×0,24 = 1,2, σ ≈ 1,10.",
+    d:"La moyenne des carrés des écarts à l'espérance : $V(X)=E\\left((X-E(X))^{2}\\right)$. Elle mesure la dispersion, mais « au carré » : on l'utilise surtout comme étape vers l'écart type.",
+    f:"$V(X)=np(1-p)$ pour $B(n,p)$<br/>$V(X)=p(1-p)$ pour Bernoulli · $\\sigma(X)=\\sqrt{V(X)}$",
+    ex:"Bernoulli $p=0,6$ : $V=0,6\\times0,4=0,24$. Pour $B(5\\,;0,6)$ : $V=5\\times0,24=1,2$, $\\sigma\\approx1,10$.",
     je:"La carte Savoir « Variance & écart type » du domaine 🪙 affiche ces formules pendant les Défis.",
-    m:"① Applique la formule de ta loi. ② Garde la valeur exacte (fraction) si possible. ③ Ne passe à σ que si c'est demandé."},
+    m:"① Applique la formule de ta loi. ② Garde la valeur exacte (fraction) si possible. ③ Ne passe à $\\sigma$ que si c'est demandé."},
   cond:{t:"Probabilité conditionnelle",ic:"🔀",col:"#14b8a6",ph:["probabilités? conditionnelles?"],
     d:"La probabilité d'un événement <b>sachant qu'un autre est déjà réalisé</b> : on se restreint à l'univers rendu certain par l'information connue.",
-    f:"P<sub>A</sub>(B) = P(A∩B) / P(A)<br/>« probabilité de B sachant A »",
-    ex:"Dans une classe, 40% des élèves jouent aux échecs et, parmi eux, 55% sont des filles. P(fille sachant joueur d'échecs) = 0,55 : on ne regarde plus que les joueurs d'échecs.",
+    f:"$P_{A}(B)=\\frac{P(A\\cap B)}{P(A)}$<br/>« probabilité de $B$ sachant $A$ »",
+    ex:"Dans une classe, 40% des élèves jouent aux échecs et, parmi eux, 55% sont des filles. $P(\\text{fille sachant joueur d'échecs})=0,55$ : on ne regarde plus que les joueurs d'échecs.",
     je:"Cartes Savoir et Défis du domaine 🔀 : le signal « sachant que… » veut dire qu'il faut conditionner.",
-    m:"① Repère l'information donnée (le « sachant »). ② Restreins l'univers à cette information. ③ Divise P(A∩B) par P(A)."},
+    m:"① Repère l'information donnée (le « sachant »). ② Restreins l'univers à cette information. ③ Divise $\\frac{P(A\\cap B)}{P(A)}$."},
   bayes:{t:"Formule de Bayes",ic:"🔀",col:"#14b8a6",ph:["formule de Bayes","théorème de Bayes"],
-    d:"La formule qui <b>inverse un conditionnement</b> : elle fait passer de P(B sachant A) à P(A sachant B). Elle transforme une probabilité « a priori » en probabilité « a posteriori », une fois l'information reçue.",
-    f:"P<sub>B</sub>(A) = P<sub>A</sub>(B) × P(A) / P(B)<br/>avec P(B) = P(A)·P<sub>A</sub>(B) + P(Ā)·P<sub>Ā</sub>(B)",
-    ex:"Un test détecte la maladie quand elle est présente (P(T|M) = 0,99) ; maladie rare : P(M) = 0,001 ; faux positifs : P(T|M̄) = 0,05. Alors P(M|T) = (0,99×0,001)/(0,99×0,001 + 0,05×0,999) ≈ 1,9% : un test positif ne signifie pas « malade » !",
+    d:"La formule qui <b>inverse un conditionnement</b> : elle fait passer de $P(B\\text{ sachant }A)$ à $P(A\\text{ sachant }B)$. Elle transforme une probabilité « a priori » en probabilité « a posteriori », une fois l'information reçue.",
+    f:"$P_{B}(A)=\\frac{P_{A}(B)\\times P(A)}{P(B)}$<br/>avec $P(B)=P(A)\\cdot P_{A}(B)+P(\\bar{A})\\cdot P_{\\bar{A}}(B)$",
+    ex:"Un test détecte la maladie quand elle est présente ($P(T|M)=0,99$) ; maladie rare : $P(M)=0,001$ ; faux positifs : $P(T|\\bar{M})=0,05$. Alors $P(M|T)=\\frac{0,99\\times0,001}{0,99\\times0,001+0,05\\times0,999}\\approx1,9\\%$ : un test positif ne signifie pas « malade » !",
     je:"Les Défis 🔀 de niveau ★★★ inversent le sens du « sachant ». Lis deux fois la question pour voir dans quel sens conditionner.",
     m:"① Écris ce que tu cherches : P(? | ?). ② Repère la donnée « dans l'autre sens ». ③ Complète le dénominateur avec les probabilités totales. ④ Conclus par une phrase."},
   totales:{t:"Probabilités totales",ic:"🔀",col:"#14b8a6",ph:["probabilités totales"],
     d:"Quand des événements A₁, …, A<sub>n</sub> forment une <b>partition</b> (tous les cas possibles, sans chevauchement), la probabilité de B se calcule en découpant B selon ces cas.",
-    f:"P(B) = P(A₁)·P<sub>A₁</sub>(B) + P(A₂)·P<sub>A₂</sub>(B) + …",
-    ex:"Urne A (30% des tirages) avec 1/2 de boules rouges, urne B (70%) avec 1/5 de rouges : P(rouge) = 0,3×0,5 + 0,7×0,2 = 0,29.",
+    f:"$P(B)=P(A_{1})\\cdot P_{A_{1}}(B)+P(A_{2})\\cdot P_{A_{2}}(B)+\\dots$",
+    ex:"Urne A (30% des tirages) avec $\\frac{1}{2}$ de boules rouges, urne B (70%) avec $\\frac{1}{5}$ de rouges : $P(\\text{rouge})=0,3\\times0,5+0,7\\times0,2=0,29$.",
     je:"Étape quasi obligatoire avant Bayes : c'est le P(B) du dénominateur de la formule.",
     m:"① Vérifie la partition (tous les cas, sans recouvrement). ② Pèse chaque cas par sa probabilité. ③ Additionne."},
   indep:{t:"Indépendance",ic:"🌳",col:"#22c55e",ph:["indépendant(?:es?|s)?\\b"],
     d:"Deux événements sont indépendants si la réalisation de l'un <b>ne change pas</b> la probabilité de l'autre. C'est la condition n°2 (avec « identique ») du schéma de Bernoulli.",
-    f:"A et B indépendants ⇔ P(A∩B) = P(A)×P(B)<br/>⇔ P<sub>A</sub>(B) = P(B)",
-    ex:"Deux lancers de pièce : P(face puis pile) = 0,5×0,5 = 0,25. Tirer deux cartes SANS remise n'est PAS indépendant : la première change la composition du jeu.",
-    je:"Avant d'écrire B(n,p), vérifie l'indépendance. Dans l'Arène, chaque vol est indépendant du précédent : une série d'échecs n'augmente pas le prochain p !",
+    f:"$A$ et $B$ indépendants $\\Leftrightarrow$ $P(A\\cap B)=P(A)\\times P(B)$<br/>$\\Leftrightarrow$ $P_{A}(B)=P(B)$",
+    ex:"Deux lancers de pièce : $P(\\text{face puis pile})=0,5\\times0,5=0,25$. Tirer deux cartes SANS remise n'est PAS indépendant : la première change la composition du jeu.",
+    je:"Avant d'écrire $B(n,p)$, vérifie l'indépendance. Dans l'Arène, chaque vol est indépendant du précédent : une série d'échecs n'augmente pas le prochain $p$ !",
     m:"① Demande-toi : « l'information change-t-elle les probabilités ? » ② Sans remise ⇒ pas indépendant. ③ Si indépendant : multiplie les probabilités."}
 };
 const GLOSS_RXLIST=[];
@@ -542,13 +566,13 @@ function markupTerms(html){
 function showGloss(key){
   const g=GLOSS[key]; if(!g)return;
   const gb=$('glossbox'); if(!gb)return;
-  gb.innerHTML='<div class="mhead"><div class="mtitle">'+g.ic+' '+g.t+'</div></div>'
+  gb.innerHTML='<div class="mhead"><div class="mtitle">'+g.ic+' '+renderMath(g.t)+'</div></div>'
    +'<div class="lexnotions"><span class="domchip owned" style="--dc:'+g.col+'">'+g.ic+' Notion du lexique</span></div>'
-   +'<div class="gsec"><b>🧭 C\'est quoi ?</b><div>'+markupTerms(g.d)+'</div></div>'
-   +'<div class="gsec"><b>🧮 La formule</b><div class="gform">'+g.f+'</div></div>'
-   +'<div class="gsec"><b>✏️ Un exemple concret</b><div>'+markupTerms(g.ex)+'</div></div>'
-   +'<div class="gsec"><b>🎮 Dans l\'Arène</b><div>'+markupTerms(g.je)+'</div></div>'
-   +'<div class="gsec"><b>🪜 Méthode pas à pas</b><div>'+markupTerms(g.m)+'</div></div>'
+   +'<div class="gsec"><b>🧭 C\'est quoi ?</b><div>'+markupTerms(renderMath(g.d))+'</div></div>'
+   +'<div class="gsec"><b>🧮 La formule</b><div class="gform">'+renderMath(g.f)+'</div></div>'
+   +'<div class="gsec"><b>✏️ Un exemple concret</b><div>'+markupTerms(renderMath(g.ex))+'</div></div>'
+   +'<div class="gsec"><b>🎮 Dans l\'Arène</b><div>'+markupTerms(renderMath(g.je))+'</div></div>'
+   +'<div class="gsec"><b>🪜 Méthode pas à pas</b><div>'+markupTerms(renderMath(g.m))+'</div></div>'
    +'<div style="text-align:center;margin-top:12px"><button class="btn" id="glOk">Compris !</button></div>';
   $('glosslayer').classList.add('on');
   const ok=$('glOk'); if(ok)ok.onclick=closeGloss;
@@ -556,32 +580,102 @@ function showGloss(key){
 function closeGloss(){ $('glosslayer').classList.remove('on'); }
 function openGloss(k){ showGloss(k); }
 let glossHoverT=null;
+/* ================= MINI-LATEX : formules au rendu TeX =================
+   Usage : segments délimités par $...$ dans un texte HTML.
+   Sous-ensemble : \binom{a}{b}, \frac{a}{b}, \sqrt{a}, \bar{a}, \text{...},
+   ^ et _ (avec accolades ou un seul caractère), \times \cdot \approx \le \ge
+   \ne \in \cap \cup \sum \ldots \cdots \Leftrightarrow \Rightarrow \pi \sigma
+   Lettres italiques, chiffres et symboles droits, opérateurs espacés (comme TeX). */
+const MATHSYM={times:'×',cdot:'·',div:'÷',approx:'≈',le:'≤',leq:'≤',ge:'≥',geq:'≥',ne:'≠',neq:'≠',in:'∈',cap:'∩',cup:'∪',sum:'∑',ldots:'…',dots:'…',cdots:'⋯',Leftrightarrow:'⇔',Rightarrow:'⇒',quad:'\u2003',';':'\u2005',',':'\u2004'};
+const MATHOP={'+':'+','×':'×','·':'·','=':'=','≤':'≤','≥':'≥','≈':'≈','≠':'≠','⇔':'⇔','⇒':'⇒','∪':'∪','∩':'∩','∈':'∈'};
+const MATHGREEK={alpha:'α',beta:'β',gamma:'γ',delta:'δ',epsilon:'ε',theta:'θ',lambda:'λ',mu:'μ',pi:'π',rho:'ρ',sigma:'σ',phi:'φ',Sigma:'Σ',Pi:'Π'};
+function mathParse(src){
+  let i=0;
+  function peekGroup(){ /* src[i]==='{' : retourne le contenu de la 1re accolade fermante appariée */
+    let d=1;
+    for(let j=i+1;j<src.length;j++){
+      if(src[j]==='{')d++;
+      else if(src[j]==='}'){ d--; if(!d)return src.slice(i+1,j); }
+    }
+    return src.slice(i+1);
+  }
+  function eatGroup(){
+    if(src[i]==='{'){ const g=peekGroup(); i+=g.length+2; return mathParse(g); }
+    return eatToken();
+  }
+  function eatToken(){
+    if(src[i]==='{')return eatGroup();
+    if(src[i]==='\\'){
+      const m=/^\\([a-zA-Z]+|.)/.exec(src.slice(i));
+      const name=m?m[1]:src[i+1]||'';
+      i+=m?m[0].length:2;
+      if(name==='text'||name==='mathrm'){ const g=peekGroup(); i+=g.length+2; return '<span class="mrm">'+g+'</span>'; }
+      if(MATHGREEK[name])return '<i>'+MATHGREEK[name]+'</i>';
+      if(MATHSYM[name]!==undefined)return '<span class="mop">'+MATHSYM[name]+'</span>';
+      return '';
+    }
+    const ch=src[i++];
+    if(/[a-zA-Z]/.test(ch))return '<i>'+ch+'</i>';
+    if(ch==='-')return '−';
+    if(MATHOP[ch])return '<span class="mop">'+ch+'</span>';
+    if(ch===' '||ch==='~')return '';
+    return ch;
+  }
+  let out='';
+  while(i<src.length){
+    const c=src[i];
+    if(c==='^'||c==='_'){ i++; const t=eatGroup(); out+=(c==='^')?('<sup class="msup">'+t+'</sup>'):('<sub class="msub">'+t+'</sub>'); continue; }
+    if(c==='\\'){
+      const m=/^\\([a-zA-Z]+)/.exec(src.slice(i));
+      const name=m?m[1]:'';
+      if(name==='binom'||name==='frac'){
+        i+=1+name.length;
+        const a=eatGroup(), b=eatGroup();
+        if(name==='binom')out+='<span class="mbinom"><span class="mpar">(</span><span class="mstack">'+a+'</span><span class="mpar">)</span></span>';
+        else out+='<span class="mfrac"><span class="mnum">'+a+'</span><span class="mden">'+b+'</span></span>';
+        continue;
+      }
+      if(name==='sqrt'){ i+=5; out+='<span class="msqrt"><span class="mrad">√</span><span class="mrin">'+eatGroup()+'</span></span>'; continue; }
+      if(name==='bar'){ i+=4; out+='<span class="mbar">'+eatGroup()+'</span>'; continue; }
+    }
+    out+=eatToken();
+  }
+  return out;
+}
+/* Encapsule tous les segments $...$ d'un texte HTML (hors balises). */
+function renderMath(html){
+  if(!html)return html;
+  return html.split(/(<[^>]*>)/).map(function(seg){
+    if(!seg||seg.charAt(0)==='<')return seg;
+    return seg.replace(/\$([^$]+)\$/g,function(_,m){ return '<span class="mathv">'+mathParse(m)+'</span>'; });
+  }).join('');
+}
 
 const SAVOIR = [
-  {id:"b1",dom:"bern",title:"Épreuve de Bernoulli",txt:"Une expérience aléatoire à <b>deux issues</b> : succès (probabilité <b>p</b>) ou échec (probabilité <b>1−p</b>)."},
-  {id:"b2",dom:"bern",title:"Loi de Bernoulli B(p)",txt:"X = 1 si succès, X = 0 si échec. <b>P(X=1)=p</b> et <b>P(X=0)=1−p</b>."},
-  {id:"b3",dom:"bern",title:"Espérance de Bernoulli",txt:"<b>E(X) = p</b> : l'espérance est la probabilité du succès."},
-  {id:"b4",dom:"bern",title:"Variance & écart type",txt:"<b>V(X) = p(1−p)</b> et <b>σ(X) = √(p(1−p))</b>."},
-  {id:"a1",dom:"arb",title:"Schéma de Bernoulli",txt:"Répétition de <b>n épreuves identiques et indépendantes</b> de même paramètre p."},
+  {id:"b1",dom:"bern",title:"Épreuve de Bernoulli",txt:"Une expérience aléatoire à <b>deux issues</b> : succès (probabilité <b>$p$</b>) ou échec (probabilité <b>$1-p$</b>)."},
+  {id:"b2",dom:"bern",title:"Loi de Bernoulli B(p)",txt:"$X=1$ si succès, $X=0$ si échec. <b>$P(X=1)=p$</b> et <b>$P(X=0)=1-p$</b>."},
+  {id:"b3",dom:"bern",title:"Espérance de Bernoulli",txt:"<b>$E(X)=p$</b> : l'espérance est la probabilité du succès."},
+  {id:"b4",dom:"bern",title:"Variance & écart type",txt:"<b>$V(X)=p(1-p)$</b> et <b>$\\sigma(X)=\\sqrt{p(1-p)}$</b>."},
+  {id:"a1",dom:"arb",title:"Schéma de Bernoulli",txt:"Répétition de <b>$n$ épreuves identiques et indépendantes</b> de même paramètre $p$."},
   {id:"a2",dom:"arb",title:"Règle des chemins",txt:"La probabilité d'un chemin de l'arbre est le <b>produit</b> des probabilités de ses branches."},
-  {id:"a3",dom:"arb",title:"Compter les succès",txt:"P(exactement k succès) = <b>(nombre de chemins à k succès)</b> × p<sup>k</sup>(1−p)<sup>n−k</sup>."},
-  {id:"a4",dom:"arb",title:"Indépendance",txt:"A et B indépendants ⇔ <b>P(A∩B) = P(A)×P(B)</b>."},
-  {id:"c1",dom:"cnt",title:"Coefficient binomial",txt:"<b>C(n,k) = n!/(k!(n−k)!)</b> : nombre de paquets de k éléments parmi n (ordre sans importance), ou de chemins à k succès."},
-  {id:"c2",dom:"cnt",title:"Triangle de Pascal",txt:"<b>C(n,k) = C(n−1,k−1) + C(n−1,k)</b> : chaque case est la somme des deux cases au-dessus."},
-  {id:"c3",dom:"cnt",title:"Symétrie",txt:"<b>C(n,k) = C(n,n−k)</b> : choisir k revient à en laisser n−k."},
-  {id:"c4",dom:"cnt",title:"Factorielle",txt:"<b>n! = n×(n−1)×…×2×1</b> et <b>0! = 1</b>. De plus C(n,0)=C(n,n)=1."},
-  {id:"i1",dom:"bin",title:"Loi binomiale B(n,p)",txt:"X ~ B(n,p) : <b>X = nombre de succès</b> dans un schéma de Bernoulli de taille n ; k = 0, 1, …, n."},
-  {id:"i2",dom:"bin",title:"P(X=k)",txt:"<b>P(X=k) = C(n,k) × p<sup>k</sup> × (1−p)<sup>n−k</sup></b>."},
-  {id:"i3",dom:"bin",title:"Probabilités cumulées",txt:"P(X≤k) à la calculatrice (binomFRep). <b>P(a≤X≤b) = P(X≤b) − P(X≤a−1)</b>."},
-  {id:"i4",dom:"bin",title:"Aucun succès",txt:"<b>P(X=0) = (1−p)<sup>n</sup></b> : tous échecs."},
-  {id:"e1",dom:"esp",title:"Espérance binomiale",txt:"<b>E(X) = n×p</b>. Et en moyenne, la fréquence observée vaut E(X)/n = p."},
-  {id:"e2",dom:"esp",title:"Écart type binomial",txt:"<b>V(X) = np(1−p)</b> et <b>σ(X) = √(np(1−p))</b>."},
-  {id:"e3",dom:"esp",title:"Loi des grands nombres",txt:"Quand n grandit, la <b>fréquence observée des succès se rapproche de p</b> (Bernoulli, Ars Conjectandi, 1713)."},
-  {id:"e4",dom:"esp",title:"Fluctuation & test",txt:"On construit un intervalle I tel que <b>P(X∈I) ≥ 1−α</b>. Observer une valeur hors de I fait douter du modèle p."},
-  {id:"d1",dom:"cond",title:"Conditionnement",txt:"<b>P<sub>B</sub>(A) = P(A∩B)/P(B)</b>."},
-  {id:"d2",dom:"cond",title:"Probabilités totales",txt:"<b>P(B) = P(A)·P<sub>A</sub>(B) + P(Ā)·P<sub>Ā</sub>(B)</b>."},
-  {id:"d3",dom:"cond",title:"Formule de Bayes",txt:"<b>P<sub>B</sub>(A) = P<sub>A</sub>(B)×P(A) / P(B)</b> : inversion du conditionnement (a priori → a posteriori)."},
-  {id:"d4",dom:"cond",title:"Union & complémentaire",txt:"<b>P(A∪B) = P(A)+P(B)−P(A∩B)</b> et <b>P(Ā) = 1−P(A)</b>."}
+  {id:"a3",dom:"arb",title:"Compter les succès",txt:"$P(\\text{exactement } k \\text{ succès})$ = <b>(nombre de chemins à $k$ succès)</b> $\\times p^{k}(1-p)^{n-k}$."},
+  {id:"a4",dom:"arb",title:"Indépendance",txt:"$A$ et $B$ indépendants $\\Leftrightarrow$ <b>$P(A\\cap B)=P(A)\\times P(B)$</b>."},
+  {id:"c1",dom:"cnt",title:"Coefficient binomial",txt:"<b>$\\binom{n}{k}=\\frac{n!}{k!\\,(n-k)!}$</b> : nombre de paquets de $k$ éléments parmi $n$ (ordre sans importance), ou de chemins à $k$ succès."},
+  {id:"c2",dom:"cnt",title:"Triangle de Pascal",txt:"<b>$\\binom{n}{k}=\\binom{n-1}{k-1}+\\binom{n-1}{k}$</b> : chaque case est la somme des deux cases au-dessus."},
+  {id:"c3",dom:"cnt",title:"Symétrie",txt:"<b>$\\binom{n}{k}=\\binom{n}{n-k}$</b> : choisir $k$ revient à en laisser $n-k$."},
+  {id:"c4",dom:"cnt",title:"Factorielle",txt:"<b>$n!=n\\times(n-1)\\times\\cdots\\times2\\times1$</b> et <b>$0!=1$</b>. De plus $\\binom{n}{0}=\\binom{n}{n}=1$."},
+  {id:"i1",dom:"bin",title:"Loi binomiale B(n,p)",txt:"$X\\sim B(n,p)$ : <b>$X=\\text{nombre de succès}$</b> dans un schéma de Bernoulli de taille $n$ ; $k=0,1,\\dots,n$."},
+  {id:"i2",dom:"bin",title:"P(X=k)",txt:"<b>$P(X=k)=\\binom{n}{k}\\,p^{k}\\,(1-p)^{n-k}$</b>."},
+  {id:"i3",dom:"bin",title:"Probabilités cumulées",txt:"$P(X\\le k)$ à la calculatrice (binomFRep). <b>$P(a\\le X\\le b)=P(X\\le b)-P(X\\le a-1)$</b>."},
+  {id:"i4",dom:"bin",title:"Aucun succès",txt:"<b>$P(X=0)=(1-p)^{n}$</b> : tous échecs."},
+  {id:"e1",dom:"esp",title:"Espérance binomiale",txt:"<b>$E(X)=n\\times p$</b>. Et en moyenne, la fréquence observée vaut $\\frac{E(X)}{n}=p$."},
+  {id:"e2",dom:"esp",title:"Écart type binomial",txt:"<b>$V(X)=np(1-p)$</b> et <b>$\\sigma(X)=\\sqrt{np(1-p)}$</b>."},
+  {id:"e3",dom:"esp",title:"Loi des grands nombres",txt:"Quand $n$ grandit, la <b>fréquence observée des succès se rapproche de $p$</b> (Bernoulli, Ars Conjectandi, 1713)."},
+  {id:"e4",dom:"esp",title:"Fluctuation & test",txt:"On construit un intervalle $I$ tel que <b>$P(X\\in I)\\ge 1-\\alpha$</b>. Observer une valeur hors de $I$ fait douter du modèle $p$."},
+  {id:"d1",dom:"cond",title:"Conditionnement",txt:"<b>$P_{B}(A)=\\frac{P(A\\cap B)}{P(B)}$</b>."},
+  {id:"d2",dom:"cond",title:"Probabilités totales",txt:"<b>$P(B)=P(A)\\cdot P_{A}(B)+P(\\bar{A})\\cdot P_{\\bar{A}}(B)$</b>."},
+  {id:"d3",dom:"cond",title:"Formule de Bayes",txt:"<b>$P_{B}(A)=\\frac{P_{A}(B)\\times P(A)}{P(B)}$</b> : inversion du conditionnement (a priori → a posteriori)."},
+  {id:"d4",dom:"cond",title:"Union & complémentaire",txt:"<b>$P(A\\cup B)=P(A)+P(B)-P(A\\cap B)$</b> et <b>$P(\\bar{A})=1-P(A)$</b>."}
 ];
 const SAV = {}; SAVOIR.forEach(c => SAV[c.id]=c);
 
@@ -594,164 +688,167 @@ const HEROES = [
 
 /* Chaque défi : dom, lvl (1 à 3), q (HTML), opts[4] (HTML), ans (0-3), expl (HTML) */
 const DEFIS = [
- {dom:"bern",lvl:1,q:"Une épreuve de Bernoulli de paramètre p = 0,3 est répétée. X = 1 en cas de succès, X = 0 sinon. Que vaut E(X) ?",
-  opts:["0,3","0,7","0,09","0,3 × 0,7"],ans:0,
-  expl:"Pour une loi de Bernoulli, <b>E(X) = p = 0,3</b> : en moyenne, sur un grand nombre de répétitions, on obtient le succès dans 30&nbsp;% des cas."},
- {dom:"bern",lvl:2,q:"X suit la loi de Bernoulli de paramètre p = 0,4. Que vaut l'écart type σ(X) ?",
+ {dom:"bern",lvl:1,q:"Une épreuve de Bernoulli de paramètre $p=0,3$ est répétée. $X=1$ en cas de succès, $X=0$ sinon. Que vaut $E(X)$ ?",
+  opts:["0,3","0,7","0,09","$0,3\\times0,7$"],ans:0,
+  expl:"Pour une loi de Bernoulli, <b>$E(X)=p=0,3$</b> : en moyenne, sur un grand nombre de répétitions, on obtient le succès dans 30&nbsp;% des cas."},
+ {dom:"bern",lvl:2,q:"X suit la loi de Bernoulli de paramètre $p=0,4$. Que vaut l'écart type $\\sigma(X)$ ?",
   opts:["0,6","0,24","≈ 0,49","0,4"],ans:2,
-  expl:"V(X) = p(1−p) = 0,4 × 0,6 = 0,24 donc σ(X) = <b>√0,24 ≈ 0,49</b>."},
- {dom:"bern",lvl:2,q:"Pour une loi de Bernoulli de paramètre p = 0,7, que vaut la variance V(X) ?",
+  expl:"$V(X)=p(1-p)=0,4\\times0,6=0,24$ donc <b>$\\sigma(X)=\\sqrt{0,24}\\approx0,49$</b>."},
+ {dom:"bern",lvl:2,q:"Pour une loi de Bernoulli de paramètre $p=0,7$, que vaut la variance $V(X)$ ?",
   opts:["0,7","0,21","0,49","0,3"],ans:1,
-  expl:"V(X) = p(1−p) = 0,7 × 0,3 = <b>0,21</b>."},
+  expl:"$V(X)=p(1-p)=0,7\\times0,3=$ <b>0,21</b>."},
  {dom:"bern",lvl:1,q:"Combien d'issues possède une épreuve de Bernoulli ?",
   opts:["Trois","Un nombre infini","Exactement deux","Cela dépend du modèle"],ans:2,
-  expl:"Une épreuve de Bernoulli a <b>exactement deux issues</b> : succès (probabilité p) et échec (probabilité 1−p)."},
- {dom:"bern",lvl:1,q:"X suit la loi de Bernoulli B(0,2). Que vaut P(X = 0) ?",
+  expl:"Une épreuve de Bernoulli a <b>exactement deux issues</b> : succès (probabilité $p$) et échec (probabilité $1-p$)."},
+ {dom:"bern",lvl:1,q:"X suit la loi de Bernoulli $B(0,2)$. Que vaut $P(X=0)$ ?",
   opts:["0,2","0,8","0","1"],ans:1,
-  expl:"P(X=0) = 1 − p = <b>0,8</b> : c'est la probabilité de l'échec."},
- {dom:"bern",lvl:2,q:"X suit une loi de Bernoulli de paramètre p. Laquelle de ces égalités est exacte ?",
-  opts:["E(X) = 1 − p","E(X) = p","σ(X) = p","V(X) = p"],ans:1,
-  expl:"<b>E(X) = p</b>, tandis que V(X) = p(1−p) et σ(X) = √(p(1−p))."},
- {dom:"bern",lvl:1,q:"On lance une pièce équilibrée et l'on note « succès = pile ». Que vaut le paramètre p ?",
-  opts:["0","1/2","1","Cela change à chaque lancer"],ans:1,
-  expl:"La pièce étant équilibrée, <b>p = 1/2</b>."},
- {dom:"bern",lvl:3,q:"X suit la loi de Bernoulli B(0,5). Que valent E(X) et σ(X) ?",
+  expl:"$P(X=0)=1-p=$ <b>0,8</b> : c'est la probabilité de l'échec."},
+ {dom:"bern",lvl:2,q:"X suit une loi de Bernoulli de paramètre $p$. Laquelle de ces égalités est exacte ?",
+  opts:["$E(X)=1-p$","$E(X)=p$","$\\sigma(X)=p$","$V(X)=p$"],ans:1,
+  expl:"<b>$E(X)=p$</b>, tandis que $V(X)=p(1-p)$ et $\\sigma(X)=\\sqrt{p(1-p)}$."},
+ {dom:"bern",lvl:1,q:"On lance une pièce équilibrée et l'on note « succès = pile ». Que vaut le paramètre $p$ ?",
+  opts:["0","$\\frac{1}{2}$","1","Cela change à chaque lancer"],ans:1,
+  expl:"La pièce étant équilibrée, <b>$p=\\frac{1}{2}$</b>."},
+ {dom:"bern",lvl:3,q:"X suit la loi de Bernoulli $B(0,5)$. Que valent $E(X)$ et $\\sigma(X)$ ?",
   opts:["0,5 et 0,5","0,5 et 0,25","0,25 et 0,5","1 et 0,5"],ans:0,
-  expl:"E(X) = p = 0,5 ; V(X) = 0,5×0,5 = 0,25 donc σ(X) = <b>0,5</b>."},
+  expl:"$E(X)=p=0,5$ ; $V(X)=0,5\\times0,5=0,25$ donc $\\sigma(X)=$ <b>0,5</b>."},
 
- {dom:"arb",lvl:2,q:"Dans un schéma de Bernoulli avec n = 3 et p = 0,5, quelle est la probabilité du chemin <b>Succès, Succès, Échec</b> ?",
-  opts:["1/8","1/6","1/3","1/4"],ans:0,
-  expl:"Un chemin a pour probabilité le <b>produit de ses branches</b> : 0,5 × 0,5 × 0,5 = <b>1/8</b>."},
- {dom:"arb",lvl:1,q:"Dans un schéma de Bernoulli, les n épreuves répétées doivent être :",
+ {dom:"arb",lvl:2,q:"Dans un schéma de Bernoulli avec $n=3$ et $p=0,5$, quelle est la probabilité du chemin <b>Succès, Succès, Échec</b> ?",
+  opts:["$\\frac{1}{8}$","$\\frac{1}{6}$","$\\frac{1}{3}$","$\\frac{1}{4}$"],ans:0,
+  expl:"Un chemin a pour probabilité le <b>produit de ses branches</b> : $0,5\\times0,5\\times0,5=$ <b>$\\frac{1}{8}$</b>."},
+ {dom:"arb",lvl:1,q:"Dans un schéma de Bernoulli, les $n$ épreuves répétées doivent être :",
   opts:["Identiques et indépendantes","Identiques seulement","Indépendantes seulement","Aucune condition n'est requise"],ans:0,
-  expl:"Un schéma de Bernoulli répète <b>n épreuves identiques et indépendantes</b>, toutes de même paramètre p."},
- {dom:"arb",lvl:2,q:"Avec n = 3 et p = 0,5, quelle est la probabilité d'obtenir <b>exactement 2 succès</b> (comptez les chemins) ?",
-  opts:["1/8","3/8","1/2","1/4"],ans:1,
-  expl:"Il y a 3 chemins à 2 succès (SSE, SES, ESS), chacun de probabilité 1/8 : total <b>3/8</b>. C'est C(3,2)×(1/2)³."},
+  expl:"Un schéma de Bernoulli répète <b>$n$ épreuves identiques et indépendantes</b>, toutes de même paramètre $p$."},
+ {dom:"arb",lvl:2,q:"Avec $n=3$ et $p=0,5$, quelle est la probabilité d'obtenir <b>exactement 2 succès</b> (comptez les chemins) ?",
+  opts:["$\\frac{1}{8}$","$\\frac{3}{8}$","$\\frac{1}{2}$","$\\frac{1}{4}$"],ans:1,
+  expl:"Il y a 3 chemins à 2 succès (SSE, SES, ESS), chacun de probabilité $\\frac{1}{8}$ : total <b>$\\frac{3}{8}$</b>. C'est $\\binom{3}{2}\\times\\left(\\frac{1}{2}\\right)^{3}$."},
  {dom:"arb",lvl:1,q:"Dans un arbre de probabilités, la probabilité d'un chemin est :",
   opts:["La somme des branches du chemin","Le produit des probabilités des branches","La moyenne des branches","Toujours égale à p"],ans:1,
   expl:"La <b>règle des chemins</b> : probabilité d'un chemin = <b>produit</b> des probabilités de ses branches (grâce à l'indépendance)."},
- {dom:"arb",lvl:2,q:"P(A) = 0,5, P(B) = 0,4, A et B indépendants. Que vaut P(A∩B) ?",
+ {dom:"arb",lvl:2,q:"$P(A)=0,5$, $P(B)=0,4$, $A$ et $B$ indépendants. Que vaut $P(A\\cap B)$ ?",
   opts:["0,9","0,2","0,45","0,1"],ans:1,
-  expl:"Indépendance : P(A∩B) = P(A)×P(B) = 0,5 × 0,4 = <b>0,2</b>."},
+  expl:"Indépendance : $P(A\\cap B)=P(A)\\times P(B)=0,5\\times0,4=$ <b>0,2</b>."},
  {dom:"arb",lvl:1,q:"On lance deux dés. « Le dé n°1 donne 6 » et « le dé n°2 donne 6 » sont des événements :",
   opts:["Incompatibles","Indépendants","Contraires","Identiques"],ans:1,
   expl:"Les deux dés n'influencent pas leurs résultats : les événements sont <b>indépendants</b>."},
- {dom:"arb",lvl:2,q:"Un arbre représente un schéma de Bernoulli de taille n = 4. Combien de chemins possède-t-il ?",
+ {dom:"arb",lvl:2,q:"Un arbre représente un schéma de Bernoulli de taille $n=4$. Combien de chemins possède-t-il ?",
   opts:["8","16","24","4"],ans:1,
-  expl:"Chaque épreuve double les branches : 2⁴ = <b>16 chemins</b>."},
- {dom:"arb",lvl:3,q:"Avec p = 0,3, n = 2 : quelle est la probabilité du chemin <b>Échec puis Succès</b> ?",
+  expl:"Chaque épreuve double les branches : $2^{4}=$ <b>16 chemins</b>."},
+ {dom:"arb",lvl:3,q:"Avec $p=0,3$, $n=2$ : quelle est la probabilité du chemin <b>Échec puis Succès</b> ?",
   opts:["0,09","0,21","0,42","0,49"],ans:1,
-  expl:"(1−p) × p = 0,7 × 0,3 = <b>0,21</b> : le produit des branches du chemin."},
+  expl:"$(1-p)\\times p=0,7\\times0,3=$ <b>0,21</b> : le produit des branches du chemin."},
 
- {dom:"cnt",lvl:1,q:"Que vaut C(5, 2) (« 2 parmi 5 ») ?",
+ {dom:"cnt",lvl:1,q:"Que vaut $\\binom{5}{2}$ (« 2 parmi 5 ») ?",
   opts:["10","20","5","15"],ans:0,
-  expl:"C(5,2) = 5!/(2!×3!) = <b>10</b>. Avec le triangle de Pascal : ligne 5 → 1, 5, 10, 10, 5, 1."},
- {dom:"cnt",lvl:2,q:"Que vaut C(10, 3) ?",
+  expl:"$\\binom{5}{2}=\\frac{5!}{2!\\times3!}=$ <b>10</b>. Avec le triangle de Pascal : ligne 5 → 1, 5, 10, 10, 5, 1."},
+ {dom:"cnt",lvl:2,q:"Que vaut $\\binom{10}{3}$ ?",
   opts:["30","720","120","100"],ans:2,
-  expl:"C(10,3) = 10!/(3!×7!) = (10×9×8)/(3×2×1) = <b>120</b>."},
- {dom:"cnt",lvl:1,q:"Par symétrie, C(7, 5) = C(7, k) pour k = ?",
+  expl:"$\\binom{10}{3}=\\frac{10!}{3!\\times7!}=\\frac{10\\times9\\times8}{3\\times2\\times1}=$ <b>120</b>."},
+ {dom:"cnt",lvl:1,q:"Par symétrie, $\\binom{7}{5}=\\binom{7}{k}$ pour $k$ = ?",
   opts:["5","2","12","35"],ans:1,
-  expl:"Symétrie des coefficients binomiaux : C(n,k) = C(n,n−k), donc C(7,5) = <b>C(7,2)</b> = 21."},
- {dom:"cnt",lvl:2,q:"Dans le triangle de Pascal : C(4, 2) = C(3, 1) + C(3, 2). Que vaut-il ?",
+  expl:"Symétrie des coefficients binomiaux : $\\binom{n}{k}=\\binom{n}{n-k}$, donc $\\binom{7}{5}=$ <b>$\\binom{7}{2}=21$</b>."},
+ {dom:"cnt",lvl:2,q:"Dans le triangle de Pascal : $\\binom{4}{2}=\\binom{3}{1}+\\binom{3}{2}$. Que vaut-il ?",
   opts:["6","5","4","7"],ans:0,
-  expl:"C(3,1) = 3 et C(3,2) = 3, donc C(4,2) = <b>6</b>. Chaque case est la somme des deux au-dessus."},
- {dom:"cnt",lvl:1,q:"Que vaut 4! (factorielle de 4) ?",
+  expl:"$\\binom{3}{1}=3$ et $\\binom{3}{2}=3$, donc $\\binom{4}{2}=$ <b>6</b>. Chaque case est la somme des deux au-dessus."},
+ {dom:"cnt",lvl:1,q:"Que vaut $4!$ (factorielle de 4) ?",
   opts:["16","24","12","4"],ans:1,
-  expl:"4! = 4 × 3 × 2 × 1 = <b>24</b>."},
+  expl:"$4!=4\\times3\\times2\\times1=$ <b>24</b>."},
  {dom:"cnt",lvl:2,q:"De combien de façons peut-on choisir 2 délégués parmi 6 élèves ?",
   opts:["30","15","12","36"],ans:1,
-  expl:"L'ordre n'importe pas : C(6,2) = (6×5)/2 = <b>15</b>."},
- {dom:"cnt",lvl:1,q:"Que vaut C(n, 0) pour tout entier n ?",
+  expl:"L'ordre n'importe pas : $\\binom{6}{2}=\\frac{6\\times5}{2}=$ <b>15</b>."},
+ {dom:"cnt",lvl:1,q:"Que vaut $\\binom{n}{0}$ pour tout entier $n$ ?",
   opts:["0","1","n","n!"],ans:1,
-  expl:"Il y a une seule façon de ne choisir aucun élément : <b>C(n,0) = 1</b> (et C(n,n) = 1 aussi)."},
+  expl:"Il y a une seule façon de ne choisir aucun élément : <b>$\\binom{n}{0}=1$</b> (et $\\binom{n}{n}=1$ aussi)."},
  {dom:"cnt",lvl:2,q:"On tire simultanément 3 cartes parmi 10. Combien de mains différentes ?",
   opts:["30","120","720","1000"],ans:1,
-  expl:"Tirage simultané = ordre sans importance : C(10,3) = <b>120</b>."},
- {dom:"cnt",lvl:1,q:"Que vaut C(5, 5) ?",
+  expl:"Tirage simultané = ordre sans importance : $\\binom{10}{3}=$ <b>120</b>."},
+ {dom:"cnt",lvl:1,q:"Que vaut $\\binom{5}{5}$ ?",
   opts:["0","1","5","120"],ans:1,
-  expl:"Une seule façon de tout prendre : <b>C(5,5) = 1</b>."},
+  expl:"Une seule façon de tout prendre : <b>$\\binom{5}{5}=1$</b>."},
 
- {dom:"bin",lvl:1,q:"X suit la loi binomiale B(3 ; 0,5). Que vaut P(X = 2) ?",
-  opts:["3/8","1/8","1/2","1/4"],ans:0,
-  expl:"P(X=2) = C(3,2) × 0,5² × 0,5 = 3 × 1/8 = <b>3/8</b>."},
- {dom:"bin",lvl:1,q:"X suit la loi binomiale B(4 ; 0,5). Que vaut P(X = 0) ?",
-  opts:["1/16","1/8","0","1/4"],ans:0,
-  expl:"P(X=0) = (1−p)ⁿ = (1/2)⁴ = <b>1/16</b> : tous échecs."},
- {dom:"bin",lvl:3,q:"X suit B(10 ; 0,5). Une valeur approchée de P(X = 5) est :",
-  opts:["≈ 0,246","≈ 0,5","≈ 0,1","≈ 0,309"],ans:0,
-  expl:"P(X=5) = C(10,5)/2¹⁰ = 252/1024 ≈ <b>0,246</b>."},
- {dom:"bin",lvl:1,q:"X suit B(2 ; 0,3). Que vaut P(X = 1) ?",
+ {dom:"bin",lvl:1,q:"X suit la loi binomiale $B(3\\,;0,5)$. Que vaut $P(X=2)$ ?",
+  opts:["$\\frac{3}{8}$","$\\frac{1}{8}$","$\\frac{1}{2}$","$\\frac{1}{4}$"],ans:0,
+  expl:"$P(X=2)=\\binom{3}{2}\\times0,5^{2}\\times0,5=3\\times\\frac{1}{8}=$ <b>$\\frac{3}{8}$</b>."},
+ {dom:"bin",lvl:1,q:"X suit la loi binomiale $B(4\\,;0,5)$. Que vaut $P(X=0)$ ?",
+  opts:["$\\frac{1}{16}$","$\\frac{1}{8}$","0","$\\frac{1}{4}$"],ans:0,
+  expl:"$P(X=0)=(1-p)^{n}=(\\frac{1}{2})^{4}=$ <b>$\\frac{1}{16}$</b> : tous échecs."},
+ {dom:"bin",lvl:3,q:"X suit $B(10\\,;0,5)$. Une valeur approchée de $P(X=5)$ est :",
+  opts:["$\\approx0,246$","$\\approx0,5$","$\\approx0,1$","$\\approx0,309$"],ans:0,
+  expl:"$P(X=5)=\\frac{\\binom{10}{5}}{2^{10}}=\\frac{252}{1024}\\approx$ <b>0,246</b>."},
+ {dom:"bin",lvl:1,q:"X suit $B(2\\,;0,3)$. Que vaut $P(X=1)$ ?",
   opts:["0,42","0,6","0,09","0,18"],ans:0,
-  expl:"P(X=1) = C(2,1) × 0,3 × 0,7 = 2 × 0,21 = <b>0,42</b>."},
- {dom:"bin",lvl:2,q:"X suit B(3 ; 0,2). Que vaut P(X = 3) ?",
+  expl:"$P(X=1)=\\binom{2}{1}\\times0,3\\times0,7=2\\times0,21=$ <b>0,42</b>."},
+ {dom:"bin",lvl:2,q:"X suit $B(3\\,;0,2)$. Que vaut $P(X=3)$ ?",
   opts:["0,008","0,6","0,04","0,24"],ans:0,
-  expl:"P(X=3) = 0,2³ = <b>0,008</b> : les trois épreuves sont des succès."},
- {dom:"bin",lvl:3,q:"X suit B(5 ; 0,5). Que vaut P(1 ≤ X ≤ 3) ?",
-  opts:["25/32","15/32","20/32","1/2"],ans:0,
-  expl:"P(1)+P(2)+P(3) = (5+10+10)/32 = <b>25/32</b> ≈ 0,78."},
- {dom:"bin",lvl:2,q:"Pour X ~ B(n ; p), quelle formule donne P(X = k) ?",
-  opts:["C(n,k) × p<sup>k</sup> × (1−p)<sup>n−k</sup>","C(n,k) × p<sup>k</sup> × (1−p)<sup>k</sup>","p<sup>k</sup>(1−p)<sup>n−k</sup>","C(n,p) × k<sup>n</sup>"],ans:0,
-  expl:"<b>P(X=k) = C(n,k) p<sup>k</sup> (1−p)<sup>n−k</sup></b> : nombre de chemins à k succès, multiplié par la probabilité de chacun."},
- {dom:"bin",lvl:2,q:"X suit B(6 ; 0,5). Quel nombre de succès est le plus probable ?",
-  opts:["k = 3","k = 6","k = 0","k = 2"],ans:0,
-  expl:"La distribution binomiale avec p = 0,5 est symétrique : le mode est <b>k = n/2 = 3</b>."},
+  expl:"$P(X=3)=0,2^{3}=$ <b>0,008</b> : les trois épreuves sont des succès."},
+ {dom:"bin",lvl:3,q:"X suit $B(5\\,;0,5)$. Que vaut $P(1\\le X\\le3)$ ?",
+  opts:["$\\frac{25}{32}$","$\\frac{15}{32}$","$\\frac{20}{32}$","$\\frac{1}{2}$"],ans:0,
+  expl:"$P(1)+P(2)+P(3)=\\frac{5+10+10}{32}=$ <b>$\\frac{25}{32}$</b> $\\approx0,78$."},
+ {dom:"bin",lvl:2,q:"Pour $X\\sim B(n\\,;p)$, quelle formule donne $P(X=k)$ ?",
+  opts:["$\\binom{n}{k}\\times p^{k}\\times(1-p)^{n-k}$","$\\binom{n}{k}\\times p^{k}\\times(1-p)^{k}$","$p^{k}(1-p)^{n-k}$","$\\binom{n}{p}\\times k^{n}$"],ans:0,
+  expl:"<b>$P(X=k)=\\binom{n}{k}\\,p^{k}\\,(1-p)^{n-k}$</b> : nombre de chemins à $k$ succès, multiplié par la probabilité de chacun."},
+ {dom:"bin",lvl:2,q:"X suit $B(6\\,;0,5)$. Quel nombre de succès est le plus probable ?",
+  opts:["$k=3$","$k=6$","$k=0$","$k=2$"],ans:0,
+  expl:"La distribution binomiale avec $p=0,5$ est symétrique : le mode est <b>$k=n/2=3$</b>."},
 
- {dom:"esp",lvl:1,q:"X suit B(50 ; 0,1). Que vaut E(X) ?",
+ {dom:"esp",lvl:1,q:"X suit $B(50\\,;0,1)$. Que vaut $E(X)$ ?",
   opts:["5","50","0,1","45"],ans:0,
-  expl:"E(X) = n×p = 50 × 0,1 = <b>5</b> succès attendus en moyenne."},
- {dom:"esp",lvl:3,q:"X suit B(20 ; 0,3). Que vaut σ(X) (arrondi) ?",
+  expl:"$E(X)=n\\times p=50\\times0,1=$ <b>5</b> succès attendus en moyenne."},
+ {dom:"esp",lvl:3,q:"X suit $B(20\\,;0,3)$. Que vaut $\\sigma(X)$ (arrondi) ?",
   opts:["≈ 2,05","≈ 4,2","≈ 6","≈ 0,21"],ans:0,
-  expl:"V(X) = 20 × 0,3 × 0,7 = 4,2 donc σ(X) = √4,2 ≈ <b>2,05</b>."},
- {dom:"esp",lvl:1,q:"X suit B(30 ; 0,2). Que vaut E(X) ?",
+  expl:"$V(X)=20\\times0,3\\times0,7=4,2$ donc $\\sigma(X)=\\sqrt{4,2}\\approx$ <b>2,05</b>."},
+ {dom:"esp",lvl:1,q:"X suit $B(30\\,;0,2)$. Que vaut $E(X)$ ?",
   opts:["6","24","0,2","30"],ans:0,
-  expl:"E(X) = np = 30 × 0,2 = <b>6</b>."},
- {dom:"esp",lvl:2,q:"X suit B(100 ; 0,5). Que valent E(X) et V(X) ?",
+
+  expl:"$E(X)=np=30\\times0,2=$ <b>6</b>."},
+ {dom:"esp",lvl:2,q:"X suit $B(100\\,;0,5)$. Que valent $E(X)$ et $V(X)$ ?",
   opts:["50 et 25","50 et 5","100 et 50","50 et 50"],ans:0,
-  expl:"E(X) = 100 × 0,5 = 50 ; V(X) = 100 × 0,5 × 0,5 = <b>25</b>."},
- {dom:"esp",lvl:1,q:"Selon la loi des grands nombres, quand n devient très grand, la fréquence observée des succès :",
+  expl:"$E(X)=100\\times0,5=50$ ; $V(X)=100\\times0,5\\times0,5=$ <b>25</b>."},
+ {dom:"esp",lvl:1,q:"Selon la loi des grands nombres, quand $n$ devient très grand, la fréquence observée des succès :",
   opts:["Se rapproche de p","Tend vers 0","Reste totalement imprévisible","Tend vers np"],ans:0,
-  expl:"La <b>loi des grands nombres</b> (Bernoulli, 1713) : la fréquence se stabilise autour de la probabilité p."},
- {dom:"esp",lvl:2,q:"X suit B(4 ; 0,5). Que vaut σ(X) ?",
+  expl:"La <b>loi des grands nombres</b> (Bernoulli, 1713) : la fréquence se stabilise autour de la probabilité $p$."},
+ {dom:"esp",lvl:2,q:"X suit $B(4\\,;0,5)$. Que vaut $\\sigma(X)$ ?",
   opts:["1","0,5","2","≈ 1,41"],ans:0,
-  expl:"V(X) = 4 × 0,5 × 0,5 = 1 donc σ(X) = <b>1</b>."},
- {dom:"esp",lvl:2,q:"Un échantillon de taille 100 avec p = 0,5 : autour de combien de succès s'attend-on en moyenne ?",
+  expl:"$V(X)=4\\times0,5\\times0,5=1$ donc $\\sigma(X)=$ <b>1</b>."},
+ {dom:"esp",lvl:2,q:"Un échantillon de taille 100 avec $p=0,5$ : autour de combien de succès s'attend-on en moyenne ?",
   opts:["50","25","100","75"],ans:0,
-  expl:"En moyenne E(X) = np = <b>50</b>, avec des fluctuations de l'ordre de σ = √25 = 5."},
- {dom:"esp",lvl:2,q:"Pour X ~ B(n ; p), que vaut E(X)/n ?",
-  opts:["p","np","1","1−p"],ans:0,
-  expl:"E(X)/n = np/n = <b>p</b> : en moyenne, la fréquence de succès est p."},
+  expl:"En moyenne $E(X)=np=$ <b>50</b>, avec des fluctuations de l'ordre de $\\sigma=\\sqrt{25}=5$."},
+ {dom:"esp",lvl:2,q:"Pour $X\\sim B(n\\,;p)$, que vaut $E(X)/n$ ?",
+  opts:["$p$","$np$","1","$1-p$"],ans:0,
+  expl:"$\\frac{E(X)}{n}=\\frac{np}{n}=$ <b>$p$</b> : en moyenne, la fréquence de succès est $p$."},
 
 
- {dom:"cond",lvl:2,q:"P(A) = 0,5, P(B) = 0,4, A et B indépendants. Que vaut P(A∪B) ?",
+ {dom:"cond",lvl:2,q:"$P(A)=0,5$, $P(B)=0,4$, $A$ et $B$ indépendants. Que vaut $P(A\\cup B)$ ?",
   opts:["0,7","0,9","0,2","0,6"],ans:0,
-  expl:"P(A∪B) = P(A)+P(B)−P(A∩B) = 0,5+0,4−0,2 = <b>0,7</b>."},
- {dom:"cond",lvl:2,q:"P(A∩B) = 0,12 et P(B) = 0,4. Que vaut P<sub>B</sub>(A) ?",
+  expl:"$P(A\\cup B)=P(A)+P(B)-P(A\\cap B)=0,5+0,4-0,2=$ <b>0,7</b>."},
+ {dom:"cond",lvl:2,q:"$P(A\\cap B)=0,12$ et $P(B)=0,4$. Que vaut $P_{B}(A)$ ?",
   opts:["0,3","0,048","0,4","0,52"],ans:0,
-  expl:"P<sub>B</sub>(A) = P(A∩B)/P(B) = 0,12/0,4 = <b>0,3</b>."},
- {dom:"cond",lvl:1,q:"P(A) = 0,7. Que vaut P(Ā), probabilité de l'événement contraire ?",
+  expl:"$P_{B}(A)=\\frac{P(A\\cap B)}{P(B)}=\\frac{0,12}{0,4}=$ <b>0,3</b>."},
+ {dom:"cond",lvl:1,q:"$P(A)=0,7$. Que vaut $P(\\bar{A})$, probabilité de l'événement contraire ?",
   opts:["0,3","0,7","1,7","0"],ans:0,
-  expl:"P(Ā) = 1 − P(A) = <b>0,3</b>."},
- {dom:"cond",lvl:2,q:"P(A) = 0,6 et P<sub>A</sub>(B) = 0,5. Que vaut P(A∩B) ?",
+  expl:"$P(\\bar{A})=1-P(A)=$ <b>0,3</b>."},
+ {dom:"cond",lvl:2,q:"$P(A)=0,6$ et $P_{A}(B)=0,5$. Que vaut $P(A\\cap B)$ ?",
   opts:["0,3","0,55","0,8","0,11"],ans:0,
-  expl:"P(A∩B) = P(A) × P<sub>A</sub>(B) = 0,6 × 0,5 = <b>0,3</b>."},
+  expl:"$P(A\\cap B)=P(A)\\times P_{A}(B)=0,6\\times0,5=$ <b>0,3</b>."},
  {dom:"cond",lvl:2,q:"La formule de Bayes permet :",
   opts:["D'inverser un conditionnement","De rendre deux événements indépendants","De calculer une espérance","De compter les chemins d'un arbre"],ans:0,
-  expl:"<b>Bayes inverse le conditionnement</b> : de P<sub>A</sub>(B) on passe à P<sub>B</sub>(A), passant d'une probabilité a priori à une probabilité a posteriori."},
- {dom:"cond",lvl:3,q:"Une urne contient 3 boules rouges et 2 boules bleues. On tire deux boules <b>sans remise</b>. Que vaut P(deux boules bleues) ?",
+  expl:"<b>Bayes inverse le conditionnement</b> : de $P_{A}(B)$ on passe à $P_{B}(A)$, passant d'une probabilité a priori à une probabilité a posteriori."},
+ {dom:"cond",lvl:3,q:"Une urne contient 3 boules rouges et 2 boules bleues. On tire deux boules <b>sans remise</b>. Que vaut $P(\\text{deux boules bleues})$ ?",
   opts:["0,1","0,4","0,16","0,25"],ans:0,
-  expl:"(2/5) × (1/4) = <b>0,1</b>. Sans remise, les tirages ne sont pas indépendants : la seconde probabilité change."},
- {dom:"cond",lvl:3,q:"Avec A et son contraire Ā, la formule des probabilités totales s'écrit :",
-  opts:["P(B) = P(A)·P<sub>A</sub>(B) + P(Ā)·P<sub>Ā</sub>(B)","P(B) = P(A)·P<sub>A</sub>(B) − P(Ā)·P<sub>Ā</sub>(B)","P(B) = P<sub>A</sub>(B) × P<sub>Ā</sub>(B)","P(B) = P(A) + P(B|Ā)"],ans:0,
+  expl:"$\\frac{2}{5}\\times\\frac{1}{4}=$ <b>0,1</b>. Sans remise, les tirages ne sont pas indépendants : la seconde probabilité change."},
+ {dom:"cond",lvl:3,q:"Avec $A$ et son contraire $\\bar{A}$, la formule des probabilités totales s'écrit :",
+  opts:["$P(B)=P(A)\\cdot P_{A}(B)+P(\\bar{A})\\cdot P_{\\bar{A}}(B)$","$P(B)=P(A)\\cdot P_{A}(B)-P(\\bar{A})\\cdot P_{\\bar{A}}(B)$","$P(B)=P_{A}(B)\\times P_{\\bar{A}}(B)$","$P(B)=P(A)+P(B|\\bar{A})$"],ans:0,
   expl:"On découpe B selon la partition {A, Ā} et on <b>additionne</b> les branches de l'arbre."},
  {dom:"cond",lvl:2,q:"Un test de dépistage : « probabilité d'être malade sachant que le test est positif » est une probabilité :",
   opts:["A posteriori (bayésienne)","A priori","Égale à la fréquence du test","Égale à l'espérance du test"],ans:0,
   expl:"C'est une probabilité <b>a posteriori</b> : la formule de Bayes échange « malade ⇒ test+ » en « test+ ⇒ malade »."}
 ];
-/* Active le lexique survolable dans tous les textes pédagogiques (questions,
-   solutions, cartes Savoir). Les titres de cartes restent intacts (échappés à l'affichage). */
-DEFIS.forEach(function(d){ d.q=markupTerms(d.q); d.expl=markupTerms(d.expl); });
-SAVOIR.forEach(function(c){ c.txt=markupTerms(c.txt); });
+/* Mise en forme : rendu LaTeX des formules ($...$), puis lexique survolable,
+   dans tous les textes pédagogiques (questions, solutions, cartes Savoir).
+   Les titres de cartes restent intacts (échappés à l'affichage). */
+DEFIS.forEach(function(d){ d.q=markupTerms(renderMath(d.q)); d.expl=markupTerms(renderMath(d.expl));
+  d.opts=d.opts.map(function(o){return renderMath(o);}); });
+SAVOIR.forEach(function(c){ c.txt=markupTerms(renderMath(c.txt)); });
 
 /* ================= ÉTAT & OUTILS ================= */
 let G = null;            // état maître (autorité = hôte)
@@ -799,7 +896,6 @@ function beginTurn(first){
   const p = curP();
   G.phase='turn'; G.cur=null; G.draft=null; G.trade=null;
   if(G.mode==='hotseat'){ G.passKey = 't'+G.turnPtr+'-'+G.round; G.awaitPass={idx:curIdx(),ack:false,reason:'turn'}; }
-
   newEv({kind:'turn', p:curIdx()});
   plog((first?'🎬 C\'est parti ! ':'⤴ Nouveau tour : ')+'<span class="who">'+esc(p.name)+'</span> prend la main'+(first?'':' (manche '+G.round+'/'+G.maxRounds+')'),'');
   G.dirty=true;
@@ -1104,6 +1200,7 @@ function localAct(obj){
 }
 function pushState(){
   if(NET.mode==='host'){
+
     NET.conns.forEach(conn=>{try{conn.send({t:'s',s:publicState(conn.peer),ev:G.ev});}catch(e){}});
     applyServerState({s:publicState('host'),ev:G.ev});
   } else if(G){
@@ -1147,10 +1244,10 @@ function renderChips(){
 function renderArena(){
   const w=$('world'); const n=S.players.length;
   let h='<div class="floor"></div><div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div><div class="ring r4"></div>';
-  const runes=['B(n,p)','E(X)=np','√(npq)','C(n,k)','p^k','(1−p)^(n−k)','P(A|B)','0! = 1'];
+  const runes=['$B(n,p)$','$E(X)=np$','$\\sqrt{npq}$','$\\binom{n}{k}$','$p^{k}$','$(1-p)^{n-k}$','$P(A|B)$','$0! = 1$'];
   runes.forEach((r,i)=>{
     const a=(360/runes.length)*i*(Math.PI/180), rad=230;
-    h+='<span class="rune" style="left:'+(300+Math.sin(a)*rad)+'px;top:'+(300-Math.cos(a)*rad)+'px">'+r+'</span>';
+    h+='<span class="rune" style="left:'+(300+Math.sin(a)*rad)+'px;top:'+(300-Math.cos(a)*rad)+'px">'+renderMath(r)+'</span>';
   });
   S.players.forEach((p,i)=>{
     const hdef=HEROES[p.hero]||HEROES[0];
@@ -1200,7 +1297,6 @@ function renderPanel(){
       });
       h+='</div>';
     } else h+='<div class="deckinfo">Aucune carte… piochez, marchandez ou volez !</div>';
-
     h+='<div class="ptitle" style="font-size:.85rem;margin-top:4px">🧭 Mes domaines</div><div class="domchips">';
     DOMKEYS.forEach(d=>{ h+=domChip(d,my.domCounts[d],true); });
     h+='</div>';
@@ -1505,6 +1601,7 @@ function showGameOver(){
    +'<p class="status" style="text-align:center">'+esc(S.winner.reason)+' · Bonus final « Maître des Savoirs » appliqué (+1 Gloire par domaine possédé).</p><div class="podium">';
   sorted.forEach((p,i)=>{
     h+='<div class="podstep"><div class="rk">'+medals[i]+'</div><div class="pe">'+(HEROES[p.hero]||HEROES[0]).icon+'</div>'
+
       +'<div class="pn">'+esc(p.name)+'</div><div class="pv">'+p.gloire+'</div>'
       +'<div style="font-size:.7rem;color:var(--muted)">dont +'+p.bonus+' bonus</div>'
       +'<button class="btn ghost small" style="margin-top:6px;font-size:.7rem" onclick="showHist('+S.players.indexOf(p)+')">📜 Journal</button></div>';
@@ -1593,15 +1690,14 @@ const LEX_HTML = '<div class="mhead"><div class="mtitle">📖 Lexique des domain
  +'<p class="status">Les 6 domaines de l\'Arène. Les <b>cartes Savoir</b> correspondantes contiennent les formules exactes : gagne-les par la pioche, le marché… ou le vol !</p>'
  +'<p class="lexsmall">💡 Dans tout le jeu, les termes <b>soulignés en doré</b> s\'ouvrent au survol (ou au toucher) : définition, formule, exemple concret et méthode. Ou choisissez une notion :</p>'
  +'<div class="lexnotions">'
- +Object.keys(GLOSS).map(k=>'<button class="domchip" style="--dc:'+GLOSS[k].col+';cursor:pointer" onclick="openGloss(\''+k+'\')">'+GLOSS[k].ic+' '+GLOSS[k].t+'</button>').join('')
+ +Object.keys(GLOSS).map(k=>'<button class="domchip" style="--dc:'+GLOSS[k].col+';cursor:pointer" onclick="openGloss(\''+k+'\')">'+GLOSS[k].ic+' '+renderMath(GLOSS[k].t)+'</button>').join('')
  +'</div>'
  +'<div class="lexico">'
- +DOMKEYS.map(d=>'<div class="lexcard" style="--dc:'+DOMAINS[d].color+'"><div class="lh">'+DOMAINS[d].icon+' '+DOMAINS[d].name+'</div>'+DOMAINS[d].tag
-   +'<div class="lexnotions">'+DOMAINS[d].notions.map(k=>'<button class="domchip" style="--dc:'+GLOSS[k].col+';cursor:pointer;font-size:.7rem" onclick="openGloss(\''+k+'\')">'+GLOSS[k].ic+' '+GLOSS[k].t+'</button>').join('')+'</div>'
+ +DOMKEYS.map(d=>'<div class="lexcard" style="--dc:'+DOMAINS[d].color+'"><div class="lh">'+DOMAINS[d].icon+' '+DOMAINS[d].name+'</div>'+renderMath(DOMAINS[d].tag)
+   +'<div class="lexnotions">'+DOMAINS[d].notions.map(k=>'<button class="domchip" style="--dc:'+GLOSS[k].col+';cursor:pointer;font-size:.7rem" onclick="openGloss(\''+k+'\')">'+GLOSS[k].ic+' '+renderMath(GLOSS[k].t)+'</button>').join('')+'</div>'
    +'<table class="tbl">'+SAVOIR.filter(c=>c.dom===d).map(c=>'<tr><td>🃏 '+esc(c.title)+'</td></tr>').join('')+'</table></div>').join('')
  +'</div>'
  +'<div style="text-align:center;margin-top:10px"><button class="btn" onclick="hideOverlay()">Fermer</button></div>';
-
 
 /* ---------- démo : fausse partie commentée (jamais deux fois identique) ---------- */
 const DEMO_NAMES = [['Alba',1],['Milo',0],['Zoé',1],['Nino',0],['Iris',1],['Théo',0],['Léa',1],['Marco',0],['Sacha',0],['Nora',1]];
@@ -1851,7 +1947,7 @@ setInterval(()=>{
 },400);
 /* ================= INIT ================= */
 function initBg(){
-  const syms=['p','1−p','B(n,p)','E(X)=np','σ=√(npq)','C(n,k)','n!','(1−p)ⁿ','P(A|B)','Σ','k parmi n','2ⁿ','0! = 1'];
+  const syms=['p','1−p','B(n,p)','E(X)=np','σ=√(npq)','P(X=k)','n!','(1−p)ⁿ','P(A|B)','Σ','k parmi n','2ⁿ','0! = 1'];
   let h='';
   for(let i=0;i<14;i++){
     h+='<span class="sym" style="left:'+(Math.random()*96)+'%;font-size:'+(14+Math.random()*30)+'px;animation-duration:'+(16+Math.random()*22)+'s;animation-delay:-'+(Math.random()*30)+'s">'+syms[i%syms.length]+'</span>';
@@ -1906,6 +2002,7 @@ window.addEventListener('DOMContentLoaded',()=>{
     try{
       var L=window.localStorage;
       var did=L.getItem(B+"_did");
+
       if(!did){
         var h=function(){try{var o=new Uint8Array(1);crypto.getRandomValues(o);return String("0"+o[0].toString(16)).slice(-2);}catch(e){return String("0"+Math.floor(Math.random()*256).toString(16)).slice(-2);}};
         did=h()+h();

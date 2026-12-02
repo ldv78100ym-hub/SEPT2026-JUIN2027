@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Le Labyrinthe d'Euler — Jeu de graphes 3D (2 à 4 joueurs)</title>
 <!--
-  LE LABYRINTHE D'EULER — version 1.3.4 (02/12/2026)
+  LE LABYRINTHE D'EULER — version 1.3.5 (02/12/2026)
+  v1.3.5 : bilan PDF retravaillé — pour CHAQUE épreuve : énoncé, liste des propositions
+  (QCM), réponse du joueur et réponse rédigée, désormais aussi pour les réussites ;
+  indicateur de version visible sur l'accueil.
+  v1.3.4 : 
   v1.3.4 : bilan PDF individuel à l'issue de la partie — chaque joueur ne peut accéder qu'à SON bilan :
   code secret à 4 chiffres par joueur (défini à la préparation en écran partagé, saisi sur son propre
   appareil en réseau, jamais transmis), exigé au téléchargement ; en réseau le bilan est envoyé
@@ -369,6 +373,7 @@ table.matrix td.mrCell:hover{border-color:var(--cyan);background:rgba(34,211,238
     <p class="sub">Explorez des <b>graphes en 3D</b>, relevez des <b>défis</b> (ordre, degrés, connexité,
       graphes complets, chaînes et cycles eulériens, matrices d'adjacence, Dijkstra, coloration)
       et amassez des <b>informations</b>… que l'on peut s'<b>échanger</b>, se <b>voler</b> ou se <b>prêter</b>.</p>
+    <p class="sub" style="font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-top:-.2rem">Version 1.3.5</p>
     <div class="menu">
       <button class="btn primary" id="btnHot">👥 Écran partagé</button>
       <button class="btn" id="btnNet">🌐 Réseau (P2P)</button>
@@ -1582,7 +1587,7 @@ function applyAction(st, act, actorIdx){
           opts:ch2.opts.slice(),ci:ch2.correct,
           pi:((act.pick===undefined||act.pick===null)?-1:act.pick),
           ok:good,pts:blPts,dt:dt,timeout:false,
-          steps:good?null:bilanSteps(ch2,st.graph)});
+          steps:bilanSteps(ch2,st.graph)});
       }catch(e){}
       endTurn(); checkWin(st); ev.ok=true; return ev;
 
@@ -1601,7 +1606,7 @@ function applyAction(st, act, actorIdx){
           q:q.q,sub:'',opts:q.opts.slice(),ci:q.opts.indexOf(String(q.correct)),
           pi:pkA,
           ok:okA,pts:okA?2:0,timeout:false,
-          steps:okA?null:bilanAuditSteps(st.graph,a.idx)});
+          steps:bilanAuditSteps(st.graph,a.idx)});
       }catch(e){}
       if(okA) a.got++;
       a.lastGood=okA; a.lastExplain=q.explain;
@@ -1694,7 +1699,7 @@ function applyAction(st, act, actorIdx){
         try{
           bAdd(st,actorIdx,{k:'mrace',dom:'MAT',n:mrA.n,ok:true,pts:0,timeout:false,
             cells:act.cells.map(function(r){ return r.slice(); }),
-            ms:mrA.time[actorIdx],steps:null});
+            ms:mrA.time[actorIdx],steps:bilanMraceSteps(st.graph)});
         }catch(e){}
         if(st.mode==='hot'){ mrAdvance(st); }
         else { resolveMrace(st, actorIdx); }
@@ -2758,7 +2763,7 @@ function bilanPdfMake(entries,meta){
   pdfAdd(d,'Points par domaine (défis, audits, course à la matrice) :',{size:10.5,bold:true,after:2});
   for(i=0;i<dp.length;i++) pdfAdd(d,dp[i],{size:9.5,indent:12,after:1});
   pdfAdd(d,'Domaine(s) complet(s) : '+meta.domBonusN+' (bonus +5 pts chacun) · cartes Information détenues : '+meta.cards+'.',{size:9.5,indent:12,after:3});
-  pdfAdd(d,'Chaque solution détaillée n\'est fournie que pour les épreuves ratées ou laissées incomplètes. Ce bilan n\'appartient qu\'à son joueur : il ne contient aucune information sur les autres participants. Pour le télécharger, le code secret personnel du joueur a été exigé.',{size:9,color:'0.42 0.42 0.5',after:4});
+  pdfAdd(d,'Chaque question est rappelée avec sa liste de propositions (QCM), la réponse du joueur et une réponse rédigée (aussi pour les épreuves réussies). Ce bilan n\'appartient qu\'à son joueur : il ne contient aucune information sur les autres participants. Pour le télécharger, le code secret personnel du joueur a été exigé.',{size:9,color:'0.42 0.42 0.5',after:4});
   entries.forEach(function(e,idx){
     pdfNeed(d,70);
     pdfRule(d);
@@ -2766,6 +2771,7 @@ function bilanPdfMake(entries,meta){
     pdfAdd(d,kindTxt+' — '+LGY.DOM_NAME[e.dom]+' (manche '+e.r+')',{size:11,bold:true,color:'0.2 0.2 0.3'});
     pdfAdd(d,'Énoncé : '+e.q+(e.sub?(' '+e.sub):''),{size:10.5,indent:8,after:2});
     if(e.opts&&e.k!=='mrace'){
+      pdfAdd(d,'Propositions :',{size:9.5,bold:true,indent:16,after:1});
       for(var oi=0;oi<e.opts.length;oi++){
         var tag=(oi===e.ci)?'[attendu] ':'[       ] ';
         pdfAdd(d,tag+String.fromCharCode(65+oi)+'. '+e.opts[oi],{size:9.5,indent:16,color:(oi===e.ci)?'0 0.35 0.15':'0.35 0.35 0.42',after:1});
@@ -2784,15 +2790,13 @@ function bilanPdfMake(entries,meta){
       pdfAdd(d,'Votre réponse : '+mine+' — '+verdict,{size:10,bold:true,color:e.ok?'0 0.35 0.15':'0.55 0.1 0.1',after:2});
     }
     if(e.ok&&e.pts) pdfAdd(d,'Points marqués : +'+e.pts+(e.k==='defi'?' (défi'+(e.dt!==undefined?(' en '+e.dt+' s'):'')+')':'')+'.',{size:9.5,indent:8,color:'0 0.35 0.15',after:2});
-    if(!e.ok){
-      pdfAdd(d,'Solution détaillée pas à pas :',{size:10.5,bold:true,color:'0.2 0.2 0.3',after:2});
-      var steps=bilanLink(e.steps||[]);
-      if(!steps.length&&e.explain) steps=[e.explain];
-      steps.forEach(function(st2,si){
-        pdfAdd(d,'Étape '+(si+1)+' — '+st2,{size:10,indent:16,after:2});
-      });
-      if(e.opts&&e.k!=='mrace') pdfAdd(d,'Bonne réponse : '+e.opts[e.ci],{size:10,bold:true,indent:8,color:'0 0.35 0.15',after:2});
-    }
+    pdfAdd(d,'Réponse rédigée :',{size:10.5,bold:true,color:'0.2 0.2 0.3',after:2});
+    var steps=bilanLink(e.steps||[]);
+    if(!steps.length&&e.explain) steps=[e.explain];
+    steps.forEach(function(st2,si){
+      pdfAdd(d,'Étape '+(si+1)+' — '+st2,{size:10,indent:16,after:2});
+    });
+    if(!e.ok&&e.opts&&e.k!=='mrace') pdfAdd(d,'Bonne réponse : '+e.opts[e.ci],{size:10,bold:true,indent:8,color:'0 0.35 0.15',after:2});
   });
   pdfRule(d);
   pdfAdd(d,'Fin du bilan — Le Labyrinthe d\'Euler, jeu de graphes 3D (ordre, degrés, connexité, complétude, eulérien, matrices, Dijkstra, coloration).',{size:8.5,color:'0.45 0.45 0.52'});

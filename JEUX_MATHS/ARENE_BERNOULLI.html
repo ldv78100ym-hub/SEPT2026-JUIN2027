@@ -9,7 +9,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>L'Arène de Bernoulli — Jeu de probabilités 3D (4 joueurs)</title>
 <!--
-  L'ARÈNE DE BERNOULLI — version 1.6.4 (02/12/2026)
+  L'ARÈNE DE BERNOULLI — version 1.7 (02/12/2026)
+  v1.7 : bilan PDF individuel à l'issue de la partie — chaque joueur ne peut accéder qu'à SON bilan :
+  code secret à 4 chiffres par joueur (défini à la préparation en écran partagé, saisi sur son propre
+  appareil en réseau, jamais transmis), exigé au téléchargement ; en réseau le bilan est envoyé en
+  privé à chaque joueur (jamais diffusé) et les journaux d'apprentissage des autres joueurs ne sont
+  plus révélés en fin de partie. Le PDF contient le score final, le taux de réussite, les points par
+  domaine, tous les énoncés, la réponse proposée, et pour chaque échec une solution détaillée étape
+  par étape (chaque étape sur une nouvelle ligne, reliée à la suivante par un mot de liaison).
+  Moteur PDF maison intégré (WinAnsi/Helvetica, aucune dépendance, fichier autonome) + conversion
+  des formules mini-TeX en texte simple pour le PDF.
   v1.6.4 : Labo Galton — les rectangles jaunes sont remplacés par les billes
   elles-mêmes qui s'accumulent en piles : la hauteur mesure le nombre de billes
   reçues, la taille des billes s'auto-ajuste pour que TOUTES restent visibles sous
@@ -826,6 +835,7 @@ const SAVOIR = [
   {id:"i2",dom:"bin",title:"P(X=k)",txt:"<b>$P(X=k)=\\binom{n}{k}\\,p^{k}\\,(1-p)^{n-k}$</b>."},
   {id:"i3",dom:"bin",title:"Probabilités cumulées",txt:"$P(X\\le k)$ à la calculatrice (binomFRep). <b>$P(a\\le X\\le b)=P(X\\le b)-P(X\\le a-1)$</b>."},
   {id:"i4",dom:"bin",title:"Aucun succès",txt:"<b>$P(X=0)=(1-p)^{n}$</b> : tous échecs."},
+
   {id:"e1",dom:"esp",title:"Espérance binomiale",txt:"<b>$E(X)=n\\times p$</b>. Et en moyenne, la fréquence observée vaut $\\frac{E(X)}{n}=p$."},
   {id:"e2",dom:"esp",title:"Écart type binomial",txt:"<b>$V(X)=np(1-p)$</b> et <b>$\\sigma(X)=\\sqrt{np(1-p)}$</b>."},
   {id:"e3",dom:"esp",title:"Loi des grands nombres",txt:"Quand $n$ grandit, la <b>fréquence observée des succès se rapproche de $p$</b> (Bernoulli, Ars Conjectandi, 1713)."},
@@ -1132,7 +1142,7 @@ SAVOIR.forEach(function(c){ c.txt=markupTerms(renderMath(c.txt)); });
 /* ================= ÉTAT & OUTILS ================= */
 let G = null;            // état maître (autorité = hôte)
 let S = null;            // dernier état public reçu pour ce client
-const NET = {mode:null, peer:null, conns:new Map(), myId:null, code:null, hostConn:null};
+const NET = {mode:null, peer:null, conns:new Map(), myId:null, code:null, hostConn:null, myBilan:null, myBilanMeta:null, bilanSent:false};
 let EVQ = []; let evSeen = -1;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1143,6 +1153,339 @@ function hasDom(hand,d){return hand.some(id=>SAV[id].dom===d);}
 function plog(m,c){G.log.push({m:m,c:c||''});if(G.log.length>80)G.log.shift();}
 /* journal d'apprentissage : chaque joueur garde ses actions, défis, erreurs et solutions */
 function hadd(pi,e){ if(!G.hist)return; if(!G.hist[pi])G.hist[pi]=[]; e.r=G.round; G.hist[pi].push(e); if(G.hist[pi].length>60)G.hist[pi].shift(); }
+
+/* ================= BILAN PDF PRIVÉ (étapes reliées par des mots de liaison) ================= */
+const BILAN_LINKS=['D\'abord','Ensuite','De plus','Par ailleurs','Or','Enfin','Donc','Par conséquent','Ainsi','Cependant','De même','En revanche'];
+function bilanLink(steps){
+  if(!steps||!steps.length) return steps;
+  const mid=['Ensuite','De plus','Par ailleurs','Ensuite','De plus','Or'];
+  return steps.map((t,i)=>{
+    t=String(t||'').replace(/^\s+/,'');
+    for(const li of BILAN_LINKS){ if(t.indexOf(li)===0) return t; }
+    if(steps.length===1) return 'Donc, '+t.charAt(0).toLowerCase()+t.slice(1);
+    if(i===0) return 'D\'abord, '+t.charAt(0).toLowerCase()+t.slice(1);
+    if(i===steps.length-1) return 'Enfin, '+t.charAt(0).toLowerCase()+t.slice(1);
+    return mid[(i-1)%mid.length]+', '+t.charAt(0).toLowerCase()+t.slice(1);
+  });
+}
+/* Les énoncés/explications sont PRÉ-RENDUS en HTML (renderMath/markupTerms) :
+   conversion fidèle vers texte simple pour le PDF (mbinom→C(a ; b), mfrac→(a)/(b), msqrt→racine(...), etc.) */
+function bilanHtmlToText(html){
+  let t=String(html||'');
+  t=t.replace(/<br\s*\/?>/gi,'\n');
+  t=t.replace(/&nbsp;/gi,' ').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&quot;/gi,'"').replace(/&amp;/gi,'&');
+  let prev=null;
+  while(prev!==t){ /* structures les plus internes d'abord (récursif jusqu'à stabilité) */
+    prev=t;
+    t=t.replace(/<span class="mop">((?:(?!<span)[\s\S])*?)<\/span>/g,'$1');
+    t=t.replace(/<span class="mrm">((?:(?!<span)[\s\S])*?)<\/span>/g,'$1');
+    t=t.replace(/<span class="mbinom"><span class="mpar">\(<\/span><span class="mstack"><span class="mtop">((?:(?!<span)[\s\S])*?)<\/span><span class="mbot">((?:(?!<span)[\s\S])*?)<\/span><\/span><span class="mpar">\)<\/span><\/span>/g,'C($1 ; $2)');
+    t=t.replace(/<span class="mfrac"><span class="mnum">((?:(?!<span)[\s\S])*?)<\/span><span class="mden">((?:(?!<span)[\s\S])*?)<\/span><\/span>/g,'($1)/($2)');
+    t=t.replace(/<span class="msqrt"><span class="mrad">√<\/span><span class="mrin">((?:(?!<span)[\s\S])*?)<\/span><\/span>/g,'racine($1)');
+    t=t.replace(/<span class="mbar">((?:(?!<span)[\s\S])*?)<\/span>/g,'bar($1)');
+    t=t.replace(/<span class="mathv">((?:(?!<span)[\s\S])*?)<\/span>/g,'$1');
+    t=t.replace(/<span class="lexterm"[^>]*>((?:(?!<\/span>)[\s\S])*?)<\/span>/g,'$1');
+  }
+  t=t.replace(/<sup class="msup">/g,'^').replace(/<sub class="msub">/g,'_');
+  t=t.replace(/<[^>]*>/g,'');
+  t=t.replace(/\u00A0/g,' ');
+  t=t.replace(/[ \t]+/g,' ').replace(/ ?\n ?/g,'\n').trim();
+  return t;
+}
+function bilanStepsExpl(expl){ // conversion HTML→texte PUIS découpe en phrases → étapes reliées par connecteurs
+  const t=bilanHtmlToText(expl).replace(/\n+/g,' ');
+  if(!t) return ['Donc, la bonne réponse attendue était celle indiquée par le jeu.'];
+  const parts=[]; let cur='';
+  for(let i=0;i<t.length;i++){
+    const ch=t[i];
+    if((ch==='.'||ch==='!'||ch==='?')&&(i+1>=t.length||t[i+1]===' ')){
+      cur+=ch; parts.push(cur.trim()); cur=''; i++; continue;
+    }
+    cur+=ch;
+  }
+  if(cur.trim()) parts.push(cur.trim());
+  const ps=parts.filter(s2=>s2.length>2);
+  return bilanLink(ps.length?ps:[t]);
+}
+function bilanMetaG(pi){ // statistiques du bilan (gloire, taux, points par domaine)
+  const p=G.players[pi];
+  const e=G.bilan[pi]||[];
+  let okN=0,koN=0,toN=0;
+  const domPts={},domTry={},domOk={};
+  DOMKEYS.forEach(d=>{domPts[d]=0;domTry[d]=0;domOk[d]=0;});
+  e.forEach(x=>{ if(x.ok)okN++; else if(x.timeout)toN++; else koN++;
+    domTry[x.dom]++; if(x.ok){domOk[x.dom]++; domPts[x.dom]+=(x.reward||0);} });
+  const rank=1+G.players.filter(q=>q.gloire>p.gloire).length;
+  return {name:p.name,gloire:p.gloire,bonus:p.bonus||0,rank,rounds:G.round,
+    okN,koN,toN,totN:e.length,taux:(e.length?Math.round(100*okN/e.length):0),
+    domPts,domTry,domOk,domCnt:domCounts(p.hand),
+    steals:(G.hist[pi]||[]).filter(h=>h.k==='steal').length,
+    trades:(G.hist[pi]||[]).filter(h=>h.k==='trade').length};
+}
+/* ================= BILAN PDF PRIVÉ : moteur PDF maison (WinAnsi, Helvetica, aucune dépendance) ================= */
+const PDF_HWN=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,
+  556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,
+  1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,
+  667,778,722,667,611,722,667,944,667,667,611,333,278,333,469,556,
+  333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,
+  556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+const PDF_WMAP={'\u2018':"'",'\u2019':"'",'\u201A':"'",'\u201B':"'",'\u2032':"'",'\u2033':"''",
+  '\u201C':'"','\u201D':'"','\u2013':'-','\u2014':'-','\u2026':'...','\u00A0':' ','\u2212':'-',
+  '\u2192':'->','\u2190':'<-','\u2264':'<=','\u2265':'>=','\u2260':'=/=','\u2248':'~=',
+  '\u221E':'infini','\u2713':'[ok]','\u2717':'[x]','\u26A0':'[!]',
+  '\u2208':'in','\u2229':'inter','\u222A':'union','\u2211':'somme','\u22EF':'...',
+  '\u2003':' ','\u2004':' ','\u2005':' ','\u2009':' ','\u200A':' ','\u21D4':'<=>','\u21D2':'=>',
+  '\u0152':String.fromCharCode(140),'\u0153':String.fromCharCode(156),'\u0178':String.fromCharCode(159),
+  '\u0100':'A barre','\u2460':'(1)','\u2461':'(2)','\u2462':'(3)','\u2463':'(4)','\uD83D\uDD2C':'[Labo Galton]',
+  '\u03B1':'alpha','\u03B2':'bêta','\u03B3':'gamma','\u03B4':'delta','\u03B5':'epsilon','\u03B6':'zêta','\u03B7':'êta',
+  '\u03B8':'thêta','\u03B9':'iota','\u03BA':'kappa','\u03BB':'lambda','\u03BC':'mu','\u03BD':'nu','\u03BE':'xi',
+  '\u03C0':'pi','\u03C1':'rho','\u03C2':'sigma','\u03C3':'sigma','\u03C4':'tau','\u03C5':'upsilon',
+  '\u03C6':'phi','\u03C7':'khi','\u03C8':'psi','\u03C9':'oméga',
+  '\u0393':'Gamma','\u0394':'Delta','\u0398':'Thêta','\u039B':'Lambda','\u03A0':'Pi','\u03A3':'Sigma','\u03A6':'Phi','\u03A8':'Psi','\u03A9':'Oméga'};
+function pdfSan(s){
+  s=String(s);
+  for(const k in PDF_WMAP){ if(PDF_WMAP.hasOwnProperty(k)) s=s.split(k).join(PDF_WMAP[k]); }
+  let out='';
+  for(let i=0;i<s.length;i++){
+    const c=s.charCodeAt(i), ch=s.charAt(i);
+    if(c===10||c===13){ out+=ch; }
+    else if(c>=32&&c<=255&&c!==127){ out+=ch; }
+  }
+  return out;
+}
+function pdfCharW(ch,size,bold){
+  const c=ch.charCodeAt(0);
+  const w=(c>=32&&c<=126)?PDF_HWN[c-32]:556;
+  return w*size*(bold?1.08:1)/1000;
+}
+function pdfDoc(){ return {W:595.28,H:841.89,m:56,pages:[],y:0}; }
+function pdfNewPage(d){ d.pages.push({lines:[],rules:[]}); d.y=d.H-d.m; }
+function pdfNeed(d,h){ if(!d.pages.length)pdfNewPage(d); if(d.y-h<d.m+34)pdfNewPage(d); }
+function pdfAdd(d,str,o){
+  o=o||{};
+  const size=o.size||10.5, bold=!!o.bold, color=o.color||'0.13 0.15 0.25';
+  const indent=o.indent||0, lead=size*(o.leadMul||1.38), before=o.before||0, after=o.after||0;
+  const maxW=d.W-2*d.m-indent-2;
+  d.y-=before;
+  const paras=pdfSan(str).split('\n');
+  const pushLine=t=>{ pdfNeed(d,lead); d.pages[d.pages.length-1].lines.push({t:t,x:d.m+indent,y:d.y,size:size,bold:bold,color:color}); d.y-=lead; };
+  for(let pi=0;pi<paras.length;pi++){
+    const words=paras[pi].split(' ');
+    let line='', lw=0, any=false;
+    for(let wi=0;wi<words.length;wi++){
+      const w=words[wi]; let ww=0, x;
+      for(x=0;x<w.length;x++) ww+=pdfCharW(w.charAt(x),size,bold);
+      const sp=any?pdfCharW(' ',size,bold):0;
+      if(ww>maxW){
+        if(any){ pushLine(line); line=''; lw=0; any=false; }
+        let cw='', cwl=0;
+        for(x=0;x<w.length;x++){
+          const chw=pdfCharW(w.charAt(x),size,bold);
+          if(cwl+chw>maxW){ pushLine(cw); cw=w.charAt(x); cwl=chw; } else { cw+=w.charAt(x); cwl+=chw; }
+        }
+        line=cw; lw=cwl; any=true;
+        continue;
+      }
+      if(any&&lw+sp+ww>maxW){ pushLine(line); line=w; lw=ww; }
+      else { line+=(any?' ':'')+w; lw+=sp+ww; any=true; }
+    }
+    pushLine(line);
+  }
+  d.y-=after;
+}
+function pdfRule(d){
+  pdfNeed(d,10);
+  d.pages[d.pages.length-1].rules.push(d.y);
+  d.y-=12;
+}
+function pdfBytes(d){
+  const esc=t=>t.replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+  const n=d.pages.length;
+  const pageObj=i=>3+2*i, contObj=i=>4+2*i;
+  const fR=3+2*n, fB=fR+1;
+  const objs=[];
+  objs[1]='<< /Type /Catalog /Pages 2 0 R >>';
+  objs[2]='<< /Type /Pages /Kids ['+d.pages.map((p,i)=>pageObj(i)+' 0 R').join(' ')+'] /Count '+n+' >>';
+  d.pages.forEach((pg,i)=>{
+    objs[pageObj(i)]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 '+fR+' 0 R /F2 '+fB+' 0 R >> >> /Contents '+contObj(i)+' 0 R >>';
+    let s='';
+    pg.rules.forEach(ry=>{ s+='0.55 0.45 0.12 RG 0.7 w '+d.m+' '+ry.toFixed(2)+' m '+(d.W-d.m).toFixed(2)+' '+ry.toFixed(2)+' l S\n'; });
+    pg.lines.forEach(L=>{
+      s+='BT '+L.color+' rg /F'+(L.bold?'2':'1')+' '+L.size+' Tf 1 0 0 1 '+L.x.toFixed(2)+' '+L.y.toFixed(2)+' Tm ('+esc(L.t)+') Tj ET\n';
+    });
+    objs[contObj(i)]='<< /Length '+s.length+' >>\nstream\n'+s+'endstream';
+  });
+  objs[fR]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+  objs[fB]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+  let out='%PDF-1.4\n', offs=[];
+  const maxN=objs.length-1;
+  for(let k=1;k<=maxN;k++){ offs[k]=out.length; out+=k+' 0 obj\n'+objs[k]+'\nendobj\n'; }
+  const xref=out.length;
+  out+='xref\n0 '+(maxN+1)+'\n0000000000 65535 f \n';
+  for(let k=1;k<=maxN;k++){ out+=('0000000000'+offs[k]).slice(-10)+' 00000 n \n'; }
+  out+='trailer\n<< /Size '+(maxN+1)+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';
+  const bytes=new Uint8Array(out.length);
+  for(let i=0;i<out.length;i++) bytes[i]=out.charCodeAt(i)&255;
+  return bytes;
+}
+function pdfDownload(filename,bytes){
+  try{
+    const blob=new Blob([bytes],{type:'application/pdf'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url; a.download=filename; a.style.display='none';
+    document.body.appendChild(a); a.click();
+    setTimeout(()=>{ try{ URL.revokeObjectURL(url); a.remove(); }catch(e){} },2000);
+    toast('Bilan PDF téléchargé : '+filename,'good');
+  }catch(e){ toast('Téléchargement impossible dans cet environnement.','bad'); }
+}
+function bilanDateStr(){
+  const dt=new Date();
+  const p2=n=>(n<10?'0':'')+n;
+  return p2(dt.getDate())+'/'+p2(dt.getMonth()+1)+'/'+dt.getFullYear()+' à '+p2(dt.getHours())+':'+p2(dt.getMinutes());
+}
+function bilanFileName(name){
+  return String(name||'joueur').replace(/[^-a-zA-Z0-9]/g,'').replace(/\s+/g,'_').slice(0,24)||'joueur';
+}
+function bilanPdfMake(entries,meta){
+  const d=pdfDoc(); pdfNewPage(d);
+  pdfAdd(d,"L'ARÈNE DE BERNOULLI",{size:17,bold:true,color:'0.45 0.28 0.04'});
+  pdfAdd(d,'Bilan individuel et confidentiel',{size:10.5,color:'0.35 0.35 0.42'});
+  pdfAdd(d,'Joueur : '+(meta.name||'Joueur'),{size:12,bold:true,before:6});
+  const rk=['1er','2e','3e','4e'][Math.max(0,(meta.rank||1)-1)]||String(meta.rank||1);
+  pdfAdd(d,'Partie du '+bilanDateStr()+' — Gloire finale : '+(meta.gloire||0)+' ('+rk+' de la partie, dont +'+(meta.bonus||0)+' de bonus Maître des Savoirs) — manches jouées : '+(meta.rounds||0)+'.',{size:10,color:'0.3 0.3 0.38'});
+  pdfRule(d);
+  pdfAdd(d,'Synthèse : '+(meta.totN||0)+' défi(s) relevé(s) — '+(meta.okN||0)+' réussi(s), '+(meta.koN||0)+' échoué(s), '+(meta.toN||0)+' laissé(s) par manque de temps. Taux de réussite : '+(meta.taux||0)+' %.',{size:10.5,bold:true,after:2});
+  pdfAdd(d,'Points de Gloire gagnés par domaine (défis) :',{size:10.5,bold:true,after:2});
+  for(let i=0;i<DOMKEYS.length;i++){
+    const dm=DOMKEYS[i];
+    pdfAdd(d,DOMAINS[dm].name+' : +'+((meta.domPts&&meta.domPts[dm])||0)+' Gloire ('+((meta.domOk&&meta.domOk[dm])||0)+'/'+((meta.domTry&&meta.domTry[dm])||0)+' réussis) · cartes Savoir en main : '+((meta.domCnt&&meta.domCnt[dm])||0),{size:9.5,indent:12,after:1});
+  }
+  pdfAdd(d,'Vols tentés : '+(meta.steals||0)+' · marchés proposés : '+(meta.trades||0)+'.',{size:9.5,indent:12,after:3});
+  pdfAdd(d,"Chaque solution détaillée n'est fournie que pour les défis ratés ou laissés incomplets. Ce bilan n'appartient qu'à son joueur : il ne contient aucune information sur les autres héros. Le code secret personnel du joueur a été exigé pour le télécharger.",{size:9,color:'0.42 0.42 0.5',after:4});
+  entries.forEach(e=>{
+    pdfNeed(d,70);
+    pdfRule(d);
+    const dn=DOMAINS[e.dom]||{name:'Défi'};
+    pdfAdd(d,'Défi '+dn.name+' (niveau '+(e.lvl||1)+(e.blind?", à l'aveugle (+6 Gloire)":', assisté par une carte Savoir (+4 Gloire)')+') — manche '+(e.r||1),{size:11,bold:true,color:'0.2 0.2 0.3'});
+    pdfAdd(d,'Énoncé : '+bilanHtmlToText(e.q),{size:10.5,indent:8,after:2});
+    if(e.opts&&e.opts.length){
+      for(let oi=0;oi<e.opts.length;oi++){
+        const tag=(oi===e.ci)?'[attendu] ':'[       ] ';
+        pdfAdd(d,tag+String.fromCharCode(65+oi)+'. '+bilanHtmlToText(e.opts[oi]),{size:9.5,indent:16,color:(oi===e.ci)?'0 0.35 0.15':'0.35 0.35 0.42',after:1});
+      }
+    }
+    const mine=(e.pick>=0&&e.opts&&e.opts[e.pick]!==undefined)?bilanHtmlToText(e.opts[e.pick]):'(aucune réponse donnée)';
+    const verdict=e.ok?'Réponse correcte. Bien joué !':(e.timeout?'Temps dépassé : réponse incomplète.':'Réponse erronée.');
+    pdfAdd(d,'Votre réponse : '+mine+' — '+verdict,{size:10,bold:true,color:e.ok?'0 0.35 0.15':'0.55 0.1 0.1',after:2});
+    if(e.ok) pdfAdd(d,'Gloire marquée : +'+(e.reward||0)+'.',{size:9.5,indent:8,color:'0 0.35 0.15',after:2});
+    else {
+      pdfAdd(d,'Solution détaillée pas à pas :',{size:10.5,bold:true,color:'0.2 0.2 0.3',after:2});
+      let steps=(e.steps&&e.steps.length)?e.steps.slice():[];
+      if(!steps.length&&e.expl) steps=bilanStepsExpl(e.expl);
+      if(!steps.length) steps=["Donc, la bonne réponse attendue était : "+((e.opts&&e.opts[e.ci]!==undefined)?bilanHtmlToText(e.opts[e.ci]):'celle indiquée par le jeu')+"."];
+      steps=bilanLink(steps);
+      steps.forEach((st2,si)=>{ pdfAdd(d,'Étape '+(si+1)+' — '+st2,{size:10,indent:16,after:2}); });
+      if(e.opts&&e.opts[e.ci]!==undefined) pdfAdd(d,'Bonne réponse : '+bilanHtmlToText(e.opts[e.ci]),{size:10,bold:true,indent:8,color:'0 0.35 0.15',after:2});
+    }
+  });
+  pdfRule(d);
+  pdfAdd(d,"Fin du bilan — L'Arène de Bernoulli : probabilités et statistiques (loi de Bernoulli, schémas, dénombrement, loi binomiale, espérance, probabilités conditionnelles).",{size:8.5,color:'0.45 0.45 0.52'});
+  pdfAdd(d,'© 2026 Yann Merdy — tous droits réservés. Toute commercialisation, partielle ou complète, du code ou du contenu est strictement interdite sans autorisation écrite préalable. Contact : yann.merdy@gmail.com.',{size:8,color:'0.45 0.45 0.52'});
+  return pdfBytes(d);
+}
+function bilanDownloadData(entries,meta,name){
+  if(!entries||!entries.length){ toast('Aucun défi enregistré pour ce joueur : bilan vide.','bad'); return false; }
+  const bytes=bilanPdfMake(entries,meta);
+  pdfDownload('AreneBernoulli_Bilan_'+bilanFileName(name)+'.pdf',bytes);
+  return true;
+}
+/* ---------- codes secrets (jamais transmis sur le réseau) ---------- */
+let SEC={codes:[],myCode:''};
+const BILAN={idx:0};
+function bilanCodeOk(idx,code){
+  const c=String(code||'').replace(/[^0-9]/g,'');
+  const ref=(SEC.codes&&SEC.codes[idx])||'';
+  return c.length===4&&String(ref).length===4&&c===String(ref);
+}
+/* ---------- écran partagé : relai de confidentialité (un par joueur, code secret) ---------- */
+function showBilanRelay(){
+  if(!G||G.phase!=='over'||G.mode!=='hotseat'){ toast('Le bilan est proposé à la fin de la partie.','bad'); return; }
+  if(!SEC.codes||!SEC.codes.length||SEC.codes.some(c=>String(c||'').length!==4)){ toast('Codes secrets indisponibles : le bilan est protégé par les codes définis à la préparation.','bad'); return; }
+  BILAN.idx=0; bilanRelayStep();
+}
+function bilanRelayStep(){
+  if(!G||BILAN.idx>=G.players.length){
+    const h='<div class="mhead"><div class="mtitle">Bilans PDF distribués</div></div>'
+     +'<p class="status" style="text-align:center">Chaque héros a pu télécharger SON bilan, à son tour, après avoir saisi son code secret : énoncés, réponses données et solutions détaillées. Les PDF téléchargés restent sur l\'appareil de chacun.</p>'
+     +'<div style="text-align:center;margin-top:10px"><button class="btn" id="blDone">Retour au podium</button></div>';
+    showM(h); $('blDone').onclick=showGameOver; return;
+  }
+  const p=G.players[BILAN.idx];
+  const n=(G.bilan&&G.bilan[BILAN.idx])?G.bilan[BILAN.idx].length:0;
+  const h='<div class="mhead"><div class="mtitle">Bilan privé — passez l\'appareil</div></div>'
+   +'<p class="status" style="text-align:center">Le bilan de <b>'+esc(p.name)+'</b> ('+n+' défi(s)) est confidentiel : énoncés, réponses données et solutions détaillées. Passez l\'appareil à <b>'+esc(p.name)+'</b>, puis laissez-le saisir son code secret.</p>'
+   +'<div style="text-align:center;margin-top:.8rem"><input type="password" inputmode="numeric" maxlength="4" id="bilanCode" placeholder="code secret (4 chiffres)" style="width:190px;text-align:center;letter-spacing:.25em;background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:1.05rem;outline:none" /></div>'
+   +'<div style="text-align:center;margin-top:.8rem"><button class="btn" id="btnBilanDl">Je suis '+esc(p.name)+' — télécharger mon bilan PDF</button></div>'
+   +'<div style="text-align:center;margin-top:.5rem"><button class="btn ghost small" id="btnBilanSkip">'+esc(p.name)+' ne souhaite pas son bilan</button></div>';
+  showM(h);
+  const tryDl=()=>{
+    const code=$('bilanCode')?$('bilanCode').value:'';
+    if(!bilanCodeOk(BILAN.idx,code)){ toast('Code secret incorrect : le bilan de '+esc(p.name)+' reste protégé.','bad'); return; }
+    bilanDownloadData((G.bilan&&G.bilan[BILAN.idx])||[],bilanMetaG(BILAN.idx),p.name);
+    BILAN.idx++; bilanRelayStep();
+  };
+  $('btnBilanDl').onclick=tryDl;
+  if($('bilanCode')) $('bilanCode').onkeydown=ev=>{ if(ev&&ev.key==='Enter')tryDl(); };
+  $('btnBilanSkip').onclick=()=>{ BILAN.idx++; bilanRelayStep(); };
+}
+/* ---------- réseau : chacun chez soi, code secret local ---------- */
+function bilanNetMine(){
+  let entries, meta;
+  if(NET.mode==='host'){
+    const i=G?G.players.findIndex(p=>p.id===NET.myId):-1;
+    entries=(i>=0&&G&&G.bilan)?(G.bilan[i]||[]):[];
+    meta=(i>=0&&G)?bilanMetaG(i):{};
+  } else {
+    entries=NET.myBilan||[];
+    meta=NET.myBilanMeta||{};
+  }
+  if(!SEC.myCode||String(SEC.myCode).length!==4){ toast('Code secret indisponible : il se définit à la création ou à la rejointe de l\'arène.','bad'); return; }
+  const h='<div class="mhead"><div class="mtitle">Mon bilan PDF</div></div>'
+   +'<p class="status" style="text-align:center">Ce bilan n\'appartient qu\'à vous : énoncés, réponses données et solutions détaillées. Saisissez votre code secret pour le télécharger.</p>'
+   +'<div style="text-align:center;margin-top:.8rem"><input type="password" inputmode="numeric" maxlength="4" id="netBilanCode" placeholder="code secret (4 chiffres)" style="width:190px;text-align:center;letter-spacing:.25em;background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:1.05rem;outline:none" /></div>'
+   +'<div style="text-align:center;margin-top:.8rem"><button class="btn" id="btnNetBilanDl">Télécharger mon bilan PDF</button></div>'
+   +'<div style="text-align:center;margin-top:.5rem"><button class="btn ghost small" id="btnNetBilanBack">Annuler</button></div>';
+  showM(h);
+  $('btnNetBilanDl').onclick=()=>{
+    const c=String(($('netBilanCode')?$('netBilanCode').value:'')).replace(/[^0-9]/g,'');
+    if(c.length!==4||c!==String(SEC.myCode).replace(/[^0-9]/g,'')){ toast('Code secret incorrect : votre bilan reste protégé.','bad'); return; }
+    if(bilanDownloadData(entries,meta,meta.name||'joueur')) showGameOver();
+  };
+  $('btnNetBilanBack').onclick=showGameOver;
+}
+/* ---------- journal privé : lecture locale (hôte/écran partagé) + portillon code ---------- */
+function showHistLocal(i){
+  if(!G||!G.players[i])return;
+  histShow(G.players[i],(G.hist&&G.hist[i])||[]);
+}
+function bilanGateHist(i){
+  if(!G||G.mode!=='hotseat'){ showHist(i); return; }
+  if(!SEC.codes||String(SEC.codes[i]||'').length!==4){ showHistLocal(i); return; }
+  const p=G.players[i];
+  const h='<div class="mhead"><div class="mtitle">Journal privé — '+esc(p.name)+'</div></div>'
+   +'<p class="status" style="text-align:center">Le journal d\'apprentissage de <b>'+esc(p.name)+'</b> est confidentiel. Saisissez le code secret de '+esc(p.name)+' pour l\'ouvrir.</p>'
+   +'<div style="text-align:center;margin-top:.8rem"><input type="password" inputmode="numeric" maxlength="4" id="histCode" placeholder="code secret (4 chiffres)" style="width:190px;text-align:center;letter-spacing:.25em;background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:1.05rem;outline:none" /></div>'
+   +'<div style="text-align:center;margin-top:.8rem"><button class="btn" id="btnHistOk">Ouvrir le journal de '+esc(p.name)+'</button></div>'
+   +'<div style="text-align:center;margin-top:.5rem"><button class="btn ghost small" id="btnHistBack">Annuler</button></div>';
+  showM(h);
+  $('btnHistOk').onclick=()=>{
+    const c=String(($('histCode')?$('histCode').value:'')).replace(/[^0-9]/g,'');
+    if(c.length!==4||c!==String(SEC.codes[i]).replace(/[^0-9]/g,'')){ toast('Code secret incorrect : le journal de '+esc(p.name)+' reste protégé.','bad'); return; }
+    showHistLocal(i);
+  };
+  $('btnHistBack').onclick=showGameOver;
+}
 function newEv(o){o.id=++G.evSeq;G.ev=o;G.dirty=true;}
 function curIdx(){return G.order[G.turnPtr];}
 function curP(){return G.players[curIdx()];}
@@ -1159,7 +1502,7 @@ function startGame(list, mode){
        defiDeck: shuffle(DEFIS.map((_,i)=>i)),
        order:[], turnPtr:0, round:1, maxRounds:MAXROUNDS, goal:GOAL,
        cur:null, draft:null, trade:null, resultDeadline:0,
-       awaitPass:null, passKey:'', log:[], hist:players.map(()=>[]), evSeq:0, ev:null, winner:null, dirty:true};
+       awaitPass:null, passKey:'', log:[], hist:players.map(()=>[]), bilan:players.map(()=>[]), evSeq:0, ev:null, winner:null, dirty:true};
   players.forEach(p=>{p.hand.push(...G.deck.splice(0,3));});
   // jet de dés pour l'ordre
   const rolls = players.map(()=>[1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6)]);
@@ -1229,6 +1572,13 @@ function actAnswer(pi,choice){
   const qd=DEFIS[c.qIdx];
   hadd(pi,{k:'defi',dom:c.dom,lvl:qd.lvl,blind:c.blind,reward:c.reward,ok:c.correct,timeout:(choice===-1),
     q:qd.q, mine:(choice>=0&&choice<c.opts.length)?c.opts[choice]:null, good:c.opts[c.ansIdx], expl:qd.expl,vis:qd.vis||null});
+  /* bilan PDF privé : non plafonné, jamais diffusé, envoyé en privé à la fin */
+  try{
+    G.bilan[pi].push({k:'defi',r:G.round,dom:c.dom,lvl:qd.lvl,blind:c.blind,reward:c.reward,ok:c.correct,timeout:(choice===-1),
+      q:qd.q,opts:(c.opts||qd.opts.slice()),ci:c.ansIdx,pick:choice,
+      mine:(choice>=0&&choice<c.opts.length)?c.opts[choice]:null, good:c.opts[c.ansIdx], expl:qd.expl,
+      steps:(!c.correct||choice===-1)?bilanStepsExpl(qd.expl):null});
+  }catch(e){}
   if(choice===-1){plog('⌛ Temps écoulé pour <span class="who">'+esc(p.name)+'</span> !','bad');}
   if(c.correct){ p.gloire+=c.reward;
     plog('✅ <span class="who">'+esc(p.name)+'</span> réussit le Défi '+DOMAINS[c.dom].icon+' : +'+c.reward+' Gloire !','good');
@@ -1335,14 +1685,15 @@ function publicState(viewerId){
   const cur=G.phase==='turn'||G.phase==='draft'||G.phase==='defi'||G.phase==='result'?curIdx():-1;
   const hotseatViewer = G.mode==='hotseat' ? (G.phase==='trade'&&G.trade?G.trade.to:cur) : -1;
   const vid = G.mode==='hotseat' ? (hotseatViewer>=0?G.players[hotseatViewer].id:null) : viewerId;
-  const reveal=(G.phase==='over'); // fin de partie : les journaux sont consultables par tous
+  // confidentialité : un journal d'apprentissage n'appartient qu'à son joueur, même en fin de partie
   const players=G.players.map((p,i)=>({
     id:p.id,name:p.name,hero:p.hero,gloire:p.gloire,bonus:p.bonus||0,
     offline:p.offline,nbCards:p.hand.length,domCounts:domCounts(p.hand),
     isCur:i===cur,
     hand:(vid===p.id)?p.hand.map(id=>({id:id,dom:SAV[id].dom,title:SAV[id].title,txt:SAV[id].txt})):null,
-    hist:(G.hist&&(vid===p.id||reveal))?(G.hist[i]||[]):null
+    hist:(G.hist&&vid===p.id)?(G.hist[i]||[]):null
   }));
+
   let defiPub=null;
   if(G.cur&&G.phase!=='turn'){
     const q=DEFIS[G.cur.qIdx];
@@ -1441,6 +1792,7 @@ async function joinGame(code,name,hero,cb){
     conn.on('data',d=>{
       if(d.t==='lob'){ if(!NET.inLobby){NET.inLobby=true;clearTimeout(to);NET.myId=d.you;cb(null,d);} else lobbyUpdate(d); }
       else if(d.t==='s'){applyServerState(d);}
+      else if(d.t==='b'){NET.myBilan=d.entries||[];NET.myBilanMeta=d.meta||{};}
       else if(d.t==='full'){cb(new Error('Arène complète (4/4).'));}
       else if(d.t==='late'){cb(new Error('La partie a déjà commencé.'));}
     });
@@ -1480,6 +1832,15 @@ function localAct(obj){
 function pushState(){
   if(NET.mode==='host'){
     NET.conns.forEach(conn=>{try{conn.send({t:'s',s:publicState(conn.peer),ev:G.ev});}catch(e){}});
+    // fin de partie : bilan PDF envoyé EN PRIVÉ à chaque joueur (jamais diffusé aux autres)
+    if(G && G.phase==='over' && !NET.bilanSent){
+      NET.bilanSent=true;
+      G.players.forEach((p,pi)=>{
+        if(p.id===NET.myId) return; // l'hôte lit son bilan localement
+        const conn=NET.conns.get(p.id);
+        if(conn){ try{conn.send({t:'b',entries:G.bilan[pi]||[],meta:bilanMetaG(pi)}); }catch(e){} }
+      });
+    }
     applyServerState({s:publicState('host'),ev:G.ev});
   } else if(G){
     applyServerState({s:publicState(null),ev:G.ev});
@@ -1818,7 +2179,7 @@ function chipHist(i){
   if(S.players[i].hist)showHist(i);
   else toast('📖 Le journal d\'apprentissage est privé : visible par son propriétaire, et par tous en fin de partie.');
 }
-function histClose(){ hideOverlay(); if(S)decideOverlay(); }
+function histClose(){ hideOverlay(); if(G&&G.phase==='over'&&S&&S.winner){ showGameOver(); } else if(S)decideOverlay(); }
 function histEntryHtml(e){
   const d=DOMAINS[e.dom]||{icon:'',name:'',color:'#888888'};
   let h='<div class="hent '+(e.k==='defi'||e.k==='steal'?(e.ok?'ok':'ko'):'')+'">';
@@ -1850,7 +2211,10 @@ function histEntryHtml(e){
 }
 function showHist(i){
   if(!S||!S.players[i])return;
-  const p=S.players[i]; const hst=p.hist||[];
+  const p=S.players[i];
+  histShow(p,p.hist||[]);
+}
+function histShow(p,hst){
   const hdef=HEROES[p.hero]||HEROES[0];
   const defs=hst.filter(e=>e.k==='defi');
   const okd=defs.filter(e=>e.ok).length;
@@ -1875,15 +2239,30 @@ function showHist(i){
 function showGameOver(){
   const sorted=S.players.slice().sort((a,b)=>b.gloire-a.gloire);
   const medals=['🥇','🥈','🥉','4️⃣'];
+  const hot=(G&&G.mode==='hotseat');
+  const me=myIdx();
   let h='<div class="mhead"><div class="mtitle">🏆 Fin de l\'Arène — '+esc(S.winner.names.join(' & '))+' règne(nt) !</div></div>'
    +'<p class="status" style="text-align:center">'+esc(S.winner.reason)+' · Bonus final « Maître des Savoirs » appliqué (+1 Gloire par domaine possédé).</p><div class="podium">';
   sorted.forEach((p,i)=>{
+    const idx=S.players.indexOf(p);
     h+='<div class="podstep"><div class="rk">'+medals[i]+'</div><div class="pe">'+(HEROES[p.hero]||HEROES[0]).icon+'</div>'
       +'<div class="pn">'+esc(p.name)+'</div><div class="pv">'+p.gloire+'</div>'
-      +'<div style="font-size:.7rem;color:var(--muted)">dont +'+p.bonus+' bonus</div>'
-      +'<button class="btn ghost small" style="margin-top:6px;font-size:.7rem" onclick="showHist('+S.players.indexOf(p)+')">📜 Journal</button></div>';
+      +'<div style="font-size:.7rem;color:var(--muted)">dont +'+p.bonus+' bonus</div>';
+    if(hot){
+      h+='<button class="btn ghost small" style="margin-top:6px;font-size:.7rem" onclick="bilanGateHist('+idx+')">📜 Journal</button></div>';
+    } else if(idx===me){
+      h+='<button class="btn ghost small" style="margin-top:6px;font-size:.7rem" onclick="showHist('+idx+')">📜 Mon journal</button></div>';
+    } else {
+      h+='<div style="margin-top:6px;font-size:.7rem;color:var(--muted)">🔒 journal privé</div></div>';
+    }
   });
-  h+='</div><div style="text-align:center"><button class="btn" onclick="location.reload()">↺ Rejouer</button></div>';
+  h+='</div>';
+  if(hot){
+    h+='<div style="text-align:center;margin-top:8px"><button class="btn" onclick="showBilanRelay()">📄 Bilan PDF — un par joueur (code secret)</button></div>';
+  } else {
+    h+='<div style="text-align:center;margin-top:8px"><button class="btn" onclick="bilanNetMine()">📄 Mon bilan PDF (code secret)</button></div>';
+  }
+  h+='<div style="text-align:center"><button class="btn" onclick="location.reload()">↺ Rejouer</button></div>';
   showM(h);
 }
 /* ---------- événements animés (pièce, dés) ---------- */
@@ -2145,10 +2524,14 @@ function setupScreen(kind){
    +'<div class="field"><label>Ton héros</label><div class="heropick">'
    +HEROES.map((hr,i)=>'<button class="heropt'+(i===0?' sel':'')+'" data-h="'+i+'" style="--hc:'+hr.color+'"><span class="hi">'+hr.icon+'</span>'+hr.name+'</button>').join('')
    +'</div></div>';
+  if(kind!=='hotseat'){
+    h+='<div class="field"><label>Ton code secret (4 chiffres) — protège ton bilan PDF de fin de partie</label><input id="suMyCode" type="password" inputmode="numeric" maxlength="4" placeholder="4 chiffres" style="width:140px;letter-spacing:.25em;text-align:center"></div>';
+  }
   if(kind==='join'){ h+='<div class="field"><label>Code de salle (5 lettres)</label><input id="suCode" maxlength="5" style="text-transform:uppercase;letter-spacing:.3em;font-family:Georgia,serif" placeholder="ABCDE"></div>'; }
   if(kind==='hotseat'){
     h+='<div class="field"><label>Nombre de joueurs</label><select id="suCount"><option>2</option><option>3</option><option value="4" selected>4</option></select></div>'
-     +'<div class="field"><label>Noms des joueurs (héros attribué automatiquement)</label><div id="suNames"></div></div>';
+     +'<div class="field"><label>Noms des joueurs (héros attribué automatiquement)</label><div id="suNames"></div></div>'
+     +'<div class="field"><label>Codes secrets (4 chiffres) — chaque joueur protégera SON bilan PDF de fin de partie</label><div id="suCodes" style="color:var(--muted);font-size:.8rem">Saisis-les juste après chaque nom ci-dessus.</div></div>';
   }
   h+='<div class="menucols" style="margin-top:14px"><button class="btn" id="suGo">'+(kind==='hotseat'?'▶ Lancer la partie':'Suivant ▶')+'</button>'
    +'<button class="btn ghost" id="suBack">◀ Retour</button></div>'
@@ -2161,7 +2544,9 @@ function setupScreen(kind){
   if(kind==='hotseat'){
     const namesBox=$('suNames');
     const renderNames=()=>{ const c=+$('suCount').value; let nh='';
-      for(let i=0;i<c;i++) nh+='<input id="suN'+i+'" maxlength="14" value="Joueur '+(i+1)+'" style="margin-bottom:6px">';
+      for(let i=0;i<c;i++) nh+='<div style="display:flex;gap:6px;margin-bottom:6px;align-items:center">'
+        +'<input id="suN'+i+'" maxlength="14" value="Joueur '+(i+1)+'" style="flex:1">'
+        +'<input id="suC'+i+'" type="password" inputmode="numeric" maxlength="4" placeholder="code" style="width:86px;text-align:center;letter-spacing:.2em"></div>';
       namesBox.innerHTML=nh; };
     $('suCount').onchange=renderNames; renderNames();
   }
@@ -2169,10 +2554,16 @@ function setupScreen(kind){
   $('suGo').onclick=async()=>{
     const name=($('suName').value||'Joueur').trim().slice(0,14)||'Joueur';
     if(kind==='hotseat'){
-      const c=+$('suCount').value; const list=[];
+      const c=+$('suCount').value; const list=[]; const codes=[];
       for(let i=0;i<c;i++) list.push({id:'p'+i,name:($('suN'+i).value||('Joueur '+(i+1))).trim().slice(0,14),hero:i%4});
+      for(let i=0;i<c;i++) codes.push(String(($('suC'+i)&&$('suC'+i).value)||'').replace(/[^0-9]/g,''));
+      if(codes.some(cd=>cd.length!==4)){$('suStatus').textContent='Chaque joueur doit choisir un code secret de 4 chiffres (bilan privé).';return;}
+      SEC.codes=codes.slice(); SEC.myCode='';
       startGame(list,'hotseat'); return;
     }
+    const myCd=String(($('suMyCode')&&$('suMyCode').value)||'').replace(/[^0-9]/g,'');
+    if(myCd.length!==4){$('suStatus').textContent='Choisis un code secret de 4 chiffres (il protège ton bilan privé).';return;}
+    SEC.myCode=myCd; SEC.codes=[];
     $('suGo').disabled=true; $('suStatus').innerHTML='<span class="spin">⌛</span> Connexion…';
     if(kind==='host'){
       hostGame(name,sel.hero,(err,code)=>{
@@ -2235,6 +2626,7 @@ setInterval(()=>{
 },400);
 
 /* ================= LABO GALTON (v1.6) ================= */
+
 let LABO={on:false,iv:null,n:8,p:0.35,balls:[],bins:[],total:0,sum:0,spawn:0,queue:0,paused:false,th:true};
 
 function laboGeom(){

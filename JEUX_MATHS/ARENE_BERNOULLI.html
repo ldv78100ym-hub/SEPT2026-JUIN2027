@@ -9,7 +9,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>L'Arène de Bernoulli — Jeu de probabilités 3D (4 joueurs)</title>
 <!--
-  L'ARÈNE DE BERNOULLI — version 1.6.3 (02/12/2026)
+  L'ARÈNE DE BERNOULLI — version 1.6.4 (02/12/2026)
+  v1.6.4 : Labo Galton — les rectangles jaunes sont remplacés par les billes
+  elles-mêmes qui s'accumulent en piles : la hauteur mesure le nombre de billes
+  reçues, la taille des billes s'auto-ajuste pour que TOUTES restent visibles sous
+  les clous (plus de saturation où plusieurs cases plafonnaient à la même hauteur),
+  et l'on choisit désormais la quantité de billes à lâcher (25 à 500) avant de
+  les relâcher.
   v1.6.3 : Labo Galton — cohérence rétablie entre la hauteur des piles et le point
   d'atterrissage des billes : cases-tubes sous la dernière rangée de clous (chute
   toujours descendante), hauteur de pile calculée par la même formule au dessin et à
@@ -2229,7 +2235,7 @@ setInterval(()=>{
 },400);
 
 /* ================= LABO GALTON (v1.6) ================= */
-let LABO={on:false,iv:null,n:8,p:0.35,balls:[],bins:[],total:0,sum:0,spawn:0,paused:false,th:true};
+let LABO={on:false,iv:null,n:8,p:0.35,balls:[],bins:[],total:0,sum:0,spawn:0,queue:0,paused:false,th:true};
 
 function laboGeom(){
   const cv=$('laboCv'); if(!cv)return null;
@@ -2249,19 +2255,30 @@ function laboBinX(k){
   const g=laboGeom(); if(!g)return 0;
   return g.cx+(k-LABO.n/2)*g.gap;
 }
-function laboPx(){
+/* taille des billes : la plus grande (≤10 px) qui laisse TOUTES les billes empilées
+   visibles sous les clous — plus de saturation, chaque bille reçue reste dessinée */
+function laboBallD(){
+  const g=laboGeom(); if(!g)return 10;
   let mx=0;
   for(let i=0;i<LABO.bins.length;i++)if(LABO.bins[i]>mx)mx=LABO.bins[i];
-  const g=laboGeom(); if(!g)return 4;
-  return Math.min(4,g.pileMax/Math.max(8,mx));
+  const need=Math.max(12,mx), bw=g.gap*0.8;
+  for(let d=10;d>=1.5;d-=0.25){
+    const pr=Math.max(1,Math.floor(bw/d)), rw=Math.max(1,Math.floor(g.pileMax/d));
+    if(pr*rw>=need)return d;
+  }
+  return 1.5;
 }
-function laboBarH(cnt){
-  const g=laboGeom(); if(!g)return Math.min(cnt*4,176);
-  return Math.min(cnt*laboPx(),g.pileMax);
+/* hauteur d'une pile de cnt billes empilées en rangées (même formule dessin + atterrissage) */
+function laboPileH(cnt){
+  const g=laboGeom(); if(!g)return 0;
+  if(cnt<=0)return 0;
+  const d=laboBallD(), bw=g.gap*0.8;
+  const pr=Math.max(1,Math.floor(bw/d));
+  return Math.min(Math.ceil(cnt/pr)*d,g.pileMax);
 }
 function laboReset(){
   LABO.bins=new Array(LABO.n+1).fill(0);
-  LABO.balls=[]; LABO.total=0; LABO.sum=0; LABO.spawn=0;
+  LABO.balls=[]; LABO.total=0; LABO.sum=0; LABO.spawn=0; LABO.queue=0;
   laboInfo();
 }
 function laboSetN(v){
@@ -2269,9 +2286,10 @@ function laboSetN(v){
   laboReset();
 }
 function laboNewBall(){
-  const g=laboGeom(); if(!g)return;
-  if(LABO.balls.length>90)return;
+  const g=laboGeom(); if(!g)return false;
+  if(LABO.balls.length>90)return false;
   LABO.balls.push({r:0,k:0,t:0,fx:g.cx,fy:g.topY-14,tx:g.cx,ty:g.topY,fall:false,x:g.cx,y:g.topY-14});
+  return true;
 }
 function laboTick(){
   const cv=$('laboCv');
@@ -2280,15 +2298,15 @@ function laboTick(){
     if(LABO.iv){clearInterval(LABO.iv);LABO.iv=null;}
     LABO.on=false; return;
   }
-  if(!LABO.paused){
+  if(!LABO.paused&&LABO.queue>0){
     LABO.spawn++;
-    if(LABO.spawn%2===0)laboNewBall();
+    if(LABO.spawn%2===0){ if(laboNewBall()){LABO.queue--;laboInfo();} }
   }
   const g=laboGeom(); if(!g)return;
   for(let i=LABO.balls.length-1;i>=0;i--){
     const b=LABO.balls[i];
     b.t+=0.085;
-    if(b.fall)b.ty=g.binY-laboBarH(LABO.bins[b.k])-6;
+    if(b.fall)b.ty=g.binY-laboPileH(LABO.bins[b.k])-laboBallD()/2-1;
     if(b.t>=1){
       if(!b.fall){
         if(Math.random()<LABO.p)b.k++;
@@ -2300,7 +2318,7 @@ function laboTick(){
           b.fall=true;b.t=0;
           b.fx=b.tx;b.fy=b.ty;
           b.tx=laboBinX(b.k);
-          b.ty=g.binY-laboBarH(LABO.bins[b.k])-6;
+          b.ty=g.binY-laboPileH(LABO.bins[b.k])-laboBallD()/2-1;
         }
       }else{
         LABO.bins[b.k]++;LABO.total++;LABO.sum+=b.k;
@@ -2321,18 +2339,24 @@ function laboDraw(){
   c.clearRect(0,0,g.W,g.H);
   c.fillStyle='#141a2b';c.fillRect(0,0,g.W,g.H);
   const bw=g.gap*0.8;
+  const d=laboBallD();
   for(let k=0;k<=LABO.n;k++){
     const x=laboBinX(k);
     c.fillStyle='#1d2540';c.fillRect(x-bw/2,g.pegBot+8,bw,g.binY-(g.pegBot+8));
     const cnt=LABO.bins[k];
     if(cnt>0){
-      const bh=laboBarH(cnt);
-      const grd=c.createLinearGradient(0,g.binY-bh,0,g.binY);
-      grd.addColorStop(0,'#ffd27a');grd.addColorStop(1,'#9c6f10');
-      c.fillStyle=grd;c.fillRect(x-bw/2,g.binY-bh,bw,bh);
+      const pr=Math.max(1,Math.floor(bw/d));
+      const x0=x-pr*d/2+d/2;
+      for(let i=0;i<cnt;i++){
+        const row=Math.floor(i/pr), col=i%pr;
+        c.beginPath();c.arc(x0+col*d,g.binY-d/2-row*d,d/2,0,7);
+        c.fillStyle='#ff5a76';c.fill();
+        if(d>=5){c.strokeStyle='#ffc2ce';c.lineWidth=1;c.stroke();}
+      }
     }
     if(LABO.th&&LABO.total>=10){
-      const thB=Math.min(binomP(LABO.n,k,LABO.p)*LABO.total*laboPx(),g.pileMax);
+      const prO=Math.max(1,Math.floor(bw/d));
+      const thB=Math.min(binomP(LABO.n,k,LABO.p)*LABO.total/prO*d,g.pileMax);
       if(thB>1){
         c.strokeStyle='#ffd27a';c.setLineDash([4,3]);c.lineWidth=1.4;
         c.strokeRect(x-bw/2,g.binY-thB,bw,thB);c.setLineDash([]);
@@ -2346,7 +2370,7 @@ function laboDraw(){
     c.beginPath();c.arc(P[0],P[1],3,0,7);c.fillStyle='#dfe6f5';c.fill();
   }
   for(const b of LABO.balls){
-    c.beginPath();c.arc(b.x,b.y,5,0,7);
+    c.beginPath();c.arc(b.x,b.y,d/2,0,7);
     c.fillStyle='#ff5a76';c.fill();
     c.strokeStyle='#ffc2ce';c.lineWidth=1.2;c.stroke();
   }
@@ -2359,7 +2383,7 @@ function laboInfo(){
   const el=$('laboInfo'); if(!el)return;
   const m=LABO.total?LABO.sum/LABO.total:0;
   const np=LABO.n*LABO.p, sd=Math.sqrt(LABO.n*LABO.p*(1-LABO.p));
-  el.innerHTML='Billes : <b>'+LABO.total+'</b>'
+  el.innerHTML='Billes : <b>'+LABO.total+'</b>'+(LABO.queue>0?' — encore <b>'+LABO.queue+'</b> à lâcher':'')
    +' — moyenne observée : <b>'+fmtFr(m,2)+'</b>'
    +' — moyenne théorique n·p = <b>'+fmtFr(np,2)+'</b>'
    +' — écart-type théorique &radic;(npq) &asymp; <b>'+fmtFr(sd,2)+'</b>';
@@ -2372,6 +2396,13 @@ function laboGo(){
   LABO.paused=!LABO.paused;
   const b=$('laboGoB'); if(b)b.textContent=LABO.paused?'▶ Continuer':'⏸ Pause';
 }
+function laboDrop(){
+  const el=$('laboQty');
+  const q=el&&el.value?parseInt(el.value,10):100;
+  LABO.queue+=(q>0?q:100);
+  LABO.paused=false;
+  const b=$('laboGoB'); if(b)b.textContent='⏸ Pause';
+}
 function laboThT(){
   LABO.th=!LABO.th;
   const b=$('laboThB'); if(b)b.textContent='Courbe théorique : '+(LABO.th?'oui':'non');
@@ -2379,7 +2410,7 @@ function laboThT(){
 function showLabo(){
   LABO.paused=false;LABO.th=true;
   laboReset();
-  const intro="Une bille tombe sur la table : à chaque clou, elle part à droite avec la probabilité $p$ (réglable), à gauche sinon. Les $n$ clous forment $n$ épreuves identiques et indépendantes : le nombre de pas à droite suit la loi binomiale $B(n;p)$. Le contour doré en pointillés trace les effectifs théoriques $\\binom{n}{k}p^{k}(1-p)^{n-k}$ attendus. À toi de jouer : rapproche $p$ de $0,5$, puis éloigne-le, change $n$... et observe la moyenne et la forme de la pyramide.";
+  const intro="Une bille tombe sur la table : à chaque clou, elle part à droite avec la probabilité $p$ (réglable), à gauche sinon. Les $n$ clous forment $n$ épreuves identiques et indépendantes : le nombre de pas à droite suit la loi binomiale $B(n;p)$. Le contour doré en pointillés trace les effectifs théoriques $\\binom{n}{k}p^{k}(1-p)^{n-k}$ attendus. À toi de jouer : choisis une quantité de billes et lâche-les — elles s'accumulent et la hauteur de chaque pile mesure le nombre de billes reçues. Rapproche $p$ de $0,5$, puis éloigne-le, change $n$... et observe la moyenne et la forme de la pyramide.";
   let h='<div class="mhead"><div class="mtitle">🔬 Labo : la table de Galton</div></div>';
   h+='<div style="max-width:760px;margin:0 auto;font-size:0.92em;text-align:left">'+markupTerms(renderMath(intro))+'</div>';
   h+='<div style="text-align:center;margin:8px 0"><canvas id="laboCv" width="720" height="400" style="max-width:100%;border-radius:10px"></canvas></div>';
@@ -2390,7 +2421,8 @@ function showLabo(){
   h+='</select></label>';
   h+='<label style="display:flex;align-items:center;gap:6px">p <input type="range" id="laboP" min="0.05" max="0.95" step="0.05" value="'+LABO.p+'" oninput="laboPset(this.value)"> <span id="laboPv">'+fmtFr(LABO.p,2)+'</span></label>';
   h+='<button class="btn ghost small" id="laboGoB" onclick="laboGo()">⏸ Pause</button>';
-  h+='<button class="btn ghost small" onclick="for(let i=0;i&lt;50;i++)laboNewBall()">+50 billes</button>';
+  h+='<label style="display:flex;align-items:center;gap:6px">billes à lâcher <select id="laboQty"><option value="25">25</option><option value="50">50</option><option value="100" selected>100</option><option value="200">200</option><option value="500">500</option></select></label>';
+  h+='<button class="btn ghost small" onclick="laboDrop()">▶ Lâcher</button>';
   h+='<button class="btn ghost small" onclick="laboReset()">Vider</button>';
   h+='<button class="btn ghost small" id="laboThB" onclick="laboThT()">Courbe théorique : oui</button>';
   h+='</div>';

@@ -5,7 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>La Piste de Fermat — Jeu sur le nombre dérivé (2 à 4 joueurs)</title>
 <!--
-  LA PISTE DE FERMAT — version 1.0 (02/12/2026)
+  LA PISTE DE FERMAT — version 1.1 (02/12/2026)
+  v1.1 : bilan PDF privé sécurisé par un CODE SECRET à 4 chiffres par joueur
+  (défini à la préparation en écran partagé, sur son propre appareil en réseau,
+  jamais transmis) : exigé au téléchargement, en relai « passez l'appareil »
+  comme en réseau. Le PDF affiche désormais le score final, le rang, le taux
+  de réussite et les points marqués par domaine ; chaque solution détaillée
+  est garantie reliée par un mot de liaison (une étape par ligne). Journaux
+  d'apprentissage privés eux aussi : en écran partagé le journal de chacun
+  s'ouvre seulement avec son code, en réseau chaque appareil ne voit que le
+  sien. Pied de PDF : © 2026 Yann Merdy, contact et interdiction de
+  commercialisation.
   Jeu de cartes et de défis sur le NOMBRE DÉRIVÉ (2 à 4 joueurs) :
   taux de variation entre a et b, entre a et a+h, interprétation graphique
   (sécante, pente), lien taux de variation / f'(a), calcul de f'(a) par la
@@ -980,6 +990,7 @@ function genLim(round){
       {q:'Quand $h$ tend vers $0$ (sans jamais être $0$), le taux de variation $\\frac{f(a+h)-f(a)}{h}$ se rapproche de…',
        opts:['$f\'(a)$, le nombre dérivé','$f(a)$','$0$ toujours','$f(a+h)$'],correct:0,
        expl:'Par définition, $f\'(a)=\\lim_{h\\to0}\\frac{f(a+h)-f(a)}{h}$ : la limite du taux de variation est le nombre dérivé.',
+
        sol:['D\'abord, j\'écris le taux de variation entre a et a+h : (f(a+h) - f(a))/h, défini pour h non nul.',
         'Ensuite, j\'observe ce que devient ce taux quand h tend vers 0 : le numérateur f(a+h) - f(a) se rapproche de 0, mais le dénominateur aussi ; la limite n\'est donc pas évidente, elle se calcule.',
         'Puis, j\'utilise la définition du cours : la limite, quand elle existe, du taux (f(a+h) - f(a))/h quand h tend vers 0 s\'appelle le nombre dérivé de f en a, noté f\'(a).',
@@ -1700,7 +1711,7 @@ function demoSnap(st){
 /* ============================================================
    LA PISTE DE FERMAT — interface (DOM + canvas 2D, autonome)
    ============================================================ */
-var APP={mode:'hot',role:'host',myIdx:0,st:null,memo:{},demo:null,sideTab:'act'};
+var APP={mode:'hot',role:'host',myIdx:0,st:null,memo:{},demo:null,sideTab:'act',codes:[],myCode:''};
 var UI={chronoInt:null,homeInt:null,labo:null,pass:false};
 
 function showScreen(id){
@@ -2032,6 +2043,7 @@ function helpPhaseHtml(){
       +'<div class="helpLvl">'
       +[1,2,3].map(function(l){
         return '<button class="btn hl" data-l="'+l+'"><b>Indice '+l+'</b> — '+(l===1?'méthode (+1 si réussite)':(l===2?'premier pas (+2 si réussite)':'presque la réponse (+3 si réussite, −2 si échec)'))
+
           +'<br><span style="font-weight:400;font-size:.8rem;color:var(--dim)">'+markupTerms(renderMath(ch.hints[l]))+'</span></button>';
       }).join('')+'</div>';
     if(!help.forced) h+='<div class="helpRow"><button class="btn ghost small" id="btnDecline">Refuser poliment</button></div>';
@@ -2197,17 +2209,39 @@ function podiumHtml(){
   });
   h+='</div><p class="muted" style="text-align:center">Badges d\'autonomie : +2 pts par tranche de 3 défis réussis sans aide · familles de cartes complètes : +2 pts chacune.</p>'
     +'<div class="helpRow" style="justify-content:center">'
-    +rank.map(function(p,i){ return '<button class="btn ghost small" onclick="showJournal('+st.players.indexOf(p)+')">📖 '+esc(p.name)+'</button>'; }).join('')
-    +'<button class="btn ghost small" onclick="showDemoJournalAll()">📜 Tous les journaux</button>'
+    +(st.mode==='demo'
+      ? rank.map(function(p,i){ return '<button class="btn ghost small" onclick="showJournal('+st.players.indexOf(p)+')">📖 '+esc(p.name)+'</button>'; }).join('')
+        +'<button class="btn ghost small" onclick="showDemoJournalAll()">📜 Tous les journaux</button>'
+      : (APP.mode==='net'
+          ? '<button class="btn ghost small" onclick="showJournal('+((APP.role==='host')?APP.myIdx:NET.myIdx)+')">📖 Mon journal</button>'
+          : rank.map(function(p,i){ return '<button class="btn ghost small" onclick="bilanGateJournal('+st.players.indexOf(p)+')">📖 '+esc(p.name)+'</button>'; }).join('')))
     +(APP.mode==='net'
-      ? '<button class="btn primary" onclick="bilanNetMine()">📄 Mon bilan PDF</button>'
-      : '<button class="btn primary" onclick="showBilanRelay()">📄 Bilan PDF (un par joueur)</button>')
+      ? '<button class="btn primary" onclick="bilanNetMine()">📄 Mon bilan PDF (code secret)</button>'
+      : '<button class="btn primary" onclick="showBilanRelay()">📄 Bilan PDF — un par joueur (code secret)</button>')
     +'<button class="btn primary" onclick="location.reload()">Rejouer</button></div></div>';
   return h;
 }
 function wirePodium(){}
 
 /* ---------- journaux ---------- */
+function bilanGateJournal(pi){
+  var st=APP.st; if(!st) return;
+  if(st.mode==='demo'||APP.mode==='net'){ showJournal(pi); return; }
+  if(!APP.codes||String(APP.codes[pi]||'').length!==4){ showJournal(pi); return; }
+  var p=st.players[pi];
+  var h='<div class="mhead"><div class="mtitle">Journal privé — '+esc(p.name)+'</div></div>'
+    +'<p class="muted" style="text-align:center">Le journal de '+esc(p.name)+' est confidentiel. Saisissez le code secret de '+esc(p.name)+' pour l\'ouvrir.</p>'
+    +'<div style="text-align:center;margin-top:.8rem"><input type="password" inputmode="numeric" maxlength="4" id="journalCode" placeholder="code secret (4 chiffres)" style="width:180px;text-align:center;letter-spacing:.25em;background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:1.05rem;outline:none" /></div>'
+    +'<div style="text-align:center;margin-top:.8rem"><button class="btn primary" id="btnJournalOk">Ouvrir le journal de '+esc(p.name)+'</button></div>'
+    +'<div style="text-align:center;margin-top:.5rem"><button class="btn ghost small" onclick="closeModal()">Annuler</button></div>';
+  openModal(h);
+  $('btnJournalOk').onclick=function(){
+    var c=String(($('journalCode')?$('journalCode').value:'')).replace(/[^0-9]/g,'');
+    if(c.length!==4||c!==String(APP.codes[pi]).replace(/[^0-9]/g,'')){ toastUI('bad','Code secret incorrect : le journal de '+esc(p.name)+' reste protégé.'); snd('bad'); return; }
+    showJournal(pi);
+  };
+  if($('journalCode')) $('journalCode').onkeydown=function(ev){ if(ev&&ev.key==='Enter'){ $('btnJournalOk').onclick(); } };
+}
 function showJournal(pi){
   var st=APP.st; if(!st) return;
   var p=st.players[pi], hs=st.hist[pi]||[];
@@ -2650,17 +2684,57 @@ function bilanDateStr(){
 function bilanFileName(name){
   return String(name||'joueur').replace(/[^\-\p{L}\p{N}]/gu,'').replace(/\s+/g,'_').slice(0,24)||'joueur';
 }
+/* ---------- bilan : connecteurs + code secret + méta ---------- */
+var BILAN_LINKS=['D\'abord','Ensuite','De plus','Par ailleurs','Or','Enfin','Donc','Par conséquent','Ainsi','Cependant','De même','En revanche','Puis','En premier lieu','En second lieu','Pour finir'];
+function bilanLinkF(steps){
+  if(!steps||!steps.length) return steps;
+  var mid=['Ensuite','De plus','Par ailleurs','Ensuite','De plus','Or'];
+  return steps.map(function(t,i){
+    t=String(t||'').replace(/^\s+/,'');
+    for(var li=0;li<BILAN_LINKS.length;li++){ if(t.indexOf(BILAN_LINKS[li])===0) return t; }
+    if(steps.length===1) return 'Donc, '+t.charAt(0).toLowerCase()+t.slice(1);
+    if(i===0) return 'D\'abord, '+t.charAt(0).toLowerCase()+t.slice(1);
+    if(i===steps.length-1) return 'Enfin, '+t.charAt(0).toLowerCase()+t.slice(1);
+    return mid[(i-1)%mid.length]+', '+t.charAt(0).toLowerCase()+t.slice(1);
+  });
+}
+function bilanCodeOk(idx,code){
+  var c=String(code||'').replace(/[^0-9]/g,'');
+  var ref=(APP.codes&&APP.codes[idx])||'';
+  return c.length===4&&String(ref).length===4&&c===String(ref);
+}
+function bilanMetaF(st,pi){
+  var p=st.players[pi]; var e=(st.bilan&&st.bilan[pi])||[];
+  var okN=0,koN=0,toN=0;
+  var domPts={},domTry={},domOk={};
+  Object.keys(DOMAINS).forEach(function(k){ domPts[k]=0;domTry[k]=0;domOk[k]=0; });
+  e.forEach(function(x){ if(x.ok)okN++; else if(x.timeout)toN++; else koN++;
+    if(x.dom!==undefined&&domTry[x.dom]!==undefined){ domTry[x.dom]++; if(x.ok){domOk[x.dom]++; domPts[x.dom]+=(x.gained||0);} } });
+  return {name:p.name,score:p.score,color:p.color,auto:p.auto||0,
+    rank:1+st.players.filter(function(q){ return q.score>p.score; }).length,
+    rounds:st.round+1,okN:okN,koN:koN,toN:toN,totN:e.length,
+    taux:(e.length?Math.round(100*okN/e.length):0),domPts:domPts,domTry:domTry,domOk:domOk};
+}
 function bilanPdfMake(entries,meta){
+  meta=meta||{};
   var d=pdfDoc(); pdfNewPage(d);
   var okN=0,koN=0,toN=0;
-  entries.forEach(function(e){ if(e.ok) okN++; else if(e.timeout) toN++; else koN++; });
+  var domPts={},domTry={},domOk={};
+  Object.keys(DOMAINS).forEach(function(k){ domPts[k]=0;domTry[k]=0;domOk[k]=0; });
+  entries.forEach(function(e){ if(e.ok) okN++; else if(e.timeout) toN++; else koN++;
+    if(e.dom!==undefined&&domTry[e.dom]!==undefined){ domTry[e.dom]++; if(e.ok){domOk[e.dom]++; domPts[e.dom]+=(e.gained||0);} } });
   pdfAdd(d,'LA PISTE DE FERMAT',{size:17,bold:true,color:'0.45 0.28 0.04'});
   pdfAdd(d,'Bilan individuel et confidentiel',{size:10.5,color:'0.35 0.35 0.42'});
   pdfAdd(d,'Joueur : '+meta.name,{size:12,bold:true,before:6});
-  pdfAdd(d,'Partie du '+bilanDateStr()+(meta.score!==undefined?' — score final : '+meta.score+' pts':''),{size:10,color:'0.3 0.3 0.38'});
+  var rk=['1er','2e','3e','4e'][Math.max(0,(meta.rank||1)-1)]||String(meta.rank||1);
+  pdfAdd(d,'Partie du '+bilanDateStr()+(meta.score!==undefined?' — score final : '+meta.score+' pts ('+rk+' de la partie)':'')+(meta.rounds?' — manches jouées : '+meta.rounds:'')+(meta.auto!==undefined?' — défis réussis en autonomie : '+meta.auto:''),{size:10,color:'0.3 0.3 0.38'});
   pdfRule(d);
-  pdfAdd(d,'Synthèse : '+entries.length+' défi(s) joué(s) — '+okN+' réussi(s), '+koN+' échoué(s), '+toN+' non répondu(s) à temps.',{size:10.5,bold:true,after:2});
-  pdfAdd(d,'Chaque solution détaillée n\'est fournie que pour les défis ratés ou laissés incomplets. Ce bilan n\'appartient qu\'à son joueur : il ne contient aucune information sur les autres participants.',{size:9,color:'0.42 0.42 0.5',after:4});
+  pdfAdd(d,'Synthèse : '+entries.length+' défi(s) joué(s) — '+okN+' réussi(s), '+koN+' échoué(s), '+toN+' non répondu(s) à temps. Taux de réussite : '+(entries.length?Math.round(100*okN/entries.length):0)+' %.',{size:10.5,bold:true,after:2});
+  pdfAdd(d,'Points marqués par domaine :',{size:10.5,bold:true,after:2});
+  Object.keys(DOMAINS).forEach(function(k){
+    pdfAdd(d,DOMAINS[k].name+' : +'+domPts[k]+' pts ('+domOk[k]+'/'+domTry[k]+' réussis)',{size:9.5,indent:12,after:1});
+  });
+  pdfAdd(d,'Chaque solution détaillée n\'est fournie que pour les défis ratés ou laissés incomplets. Ce bilan n\'appartient qu\'à son joueur : il ne contient aucune information sur les autres participants. Le code secret personnel du joueur a été exigé pour le télécharger.',{size:9,color:'0.42 0.42 0.5',after:4});
   entries.forEach(function(e,idx){
     pdfNeed(d,70);
     pdfRule(d);
@@ -2689,10 +2763,11 @@ function bilanPdfMake(entries,meta){
     if(!e.ok&&e.kind==='frac'&&e.correct) pdfAdd(d,'Réponse attendue : '+texToText(e.correct),{size:9.5,indent:8,color:'0 0.35 0.15',after:2});
     if(!e.ok){
       pdfAdd(d,'Solution détaillée pas à pas :',{size:10.5,bold:true,color:'0.2 0.2 0.3',after:2});
-      var sol=e.sol||[];
+      var sol=(e.sol&&e.sol.length)?e.sol.slice():[];
       if(!sol.length&&e.expl) sol=[texToText(e.expl)];
+      sol=bilanLinkF(sol.map(function(s4){ return String(s4||''); }));
       sol.forEach(function(st2,si){
-        pdfAdd(d,(si+1)+'. '+texToText(st2),{size:10,indent:16,after:2});
+        pdfAdd(d,'Étape '+(si+1)+' — '+texToText(st2),{size:10,indent:16,after:2});
       });
       if(e.kind==='steps'&&e.steps){
         e.steps.forEach(function(s3,si){
@@ -2703,6 +2778,7 @@ function bilanPdfMake(entries,meta){
   });
   pdfRule(d);
   pdfAdd(d,'Fin du bilan — La Piste de Fermat, jeu sur le nombre dérivé (taux de variation, sécantes, limite du taux).',{size:8.5,color:'0.45 0.45 0.52'});
+  pdfAdd(d,'© 2026 Yann Merdy — tous droits réservés. Toute commercialisation, partielle ou complète, du code ou du contenu est strictement interdite sans autorisation écrite préalable. Contact : yann.merdy@gmail.com.',{size:8,color:'0.45 0.45 0.52'});
   return pdfBytes(d);
 }
 function bilanDownloadData(entries,meta,name){
@@ -2711,17 +2787,21 @@ function bilanDownloadData(entries,meta,name){
   pdfDownload('PisteDeFermat_Bilan_'+bilanFileName(name)+'.pdf',bytes);
 }
 
-/* ---------- écran partagé : relai de confidentialité ---------- */
+/* ---------- écran partagé : relai de confidentialité + code secret ---------- */
 function showBilanRelay(){
   var st=APP.st;
   if(!st||!st.over){ toastUI('bad','Le bilan est proposé à la fin de la partie.'); return; }
+  if(!APP.codes||!APP.codes.length||APP.codes.some(function(c){ return String(c||'').length!==4; })){
+    toastUI('bad','Codes secrets indisponibles : le bilan est protégé par les codes définis à la préparation.');
+    return;
+  }
   BILAN.idx=0; bilanRelayStep();
 }
 function bilanRelayStep(){
   var st=APP.st;
   if(BILAN.idx>=st.players.length){
     var h='<div class="mhead"><div class="mtitle">Bilans PDF distribués</div></div>'
-      +'<p class="muted">Chaque joueur a pu télécharger SON bilan, à son tour, sans voir celui des autres. Les PDF téléchargés restent sur l\'appareil de chacun.</p>'
+      +'<p class="muted">Chaque joueur a pu télécharger SON bilan, à son tour, après avoir saisi son code secret : énoncés, réponses données et solutions détaillées. Les PDF téléchargés restent sur l\'appareil de chacun.</p>'
       +'<div style="text-align:center;margin-top:10px"><button class="btn" onclick="closeModal()">Fermer</button></div>';
     openModal(h); return;
   }
@@ -2729,30 +2809,48 @@ function bilanRelayStep(){
   var n=(st.bilan&&st.bilan[BILAN.idx])?st.bilan[BILAN.idx].length:0;
   var h='<div class="mhead"><div class="mtitle">Bilan privé — passez l\'appareil</div></div>'
     +'<h3 style="text-align:center;margin:.6rem 0">'+playerDot(p)+' '+esc(p.name)+'</h3>'
-    +'<p class="muted" style="text-align:center">Le bilan de '+esc(p.name)+' ('+n+' défi(s)) est confidentiel : énoncés, réponses données et solutions détaillées. Passe l\'appareil à '+esc(p.name)+', puis laisse-lui le clic.</p>'
+    +'<p class="muted" style="text-align:center">Le bilan de '+esc(p.name)+' ('+n+' défi(s)) est confidentiel : énoncés, réponses données et solutions détaillées. Passe l\'appareil à '+esc(p.name)+', puis laisse-lui saisir son code secret.</p>'
+    +'<div style="text-align:center;margin-top:.8rem"><input type="password" inputmode="numeric" maxlength="4" id="bilanCode" placeholder="code secret (4 chiffres)" style="width:180px;text-align:center;letter-spacing:.25em;background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:1.05rem;outline:none" /></div>'
     +'<div style="text-align:center;margin-top:.8rem">'
     +'<button class="btn primary" id="btnBilanDl">Je suis '+esc(p.name)+' — télécharger mon bilan PDF</button></div>'
     +'<div style="text-align:center;margin-top:.5rem"><button class="btn ghost small" id="btnBilanSkip">'+esc(p.name)+' ne souhaite pas son bilan</button></div>';
   openModal(h);
-  $('btnBilanDl').onclick=function(){
-    bilanDownloadData((st.bilan&&st.bilan[BILAN.idx])||[],{name:p.name,score:p.score},p.name);
-    BILAN.idx++; setTimeout(bilanRelayStep,400);
+  var tryDl=function(){
+    var code=$('bilanCode')?$('bilanCode').value:'';
+    if(!bilanCodeOk(BILAN.idx,code)){ toastUI('bad','Code secret incorrect : le bilan de '+esc(p.name)+' reste protégé.'); snd('bad'); return; }
+    bilanDownloadData((st.bilan&&st.bilan[BILAN.idx])||[],bilanMetaF(st,BILAN.idx),p.name);
+    BILAN.idx++; bilanRelayStep();
   };
+  $('btnBilanDl').onclick=tryDl;
+  if($('bilanCode')) $('bilanCode').onkeydown=function(ev){ if(ev&&ev.key==='Enter')tryDl(); };
   $('btnBilanSkip').onclick=function(){ BILAN.idx++; bilanRelayStep(); };
 }
 
-/* ---------- réseau : chacun chez soi ---------- */
+/* ---------- réseau : chacun chez soi, code secret local ---------- */
 function bilanNetMine(){
   var entries,meta={};
   if(APP.role==='host'&&APP.st){
     entries=(APP.st.bilan&&APP.st.bilan[APP.myIdx])||[];
-    meta={name:APP.st.players[APP.myIdx].name,score:APP.st.players[APP.myIdx].score};
+    meta=bilanMetaF(APP.st,APP.myIdx);
   } else {
     entries=NET.myBilan||[];
     meta=NET.myBilanMeta||{};
   }
+  if(!APP.myCode||String(APP.myCode).length!==4){ toastUI('bad','Code secret indisponible : il se définit à la création ou à la rejointe de la salle.'); return; }
   if(!entries.length){ toastUI('bad','Aucun défi enregistré : bilan vide.'); return; }
-  bilanDownloadData(entries,meta,meta.name||('Joueur'+(APP.myIdx+1)));
+  var h='<div class="mhead"><div class="mtitle">Mon bilan PDF</div></div>'
+    +'<p class="muted" style="text-align:center">Ce bilan n\'appartient qu\'à vous : énoncés, réponses données et solutions détaillées. Saisissez votre code secret pour le télécharger.</p>'
+    +'<div style="text-align:center;margin-top:.8rem"><input type="password" inputmode="numeric" maxlength="4" id="netBilanCode" placeholder="code secret (4 chiffres)" style="width:180px;text-align:center;letter-spacing:.25em;background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:1.05rem;outline:none" /></div>'
+    +'<div style="text-align:center;margin-top:.8rem"><button class="btn primary" id="btnNetBilanDl">Télécharger mon bilan PDF</button></div>'
+    +'<div style="text-align:center;margin-top:.5rem"><button class="btn ghost small" id="btnNetBilanBack">Annuler</button></div>';
+  openModal(h);
+  $('btnNetBilanDl').onclick=function(){
+    var c=String(($('netBilanCode')?$('netBilanCode').value:'')).replace(/[^0-9]/g,'');
+    if(c.length!==4||c!==String(APP.myCode).replace(/[^0-9]/g,'')){ toastUI('bad','Code secret incorrect : votre bilan reste protégé.'); snd('bad'); return; }
+    bilanDownloadData(entries,meta,meta.name||('Joueur'+(APP.myIdx+1)));
+  };
+  $('btnNetBilanBack').onclick=function(){ closeModal(); };
+  if($('netBilanCode')) $('netBilanCode').onkeydown=function(ev){ if(ev&&ev.key==='Enter'){ $('btnNetBilanDl').onclick(); } };
 }
 </script>
 <script>
@@ -2797,6 +2895,9 @@ function netEnsure(cb){
 /* ---- héberger ---- */
 function netHost(){
   var name=($('netName').value||'Hôte').slice(0,14);
+  var myCd=String(($('netMyCode')&&$('netMyCode').value)||'').replace(/[^0-9]/g,'');
+  if(myCd.length!==4){ netStatus('⚠️ Choisissez un code secret de 4 chiffres (il protège votre bilan PDF).'); return; }
+  APP.myCode=myCd; APP.codes=[];
   NET.host=true; NET.code=netCode();
   NET.lobby=[{idx:0,name:name,color:COLORS[0],host:true,connected:true}];
   netStatus('Création de la salle…',true);
@@ -2823,7 +2924,10 @@ function netHost(){
 function netJoin(){
   var code=$('joinCode').value.trim().toUpperCase();
   var name=($('netName').value||('Invité')).slice(0,14);
+  var myCd=String(($('netMyCode')&&$('netMyCode').value)||'').replace(/[^0-9]/g,'');
   if(code.length<4){ netStatus('Entrez le code donné par l\'hôte.'); return; }
+  if(myCd.length!==4){ netStatus('⚠️ Choisissez un code secret de 4 chiffres (il protège votre bilan PDF).'); return; }
+  APP.myCode=myCd; APP.codes=[];
   netStatus('Connexion à la salle '+code+'…',true);
   netEnsure(function(ok){
     if(!ok) return;
@@ -2926,7 +3030,7 @@ function netBroadcastState(){
 function netSendBilans(){
   Object.keys(NET.conns).forEach(function(k){
     var pi=parseInt(k,10); if(!(APP.st.bilan&&APP.st.bilan[pi])) return;
-    try{ NET.conns[k].send({t:'ev',ev:{k:'bilan',entries:APP.st.bilan[pi],meta:{name:APP.st.players[pi].name,score:APP.st.players[pi].score,color:APP.st.players[pi].color}}}); }catch(e){}
+    try{ NET.conns[k].send({t:'ev',ev:{k:'bilan',entries:APP.st.bilan[pi],meta:bilanMetaF(APP.st,pi)}}); }catch(e){}
   });
 }
 function netOnClientData(d){
@@ -2977,6 +3081,9 @@ function netShowSetupUI(){
   var old=$('netNameBox'); if(old) old.remove();
   var b='<div class="sideSection" style="margin-top:.9rem" id="netNameBox"><h4 style="font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-bottom:.45rem">Votre nom</h4>'
     +'<input type="text" id="netName" maxlength="14" placeholder="Votre nom" style="width:100%;background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:.95rem;outline:none" /></div>'
+    +'<div class="sideSection" style="margin-top:.6rem"><h4 style="font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-bottom:.45rem">Votre code secret (4 chiffres)</h4>'
+    +'<input type="password" inputmode="numeric" maxlength="4" id="netMyCode" placeholder="code" style="width:110px;text-align:center;letter-spacing:.2em;background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:.95rem;outline:none" />'
+    +'<p class="muted" style="margin:.35rem 0 0;font-size:.75rem">Il protège votre bilan PDF de fin de partie et ne quitte jamais votre appareil.</p></div>'
     +'<div id="netLobby"></div>';
   $('setupPlayers').insertAdjacentHTML('beforeend',b);
   netStatus('');
@@ -2999,19 +3106,22 @@ function renderSetup(){
   var h='';
   for(var i=0;i<4;i++){
     h+='<div class="plRow"><span class="dot" style="background:'+COLORS[i]+'"></span>'
-      +'<input type="text" id="pl'+i+'" maxlength="14" placeholder="'+HOT_NAMES[i]+'" value="'+(i<2?HOT_NAMES[i]:'')+'" /></div>';
+      +'<input type="text" id="pl'+i+'" maxlength="14" placeholder="'+HOT_NAMES[i]+'" value="'+(i<2?HOT_NAMES[i]:'')+'" />'
+
+      +'<input type="password" inputmode="numeric" maxlength="4" id="plC'+i+'" placeholder="code" title="code secret (4 chiffres) — protège le bilan PDF de ce joueur" style="width:86px;text-align:center;letter-spacing:.2em" /></div>';
   }
   $('playersList').innerHTML=h;
-  $('setupHint').textContent='Chaque joueur joue à son tour sur le même appareil. Pensez à vous le passer ! (2 à 4 joueurs.)';
+  $('setupHint').textContent='Chaque joueur joue à son tour sur le même appareil. Pensez à vous le passer ! (2 à 4 joueurs.) Chacun choisit un code secret : il protège SON bilan PDF de fin de partie.';
 }
 function startHotGame(){
-  var defs=[];
+  var defs=[], codes=[];
   for(var i=0;i<4;i++){
     var v=($('pl'+i).value||'').trim();
-    if(v) defs.push({name:v.slice(0,14),color:COLORS[defs.length]});
+    if(v){ defs.push({name:v.slice(0,14),color:COLORS[defs.length]}); codes.push(String(($('plC'+i)&&$('plC'+i).value)||'').replace(/[^0-9]/g,'')); }
   }
   if(defs.length<2){ toastUI('bad','⚠️ Au moins 2 joueurs !'); return; }
-  APP.mode='hot'; APP.role='host'; APP.myIdx=0; APP.memo={};
+  if(codes.some(function(c){ return c.length!==4; })){ toastUI('bad','⚠️ Chaque joueur doit choisir un code secret de 4 chiffres (il protège son bilan PDF).'); return; }
+  APP.mode='hot'; APP.role='host'; APP.myIdx=0; APP.memo={}; APP.codes=codes; APP.myCode='';
   APP.st=PF.newState(defs,'hot');
   stopHomeBg(); showScreen('scrGame');
   snd('gold');

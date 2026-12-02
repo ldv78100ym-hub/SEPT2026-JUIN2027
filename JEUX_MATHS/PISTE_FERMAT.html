@@ -5,7 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>La Piste de Fermat — Jeu sur le nombre dérivé (2 à 4 joueurs)</title>
 <!--
-  LA PISTE DE FERMAT — version 1.1 (02/12/2026)
+  LA PISTE DE FERMAT — version 1.1.1 (02/12/2026)
+  v1.1.1 : réseau corrigé — l'écran de l'HÔTE se rafraîchit désormais à chaque
+  action des joueurs distants (auparavant leurs défis ne s'affichaient jamais
+  chez l'hôte et la partie se bloquait au retour de son tour) ; plus de
+  collision d'index de joueur si quelqu'un se déconnecte puis rejoint avant le
+  lancement (renumérotation propre, « welcome » renvoyés) ; la solution pas à
+  pas ne quitte plus l'état diffusé tant que le défi n'est pas résolu.
   v1.1 : bilan PDF privé sécurisé par un CODE SECRET à 4 chiffres par joueur
   (défini à la préparation en écran partagé, sur son propre appareil en réseau,
   jamais transmis) : exigé au téléchargement, en relai « passez l'appareil »
@@ -1622,8 +1628,8 @@ PF.publicState=function(st,viewerIdx,reveal){
       /* les indices ne voyagent jamais dans l'état : le texte est remis par l'événement helpGive */
       if(s.challenge.hints) s.challenge.hints=[null,null,null,null];
       if(s.challenge.hint&&s.mode!=='hot'){ s.challenge.hint=null; }
-      /* la solution expliquée ne part qu'une fois le défi résolu */
-      if(s.phase!=='resolve'&&!s.over){ s.challenge.expl=''; }
+      /* la solution expliquée et la solution pas à pas ne partent qu'une fois le défi résolu */
+      if(s.phase!=='resolve'&&!s.over){ s.challenge.expl=''; s.challenge.sol=null; }
     }
     if(s.help) s.help.hints=null;
     s.hist=s.hist.map(function(h,i){ return (reveal||i===viewerIdx)?h:[]; });
@@ -2953,7 +2959,10 @@ function netOnHostData(conn,d){
   if(!d||typeof d!=='object') return;
   if(d.t==='join'&&!NET.started){
     if(NET.lobby.length>=4){ conn.send({t:'full'}); return; }
-    var idx=NET.lobby.length;
+    /* premier emplacement libre (0-3) : aucun risque de collision d'index
+       si un joueur se déconnecte puis un autre rejoint avant le lancement */
+    var used={}; NET.lobby.forEach(function(x){ used[x.idx]=1; });
+    var idx=0; while(used[idx]) idx++;
     conn._idx=idx;
     NET.lobby.push({idx:idx,name:String(d.name||('Invité '+idx)).slice(0,14),color:COLORS[idx],connected:true,conn:conn});
     NET.conns[idx]=conn;
@@ -2970,6 +2979,10 @@ function netOnHostData(conn,d){
       }
       if(r.msg) netBroadcastEv({k:'toast',txt:r.msg,kind:'good'});
       netBroadcastState();
+      /* l'écran de l'HÔTE suit aussi la partie : sans cela, les défis des
+         joueurs distants ne s'affichaient jamais chez l'hôte et son écran
+         restait figé quand son tour revenait (partie bloquée) */
+      renderAll();
     } else { conn.send({t:'err',msg:r.err}); }
   } else if(d.t==='quit'){ netDropConn(conn); }
 }
@@ -2984,6 +2997,7 @@ function netDropConn(conn){
   else if(p&&APP.st&&!APP.st.over){
     PF.applyAction(APP.st,{t:'abandon'},p.idx);
     netBroadcastState();
+    renderAll();
   }
 }
 function netBroadcastLobby(){
@@ -3012,6 +3026,15 @@ function netRenderLobby(statusMsg){
 }
 function netStartGame(){
   if(NET.lobby.length<2) return;
+  /* renumérotation : les indices doivent être 0..n-1 sans trou, même si un
+     joueur a quitté la salle avant le lancement ; chaque client reçoit un
+     « welcome » avec son index définitif AVANT le premier état de partie */
+  NET.lobby.sort(function(a,b){ return a.idx-b.idx; });
+  NET.conns={};
+  NET.lobby.forEach(function(p,i){
+    p.idx=i;
+    if(p.conn){ NET.conns[i]=p.conn; try{ p.conn.send({t:'welcome',idx:i}); }catch(e){} }
+  });
   var defs=NET.lobby.map(function(p){ return {name:p.name,color:p.color}; });
   NET.started=true;
   APP.mode='net'; APP.role='host'; APP.myIdx=0; APP.memo={}; NET.bilanSent=false; NET.myBilan=null; NET.myBilanMeta={};

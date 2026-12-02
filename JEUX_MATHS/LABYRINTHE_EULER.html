@@ -5,7 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Le Labyrinthe d'Euler — Jeu de graphes 3D (2 à 4 joueurs)</title>
 <!--
-  LE LABYRINTHE D'EULER — version 1.3.3 (02/12/2026)
+  LE LABYRINTHE D'EULER — version 1.3.4 (02/12/2026)
+  v1.3.4 : bilan PDF individuel à l'issue de la partie — chaque joueur ne peut accéder qu'à SON bilan :
+  code secret à 4 chiffres par joueur (défini à la préparation en écran partagé, saisi sur son propre
+  appareil en réseau, jamais transmis), exigé au téléchargement ; en réseau le bilan est envoyé
+  en privé à chaque joueur et retiré de l'état diffusé. Le PDF contient le score final, le taux de
+  réussite, les points par domaine, tous les énoncés, la réponse proposée, et pour chaque échec une
+  solution détaillée étape par étape (chaîne de Dijkstra tracée, coloration réelle, matrice ligne
+  par ligne...), chaque étape sur une nouvelle ligne et reliée à la suivante par un mot de liaison.
   v1.3.3 : bouton © Droits d'auteur en pied de page (visible sur tous les écrans) — panneau dédié avec
   contact de l'auteur (yann.merdy@gmail.com) et interdiction de toute commercialisation, partielle ou
   complète, du code ou du contenu ; usage personnel et pédagogique autorisé.
@@ -104,6 +111,9 @@ h1.logo{font-size:clamp(2rem,6vw,3.6rem);font-weight:800;letter-spacing:-.02em;l
   border:2px solid rgba(255,255,255,.35);box-shadow:0 0 10px currentColor}
 .plRow input[type=text]{flex:1;background:transparent;border:none;outline:none;color:var(--txt);
   font-size:.95rem;min-width:0}
+.plRow input.codeIn{width:118px;flex:none;background:rgba(255,255,255,.05);border:1px solid var(--line2);
+  border-radius:8px;color:var(--txt);font-size:.85rem;padding:.35rem .55rem;letter-spacing:.18em;outline:none}
+.plRow input.codeIn:focus{border-color:var(--cyan)}
 .optRow{display:flex;align-items:center;gap:.6rem;margin:.45rem 0;color:var(--dim);font-size:.92rem}
 .optRow input{accent-color:var(--cyan);width:16px;height:16px}
 
@@ -1017,6 +1027,310 @@ function genAudit(g){
   return {qs:qs, idx:0, got:0};
 }
 
+/* ---------- bilan PDF privé : solutions détaillées étape par étape ---------- */
+function edgesListStr(g){ // arêtes en clair (sans doublons, poids affichés si graphe pondéré)
+  var seen={}, out=[];
+  g.edges.forEach(function(e){
+    var a=Math.min(e[0],e[1]), b=Math.max(e[0],e[1]), k=(a===b)?('L'+a):(a+'-'+b);
+    if(seen[k]) return; seen[k]=1;
+    if(a===b) out.push(lbl(a)+' boucle (vortex)');
+    else out.push(lbl(a)+'—'+lbl(b)+(g.weighted?(' (poids '+(e[2]||1)+')'):''));
+  });
+  return out;
+}
+function degListStr(g){
+  var d=degrees(g), out=[];
+  for(var i=0;i<g.n;i++) out.push(lbl(i)+' : '+d[i]+(hasLoop(g,i)?' (vortex compté deux fois)':''));
+  return out.join(', ');
+}
+function vtxListStr(g){ var o=[]; for(var i=0;i<g.n;i++) o.push(lbl(i)); return o.join(', '); }
+function stOrdre(g){ return [
+  'D\'abord, je rappelle la définition : l\'ordre d\'un graphe est le nombre de ses sommets (on le note n ou |G|).',
+  'Ensuite, je relève les sommets de ce graphe en les comptant un par un : '+vtxListStr(g)+'.',
+  'Enfin, j\'en déduis l\'ordre : ce graphe compte '+g.n+' sommets, donc son ordre vaut '+g.n+'.']; }
+function stAretes(g){ return [
+  'D\'abord, je rappelle ce qu\'est une arête : un trait qui relie deux sommets (ou un sommet à lui-même pour une boucle).',
+  'Ensuite, je liste les arêtes une par une : '+edgesListStr(g).join(' ; ')+'.',
+  'De plus, je peux vérifier mon comptage avec le lemme des poignées de main : la somme des degrés vaut 2 × '+g.edges.length+' = '+(2*g.edges.length)+', ce qui confirme '+g.edges.length+' arête'+(g.edges.length>1?'s':'')+'.',
+  'Enfin, j\'en conclus que ce graphe possède '+g.edges.length+' arête'+(g.edges.length>1?'s':'')+'.']; }
+function stAdjacents(g,u){ return [
+  'D\'abord, je rappelle la définition : deux sommets sont adjacents lorsqu\'une arête les relie directement.',
+  'Ensuite, j\'examine une à une les arêtes qui touchent '+lbl(u)+' et je note leur autre extrémité.',
+  'De plus, je trie ces sommets par ordre alphabétique pour écrire la réponse attendue.',
+  'Enfin, les sommets adjacents à '+lbl(u)+' sont : '+neighbors(g,u).map(function(v){return lbl(v);}).sort().join(', ')+'.']; }
+function stLongueur(g,q){ var m=q.match(/chaîne ([A-Z](?: → [A-Z])*)/), steps=[];
+  var chain=m?m[1].split(' → '):[];
+  steps.push('D\'abord, je rappelle la définition : la longueur d\'une chaîne est le nombre d\'arêtes qu\'elle emprunte (et non le nombre de sommets).');
+  if(chain.length>1){
+    steps.push('Ensuite, je parcours la chaîne arête par arête : '+chain.slice(0,-1).map(function(x,i){return x+'—'+chain[i+1];}).join(', puis ')+'.');
+    steps.push('De plus, je compte mes flèches : j\'ai emprunté '+(chain.length-1)+' arête'+((chain.length-1)>1?'s':'')+' pour relier '+chain.length+' sommets.');
+  }
+  steps.push('Enfin, la longueur de cette chaîne vaut donc '+(chain.length-1>=0?(chain.length-1):'?')+'.');
+  return steps; }
+function stDegres(g,q){ var m=q.match(/sommet ([A-Z])/), u=m?m[1].charCodeAt(0)-65:0, d=degrees(g);
+  var steps=[
+  'D\'abord, je rappelle la définition : le degré d\'un sommet est le nombre d\'arêtes qui le touchent.',
+  'Ensuite, je compte une à une les arêtes incidentes à '+lbl(u)+' : '+(neighbors(g,u).length?edgesListStr(g).filter(function(s){return s.indexOf(lbl(u)+'—')===0||s.indexOf('—'+lbl(u))>0;}).join(' ; '):'aucune')+'.'];
+  if(hasLoop(g,u)) steps.push('De plus, '+lbl(u)+' porte un vortex (boucle) : cette boucle compte DEUX fois dans le degré, conformément à la convention.');
+  steps.push('Enfin, le degré de '+lbl(u)+' vaut '+d[u]+'.');
+  return steps; }
+function stDegMax(g){ var d=degrees(g), bi=0;
+  for(var i=1;i<g.n;i++) if(d[i]>d[bi]) bi=i;
+  return [
+  'D\'abord, je rappelle que le degré compte les arêtes qui touchent un sommet.',
+  'Ensuite, je calcule le degré de chaque sommet : '+degListStr(g)+'.',
+  'De plus, je compare tous ces degrés pour repérer le plus grand.',
+  'Enfin, le plus grand degré du graphe est '+d[bi]+', atteint par le sommet '+lbl(bi)+'.']; }
+function stSommeDeg(g){ var s=2*g.edges.length;
+  return [
+  'D\'abord, je rappelle le lemme des poignées de main : chaque arête relie deux extrémités, donc chaque arête contribue pour 2 à la somme des degrés.',
+  'Ensuite, je compte les arêtes : ce graphe en possède '+g.edges.length+'.',
+  'De plus, je peux vérifier en additionnant les degrés : '+degListStr(g)+', dont la somme vaut exactement '+s+'.',
+  'Enfin, la somme des degrés vaut donc '+g.edges.length+' × 2 = '+s+'.']; }
+function stDegImpair(g){ var d=degrees(g), odd=[];
+  for(var i=0;i<g.n;i++) if(d[i]%2===1) odd.push(lbl(i));
+  return [
+  'D\'abord, je rappelle qu\'un degré est impair lorsqu\'il vaut 1, 3, 5, 7 ou 9 (les vortex comptent deux fois, donc n\'influencent pas la parité).',
+  'Ensuite, je calcule tous les degrés : '+degListStr(g)+'.',
+  'De plus, je barre les degrés pairs et je garde les impairs : '+(odd.length?odd.join(', '):'aucun')+'.',
+  'Enfin, ce graphe possède '+odd.length+' sommet'+(odd.length>1?'s':'')+' de degré impair'+(odd.length>1?'s':'')+'.']; }
+function stConnexite(g){ var comps=components(g);
+  return [
+  'D\'abord, je rappelle la définition : un graphe est connexe lorsqu\'une chaîne relie n\'importe quel couple de sommets.',
+  'Ensuite, je choisis un sommet de départ et j\'explore tout ce qui est joignable en suivant les arêtes.',
+  'De plus, je recommence depuis un sommet pas encore atteint pour identifier chaque « îlot » (composante connexe) : '+comps.map(function(c){return c.map(function(i){return lbl(i);}).join('—');}).join(' | ')+'.',
+  'Enfin, j\'obtiens '+comps.length+' composante'+(comps.length>1?'s':'')+' connexe'+(comps.length>1?'s':'')+' : le graphe '+(comps.length===1?'EST connexe.':'n\'est PAS connexe.')]; }
+function stComplet(g){ var miss=missingEdges(g), tot=g.n*(g.n-1)/2;
+  return [
+  'D\'abord, je rappelle la définition : un graphe est complet lorsque chaque sommet est adjacent à TOUS les autres.',
+  'Ensuite, je vérifie sommet par sommet : un graphe complet d\'ordre '+g.n+' doit posséder '+g.n+'×'+(g.n-1)+'/2 = '+tot+' arêtes.',
+  'De plus, je compare avec ce graphe : il possède '+g.edges.length+' arête'+(g.edges.length>1?'s':'')+', il manque donc '+miss+' arête'+(miss>1?'s':'')+' (paires non reliées : '+listePairesManquantes(g)+').',
+  'Enfin, '+(miss===0?'chaque paire de sommets est reliée : le graphe EST complet (K_'+g.n+').':'toutes les paires ne sont pas reliées : le graphe n\'est PAS complet.')]; }
+function listePairesManquantes(g){ var out=[];
+  for(var u=0;u<g.n;u++) for(var v=u+1;v<g.n;v++) if(!hasEdge(g,u,v)) out.push(lbl(u)+'—'+lbl(v));
+  return out.length?out.join(', '):'aucune'; }
+function stKN(g){ var tot=g.n*(g.n-1)/2;
+  return [
+  'D\'abord, je rappelle la structure du graphe complet K_'+g.n+' : chacun des '+g.n+' sommets est relié à tous les autres, donc à '+(g.n-1)+' sommets.',
+  'Ensuite, je compte les extrémités d\'arêtes : '+g.n+' sommets × '+(g.n-1)+' voisins = '+(g.n*(g.n-1))+' extrémités.',
+  'De plus, chaque arête possède deux extrémités et a été comptée deux fois : je divise par 2.',
+  'Enfin, K_'+g.n+' possède '+(g.n*(g.n-1))+'/2 = '+tot+' arêtes.']; }
+function stEulerChaine(g){ var e=eulerInfo(g), d=degrees(g), odd=[];
+  for(var i=0;i<g.n;i++) if(d[i]%2===1) odd.push(lbl(i)+' ('+d[i]+')');
+  return [
+  'D\'abord, je rappelle le théorème d\'Euler : un graphe admet une chaîne eulérienne (traverser chaque arête exactement une fois) si et seulement s\'il est connexe ET possède 0 ou 2 sommets de degré impair.',
+  'Ensuite, j\'examine la connexité : le graphe '+(e.connexe?'EST connexe.':'n\'est PAS connexe ('+components(g).length+' composantes).'),
+  'De plus, je relève les degrés : '+degListStr(g)+', les sommets de degré impair sont : '+(odd.length?odd.join(', '):'aucun')+'.',
+  'Enfin, '+(e.connexe&&(odd.length===0||odd.length===2)?'connexe et '+odd.length+' sommet(s) impair(s) : une chaîne eulérienne EXISTE.':'les conditions ne sont pas réunies : aucune chaîne eulérienne.')]; }
+function stEulerCycle(g){ var e=eulerInfo(g), d=degrees(g), odd=[];
+  for(var i=0;i<g.n;i++) if(d[i]%2===1) odd.push(lbl(i)+' ('+d[i]+')');
+  return [
+  'D\'abord, je rappelle le théorème : un graphe connexe admet un cycle eulérien (chaîne eulérienne fermée, qui revient à son départ) si et seulement si TOUS ses sommets sont de degré pair.',
+  'Ensuite, j\'examine la connexité : le graphe '+(e.connexe?'EST connexe.':'n\'est PAS connexe.'),
+  'De plus, je relève les degrés : '+degListStr(g)+', les sommets de degré impair sont : '+(odd.length?odd.join(', '):'aucun')+'.',
+  'Enfin, '+(e.connexe&&odd.length===0?'connexe et tous les degrés pairs : un cycle eulérien EXISTE.':'les conditions ne sont pas réunies : aucun cycle eulérien.')]; }
+function stEulerType(g){ var e=eulerInfo(g), d=degrees(g), odd=[];
+  for(var i=0;i<g.n;i++) if(d[i]%2===1) odd.push(lbl(i));
+  return [
+  'D\'abord, je rappelle les deux théorèmes : cycle eulérien si connexe et tous degrés pairs ; chaîne eulérienne (sans cycle) si connexe et exactement 2 sommets de degré impair.',
+  'Ensuite, j\'examine la connexité : le graphe '+(e.connexe?'EST connexe.':'n\'est PAS connexe.'),
+  'De plus, je relève les degrés : '+degListStr(g)+', soit '+odd.length+' sommet(s) de degré impair.',
+  'Enfin, '+(e.type===2?'tous pairs et connexe : le graphe possède un CYCLE eulérien.':(e.type===1?'exactement deux impairs et connexe : le graphe possède une CHAÎNE eulérienne (sans cycle).':'aucune des deux : ni chaîne ni cycle eulérien.'))]; }
+function stMatCoef(g,q){ var m=q.match(/m\(([A-Z]),([A-Z])\)/), u=m?m[1].charCodeAt(0)-65:0, v=m?m[2].charCodeAt(0)-65:1, adj=hasEdge(g,u,v)?1:0;
+  return [
+  'D\'abord, je rappelle la règle : dans la matrice d\'adjacence, le coefficient m(i,j) vaut 1 si les sommets i et j sont reliés par une arête, et 0 sinon.',
+  'Ensuite, j\'examine le graphe : '+lbl(u)+' et '+lbl(v)+(adj?' SONT reliés par une arête.':' ne sont PAS reliés par une arête.'),
+  'De plus, pour un graphe non orienté la matrice est symétrique : m('+lbl(u)+','+lbl(v)+') = m('+lbl(v)+','+lbl(u)+').',
+  'Enfin, m('+lbl(u)+','+lbl(v)+') = '+adj+'.']; }
+function stMatLigne(g,q){ var m=q.match(/sommet ([A-Z])/), u=m?m[1].charCodeAt(0)-65:0, d=degrees(g), row=hasLoop(g,u)?d[u]-1:d[u];
+  var nb=neighbors(g,u).map(function(v){return lbl(v);}).sort();
+  var steps=[
+  'D\'abord, je rappelle le lien matrice ↔ degré : la ligne du sommet X contient un 1 en colonne de chaque sommet adjacent à X ; la somme de la ligne donne donc le degré de X.',
+  'Ensuite, je relève les voisins de '+lbl(u)+' : '+(nb.length?nb.join(', '):'aucun')+'.'];
+  if(hasLoop(g,u)) steps.push('De plus, '+lbl(u)+' porte un vortex : la boucle place un SEUL 1, sur la diagonale (même si elle compte deux fois dans le degré).');
+  steps.push('Enfin, la ligne de '+lbl(u)+' contient '+row+' coefficient(s) égal(s) à 1, et la somme vaut '+row+'.');
+  return steps; }
+function stMatTotal(g){ var de=distinctEdges(g), lp=loops(g), tot=2*de+lp;
+  return [
+  'D\'abord, je rappelle la règle : chaque arête ordinaire {i,j} produit DEUX 1 dans la matrice (m(i,j) et m(j,i), par symétrie) ; chaque boucle produit un SEUL 1, sur la diagonale.',
+  'Ensuite, je compte les arêtes ordinaires : '+de+', qui donnent '+(2*de)+' coefficients 1.',
+  'De plus, je compte les boucles (vortex) : '+lp+', qui donnent '+lp+' coefficient(s) 1 sur la diagonale.',
+  'Enfin, la matrice compte au total '+(2*de)+' + '+lp+' = '+tot+' coefficients égaux à 1.']; }
+function stMatDiag(g,q){ var m=q.match(/m\(([A-Z]),\1\)/)||q.match(/m\(([A-Z]),([A-Z])\)/), u=(m?m[1]:'A').charCodeAt(0)-65, loop=hasLoop(g,u);
+  return [
+  'D\'abord, je rappelle la règle : le coefficient diagonal m(X,X) vaut 1 uniquement si le sommet X possède une boucle (vortex), et 0 sinon.',
+  'Ensuite, j\'examine le sommet '+lbl(u)+' : il '+(loop?'porte bien un vortex (une arête qui part de '+lbl(u)+' et revient à '+lbl(u)+').':'ne porte aucun vortex.'),
+  'Enfin, m('+lbl(u)+','+lbl(u)+') = '+(loop?1:0)+'.']; }
+function stMatChaines(g,q){ var m=q.match(/longueur (\d+) relient ([A-Z]) à ([A-Z])/), k=m?(+m[1]):2, u=m?m[2].charCodeAt(0)-65:0, v=m?m[3].charCodeAt(0)-65:1;
+  var P=matPow(g,k), val=P[u][v];
+  var steps=[
+  'D\'abord, je rappelle la propriété fondamentale : le coefficient (i,j) de la puissance k-ième M^k de la matrice d\'adjacence donne le nombre de chaînes de longueur k allant du sommet i au sommet j.',
+  'Ensuite, je calcule M^'+k+' (le produit M×M'+(k>2?('×M'):'')+'..., à '+g.n+' lignes et '+g.n+' colonnes comme M) et je lis le coefficient ('+lbl(u)+','+lbl(v)+').'];
+  if(k===2){
+    var mid=neighbors(g,u).filter(function(z){return hasEdge(g,z,v);});
+    steps.push('De plus, pour k = 2, je peux détailler : une chaîne '+lbl(u)+'→Z→'+lbl(v)+' passe par un sommet Z adjacent à la fois à '+lbl(u)+' et à '+lbl(v)+' ; les sommets Z possibles sont : '+(mid.length?mid.map(function(z){return lbl(z);}).join(', '):'aucun')+'.');
+  }
+  steps.push('Enfin, le coefficient ('+lbl(u)+','+lbl(v)+') de M^'+k+' vaut '+val+' : il existe donc '+val+' chaîne'+(val>1?'s':'')+' de longueur '+k+' de '+lbl(u)+' à '+lbl(v)+(hasLoop(g,u)||hasLoop(g,v)?' (les chaînes qui empruntent un vortex, en restant sur un sommet, comptent aussi).':'.'));
+  return steps; }
+function stDijkstraTrace(g,q){ var m=q.match(/de ([A-Z]) à ([A-Z])/), s=m?m[1].charCodeAt(0)-65:0, t=m?m[2].charCodeAt(0)-65:1;
+  var d=[], done=[], prev=[], i;
+  for(i=0;i<g.n;i++){ d[i]=Infinity; prev[i]=-1; }
+  d[s]=0;
+  var trace=[];
+  for(var it=0;it<g.n;it++){
+    var bi=-1;
+    for(i=0;i<g.n;i++) if(!done[i]&&(bi<0||d[i]<d[bi])) bi=i;
+    if(bi<0||d[bi]===Infinity) break;
+    done[bi]=true;
+    var upd=[];
+    for(i=0;i<g.n;i++){ if(done[i]||!hasEdge(g,bi,i)) continue;
+      var nd=d[bi]+edgeW(g,bi,i);
+      if(nd<d[i]){ d[i]=nd; prev[i]=bi; upd.push(lbl(i)+' ← '+nd+' (via '+lbl(bi)+')'); } }
+    trace.push('je valide '+lbl(bi)+' (distance '+d[bi]+')'+(upd.length?' : '+upd.join(', '):''));
+  }
+  var path=[], cur=t;
+  if(d[t]!==Infinity){ while(cur!==-1){ path.unshift(cur); cur=prev[cur]; } }
+  var steps=[
+  'D\'abord, j\'initialise l\'algorithme de Dijkstra : distance de '+lbl(s)+' à 0, toutes les autres à l\'infini ; aucun sommet n\'est encore validé.',
+  'Ensuite, à chaque étape je valide le sommet non traité de plus petite distance et je mets à jour ses voisins : '+trace.join(' ; ')+'.',
+  'De plus, je m\'assure que chaque distance retenue est minimale : comme tous les poids sont positifs, valider le plus proche d\'abord ne peut jamais être amélioré ensuite.'];
+  if(d[t]!==Infinity){
+    var seg=[]; for(i=0;i<path.length-1;i++) seg.push(lbl(path[i])+'—'+lbl(path[i+1])+' ('+edgeW(g,path[i],path[i+1])+')');
+    steps.push('Enfin, le plus court chemin est '+pathStr(path)+' avec les segments '+seg.join(', ')+' ; sa longueur totale vaut '+d[t]+'.');
+  } else steps.push('Enfin, aucun chemin ne relie '+lbl(s)+' à '+lbl(t)+'.');
+  return steps; }
+function stColoration(g){ var k=chromatic(g), cr=coloring(g), col=(cr&&cr.col)?cr.col:null, assign=[];
+  for(var i=0;i<g.n;i++) assign.push(lbl(i)+' → couleur '+((col&&col[i]!==undefined)?(col[i]+1):'?'));
+  return [
+  'D\'abord, je rappelle la règle d\'une coloration propre : deux sommets adjacents ne doivent jamais partager la même couleur ; le nombre chromatique χ est le plus petit nombre de couleurs possible.',
+  'Ensuite, je colorie le graphe méthodiquement, sommet par sommet, en donnant à chacun la plus petite couleur encore disponible : '+assign.join(', ')+'.',
+  'De plus, je vérifie arête par arête que deux voisins ne portent jamais la même couleur : la coloration obtenue est propre et n\'utilise que '+k+' couleur'+(k>1?'s':'')+'.',
+  'Enfin, on ne peut pas faire mieux : toute coloration propre de ce graphe exige au moins '+k+' couleurs, donc χ = '+k+'.']; }
+function stMemeCouleur(g,q){ var m=q.match(/sommets ([A-Z]) et ([A-Z])/), u=m?m[1].charCodeAt(0)-65:0, v=m?m[2].charCodeAt(0)-65:1, adj=hasEdge(g,u,v);
+  return [
+  'D\'abord, je rappelle la règle de coloration propre : seuls deux sommets NON adjacents peuvent partager une couleur.',
+  'Ensuite, j\'examine la paire : '+lbl(u)+' et '+lbl(v)+(adj?' SONT reliés par une arête.':' ne sont PAS reliés par une arête.'),
+  'Enfin, '+(adj?'ils sont adjacents : couleurs obligatoirement différentes.':'ils ne sont pas adjacents : la même couleur est permise (sans être obligatoire).')]; }
+function bilanSteps(ch,g){ // solution détaillée pas à pas (étapes liées par des mots de liaison)
+  var q=ch.q, d=ch.dom;
+  try{
+    if(d==='VOC'){
+      if(q.indexOf('l\'ordre de ce graphe')>=0) return stOrdre(g);
+      if(q.indexOf('Combien d\'arêtes possède')>=0) return stAretes(g);
+      if(q.indexOf('sommets sont adjacents à')>=0) return stAdjacents(g, q.charAt(q.indexOf('adjacents à ')+12));
+      if(q.indexOf('longueur de la chaîne')>=0) return stLongueur(g,q);
+      if(q.indexOf('« l\'ordre » désigne')>=0) return [
+        'D\'abord, je rappelle la définition : l\'ordre d\'un graphe G, noté |G| ou n, est le nombre de ses sommets.',
+        'Ensuite, je distingue les autres candidats : le nombre d\'arêtes n\'a pas de nom spécial ici, le plus grand degré est le degré maximal, et les sommets isolés sont ceux de degré 0.',
+        'Enfin, « l\'ordre » désigne donc bien le nombre de sommets.'];
+      if(q.indexOf('Combien de boucles (vortex)')>=0){ var lp=[]; for(var i=0;i<g.n;i++) if(hasLoop(g,i)) lp.push(lbl(i));
+        return [
+        'D\'abord, je rappelle la définition : une boucle (vortex) est une arête qui relie un sommet à lui-même.',
+        'Ensuite, j\'examine chaque sommet pour chercher une arête qui part de lui et revient à lui : '+(lp.length?'vortex trouvé(s) sur '+lp.join(', ')+'.':'aucun sommet ne porte de vortex.'),
+        'Enfin, ce graphe possède '+lp.length+' boucle'+(lp.length>1?'s':'')+' (vortex).']; }
+      if(q.indexOf('Une boucle (vortex) dans un graphe est')>=0) return [
+        'D\'abord, je rappelle la définition : une boucle est une arête dont les deux extrémités sont le MÊME sommet.',
+        'Ensuite, j\'écarte les autres propositions : une arête entre deux sommets adjacents est une arête ordinaire, une chaîne fermée est un cycle (plusieurs arêtes), un sommet de degré 1 est une feuille.',
+        'De plus, j\'observe la convention du jeu : une boucle compte deux fois dans le degré et met un 1 sur la diagonale de la matrice.',
+        'Enfin, une boucle est bien une arête qui relie un sommet à lui-même.'];
+    } else if(d==='DEG'){
+      if(q.indexOf('degré du sommet')>=0) return stDegres(g,q);
+      if(q.indexOf('le plus grand degré')>=0) return stDegMax(g);
+      if(q.indexOf('somme des degrés')>=0) return stSommeDeg(g);
+      if(q.indexOf('degré impair')>=0) return stDegImpair(g);
+    } else if(d==='CON'){
+      if(q.indexOf('Ce graphe est-il connexe')>=0) return stConnexite(g);
+      if(q.indexOf('Combien de composantes connexes')>=0) return stConnexite(g);
+      if(q.indexOf('Un graphe est connexe lorsque')>=0) return [
+        'D\'abord, je rappelle la définition : un graphe est connexe lorsque toute paire de sommets est reliée par une chaîne (une suite d\'arêtes, sans préciser la longueur).',
+        'Ensuite, j\'écarte les confusions : « tous les sommets adjacents entre eux » décrit un graphe COMPLET (bien plus fort) ; « un sommet adjacent à tous les autres » ne suffit pas ; « aucun sommet isolé » ne suffit pas non plus.',
+        'Enfin, la connexité demande seulement l\'existence d\'un chemin entre deux sommets quelconques.'];
+    } else if(d==='COM'){
+      if(q.indexOf('Ce graphe est-il complet')>=0) return stComplet(g);
+      if(q.indexOf('arêtes manquent')>=0) return stComplet(g);
+      if(q.indexOf('Le graphe complet K_')>=0) return stKN(g);
+    } else if(d==='EUL'){
+      if(q.indexOf('chaîne eulérienne')>=0) return stEulerChaine(g);
+      if(q.indexOf('cycle eulérien')>=0) return stEulerCycle(g);
+      if(q.indexOf('Que peut-on trouver')>=0) return stEulerType(g);
+      if(q.indexOf('théorème d\'Euler affirme')>=0) return [
+        'D\'abord, je rappelle le théorème d\'Euler : un graphe connexe possède un cycle eulérien si et seulement si tous ses sommets sont de degré pair.',
+        'Ensuite, je distingue le cas voisin : avec exactement 2 sommets de degré impair, on obtient une chaîne eulérienne (sans cycle).',
+        'Enfin, la condition exacte pour un cycle est bien « tous les sommets de degré pair ».'];
+    } else if(d==='MAT'){
+      if(q.indexOf('coefficient diagonal')>=0) return stMatDiag(g,q);
+      if(q.indexOf('coefficient m(')>=0) return stMatCoef(g,q);
+      if(q.indexOf('somme des coefficients de la ligne')>=0) return stMatLigne(g,q);
+      if(q.indexOf('coefficients « 1 »')>=0) return stMatTotal(g);
+      if(q.indexOf('chaînes de longueur')>=0) return stMatChaines(g,q);
+      if(q.indexOf('se lit')>=0) return [
+        'D\'abord, je rappelle la propriété des puissances de la matrice : le coefficient (i,j) de M^n compte le nombre de chaînes de longueur n allant de i à j.',
+        'Ensuite, j\'écarte les autres propositions : la diagonale reflète les boucles, le degré maximal et le nombre de composantes n\'ont aucun lien avec le comptage des chaînes.',
+        'Enfin, le bon endroit pour lire ce nombre est bien la puissance n-ième de la matrice d\'adjacence.'];
+      if(q.indexOf('non orienté est toujours')>=0) return [
+        'D\'abord, je rappelle la règle : dans un graphe non orienté, m(i,j) = 1 si l\'arête {i,j} existe, et cette arête se lit aussi bien de i vers j que de j vers i.',
+        'Ensuite, j\'en déduis m(i,j) = m(j,i) pour toutes les cases : la matrice est donc symétrique.',
+        'Enfin, la matrice d\'adjacence d\'un graphe non orienté est toujours symétrique.'];
+    } else if(d==='DIJ'){
+      if(q.indexOf('longueur du plus court chemin')>=0||q.indexOf('le plus court chemin de')>=0) return stDijkstraTrace(g,q);
+      if(q.indexOf('sert à')>=0) return [
+        'D\'abord, je rappelle le principe : Dijkstra calcule, depuis un sommet de départ, la distance minimale vers chaque autre sommet (à poids positifs).',
+        'Ensuite, je distingue les autres tâches : traverser chaque arête une fois relève d\'Euler, colorier relève de la coloration, compter les composantes relève de la connexité.',
+        'Enfin, Dijkstra sert bien à trouver les plus courts chemins depuis un sommet.'];
+    } else if(d==='COL'){
+      if(q.indexOf('nombre minimum de couleurs')>=0||q.indexOf('nombre chromatique')>=0&&q.indexOf('Quel est')>=0) return stColoration(g);
+      if(q.indexOf('même couleur')>=0) return stMemeCouleur(g,q);
+      if(q.indexOf('Le nombre chromatique')>=0) return [
+        'D\'abord, je rappelle la définition : le nombre chromatique χ(G) est le plus petit nombre de couleurs permettant une coloration propre (deux voisins jamais de la même couleur).',
+        'Ensuite, j\'écarte les confusions : le degré maximal, les arêtes d\'un cycle eulérien et l\'ordre du graphe n\'ont pas ce sens.',
+        'Enfin, χ(G) est bien le plus petit nombre de couleurs d\'une coloration propre.'];
+    }
+  }catch(e){}
+  var fb=[ 'D\'abord, je rappelle la notion utile : '+ch.explain ];
+  return fb;
+}
+function bilanAuditSteps(g,qi){
+  if(qi===0) return stOrdre(g);
+  if(qi===1) return stAretes(g);
+  if(qi===2) return stConnexite(g);
+  return stEulerType(g);
+}
+function bilanMraceSteps(g){
+  var rows=[], i, j, line;
+  var m=adjMatrix(g);
+  for(i=0;i<g.n;i++){
+    var nb=neighbors(g,i).map(function(v){return lbl(v);}).sort();
+    rows.push('ligne '+lbl(i)+' : '+(hasLoop(g,i)?('vortex sur '+lbl(i)+' → 1 sur la diagonale ; '):'')+(nb.length?('un 1 pour chaque voisin ('+nb.join(', ')+')'):'aucun voisin, que des 0'));
+  }
+  var steps=[
+  'D\'abord, je rappelle la règle de construction : m(i,j) = 1 si les sommets i et j sont reliés par une arête, 0 sinon ; une boucle (vortex) met un 1 sur la diagonale ; la matrice est symétrique.'];
+  for(i=0;i<rows.length;i++) steps.push((i===0?'Ensuite':'De plus')+', '+rows[i]+'.');
+  var mat=[]; for(i=0;i<g.n;i++){ line=[]; for(j=0;j<g.n;j++) line.push(String(m[i][j])); mat.push(lbl(i)+' : '+line.join(' ')); }
+  steps.push('Enfin, la matrice d\'adjacence correcte est : '+mat.join(' ; ')+'.');
+  return steps;
+}
+function bilanMeta(st,pi){ // statistiques du bilan (score, taux, points par domaine)
+  var p=st.players[pi];
+  var e=st.bilan[pi]||[];
+  var okN=0,koN=0,toN=0;
+  var domPts={}, domTry={}, domOk={}, cardPts={};
+  DOMAINS.forEach(function(d){ domPts[d]=0; domTry[d]=0; domOk[d]=0; cardPts[d]=0; });
+  e.forEach(function(x){
+    if(x.ok) okN++; else if(x.timeout) toN++; else koN++;
+    domTry[x.dom]++; if(x.ok){ domOk[x.dom]++; domPts[x.dom]+=(x.pts||0); }
+  });
+  var pos=possession(st,pi);
+  pos.forEach(function(id){ var c=cardById(id); if(c) cardPts[c.dom]+=c.pv; });
+  var rank=1;
+  st.players.forEach(function(q2){ if(scoreOf(st,q2)>scoreOf(st,p)) rank++; });
+  return {name:p.name, score:scoreOf(st,p), rank:rank, goal:st.goal, rounds:st.round,
+    okN:okN, koN:koN, toN:toN, totN:e.length,
+    taux:(e.length?Math.round(100*okN/e.length):0),
+    domPts:domPts, domTry:domTry, domOk:domOk, cardPts:cardPts,
+    domBonusN:Object.keys(p.domBonus||{}).length, cards:pos.length};
+}
+function bAdd(st,pi,e){ e.r=st.round; st.bilan[pi].push(e); }
+
 /* ---------- état du jeu ---------- */
 var GOAL=30, MAXR=16, HANDMAX=3, MRACE_MS=120000;
 var ACTION_DEFS={
@@ -1036,7 +1350,7 @@ function newState(playerDefs, mode){
       chal:0, bonus:0, hand:[drawAction()], base:[], domBonus:{}, auditUsed:false, connected:true, host:p.host||false}; }),
     graph:null, deck:shuffle(INFO_CARDS.map(function(c){return c.id;})),
     loans:[], challenge:null, audit:null, phase:'main',
-    log:[], over:null, lastEvt:null
+    log:[], over:null, lastEvt:null, bilan:playerDefs.map(function(){ return []; })
   };
   st.graph=makeGraph(); st.graph.uid=1; st.seq=0;
   logAdd(st,'◈ La partie commence. Premier graphe : '+st.graph.name+' ('+st.graph.kind+').');
@@ -1181,6 +1495,7 @@ function resolveMrace(st, w){ // w : gagnant, null : personne, undefined : hot �
   if(w!==null){
     pts=5+(mr.attempts[w]===0?2:0);
     st.players[w].bonus+=pts;
+    try{ var bl=st.bilan[w]; for(var bi=bl.length-1;bi>=0;bi--){ if(bl[bi].k==='mrace'){ bl[bi].pts=pts; break; } } }catch(e){}
     logAdd(st,'▦ '+st.players[w].name+' remporte la course à la matrice (+'+pts+' pts'+(mr.attempts[w]===0?', sans faute !':'')+').');
     toast(st,'gold','▦ '+st.players[w].name+' remporte la course à la matrice : +'+pts+' pts !');
   } else {
@@ -1261,6 +1576,14 @@ function applyAction(st, act, actorIdx){
         fx(st,ch2.fx);
       }
       st.lastResult={good:good, q:ch2, pick:act.pick, dt:dt, who:actorIdx};
+      try{
+        var blPts=good?((3+(dt<20?2:(dt<40?1:0)))+((typeof cardId==='number'&&cardId<0)?2:0)):0;
+        bAdd(st,actorIdx,{k:'defi',dom:ch2.dom,q:ch2.q,sub:ch2.sub||'',
+          opts:ch2.opts.slice(),ci:ch2.correct,
+          pi:((act.pick===undefined||act.pick===null)?-1:act.pick),
+          ok:good,pts:blPts,dt:dt,timeout:false,
+          steps:good?null:bilanSteps(ch2,st.graph)});
+      }catch(e){}
       endTurn(); checkWin(st); ev.ok=true; return ev;
 
     case 'audit':
@@ -1272,6 +1595,14 @@ function applyAction(st, act, actorIdx){
       if(st.phase!=='audit'||!st.audit){ ev.err='Pas d\'audit en cours.'; return ev; }
       var a=st.audit, q=a.qs[a.idx];
       var okA=(String(act.pick)===String(q.correct));
+      try{
+        var pkA=(typeof act.pick==='number')?act.pick:q.opts.indexOf(String(act.pick));
+        bAdd(st,actorIdx,{k:'audit',qi:a.idx,dom:['VOC','VOC','CON','EUL'][a.idx]||'VOC',
+          q:q.q,sub:'',opts:q.opts.slice(),ci:q.opts.indexOf(String(q.correct)),
+          pi:pkA,
+          ok:okA,pts:okA?2:0,timeout:false,
+          steps:okA?null:bilanAuditSteps(st.graph,a.idx)});
+      }catch(e){}
       if(okA) a.got++;
       a.lastGood=okA; a.lastExplain=q.explain;
       a.idx++;
@@ -1360,10 +1691,21 @@ function applyAction(st, act, actorIdx){
       if(!mrCellsOk(act.cells, mrA.n)){ ev.err='Matrice invalide.'; return ev; }
       if(mrMatEq(act.cells, mrA.correct)){
         mrA.time[actorIdx]=Date.now()-mrA.t0;
+        try{
+          bAdd(st,actorIdx,{k:'mrace',dom:'MAT',n:mrA.n,ok:true,pts:0,timeout:false,
+            cells:act.cells.map(function(r){ return r.slice(); }),
+            ms:mrA.time[actorIdx],steps:null});
+        }catch(e){}
         if(st.mode==='hot'){ mrAdvance(st); }
         else { resolveMrace(st, actorIdx); }
       } else {
         mrA.attempts[actorIdx]++;
+        try{
+          bAdd(st,actorIdx,{k:'mrace',dom:'MAT',n:mrA.n,ok:false,pts:0,timeout:false,
+            attempt:mrA.attempts[actorIdx],
+            cells:act.cells.map(function(r){ return r.slice(); }),
+            steps:bilanMraceSteps(st.graph)});
+        }catch(e){}
         logAdd(st,'❌ '+p.name+' propose une matrice incorrecte ('+Math.max(0,3-mrA.attempts[actorIdx])+' essai(s) restant(s)).');
         toast(st,'bad','❌ Matrice incorrecte pour '+p.name+' !');
         if(mrA.attempts[actorIdx]>=3){
@@ -1386,6 +1728,14 @@ function applyAction(st, act, actorIdx){
       if(st.mode!=='net'){ ev.err='Hors course chronométrée.'; return ev; }
       var mrB=st.mrace;
       if(mrB.deadline && Date.now()<mrB.deadline){ ev.err='La course n\'est pas terminée.'; return ev; }
+      try{
+        st.players.forEach(function(pl){
+          if(pl.connected && !mrB.out[pl.idx] && mrB.time[pl.idx]===undefined){
+            bAdd(st,pl.idx,{k:'mrace',dom:'MAT',n:mrB.n,ok:false,pts:0,timeout:true,cells:null,
+              steps:bilanMraceSteps(st.graph)});
+          }
+        });
+      }catch(e){}
       resolveMrace(st, null);
       ev.ok=true; return ev;
 
@@ -1442,6 +1792,7 @@ return {
   hasEdge:hasEdge, edgeW:edgeW, dijkstra:dijkstra, chromatic:chromatic, coloring:coloring, graphSummary:graphSummary,
   genChallenge:genChallenge, genAudit:genAudit, newState:newState, applyAction:applyAction,
   scoreOf:scoreOf, possession:possession, eligible:eligible, cardById:cardById, lentOut:lentOut,
+  bilanMeta:bilanMeta, bilanMraceSteps:bilanMraceSteps,
   DOMAINS:DOMAINS, DOM_NAME:DOM_NAME, DOM_COLOR:DOM_COLOR, INFO_CARDS:INFO_CARDS,
   ACTION_DEFS:ACTION_DEFS, GOAL:GOAL, MAXR:MAXR, HANDMAX:HANDMAX
 };
@@ -1664,13 +2015,14 @@ function closeModal(){ $('modalRoot').classList.remove('on'); $('modalBox').inne
 
 /* ---------- préparation des joueurs (écran partagé) ---------- */
 var COLORS=['#22d3ee','#f472b6','#fbbf24','#34d399'];
-var setup={active:[true,true,false,false], names:['Joueur 1','Joueur 2','Joueur 3','Joueur 4']};
+var setup={active:[true,true,false,false], names:['Joueur 1','Joueur 2','Joueur 3','Joueur 4'], codes:['','','','']};
 function renderSetup(){
   var html='';
   for(var i=0;i<4;i++){
     html+='<div class="plRow'+(setup.active[i]?'':' off')+'" data-i="'+i+'">'
       +'<span class="swatch" style="color:'+COLORS[i]+';background:'+COLORS[i]+'" data-i="'+i+'"></span>'
       +'<input type="text" maxlength="14" value="'+esc(setup.names[i])+'" data-i="'+i+'"'+(setup.active[i]?'':' disabled')+' />'
+      +'<input type="password" inputmode="numeric" maxlength="4" class="codeIn" value="'+esc(setup.codes[i]||'')+'" data-i="'+i+'" placeholder="code secret (4 chiffres)" title="Code secret personnel : il protège l\'accès à votre bilan PDF en fin de partie"'+(setup.active[i]?'':' disabled')+' />'
       +'<span class="muted">'+(setup.active[i]?'✓ prêt':'— absent')+'</span></div>';
   }
   $('playersList').innerHTML=html;
@@ -1680,7 +2032,11 @@ function renderSetup(){
     s.onclick=function(){ var i=+s.dataset.i; setup.active[i]=!setup.active[i]; renderSetup(); };
   });
   $('playersList').querySelectorAll('input').forEach(function(inp){
-    inp.oninput=function(){ setup.names[+inp.dataset.i]=inp.value||('Joueur '+(+inp.dataset.i+1)); };
+    if(inp.classList && inp.classList.contains && inp.classList.contains('codeIn')){
+      inp.oninput=function(){ var v=(inp.value||'').replace(/[^0-9]/g,'').slice(0,4); if(v!==inp.value) inp.value=v; setup.codes[+inp.dataset.i]=v; };
+    } else {
+      inp.oninput=function(){ setup.names[+inp.dataset.i]=inp.value||('Joueur '+(+inp.dataset.i+1)); };
+    }
   });
 }
 'use strict';
@@ -2142,6 +2498,8 @@ function showEnd(st){
     +(sum.chrom===null?'':', χ = '+sum.chrom)+'.</p>';
   b+='<div style="text-align:center;margin-top:1.2rem;display:flex;gap:.7rem;justify-content:center;flex-wrap:wrap">'
     +'<button class="btn primary" onclick="location.reload()">Rejouer</button>'
+    +(APP.mode==='hot'?'<button class="btn" onclick="showBilanRelay()">📄 Bilan PDF (un par joueur, code secret)</button>'
+                      :'<button class="btn" onclick="bilanNetMine()">📄 Mon bilan PDF (code secret)</button>')
     +(APP.mode==='hot'?'':'<button class="btn ghost" onclick="netLeave()">Quitter</button>')
     +'</div>';
   openModal(b);
@@ -2243,6 +2601,279 @@ function lexBack(){
   else { APP.lexFrom=null; closeModal(); renderAll(); }
 }
 
+/* ---------- bilan PDF privé : moteur PDF maison (WinAnsi, Helvetica, aucune dépendance) ---------- */
+var PDF_HWN=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,
+  556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,
+  1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,
+  667,778,722,667,611,722,667,944,667,667,611,333,278,333,469,556,
+  333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,
+  556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+var PDF_WMAP={'\u2018':"'",'\u2019':"'",'\u201A':"'",'\u201B':"'",'\u2032':"'",'\u2033':"''",
+  '\u201C':'"','\u201D':'"','\u2013':'-','\u2014':'-','\u2026':'...','\u00A0':' ','\u2212':'-',
+  '\u2192':'->','\u2190':'<-','\u2264':'<=','\u2265':'>=','\u2260':'=/=','\u2248':'~=',
+  '\u221E':'infini','\u2713':'[ok]','\u2717':'[x]','\u26A0':'[!]','\u25C8':'<>',
+  '\u21D2':'=>','\u03C7':'khi','\u25C6':'<>'};
+function pdfSan(s){
+  s=String(s);
+  for(var k in PDF_WMAP){ if(PDF_WMAP.hasOwnProperty(k)) s=s.split(k).join(PDF_WMAP[k]); }
+  var out='';
+  for(var i=0;i<s.length;i++){
+    var c=s.charCodeAt(i), ch=s.charAt(i);
+    if(c===10||c===13){ out+=ch; }
+    else if(c>=32&&c<=255&&c!==127){ out+=ch; }
+  }
+  return out;
+}
+function pdfCharW(ch,size,bold){
+  var c=ch.charCodeAt(0);
+  var w=(c>=32&&c<=126)?PDF_HWN[c-32]:556;
+  return w*size*(bold?1.08:1)/1000;
+}
+function pdfDoc(){ return {W:595.28,H:841.89,m:56,pages:[],y:0}; }
+function pdfNewPage(d){ d.pages.push({lines:[],rules:[]}); d.y=d.H-d.m; }
+function pdfNeed(d,h){ if(!d.pages.length) pdfNewPage(d); if(d.y-h<d.m+34) pdfNewPage(d); }
+function pdfAdd(d,str,o){
+  o=o||{};
+  var size=o.size||10.5, bold=!!o.bold, color=o.color||'0.13 0.15 0.25';
+  var indent=o.indent||0, lead=size*(o.leadMul||1.38), before=o.before||0, after=o.after||0;
+  var maxW=d.W-2*d.m-indent-2;
+  d.y-=before;
+  var paras=pdfSan(str).split('\n');
+  function pushLine(t){ pdfNeed(d,lead); d.pages[d.pages.length-1].lines.push({t:t,x:d.m+indent,y:d.y,size:size,bold:bold,color:color}); d.y-=lead; }
+  for(var pi=0;pi<paras.length;pi++){
+    var words=paras[pi].split(' ');
+    var line='', lw=0, any=false;
+    for(var wi=0;wi<words.length;wi++){
+      var w=words[wi], ww=0, x;
+      for(x=0;x<w.length;x++) ww+=pdfCharW(w.charAt(x),size,bold);
+      var sp=any?pdfCharW(' ',size,bold):0;
+      if(ww>maxW){
+        if(any){ pushLine(line); line=''; lw=0; any=false; }
+        var cw='', cwl=0;
+        for(x=0;x<w.length;x++){
+          var chw=pdfCharW(w.charAt(x),size,bold);
+          if(cwl+chw>maxW){ pushLine(cw); cw=w.charAt(x); cwl=chw; } else { cw+=w.charAt(x); cwl+=chw; }
+        }
+        line=cw; lw=cwl; any=true;
+        continue;
+      }
+      if(any&&lw+sp+ww>maxW){ pushLine(line); line=w; lw=ww; }
+      else { line+=(any?' ':'')+w; lw+=sp+ww; any=true; }
+    }
+    pushLine(line);
+  }
+  d.y-=after;
+}
+function pdfRule(d){
+  pdfNeed(d,10);
+  d.pages[d.pages.length-1].rules.push(d.y);
+  d.y-=12;
+}
+function pdfBytes(d){
+  function esc(t){ return t.replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)'); }
+  var n=d.pages.length;
+  var pageObj=function(i){ return 3+2*i; }, contObj=function(i){ return 4+2*i; };
+  var fR=3+2*n, fB=fR+1;
+  var objs=[];
+  objs[1]='<< /Type /Catalog /Pages 2 0 R >>';
+  objs[2]='<< /Type /Pages /Kids ['+d.pages.map(function(p,i){ return pageObj(i)+' 0 R'; }).join(' ')+'] /Count '+n+' >>';
+  d.pages.forEach(function(pg,i){
+    objs[pageObj(i)]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 '+fR+' 0 R /F2 '+fB+' 0 R >> >> /Contents '+contObj(i)+' 0 R >>';
+    var s='';
+    pg.rules.forEach(function(ry){ s+='0.55 0.45 0.12 RG 0.7 w '+d.m+' '+ry.toFixed(2)+' m '+(d.W-d.m).toFixed(2)+' '+ry.toFixed(2)+' l S\n'; });
+    pg.lines.forEach(function(L){
+      s+='BT '+L.color+' rg /F'+(L.bold?'2':'1')+' '+L.size+' Tf 1 0 0 1 '+L.x.toFixed(2)+' '+L.y.toFixed(2)+' Tm ('+esc(L.t)+') Tj ET\n';
+    });
+    objs[contObj(i)]='<< /Length '+s.length+' >>\nstream\n'+s+'endstream';
+  });
+  objs[fR]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+  objs[fB]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+  var out='%PDF-1.4\n', offs=[];
+  var maxN=objs.length-1;
+  for(var k=1;k<=maxN;k++){ offs[k]=out.length; out+=k+' 0 obj\n'+objs[k]+'\nendobj\n'; }
+  var xref=out.length;
+  out+='xref\n0 '+(maxN+1)+'\n0000000000 65535 f \n';
+  for(k=1;k<=maxN;k++){ out+=('0000000000'+offs[k]).slice(-10)+' 00000 n \n'; }
+  out+='trailer\n<< /Size '+(maxN+1)+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';
+  var bytes=new Uint8Array(out.length);
+  for(var i=0;i<out.length;i++) bytes[i]=out.charCodeAt(i)&255;
+  return bytes;
+}
+function pdfDownload(filename,bytes){
+  try{
+    var blob=new Blob([bytes],{type:'application/pdf'});
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement('a');
+    a.href=url; a.download=filename; a.style.display='none';
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ try{ URL.revokeObjectURL(url); a.remove(); }catch(e){} },2000);
+    toastUI('good','Bilan PDF téléchargé : '+filename);
+  }catch(e){ toastUI('bad','Téléchargement impossible dans cet environnement.'); }
+}
+
+/* ---------- bilan : connecteurs entre étapes + construction du PDF ---------- */
+var BILAN={idx:0};
+var BILAN_LINKS=['D\'abord','Ensuite','De plus','Par ailleurs','Or','Enfin','Donc','Par conséquent','Ainsi','Cependant','De même','En revanche'];
+function bilanLink(steps){ // garantit un mot de liaison au passage de chaque étape
+  if(!steps||!steps.length) return steps;
+  var mid=['Ensuite','De plus','Par ailleurs','Ensuite','De plus','Or'];
+  return steps.map(function(t,i){
+    t=String(t||'').replace(/^\s+/,'');
+    for(var li=0;li<BILAN_LINKS.length;li++){
+      if(t.indexOf(BILAN_LINKS[li])===0) return t;
+    }
+    if(steps.length===1) return 'Donc, '+t.charAt(0).toLowerCase()+t.slice(1);
+    if(i===0) return 'D\'abord, '+t.charAt(0).toLowerCase()+t.slice(1);
+    if(i===steps.length-1) return 'Enfin, '+t.charAt(0).toLowerCase()+t.slice(1);
+    return mid[(i-1)%mid.length]+', '+t.charAt(0).toLowerCase()+t.slice(1);
+  });
+}
+function bilanDateStr(){
+  var dt=new Date();
+  function p2(n){ return (n<10?'0':'')+n; }
+  return p2(dt.getDate())+'/'+p2(dt.getMonth()+1)+'/'+dt.getFullYear()+' à '+p2(dt.getHours())+':'+p2(dt.getMinutes());
+}
+function bilanFileName(name){
+  return String(name||'joueur').replace(/[^\-a-zA-Z0-9]/g,'').replace(/\s+/g,'_').slice(0,24)||'joueur';
+}
+function bilanCellsStr(cells,n){
+  var out=[], i, j, line;
+  for(i=0;i<n;i++){ line=[]; for(j=0;j<n;j++) line.push(String(cells[i][j])); out.push(LGY.lbl(i)+': '+line.join(' ')); }
+  return out.join(' ; ');
+}
+function bilanPdfMake(entries,meta){
+  var d=pdfDoc(); pdfNewPage(d);
+  pdfAdd(d,'LE LABYRINTHE D\'EULER',{size:17,bold:true,color:'0.35 0.2 0.55'});
+  pdfAdd(d,'Bilan individuel et confidentiel',{size:10.5,color:'0.35 0.35 0.42'});
+  pdfAdd(d,'Joueur : '+meta.name,{size:12,bold:true,before:6});
+  var rk=['1er','2e','3e','4e'][Math.max(0,(meta.rank||1)-1)]||String(meta.rank||1);
+  pdfAdd(d,'Partie du '+bilanDateStr()+' — score final : '+meta.score+' pts ('+rk+' de la partie, objectif '+meta.goal+') — manches jouées : '+meta.rounds,{size:10,color:'0.3 0.3 0.38'});
+  pdfRule(d);
+  pdfAdd(d,'Synthèse : '+entries.length+' épreuve(s) jouée(s) — '+(meta.okN||0)+' réussie(s), '+(meta.koN||0)+' échouée(s), '+(meta.toN||0)+' non terminée(s) à temps. Taux de réussite : '+(meta.taux||0)+' %.',{size:10.5,bold:true,after:2});
+  var dp=[], i;
+  for(i=0;i<LGY.DOMAINS.length;i++){
+    var dm=LGY.DOMAINS[i];
+    dp.push(LGY.DOM_NAME[dm]+' : +'+(meta.domPts?meta.domPts[dm]:0)+' pts ('+(meta.domOk?meta.domOk[dm]:0)+'/'+(meta.domTry?meta.domTry[dm]:0)+' réussis) · cartes : +'+(meta.cardPts?meta.cardPts[dm]:0)+' pts');
+  }
+  pdfAdd(d,'Points par domaine (défis, audits, course à la matrice) :',{size:10.5,bold:true,after:2});
+  for(i=0;i<dp.length;i++) pdfAdd(d,dp[i],{size:9.5,indent:12,after:1});
+  pdfAdd(d,'Domaine(s) complet(s) : '+meta.domBonusN+' (bonus +5 pts chacun) · cartes Information détenues : '+meta.cards+'.',{size:9.5,indent:12,after:3});
+  pdfAdd(d,'Chaque solution détaillée n\'est fournie que pour les épreuves ratées ou laissées incomplètes. Ce bilan n\'appartient qu\'à son joueur : il ne contient aucune information sur les autres participants. Pour le télécharger, le code secret personnel du joueur a été exigé.',{size:9,color:'0.42 0.42 0.5',after:4});
+  entries.forEach(function(e,idx){
+    pdfNeed(d,70);
+    pdfRule(d);
+    var kindTxt=e.k==='audit'?'Audit du réseau — question '+((e.qi||0)+1)+'/4':(e.k==='mrace'?'Course à la matrice'+(e.timeout?' (temps dépassé)':' — essai n°'+(e.attempt||1)):'Défi');
+    pdfAdd(d,kindTxt+' — '+LGY.DOM_NAME[e.dom]+' (manche '+e.r+')',{size:11,bold:true,color:'0.2 0.2 0.3'});
+    pdfAdd(d,'Énoncé : '+e.q+(e.sub?(' '+e.sub):''),{size:10.5,indent:8,after:2});
+    if(e.opts&&e.k!=='mrace'){
+      for(var oi=0;oi<e.opts.length;oi++){
+        var tag=(oi===e.ci)?'[attendu] ':'[       ] ';
+        pdfAdd(d,tag+String.fromCharCode(65+oi)+'. '+e.opts[oi],{size:9.5,indent:16,color:(oi===e.ci)?'0 0.35 0.15':'0.35 0.35 0.42',after:1});
+      }
+    }
+    if(e.k==='mrace'){
+      if(e.cells&&e.cells.length){
+        pdfAdd(d,'Matrice proposée : '+bilanCellsStr(e.cells,e.cells.length),{size:9.5,indent:12,after:2});
+      } else {
+        pdfAdd(d,'Matrice proposée : aucune (temps écoulé avant validation).',{size:9.5,indent:12,after:2});
+      }
+      if(e.ok&&e.ms!==undefined) pdfAdd(d,'Temps réalisé : '+(Math.round(e.ms/100)/10)+' s.',{size:9.5,indent:12,after:2});
+    } else {
+      var mine=(e.pi>=0&&e.opts&&e.opts[e.pi]!==undefined)?e.opts[e.pi]:'(aucune réponse)';
+      var verdict=e.ok?'Réponse correcte. Bien joué !':(e.timeout?'Temps dépassé : réponse incomplète.':'Réponse erronée.');
+      pdfAdd(d,'Votre réponse : '+mine+' — '+verdict,{size:10,bold:true,color:e.ok?'0 0.35 0.15':'0.55 0.1 0.1',after:2});
+    }
+    if(e.ok&&e.pts) pdfAdd(d,'Points marqués : +'+e.pts+(e.k==='defi'?' (défi'+(e.dt!==undefined?(' en '+e.dt+' s'):'')+')':'')+'.',{size:9.5,indent:8,color:'0 0.35 0.15',after:2});
+    if(!e.ok){
+      pdfAdd(d,'Solution détaillée pas à pas :',{size:10.5,bold:true,color:'0.2 0.2 0.3',after:2});
+      var steps=bilanLink(e.steps||[]);
+      if(!steps.length&&e.explain) steps=[e.explain];
+      steps.forEach(function(st2,si){
+        pdfAdd(d,'Étape '+(si+1)+' — '+st2,{size:10,indent:16,after:2});
+      });
+      if(e.opts&&e.k!=='mrace') pdfAdd(d,'Bonne réponse : '+e.opts[e.ci],{size:10,bold:true,indent:8,color:'0 0.35 0.15',after:2});
+    }
+  });
+  pdfRule(d);
+  pdfAdd(d,'Fin du bilan — Le Labyrinthe d\'Euler, jeu de graphes 3D (ordre, degrés, connexité, complétude, eulérien, matrices, Dijkstra, coloration).',{size:8.5,color:'0.45 0.45 0.52'});
+  pdfAdd(d,'© 2026 Yann Merdy — tous droits réservés. Toute commercialisation, partielle ou complète, du code ou du contenu est strictement interdite sans autorisation écrite préalable. Contact : yann.merdy@gmail.com.',{size:8,color:'0.45 0.45 0.52'});
+  return pdfBytes(d);
+}
+function bilanDownloadData(entries,meta,name){
+  if(!entries||!entries.length){ toastUI('bad','Aucune épreuve enregistrée pour ce joueur : bilan vide.'); return false; }
+  var bytes=bilanPdfMake(entries,meta);
+  pdfDownload('LabyrintheEuler_Bilan_'+bilanFileName(name)+'.pdf',bytes);
+  return true;
+}
+
+/* ---------- écran partagé : relai de confidentialité + code secret ---------- */
+function bilanCodeOk(idx,code){
+  var c=String(code||'').replace(/[^0-9]/g,'');
+  var ref=(APP.codes&&APP.codes[idx])||'';
+  return c.length===4&&ref.length===4&&c===ref;
+}
+function showBilanRelay(){
+  var st=APP.st;
+  if(!st||!st.over){ toastUI('bad','Le bilan est proposé à la fin de la partie.'); return; }
+  if(!APP.codes||!APP.codes.length){ toastUI('bad','Codes secrets indisponibles : le bilan est protégé par les codes définis à la préparation.'); return; }
+  BILAN.idx=0; bilanRelayStep();
+}
+function bilanRelayStep(){
+  var st=APP.st;
+  if(BILAN.idx>=st.players.length){
+    var h='<div class="mhead"><div class="mtitle">Bilans PDF distribués</div></div>'
+      +'<p class="muted">Chaque joueur a pu télécharger SON bilan, à son tour, après avoir saisi son code secret : énoncés, réponses données et solutions détaillées. Les PDF téléchargés restent sur l\'appareil de chacun.</p>'
+      +'<div style="text-align:center;margin-top:10px"><button class="btn" onclick="closeModal()">Fermer</button></div>';
+    openModal(h); return;
+  }
+  var p=st.players[BILAN.idx];
+  var n=(st.bilan&&st.bilan[BILAN.idx])?st.bilan[BILAN.idx].length:0;
+  var h='<div class="mhead"><div class="mtitle">Bilan privé — passez l\'appareil</div></div>'
+    +'<h3 style="text-align:center;margin:.6rem 0"><span class="dot" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+p.color+'"></span> '+esc(p.name)+'</h3>'
+    +'<p class="muted" style="text-align:center">Le bilan de '+esc(p.name)+' ('+n+' épreuve(s)) est confidentiel : énoncés, réponses données et solutions détaillées. Passez l\'appareil à '+esc(p.name)+', puis laissez-lui saisir son code secret.</p>'
+    +'<div style="text-align:center;margin-top:.8rem"><input type="password" inputmode="numeric" maxlength="4" id="bilanCode" placeholder="code secret (4 chiffres)" style="width:170px;text-align:center;letter-spacing:.2em;background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:1.05rem;outline:none" /></div>'
+    +'<div style="text-align:center;margin-top:.8rem">'
+    +'<button class="btn primary" id="btnBilanDl">Je suis '+esc(p.name)+' — télécharger mon bilan PDF</button></div>'
+    +'<div style="text-align:center;margin-top:.5rem"><button class="btn ghost small" id="btnBilanSkip">'+esc(p.name)+' ne souhaite pas son bilan</button></div>';
+  openModal(h);
+  var tryDl=function(){
+    var code=$('bilanCode')?$('bilanCode').value:'';
+    if(!bilanCodeOk(BILAN.idx,code)){ toastUI('bad','Code secret incorrect : le bilan de '+esc(p.name)+' reste protégé.'); snd('bad'); return; }
+    bilanDownloadData((st.bilan&&st.bilan[BILAN.idx])||[],LGY.bilanMeta(st,BILAN.idx),p.name);
+    BILAN.idx++; bilanRelayStep();
+  };
+  $('btnBilanDl').onclick=tryDl;
+  if($('bilanCode')) $('bilanCode').onkeydown=function(ev){ if(ev&&ev.key==='Enter') tryDl(); };
+  $('btnBilanSkip').onclick=function(){ BILAN.idx++; bilanRelayStep(); };
+}
+
+/* ---------- réseau : chacun chez soi, code secret local ---------- */
+function bilanNetMine(){
+  var entries, meta;
+  if(APP.role==='host'&&APP.st){
+    entries=(APP.st.bilan&&APP.st.bilan[APP.myIdx])||[];
+    meta=LGY.bilanMeta(APP.st,APP.myIdx);
+  } else {
+    entries=NET.myBilan||[];
+    meta=NET.myBilanMeta||{};
+  }
+  if(!entries.length){ toastUI('bad','Aucune épreuve enregistrée : bilan vide.'); return; }
+  var h='<div class="mhead"><div class="mtitle">Mon bilan PDF</div></div>'
+    +'<p class="muted" style="text-align:center">Votre bilan est confidentiel. Saisissez votre code secret personnel (4 chiffres, défini au lancement de la partie) pour le télécharger.</p>'
+    +'<div style="text-align:center;margin-top:.8rem"><input type="password" inputmode="numeric" maxlength="4" id="bilanCode" placeholder="code secret (4 chiffres)" style="width:170px;text-align:center;letter-spacing:.2em;background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:1.05rem;outline:none" /></div>'
+    +'<div style="text-align:center;margin-top:.8rem"><button class="btn primary" id="btnBilanDl">Télécharger mon bilan PDF</button> '
+    +'<button class="btn ghost" onclick="closeModal()">Annuler</button></div>';
+  openModal(h);
+  $('btnBilanDl').onclick=function(){
+    var code=$('bilanCode')?$('bilanCode').value:'';
+    var ref=String(APP.myCode||'');
+    var c=String(code||'').replace(/[^0-9]/g,'');
+    if(!(c.length===4&&ref.length===4&&c===ref)){ toastUI('bad','Code secret incorrect.'); snd('bad'); return; }
+    closeModal();
+    bilanDownloadData(entries,meta,meta.name||('Joueur'+(APP.myIdx+1)));
+  };
+}
+
 /* ---------- droits d'auteur ---------- */
 var COPYRIGHT_HTML=
  '<h3>© Droits d\'auteur</h3><div class="rules">'
@@ -2300,8 +2931,14 @@ var RULES_HTML=
 
 /* ---------- démarrage ---------- */
 function startHotGame(){
-  var defs=[];
-  for(var i=0;i<4;i++) if(setup.active[i]) defs.push({name:setup.names[i]||('Joueur '+(i+1)), color:COLORS[i]});
+  var defs=[], codes=[];
+  for(var i=0;i<4;i++) if(setup.active[i]){
+    var c=String(setup.codes[i]||'').replace(/[^0-9]/g,'');
+    if(c.length!==4){ toastUI('bad','⚠️ '+esc(setup.names[i]||('Joueur '+(i+1)))+' : définissez un code secret à 4 chiffres (il protège l\'accès au bilan PDF en fin de partie).'); return; }
+    defs.push({name:setup.names[i]||('Joueur '+(i+1)), color:COLORS[i]});
+    codes.push(c);
+  }
+  APP.codes=codes;
   APP.mode='hot'; APP.role='hot'; APP.myIdx=0; APP.memo={};
   APP.st=LGY.newState(defs,'hot');
   stopHomeBg();
@@ -2319,7 +2956,7 @@ function startHotGame(){
 /* ============================================================
    LE LABYRINTHE D'EULER — réseau P2P (hôte autoritaire) + amorçage
    ============================================================ */
-var NET={peer:null, host:false, code:'', myIdx:0, lobby:[], conns:{}, started:false};
+var NET={peer:null, host:false, code:'', myIdx:0, lobby:[], conns:{}, started:false, myBilan:null, myBilanMeta:null, bilanSent:false};
 
 function netStatus(msg, spin){
   var el=$('netStatus'); if(el) el.innerHTML=(spin?'<span class="spin">⠋</span> ':'')+msg;
@@ -2329,7 +2966,7 @@ function netCode(){
   for(var i=0;i<2;i++) s+=C[Math.floor(Math.random()*C.length)]+V[Math.floor(Math.random()*V.length)];
   return s+Math.floor(Math.random()*10);
 }
-function netDestroy(){ try{ if(NET.peer) NET.peer.destroy(); }catch(e){} NET.peer=null; NET.host=false; NET.lobby=[]; NET.conns={}; NET.started=false; }
+function netDestroy(){ try{ if(NET.peer) NET.peer.destroy(); }catch(e){} NET.peer=null; NET.host=false; NET.lobby=[]; NET.conns={}; NET.started=false; NET.myBilan=null; NET.myBilanMeta=null; NET.bilanSent=false; }
 function netSend(o){ try{ if(NET.hostConn && NET.hostConn.open) NET.hostConn.send(o); }catch(e){} }
 function netLeave(){ netDestroy(); location.reload(); }
 
@@ -2355,6 +2992,9 @@ function netEnsure(cb){
 /* ---- héberger ---- */
 function netHost(){
   var name=($('netName').value||'Hôte').slice(0,14);
+  var myc=($('netCode')?$('netCode').value:'').replace(/[^0-9]/g,'');
+  if(myc.length!==4){ netStatus('⚠️ Choisissez votre code secret à 4 chiffres : il protégera votre bilan PDF.'); return; }
+  APP.myCode=myc;
   NET.host=true; NET.code=netCode(); NET.lobby=[{idx:0,name:name,color:COLORS[0],host:true,connected:true}];
   netStatus('Création de la salle…', true);
   netEnsure(function(ok){
@@ -2380,6 +3020,9 @@ function netHost(){
 function netJoin(){
   var code=$('joinCode').value.trim().toUpperCase();
   var name=($('netName').value||('Invité')).slice(0,14);
+  var myc=($('netCode')?$('netCode').value:'').replace(/[^0-9]/g,'');
+  if(myc.length!==4){ netStatus('⚠️ Choisissez votre code secret à 4 chiffres : il protégera votre bilan PDF.'); return; }
+  APP.myCode=myc;
   if(code.length<4){ netStatus('Entrez le code donné par l\'hôte.'); return; }
   netStatus('Connexion à la salle '+code+'…', true);
   netEnsure(function(ok){
@@ -2458,7 +3101,7 @@ function netRenderLobby(statusMsg){
 function netStartGame(){
   if(NET.lobby.length<2) return;
   var defs=NET.lobby.map(function(p){ return {name:p.name, color:p.color}; });
-  NET.started=true;
+  NET.started=true; NET.bilanSent=false; NET.myBilan=null; NET.myBilanMeta=null;
   APP.mode='net'; APP.role='host'; APP.myIdx=0; APP.memo={};
   APP.st=LGY.newState(defs,'net');
   stopHomeBg(); showScreen('scrGame');
@@ -2472,13 +3115,25 @@ function netBroadcastState(){
   Object.keys(NET.conns).forEach(function(k){
     try{ NET.conns[k].send({t:'state', st:s}); }catch(e){}
   });
+  // fin de partie : envoi PRIVÉ du bilan à chaque joueur (jamais diffusé, jamais aux autres)
+  if(APP.st && APP.st.over && !NET.bilanSent){
+    NET.bilanSent=true;
+    (NET.lobby||[]).forEach(function(pl){
+      if(pl.idx===0 || !NET.conns[pl.idx]) return; // l'hôte lit son bilan localement
+      try{
+        NET.conns[pl.idx].send({t:'bilan', entries:(APP.st.bilan&&APP.st.bilan[pl.idx])||[],
+          meta:LGY.bilanMeta(APP.st,pl.idx)});
+      }catch(e){}
+    });
+  }
 }
-function netSanitizeState(){ // ne jamais diffuser les réponses (défis en cours, matrice de la course)
+function netSanitizeState(){ // ne jamais diffuser les réponses (défis en cours, matrice de la course) ni les bilans privés
   var s=JSON.parse(JSON.stringify(APP.st));
   try{
     if(s.challenge){ s.challenge.correct=-1; s.challenge.correctStr=''; }
     if(s.audit && s.audit.qs) s.audit.qs.forEach(function(q){ q.correct=''; });
     if(s.mrace){ s.mrace.correct=null; }
+    s.bilan=null;
   }catch(e){}
   return s;
 }
@@ -2488,6 +3143,7 @@ function netOnClientData(d){
   else if(d.t==='full'){ netStatus('⚠️ Salle complète (4 joueurs).'); }
   else if(d.t==='err'){ toastUI('bad','⚠️ '+esc(d.msg)); }
   else if(d.t==='lobby'){ NET.lobbyList=d.players; netRenderLobbyClient(d.players); }
+  else if(d.t==='bilan'){ NET.myBilan=d.entries||[]; NET.myBilanMeta=d.meta||{}; }
   else if(d.t==='state'){
     APP.st=d.st;
     if($('scrGame').classList.contains('hidden')){
@@ -2512,6 +3168,9 @@ function netShowSetupUI(){
   $('setupHint').classList.add('hidden');
   var b='<div class="sideSection" style="margin-top:.9rem"><h4>Votre nom</h4>'
     +'<input type="text" id="netName" maxlength="14" placeholder="Votre nom" style="width:100%;background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:.95rem;outline:none" /></div>'
+    +'<div class="sideSection" style="margin-top:.6rem"><h4>Votre code secret (4 chiffres)</h4>'
+    +'<input type="password" inputmode="numeric" maxlength="4" id="netCode" placeholder="code secret (4 chiffres)" title="Code secret personnel : il protège l\'accès à votre bilan PDF en fin de partie. Il ne quitte jamais votre appareil." style="width:100%;background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:.95rem;letter-spacing:.18em;outline:none" />'
+    +'<p class="muted" style="margin:.4rem 0 0;font-size:.78rem">Ce code reste sur votre appareil : il vous sera demandé pour télécharger votre bilan PDF à la fin de la partie.</p></div>'
     +'<div id="netLobby"></div>';
   $('setupPlayers').insertAdjacentHTML('beforeend', b);
   netStatus('');
@@ -2522,6 +3181,7 @@ function netShowHotUI(){
   $('btnStart').classList.remove('hidden');
   $('setupHint').classList.remove('hidden');
   var nl=$('netLobby'); if(nl) nl.remove();
+  var nc2=$('netCode'); if(nc2 && nc2.parentElement) nc2.parentElement.remove();
   var nn=$('netName'); if(nn) nn.parentElement.remove();
   netDestroy();
 }

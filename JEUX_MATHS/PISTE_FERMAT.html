@@ -5,10 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>La Piste de Fermat — Jeu sur le nombre dérivé (2 à 4 joueurs)</title>
 <!--
-  LA PISTE DE FERMAT — version 1.1.5 (02/12/2026)
+  LA PISTE DE FERMAT — version 1.1.6 (02/12/2026)
+  v1.1.6 : bilan PDF — les formules sont RENDUES dans le PDF (fractions
+  empilées avec barre, exposants/indices, racines, ×, ÷), plus de code LaTeX
+  brut ni de $...$ ; mêmes contenus qu'en v1.1.5 (propositions, réponse du
+  joueur, réponse rédigée pour chaque question, réussies incluses).
   v1.1.5 : bilan PDF retravaillé — pour CHAQUE question : énoncé, liste des
-  propositions (QCM), réponse du joueur et réponse rédigée ; formules en code
-  LaTeX (fractions en \dfrac), disponibles aussi pour les défis réussis.
+  propositions (QCM), réponse du joueur et réponse rédigée ; disponibles
+  aussi pour les défis réussis.
   v1.1.4 : lisibilité sur fond clair — étiquettes des points (A, B, M) du
   tracé écrites en blanc, axes et graduations en tons clairs : illisibles
   sur la zone claire ; palette claire dédiée pour les défis (le labo garde
@@ -346,7 +350,7 @@ h1.logo{font-size:clamp(2rem,6vw,3.6rem);font-weight:800;letter-spacing:-.02em;l
     entre <span class="mathv"><i>a</i></span> et <span class="mathv"><i>a</i>+<i>h</i></span>, pente de la sécante, limite quand
     <span class="mathv"><i>h</i></span> tend vers 0, et nombre dérivé <span class="mathv"><i>f</i>′(<i>a</i>)</span>.
     Achetez des <b style="color:var(--gold)">cartes payantes</b> de règles d'algèbre, entraidez-vous… et renvoyez l'ascenseur&nbsp;!</p>
-  <p class="sub" style="font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-top:-.2rem">Version 1.1.5</p>
+  <p class="sub" style="font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-top:-.2rem">Version 1.1.6</p>
   <div class="menu">
     <button class="btn primary" id="btnHot">🤝 Écran partagé</button>
     <button class="btn" id="btnNet">🌐 Jouer en ligne</button>
@@ -2547,11 +2551,14 @@ function doAct(a){
    LA PISTE DE FERMAT — Bilan PDF privé par joueur
    Moteur PDF maison (aucune dépendance, fichier autonome) :
    texte WinAnsi/Helvetica, pagination A4, téléchargement Blob.
+   v1.1.6 : les formules sont RENDUES dans le PDF (fractions
+   empilées avec barre, exposants/indices, racines, symboles ×, ÷),
+   plus de code LaTeX brut ni de $...$.
    Chaque joueur n'accède qu'à SON bilan (relai d'appareil en
    écran partagé, envoi privé par viewer en réseau).
    ============================================================ */
 
-/* ---------- mini-TeX / HTML vers texte simple ---------- */
+/* ---------- mini-TeX : lecture des groupes {…} ---------- */
 function _tGroup(s,i){
   if(s.charAt(i)!=='{') return [s.charAt(i)||'',i+1];
   var d=0,j=i;
@@ -2559,76 +2566,134 @@ function _tGroup(s,i){
   return [s.slice(i+1,j),j+1];
 }
 var TEXSYM={ 'tau':'tau','pi':'pi','to':'->','infty':'infini','ne':'=/=','neq':'=/=',
-  'le':'<=','leq':'<=','ge':'>=','geq':'>=','approx':'~=','times':'x','cdot':'·',
+  'le':'<=','leq':'<=','ge':'>=','geq':'>=','approx':'~=','times':'×','cdot':'·','div':'÷',
   'ldots':'...','cdots':'...','dots':'...','Rightarrow':'=>','Leftrightarrow':'<=>',
-  'in':' dans ','cap':' et ','cup':' ou ','sum':'somme','lim':'lim','ne0':'' };
-function _tConv(s){
-  var out='',i=0;
-  while(i<s.length){
-    var c=s.charAt(i);
-    if(c==='\\'){
-      var m=/^\\([a-zA-Z]+|.)/.exec(s.slice(i));
-      var cmd=m?m[1]:''; i+=m?m[0].length:1;
-      if(cmd==='frac'||cmd==='dfrac'||cmd==='tfrac'){
-        var a=_tGroup(s,i); i=a[1]; var b=_tGroup(s,i); i=b[1];
-        var A=_tConv(a[0]),B=_tConv(b[0]);
-        out+='('+(A.length>1?A:A)+')/('+(B.length>1?B:B)+')';
-      }
-      else if(cmd==='binom'){ var a2=_tGroup(s,i); i=a2[1]; var b2=_tGroup(s,i); i=b2[1];
-        out+='C('+_tConv(a2[0])+' ; '+_tConv(b2[0])+')'; }
-      else if(cmd==='sqrt'){ var a3=_tGroup(s,i); i=a3[1]; out+='racine('+_tConv(a3[0])+')'; }
-      else if(cmd==='text'||cmd==='mathrm'){ var a4=_tGroup(s,i); i=a4[1]; out+=_tConv(a4[0]); }
-      else if(cmd==='left'||cmd==='right'||cmd==='big'||cmd==='Big'||cmd==='bigg'){ }
-      else if(cmd===','){ out+=','; }
-      else if(cmd===';'){ out+=' '; }
-      else if(TEXSYM[cmd]!==undefined){ out+=TEXSYM[cmd]; }
-      else { out+=cmd; }
+  'mapsto':'|->','Delta':'Delta','lim':'lim','in':' dans ','cap':' et ','cup':' ou ',
+  'sum':'somme','ne0':'' };
+
+/* ---------- mini-TeX / HTML vers « items » (maths rendues) ----------
+   Un item est un atome de rendu :
+   {k:'t',t:'mot',br:espaceAvant}                texte simple
+   {k:'f',n:[items],d:[items]}                   fraction empilée (barre horizontale)
+   {k:'b',n:[items],d:[items]}                   coefficient binomial (pile n sur k entre parenthèses)
+   {k:'sq',its:[items]}                          racine carrée (signe + trait supérieur)
+   {k:'sup'|'sub',its:[items]}                   exposant / indice
+   {k:'ol',its:[items]}                          trait au-dessus (overline)
+   {k:'nl'}                                      passage à la ligne
+--------------------------------------------------------------- */
+function txtItems(src){
+  var out=[];
+  var s=pdfSan(String(src===null||src===undefined?'':src));
+  var segs=s.split('\n');
+  for(var si=0;si<segs.length;si++){
+    if(si) out.push({k:'nl'});
+    var words=segs[si].split(' ');
+    for(var wi=0;wi<words.length;wi++){
+      var w=words[wi]; if(w==='') continue;
+      out.push({k:'t',t:w,br:out.length>0});
     }
-    else if(c==='{'){ var g=_tGroup(s,i); i=g[1]; out+=_tConv(g[0]); }
-    else if(c==='}'){ i++; }
-    else if(c==='$'){ i++; }
-    else if(c==='^'||c==='_'){
-      var g2=(s.charAt(i+1)==='{')?_tGroup(s,i+1):[s.charAt(i+1)||'',i+2]; i=g2[1];
-      out+=c+_tConv(g2[0]);
-    }
-    else { out+=c; i++; }
   }
   return out;
 }
-function texToLatex(src){
-  if(src===null||src===undefined) return '';
+function _txWalk(s){
+  var out=[], i=0, n=s.length, pend=false;
+  function push1(it){
+    if(!out.length){ it.br=false; }
+    else if(pend){ it.br=true; }
+    pend=false;
+    out.push(it);
+  }
+  function pushArr(a){
+    for(var q=0;q<(a?a.length:0);q++) push1(a[q]);
+  }
+  while(i<n){
+    var c=s.charAt(i);
+    if(c===' '||c==='\t'||c==='~'){ pend=true; i++; continue; }
+    if(c==='\\'){
+      var m=/^\\([a-zA-Z]+|.)/.exec(s.slice(i)); var cmd=m?m[1]:''; i+=(m?m[0].length:1);
+      if(cmd==='frac'||cmd==='dfrac'||cmd==='tfrac'){
+        var a=_tGroup(s,i); i=a[1]; var b=_tGroup(s,i); i=b[1];
+        push1({k:'f',n:_txWalk(a[0]),d:_txWalk(b[0])});
+      }
+      else if(cmd==='binom'){
+        var a2=_tGroup(s,i); i=a2[1]; var b2=_tGroup(s,i); i=b2[1];
+        push1({k:'b',n:_txWalk(a2[0]),d:_txWalk(b2[0])});
+      }
+      else if(cmd==='sqrt'){
+        var a3=_tGroup(s,i); i=a3[1];
+        push1({k:'sq',its:_txWalk(a3[0])});
+      }
+      else if(cmd==='overline'||cmd==='bar'){
+        var a5=_tGroup(s,i); i=a5[1];
+        push1({k:'ol',its:_txWalk(a5[0])});
+      }
+      else if(cmd==='text'||cmd==='mathrm'){
+        var a4=_tGroup(s,i); i=a4[1];
+        pushArr(_txWalk(a4[0]));
+      }
+      else if(cmd==='left'||cmd==='right'||cmd==='big'||cmd==='Big'||cmd==='bigg'){ /* délimiteurs de taille : ignorés */ }
+      else if(cmd===','||cmd===';'||cmd===' '||cmd==='!'){ pend=true; }
+      else if(TEXSYM[cmd]!==undefined){ push1({k:'t',t:TEXSYM[cmd]}); }
+      else { push1({k:'t',t:cmd}); }
+    }
+    else if(c==='{'){ var g=_tGroup(s,i); i=g[1]; pushArr(_txWalk(g[0])); }
+    else if(c==='}'){ i++; }
+    else if(c==='^'||c==='_'){
+      var g2=(s.charAt(i+1)==='{')?_tGroup(s,i+1):[s.charAt(i+1)||'',i+2]; i=g2[1];
+      push1({k:(c==='^'?'sup':'sub'),its:_txWalk(g2[0])});
+    }
+    else {
+      var cw='';
+      while(i<n){ var c2=s.charAt(i);
+        if(c2===' '||c2==='\t'||c2==='~'||c2==='\\'||c2==='{'||c2==='}'||c2==='^'||c2==='_') break;
+        cw+=c2; i++;
+      }
+      push1({k:'t',t:pdfSan(cw)});
+    }
+  }
+  return out;
+}
+function texToItems(src){
+  if(src===null||src===undefined) return [];
   var s=String(src);
-  s=s.replace(/<br\s*\/?>/gi,'\n');
-  s=s.replace(/<\/(p|div|tr|table|h\d|li)>/gi,'\n');
-  s=s.replace(/<tr[^>]*>/gi,'\n');
-  s=s.replace(/<t[dh][^>]*>/gi,' ');
+  s=s.replace(/<br\s*\/?>/gi,'\n').replace(/<\/(p|div|tr|table|h\d|li)>/gi,'\n');
+  s=s.replace(/<tr[^>]*>/gi,'\n').replace(/<t[dh][^>]*>/gi,' ');
   s=s.replace(/<[^>]*>/g,'');
   s=s.replace(/&nbsp;/g,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&middot;/g,'·');
-  var parts=s.split('$'), out='';
-  for(var k=0;k<parts.length;k++){
-    if(k%2){ out+='$'+parts[k].replace(/\\tfrac/g,'\\dfrac').replace(/\\frac/g,'\\dfrac')+'$'; }
-    else{ out+=parts[k].replace(/\\,/g,',').replace(/\\;/g,' '); }
+  var parts=s.split('$'), out=[], pendSp=false;
+  function pushArr(a){
+    for(var q=0;q<(a?a.length:0);q++){
+      var it=a[q];
+      if(!out.length){ it.br=false; }
+      else if(q===0&&pendSp){ it.br=true; }
+      out.push(it);
+    }
   }
-  return out.replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n');
+  for(var k=0;k<parts.length;k++){
+    if(k%2) pushArr(_txWalk(parts[k]));
+    else pushArr(txtItems(parts[k]));
+    pendSp=/[ \t\n]$/.test(parts[k]);
+  }
+  return out;
 }
-function texToText(src){
-  if(src===null||src===undefined) return '';
-  var s=String(src);
-  s=s.replace(/<br\s*\/?>/gi,'\n');
-  s=s.replace(/<\/(p|div|tr|table|h\d|li)>/gi,'\n');
-  s=s.replace(/<tr[^>]*>/gi,'\n');
-  s=s.replace(/<t[dh][^>]*>/gi,' ');
-  s=s.replace(/<[^>]*>/g,'');
-  s=s.replace(/&nbsp;/g,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>')
-     .replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&middot;/g,'·');
-  var parts=s.split('$'), out='';
-  for(var k=0;k<parts.length;k++){
-    out+=(k%2)?_tConv(parts[k]):parts[k].replace(/\\,/g,',').replace(/\\;/g,' ');
+/* collage d'arrays d'items : itemCat(a,b,c) force un espace avant la 1re
+   item de chaque suite (b, c…), sauf si la suite est marquée glueArr(). */
+function glueArr(a){ if(a&&a.length) a.glue=true; return a; }
+function itemCat(){
+  var out=[];
+  for(var ai=0;ai<arguments.length;ai++){
+    var a=arguments[ai]||[];
+    for(var q=0;q<a.length;q++){
+      var it=a[q];
+      if(!out.length){ it.br=false; }
+      else if(q===0){ it.br=!a.glue; }
+      out.push(it);
+    }
   }
-  return out.replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n');
+  return out;
 }
 
-/* ---------- moteur PDF (WinAnsi, Helvetica) ---------- */
+/* ---------- moteur PDF (WinAnsi, Helvetica, maths rendues) ---------- */
 var PDF_HWN=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,
   556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,
   1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,
@@ -2656,40 +2721,79 @@ function pdfCharW(ch,size,bold){
   var w=(c>=32&&c<=126)?PDF_HWN[c-32]:556;
   return w*size*(bold?1.08:1)/1000;
 }
+function pdfStrW(t,size,bold){
+  var w=0; t=pdfSan(t);
+  for(var i=0;i<t.length;i++) w+=pdfCharW(t.charAt(i),size,bold);
+  return w;
+}
+function itemW(it,size,bold){
+  if(!it) return 0;
+  if(it.k==='t') return pdfStrW(it.t,size,bold);
+  var fs=size*0.72;
+  if(it.k==='f') return Math.max(itemsW(it.n,fs,bold),itemsW(it.d,fs,bold))+3;
+  if(it.k==='b') return Math.max(itemsW(it.n,fs,bold),itemsW(it.d,fs,bold))+8;
+  if(it.k==='sq') return size*0.30+itemsW(it.its,size,bold)+1;
+  if(it.k==='sup'||it.k==='sub') return itemsW(it.its,size*0.62,bold);
+  if(it.k==='ol') return itemsW(it.its,size,bold);
+  return 0;
+}
+function itemsW(items,size,bold){
+  var w=0;
+  if(items) for(var q=0;q<items.length;q++) w+=itemW(items[q],size,bold);
+  return w;
+}
+function itemHasBinom(items){
+  if(!items) return false;
+  for(var q=0;q<items.length;q++){
+    var it=items[q]; if(!it) continue;
+    if(it.k==='b') return true;
+    if(itemHasBinom(it.n)||itemHasBinom(it.d)||itemHasBinom(it.its)) return true;
+  }
+  return false;
+}
 function pdfDoc(){ return {W:595.28,H:841.89,m:56,pages:[],y:0}; }
 function pdfNewPage(d){ d.pages.push({lines:[],rules:[]}); d.y=d.H-d.m; }
 function pdfNeed(d,h){ if(!d.pages.length) pdfNewPage(d); if(d.y-h<d.m+34) pdfNewPage(d); }
-function pdfAdd(d,str,o){
+function pdfAdd(d,src,o){
   o=o||{};
   var size=o.size||10.5, bold=!!o.bold, color=o.color||'0.13 0.15 0.25';
   var indent=o.indent||0, lead=size*(o.leadMul||1.38), before=o.before||0, after=o.after||0;
   var maxW=d.W-2*d.m-indent-2;
   d.y-=before;
-  var paras=pdfSan(str).split('\n');
-  function pushLine(t){ pdfNeed(d,lead); d.pages[d.pages.length-1].lines.push({t:t,x:d.m+indent,y:d.y,size:size,bold:bold,color:color}); d.y-=lead; }
+  var paras;
+  if(typeof src==='string'){
+    paras=[]; var ps=pdfSan(src).split('\n');
+    for(var p=0;p<ps.length;p++) paras.push(txtItems(ps[p]));
+  } else { paras=[src||[]]; }
+  function pushLine(its){
+    var h=itemHasBinom(its)?lead*1.5:lead;
+    pdfNeed(d,h);
+    d.pages[d.pages.length-1].lines.push({items:its,x:d.m+indent,y:d.y,size:size,bold:bold,color:color});
+    d.y-=h;
+  }
   for(var pi=0;pi<paras.length;pi++){
-    var words=paras[pi].split(' ');
-    var line='', lw=0, any=false;
-    for(var wi=0;wi<words.length;wi++){
-      var w=words[wi], ww=0, x;
-      for(x=0;x<w.length;x++) ww+=pdfCharW(w.charAt(x),size,bold);
-      var sp=any?pdfCharW(' ',size,bold):0;
-      if(ww>maxW){ /* mot plus large que la ligne : découpe caractère par caractère */
-        if(any){ pushLine(line); line=''; lw=0; any=false; }
+    var items=paras[pi], line=[], lw=0, any=false;
+    for(var ii=0;ii<items.length;ii++){
+      var it=items[ii];
+      if(!it) continue;
+      if(it.k==='nl'){ pushLine(line); line=[]; lw=0; any=false; continue; }
+      if(it.k==='t'&&!it.t) continue;
+      var w=itemW(it,size,bold);
+      var sp=(any&&it.br)?pdfCharW(' ',size,bold):0;
+      if(it.k==='t'&&w>maxW){ /* mot plus large que la ligne : découpe caractère par caractère */
+        if(any){ pushLine(line); line=[]; lw=0; any=false; }
         var cw='', cwl=0;
-        for(x=0;x<w.length;x++){
-          var chw=pdfCharW(w.charAt(x),size,bold);
-          if(cwl+chw>maxW){ pushLine(cw); cw=w.charAt(x); cwl=chw; } else { cw+=w.charAt(x); cwl+=chw; }
+        for(var x=0;x<it.t.length;x++){
+          var ch2=it.t.charAt(x), chw=pdfCharW(ch2,size,bold);
+          if(cwl+chw>maxW){ pushLine([{k:'t',t:cw,br:false}]); cw=ch2; cwl=chw; }
+          else { cw+=ch2; cwl+=chw; }
         }
-        line=cw; lw=cwl; any=true;
+        line=[{k:'t',t:cw,br:false}]; lw=cwl; any=true;
         continue;
       }
-      if(any&&lw+sp+ww>maxW){
-        pushLine(line);
-        line=w; lw=ww;
-      } else {
-        line+=(any?' ':'')+w; lw+=sp+ww; any=true;
-      }
+      if(any&&lw+sp+w>maxW){ pushLine(line); line=[it]; lw=w; }
+      else { if(any&&it.br) lw+=sp; line.push(it); lw+=w; }
+      any=true;
     }
     pushLine(line);
   }
@@ -2702,8 +2806,63 @@ function pdfRule(d){
 }
 function pdfBytes(d){
   function esc(t){ return t.replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)'); }
+  function txtOp(t,x,y,size,bold,color){
+    return 'BT '+color+' rg /F'+(bold?'2':'1')+' '+size.toFixed(2)+' Tf 1 0 0 1 '+x.toFixed(2)+' '+y.toFixed(2)+' Tm ('+esc(t)+') Tj ET\n';
+  }
+  function strokeOp(color,w,pts){
+    var s=color+' RG '+w+' w '+pts[0].toFixed(2)+' '+pts[1].toFixed(2)+' m';
+    for(var q=2;q+1<pts.length;q+=2) s+=' '+pts[q].toFixed(2)+' '+pts[q+1].toFixed(2)+' l';
+    return s+' S\n';
+  }
+  function itemsOut(items,x,y,size,bold,color){
+    var s='', cx=x;
+    if(items) for(var q=0;q<items.length;q++){
+      var it=items[q]; if(!it) continue;
+      s+=itemOut(it,cx,y,size,bold,color);
+      cx+=itemW(it,size,bold);
+    }
+    return s;
+  }
+  function itemOut(it,x,y,size,bold,color){
+    if(it.k==='t') return txtOp(pdfSan(it.t),x,y,size,bold,color);
+    var fs=size*0.72, s='';
+    if(it.k==='f'){
+      var wn=itemsW(it.n,fs,bold), wd=itemsW(it.d,fs,bold), w=Math.max(wn,wd)+3;
+      var barY=y+size*0.30;
+      s+=itemsOut(it.n,x+(w-wn)/2,barY+fs*0.38,fs,bold,color);
+      s+=itemsOut(it.d,x+(w-wd)/2,barY-fs*0.62,fs,bold,color);
+      s+=strokeOp(color,0.8,[x+0.5,barY,x+w-0.5,barY]);
+      return s;
+    }
+    if(it.k==='b'){
+      var wn2=itemsW(it.n,fs,bold), wd2=itemsW(it.d,fs,bold), w2=Math.max(wn2,wd2)+2;
+      var ax=y+size*0.25, yT=ax+0.62*fs, yB=ax-0.86*fs;
+      s+=color+' RG 0.8 w '+(x+3).toFixed(2)+' '+yT.toFixed(2)+' m '+(x+0.4).toFixed(2)+' '+(yT-0.30*fs).toFixed(2)+' '+(x+0.4).toFixed(2)+' '+(yB+0.30*fs).toFixed(2)+' '+(x+3).toFixed(2)+' '+yB.toFixed(2)+' c S\n';
+      var xr=x+3+w2+3;
+      s+=color+' RG 0.8 w '+(xr-3).toFixed(2)+' '+yT.toFixed(2)+' m '+(xr-0.4).toFixed(2)+' '+(yT-0.30*fs).toFixed(2)+' '+(xr-0.4).toFixed(2)+' '+(yB+0.30*fs).toFixed(2)+' '+(xr-3).toFixed(2)+' '+yB.toFixed(2)+' c S\n';
+      s+=itemsOut(it.n,x+3+(w2-wn2)/2,ax+0.02*fs,fs,bold,color);
+      s+=itemsOut(it.d,x+3+(w2-wd2)/2,ax-0.60*fs,fs,bold,color);
+      return s;
+    }
+    if(it.k==='sq'){
+      var cw=itemsW(it.its,size,bold), pad=size*0.30;
+      s+=strokeOp(color,0.8,[x,y+0.10*size,x+0.08*size,y+0.16*size,x+0.20*size,y+0.82*size,x+pad+cw,y+0.82*size]);
+      s+=itemsOut(it.its,x+pad,y,size,bold,color);
+      return s;
+    }
+    if(it.k==='sup') return itemsOut(it.its,x,y+0.38*size,size*0.62,bold,color);
+    if(it.k==='sub') return itemsOut(it.its,x,y-0.22*size,size*0.62,bold,color);
+    if(it.k==='ol'){
+      var cw3=itemsW(it.its,size,bold);
+      s+=itemsOut(it.its,x,y,size,bold,color);
+      s+=strokeOp(color,0.7,[x,y+0.80*size,x+cw3,y+0.80*size]);
+      return s;
+    }
+    return '';
+  }
   var n=d.pages.length;
-  var pageObj=function(i){ return 3+2*i; }, contObj=function(i){ return 4+2*i; };
+  function pageObj(i){ return 3+2*i; }
+  function contObj(i){ return 4+2*i; }
   var fR=3+2*n, fB=fR+1;
   var objs=[];
   objs[1]='<< /Type /Catalog /Pages 2 0 R >>';
@@ -2711,10 +2870,8 @@ function pdfBytes(d){
   d.pages.forEach(function(pg,i){
     objs[pageObj(i)]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 '+fR+' 0 R /F2 '+fB+' 0 R >> >> /Contents '+contObj(i)+' 0 R >>';
     var s='';
-    pg.rules.forEach(function(ry){ s+='0.75 0.6 0.25 RG 0.7 w '+d.m+' '+ry.toFixed(2)+' m '+(d.W-d.m).toFixed(2)+' '+ry.toFixed(2)+' l S\n'; });
-    pg.lines.forEach(function(L){
-      s+='BT '+L.color+' rg /F'+(L.bold?'2':'1')+' '+L.size+' Tf 1 0 0 1 '+L.x.toFixed(2)+' '+L.y.toFixed(2)+' Tm ('+esc(L.t)+') Tj ET\n';
-    });
+    pg.rules.forEach(function(ry){ s+='0.55 0.45 0.12 RG 0.7 w '+d.m+' '+ry.toFixed(2)+' m '+(d.W-d.m).toFixed(2)+' '+ry.toFixed(2)+' l S\n'; });
+    pg.lines.forEach(function(L){ s+=itemsOut(L.items||[],L.x,L.y,L.size,L.bold,L.color); });
     objs[contObj(i)]='<< /Length '+s.length+' >>\nstream\n'+s+'endstream';
   });
   objs[fR]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
@@ -2724,10 +2881,10 @@ function pdfBytes(d){
   for(var k=1;k<=maxN;k++){ offs[k]=out.length; out+=k+' 0 obj\n'+objs[k]+'\nendobj\n'; }
   var xref=out.length;
   out+='xref\n0 '+(maxN+1)+'\n0000000000 65535 f \n';
-  for(k=1;k<=maxN;k++){ out+=('0000000000'+offs[k]).slice(-10)+' 00000 n \n'; }
+  for(var k2=1;k2<=maxN;k2++){ out+=('0000000000'+offs[k2]).slice(-10)+' 00000 n \n'; }
   out+='trailer\n<< /Size '+(maxN+1)+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';
   var bytes=new Uint8Array(out.length);
-  for(var i=0;i<out.length;i++) bytes[i]=out.charCodeAt(i)&255;
+  for(var i3=0;i3<out.length;i3++) bytes[i3]=out.charCodeAt(i3)&255;
   return bytes;
 }
 function pdfDownload(filename,bytes){
@@ -2741,16 +2898,13 @@ function pdfDownload(filename,bytes){
     toastUI('good','Bilan PDF téléchargé : '+filename);
   }catch(e){ toastUI('bad','Téléchargement impossible dans cet environnement.'); }
 }
-
-/* ---------- construction du bilan d'un joueur ---------- */
-var BILAN={idx:0};
 function bilanDateStr(){
   var dt=new Date();
   function p2(n){ return (n<10?'0':'')+n; }
   return p2(dt.getDate())+'/'+p2(dt.getMonth()+1)+'/'+dt.getFullYear()+' à '+p2(dt.getHours())+':'+p2(dt.getMinutes());
 }
 function bilanFileName(name){
-  return String(name||'joueur').replace(/[^\-\p{L}\p{N}]/gu,'').replace(/\s+/g,'_').slice(0,24)||'joueur';
+  return String(name||'joueur').replace(/[^-\p{L}\p{N}]/gu,'').replace(/\s+/g,'_').slice(0,24)||'joueur';
 }
 /* ---------- bilan : connecteurs + code secret + méta ---------- */
 var BILAN_LINKS=['D\'abord','Ensuite','De plus','Par ailleurs','Or','Enfin','Donc','Par conséquent','Ainsi','Cependant','De même','En revanche','Puis','En premier lieu','En second lieu','Pour finir'];
@@ -2802,44 +2956,45 @@ function bilanPdfMake(entries,meta){
   Object.keys(DOMAINS).forEach(function(k){
     pdfAdd(d,DOMAINS[k].name+' : +'+domPts[k]+' pts ('+domOk[k]+'/'+domTry[k]+' réussis)',{size:9.5,indent:12,after:1});
   });
-  pdfAdd(d,'Chaque question est rappelée avec sa liste de propositions (QCM), la réponse du joueur et une réponse rédigée. Les formules mathématiques sont écrites en code LaTeX (fractions avec \\dfrac). Ce bilan n\'appartient qu\'à son joueur : il ne contient aucune information sur les autres participants. Le code secret personnel du joueur a été exigé pour le télécharger.',{size:9,color:'0.42 0.42 0.5',after:4});
+  pdfAdd(d,"Chaque question est rappelée avec sa liste de propositions (QCM), la réponse du joueur et une réponse rédigée. Les formules mathématiques sont rendues avec leurs vrais symboles (fractions empilées, exposants, racines, ×, ÷), et non en code LaTeX brut. Ce bilan n'appartient qu'à son joueur : il ne contient aucune information sur les autres participants. Le code secret personnel du joueur a été exigé pour le télécharger.",{size:9,color:'0.42 0.42 0.5',after:4});
   entries.forEach(function(e,idx){
     pdfNeed(d,70);
     pdfRule(d);
     pdfAdd(d,'Défi '+(idx+1)+' — Balise « '+(DOMAINS[e.dom]?DOMAINS[e.dom].name:e.dom)+' » (manche '+e.r+')',{size:11,bold:true,color:'0.2 0.2 0.3'});
-    pdfAdd(d,'Énoncé : '+texToLatex(e.q),{size:10.5,indent:8,after:2});
+    pdfAdd(d,itemCat(txtItems('Énoncé : '),texToItems(e.q)),{size:10.5,indent:8,after:2});
     if(e.kind==='qcm'&&e.opts){
       pdfAdd(d,'Propositions :',{size:9.5,bold:true,indent:16,after:1});
       for(var oi=0;oi<e.opts.length;oi++){
         var tag=(oi===e.correct)?'[attendu] ':'[       ] ';
-        pdfAdd(d,tag+String.fromCharCode(65+oi)+'. '+texToLatex(e.opts[oi]),{size:9.5,indent:16,color:(oi===e.correct)?'0 0.35 0.15':'0.35 0.35 0.42',after:1});
+        pdfAdd(d,itemCat(txtItems(tag+String.fromCharCode(65+oi)+'. '),texToItems(e.opts[oi])),{size:9.5,indent:16,color:(oi===e.correct)?'0 0.35 0.15':'0.35 0.35 0.42',after:1});
       }
     }
     if(e.kind==='steps'&&e.steps){
       e.steps.forEach(function(s2,si){
-        var mine=(e.givens&&e.givens[si]!==undefined)?('(ta réponse : '+texToText(e.givens[si])+')'):'(non atteinte)';
+        var mineItems=(e.givens&&e.givens[si]!==undefined)?itemCat(txtItems('(ta réponse : '),texToItems(e.givens[si]),glueArr(txtItems(')'))):txtItems('(non atteinte)');
         var good=(si<e.stepOk)||e.ok;
-        pdfAdd(d,'Étape '+(si+1)+' : '+texToLatex(s2.q),{size:9.8,indent:16,after:1});
-        pdfAdd(d,'   '+mine+' — attendu : '+texToLatex(s2.opts[s2.correct])+(good?'':'  <-- ratée ici'),{size:9.5,indent:16,color:good?'0 0.35 0.15':'0.55 0.1 0.1',after:1});
+        pdfAdd(d,itemCat(txtItems('Étape '+(si+1)+' : '),texToItems(s2.q)),{size:9.8,indent:16,after:1});
+        pdfAdd(d,itemCat(txtItems('   '),mineItems,txtItems('— attendu : '),texToItems(s2.opts[s2.correct]),glueArr(txtItems(good?'':'<-- ratée ici'))),{size:9.5,indent:16,color:good?'0 0.35 0.15':'0.55 0.1 0.1',after:1});
       });
     }
     var verdict;
     if(e.ok) verdict='Réponse correcte. Bien joué !';
     else if(e.timeout) verdict='Temps dépassé : réponse incomplète.';
     else verdict='Réponse erronée.';
-    pdfAdd(d,'Ta réponse : '+((e.kind==='steps')?(e.givens&&e.givens.length?texToLatex(e.givens.join(' ; ')):'(aucune)'):texToLatex(e.given||'(aucune)'))+' — '+verdict,{size:10,bold:true,color:e.ok?'0 0.35 0.15':'0.55 0.1 0.1',after:2});
+    var repIts=(e.kind==='steps')?((e.givens&&e.givens.length)?texToItems(e.givens.join(' ; ')):txtItems('(aucune)')):texToItems(e.given||'(aucune)');
+    pdfAdd(d,itemCat(txtItems('Ta réponse : '),repIts,txtItems('— '+verdict)),{size:10,bold:true,color:e.ok?'0 0.35 0.15':'0.55 0.1 0.1',after:2});
     if(e.assisted) pdfAdd(d,'(défi joué avec l\'aide d\'un coéquipier)',{size:9,indent:8,color:'0.5 0.35 0.05',after:2});
-    if(e.kind==='frac'&&e.correct) pdfAdd(d,'Réponse attendue : '+texToLatex(e.correct),{size:9.5,indent:8,color:'0 0.35 0.15',after:2});
+    if(e.kind==='frac'&&e.correct) pdfAdd(d,itemCat(txtItems('Réponse attendue : '),texToItems(e.correct)),{size:9.5,indent:8,color:'0 0.35 0.15',after:2});
     pdfAdd(d,'Réponse rédigée :',{size:10.5,bold:true,color:'0.2 0.2 0.3',after:2});
     var sol=(e.sol&&e.sol.length)?e.sol.slice():[];
     if(!sol.length&&e.expl) sol=[e.expl];
     sol=bilanLinkF(sol.map(function(s4){ return String(s4||''); }));
     sol.forEach(function(st2,si){
-      pdfAdd(d,'Étape '+(si+1)+' — '+texToLatex(st2),{size:10,indent:16,after:2});
+      pdfAdd(d,itemCat(txtItems('Étape '+(si+1)+' — '),texToItems(st2)),{size:10,indent:16,after:2});
     });
     if(e.kind==='steps'&&e.steps){
       e.steps.forEach(function(s3,si){
-        pdfAdd(d,'Rappel étape '+(si+1)+' : '+texToLatex(s3.expl),{size:9.5,indent:16,color:'0.35 0.35 0.42',after:1});
+        pdfAdd(d,itemCat(txtItems('Rappel étape '+(si+1)+' : '),texToItems(s3.expl)),{size:9.5,indent:16,color:'0.35 0.35 0.42',after:1});
       });
     }
   });
@@ -2858,10 +3013,7 @@ function bilanDownloadData(entries,meta,name){
 function showBilanRelay(){
   var st=APP.st;
   if(!st||!st.over){ toastUI('bad','Le bilan est proposé à la fin de la partie.'); return; }
-  if(!APP.codes||!APP.codes.length||APP.codes.some(function(c){ return String(c||'').length!==4; })){
-    toastUI('bad','Codes secrets indisponibles : le bilan est protégé par les codes définis à la préparation.');
-    return;
-  }
+  if(!APP.codes||!APP.codes.length||APP.codes.some(function(c){ return String(c||'').length!==4; })){ toastUI('bad','Codes secrets indisponibles : le bilan est protégé par les codes définis à la préparation.'); return; }
   BILAN.idx=0; bilanRelayStep();
 }
 function bilanRelayStep(){
@@ -2919,6 +3071,7 @@ function bilanNetMine(){
   $('btnNetBilanBack').onclick=function(){ closeModal(); };
   if($('netBilanCode')) $('netBilanCode').onkeydown=function(ev){ if(ev&&ev.key==='Enter'){ $('btnNetBilanDl').onclick(); } };
 }
+
 </script>
 <script>
 'use strict';

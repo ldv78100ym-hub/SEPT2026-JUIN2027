@@ -9,10 +9,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>L'Arène de Bernoulli — Jeu de probabilités 3D (4 joueurs)</title>
 <!--
-  L'ARÈNE DE BERNOULLI — version 1.8 (02/12/2026)
+  L'ARÈNE DE BERNOULLI — version 1.9 (02/12/2026)
+  v1.9 : bilan PDF — les formules sont RENDUES dans le PDF (fractions empilées avec
+  barre, coefficients binomiaux en pile, racines, exposants/indices), plus de code
+  LaTeX brut ni de $...$.
   v1.8 : bilan PDF retravaillé — pour CHAQUE question : énoncé, liste des propositions,
-  réponse du joueur et réponse rédigée (aussi pour les défis réussis) ; formules en code
-  LaTeX (fractions en \dfrac, coefficients binomiaux en \binom). Indicateur de version accueil.
+  réponse du joueur et réponse rédigée (aussi pour les défis réussis). Indicateur de version accueil.
   v1.7 : bilan PDF individuel
   v1.7 : bilan PDF individuel à l'issue de la partie — chaque joueur ne peut accéder qu'à SON bilan :
   code secret à 4 chiffres par joueur (défini à la préparation en écran partagé, saisi sur son propre
@@ -502,7 +504,7 @@ sup{font-size:.72em}
     <p class="gsub">Jeu de cartes compétitif <b>3D</b> pour 4 héros : <b><span class="lexterm" data-g="loiBern">loi de Bernoulli</span></b>, <b><span class="lexterm" data-g="binom">loi binomiale</span></b>,<br />
       dénombrement, <span class="lexterm" data-g="coef">coefficients binomiaux</span>, <span class="lexterm" data-g="esp">espérance</span>, <span class="lexterm" data-g="cond">probabilités conditionnelles</span>…<br />
       Collectionnez les <b>cartes Savoir</b>, marchandez, volez… et régnerez sur l'Arène&nbsp;!</p>
-    <p class="gsub" style="font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:-.2rem 0 .8rem">Version 1.8</p>
+    <p class="gsub" style="font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:-.2rem 0 .8rem">Version 1.9</p>
     <p class="lexsmall">💡 Les termes <b>soulignés en doré</b> s'ouvrent au survol (ou au toucher) : définition, formule, exemple et méthode — essayez sur <span class="lexterm" data-g="epreuve">épreuve de Bernoulli</span>.</p>
     <div class="menucols">
       <button class="menubtn" id="btnHost">🌐 Créer une arène en réseau<small>4 ordinateurs, un code de salle à partager (P2P navigateur, aucun serveur)</small></button>
@@ -1161,79 +1163,133 @@ function hadd(pi,e){ if(!G.hist)return; if(!G.hist[pi])G.hist[pi]=[]; e.r=G.roun
 
 /* ================= BILAN PDF PRIVÉ (étapes reliées par des mots de liaison) ================= */
 const BILAN_LINKS=['D\'abord','Ensuite','De plus','Par ailleurs','Or','Enfin','Donc','Par conséquent','Ainsi','Cependant','De même','En revanche'];
-function bilanLink(steps){
+function bilanLink(steps){ /* steps : tableau d'arrays d'items → connecteur devant chaque phrase */
   if(!steps||!steps.length) return steps;
   const mid=['Ensuite','De plus','Par ailleurs','Ensuite','De plus','Or'];
-  return steps.map((t,i)=>{
-    t=String(t||'').replace(/^\s+/,'');
-    for(const li of BILAN_LINKS){ if(t.indexOf(li)===0) return t; }
-    if(steps.length===1) return 'Donc, '+t.charAt(0).toLowerCase()+t.slice(1);
-    if(i===0) return 'D\'abord, '+t.charAt(0).toLowerCase()+t.slice(1);
-    if(i===steps.length-1) return 'Enfin, '+t.charAt(0).toLowerCase()+t.slice(1);
-    return mid[(i-1)%mid.length]+', '+t.charAt(0).toLowerCase()+t.slice(1);
+  return steps.map((its,i)=>{
+    const arr=its.slice();
+    const flat=arr.filter(x=>x&&x.k==='t').map(x=>x.t).join(' ');
+    let starts=false;
+    for(const li of BILAN_LINKS){ if(flat.indexOf(li)===0){ starts=true; break; } }
+    if(starts) return arr;
+    let pre;
+    if(steps.length===1) pre='Donc, ';
+    else if(i===0) pre="D'abord, ";
+    else if(i===steps.length-1) pre='Enfin, ';
+    else pre=mid[(i-1)%mid.length]+', ';
+    const f=arr.find(x=>x&&x.k==='t'&&x.t);
+    if(f) f.t=f.t.charAt(0).toLowerCase()+f.t.slice(1);
+    return itemCat(txtItems(pre),arr);
   });
 }
-/* Les énoncés/explications sont PRÉ-RENDUS en HTML (renderMath/markupTerms) :
-   conversion fidèle vers texte simple pour le PDF (mbinom→C(a ; b), mfrac→(a)/(b), msqrt→racine(...), etc.) */
-function bilanHtmlToText(html){
+/* Les énoncés/explications sont PRÉ-RENDUS en HTML (renderMath/markupTerms).
+   bilanHtmlToItems les convertit en « items » RENDUS dans le PDF :
+   {k:'f',n,d} fraction empilée, {k:'b',n,d} binôme (pile n sur k entre parenthèses),
+   {k:'sq',its} racine, {k:'ol',its} trait au-dessus, {k:'sup'/'sub',its} exposant/indice,
+   {k:'t',t,br} texte, {k:'nl'} saut de ligne. Plus de code LaTeX brut ni de $...$. */
+function txtItems(src){
+  const out=[];
+  const s2=pdfSan(String(src===null||src===undefined?'':src));
+  const segs=s2.split('\n');
+  for(let si=0;si<segs.length;si++){
+    if(si) out.push({k:'nl'});
+    const words=segs[si].split(' ');
+    for(let wi=0;wi<words.length;wi++){
+      const w=words[wi]; if(w==='') continue;
+      out.push({k:'t',t:w,br:out.length>0});
+    }
+  }
+  return out;
+}
+function glueArr(a){ if(a&&a.length) a.glue=true; return a; }
+function itemCat(){
+  const out=[];
+  for(let ai=0;ai<arguments.length;ai++){
+    const a=arguments[ai]||[];
+    for(let q=0;q<a.length;q++){
+      const it=a[q];
+      if(!out.length){ it.br=false; }
+      else if(q===0){ it.br=!a.glue; }
+      out.push(it);
+    }
+  }
+  return out;
+}
+function bilanHtmlToItems(html){
   let t=String(html||'');
   t=t.replace(/<br\s*\/?>/gi,'\n');
-  t=t.replace(/&nbsp;/gi,' ').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&quot;/gi,'"').replace(/&amp;/gi,'&');
+  t=t.replace(/&nbsp;/gi,' ').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&quot;/g,'"').replace(/&amp;/g,'&');
+  const fr={}; let fid=0;
+  const put=(k,o)=>{ const id='\u0001'+(++fid)+'\u0001'; fr[id]=Object.assign({k:k},o); return id; };
+  function tokWords(str,out){
+    /* texte pouvant contenir des jetons \u0001id\u0001 collés (+ sup/sub résiduels) */
+    str=str.replace(/<sup class="msup">((?:(?!<\/sup>)[\s\S])*?)<\/sup>/g,(_,a)=>put('sup',{its:tokItems(a)}));
+    str=str.replace(/<sub class="msub">((?:(?!<\/sub>)[\s\S])*?)<\/sub>/g,(_,a)=>put('sub',{its:tokItems(a)}));
+    const lines2=str.split('\n');
+    for(let li2=0;li2<lines2.length;li2++){
+      if(li2) out.push({k:'nl'});
+      const words=lines2[li2].split(' ');
+      for(let wi=0;wi<words.length;wi++){
+        const w=words[wi]; if(w==='') continue;
+        if(w.indexOf('\u0001')<0){ out.push({k:'t',t:pdfSan(w),br:out.length>0}); continue; }
+        const toks=w.match(/\u0001\d+\u0001|[^\u0001]+/g)||[];
+        let first=true;
+        for(let ti=0;ti<toks.length;ti++){
+          const tk=toks[ti]; if(!tk) continue;
+          if(/^\u0001\d+\u0001$/.test(tk)&&fr[tk]){ const it=fr[tk]; it.br=first&&out.length>0; out.push(it); first=false; }
+          else { const parts=tk.split(' '); for(let pj=0;pj<parts.length;pj++){ if(parts[pj]){ out.push({k:'t',t:pdfSan(parts[pj]),br:first&&out.length>0}); first=false; } } }
+        }
+      }
+    }
+  }
+  function tokItems(str){ const out=[]; tokWords(str,out); return out; }
   let prev=null;
   while(prev!==t){ /* structures les plus internes d'abord (récursif jusqu'à stabilité) */
     prev=t;
     t=t.replace(/<span class="mop">((?:(?!<span)[\s\S])*?)<\/span>/g,'$1');
     t=t.replace(/<span class="mrm">((?:(?!<span)[\s\S])*?)<\/span>/g,'$1');
-    t=t.replace(/<span class="mbinom"><span class="mpar">\(<\/span><span class="mstack"><span class="mtop">((?:(?!<span)[\s\S])*?)<\/span><span class="mbot">((?:(?!<span)[\s\S])*?)<\/span><\/span><span class="mpar">\)<\/span><\/span>/g,'C($1 ; $2)');
-    t=t.replace(/<span class="mfrac"><span class="mnum">((?:(?!<span)[\s\S])*?)<\/span><span class="mden">((?:(?!<span)[\s\S])*?)<\/span><\/span>/g,'($1)/($2)');
-    t=t.replace(/<span class="msqrt"><span class="mrad">√<\/span><span class="mrin">((?:(?!<span)[\s\S])*?)<\/span><\/span>/g,'racine($1)');
-    t=t.replace(/<span class="mbar">((?:(?!<span)[\s\S])*?)<\/span>/g,'bar($1)');
+    t=t.replace(/<span class="mbinom"><span class="mpar">\(<\/span><span class="mstack"><span class="mtop">((?:(?!<span)[\s\S])*?)<\/span><span class="mbot">((?:(?!<span)[\s\S])*?)<\/span><\/span><span class="mpar">\)<\/span><\/span>/g,(_,a,b)=>put('b',{n:tokItems(a),d:tokItems(b)}));
+    t=t.replace(/<span class="mfrac"><span class="mnum">((?:(?!<span)[\s\S])*?)<\/span><span class="mden">((?:(?!<span)[\s\S])*?)<\/span><\/span>/g,(_,a,b)=>put('f',{n:tokItems(a),d:tokItems(b)}));
+    t=t.replace(/<span class="msqrt"><span class="mrad">√<\/span><span class="mrin">((?:(?!<span)[\s\S])*?)<\/span><\/span>/g,(_,a)=>put('sq',{its:tokItems(a)}));
+    t=t.replace(/<span class="mbar">((?:(?!<span)[\s\S])*?)<\/span>/g,(_,a)=>put('ol',{its:tokItems(a)}));
     t=t.replace(/<span class="mathv">((?:(?!<span)[\s\S])*?)<\/span>/g,'$1');
     t=t.replace(/<span class="lexterm"[^>]*>((?:(?!<\/span>)[\s\S])*?)<\/span>/g,'$1');
   }
-  t=t.replace(/<sup class="msup">/g,'^').replace(/<sub class="msub">/g,'_');
+  t=t.replace(/<sup class="msup">((?:(?!<\/sup>)[\s\S])*?)<\/sup>/g,(_,a)=>put('sup',{its:tokItems(a)}));
+  t=t.replace(/<sub class="msub">((?:(?!<\/sub>)[\s\S])*?)<\/sub>/g,(_,a)=>put('sub',{its:tokItems(a)}));
   t=t.replace(/<[^>]*>/g,'');
   t=t.replace(/\u00A0/g,' ');
-  t=t.replace(/[ \t]+/g,' ').replace(/ ?\n ?/g,'\n').trim();
-  return t;
+  const out=[];
+  tokWords(t,out);
+  return out;
 }
-function bilanHtmlToLatex(html){ /* même structure que bilanHtmlToText, mais sortie en code LaTeX (fractions \dfrac) */
-  let t=String(html||'');
-  t=t.replace(/<br\s*\/?>/gi,'\n');
-  t=t.replace(/&nbsp;/gi,' ').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&quot;/g,'"').replace(/&amp;/g,'&');
-  let prev=null;
-  while(prev!==t){
-    prev=t;
-    t=t.replace(/<span class="mop">((?:(?!<span)[\s\S])*?)<\/span>/g,'$1');
-    t=t.replace(/<span class="mrm">((?:(?!<span)[\s\S])*?)<\/span>/g,'$1');
-    t=t.replace(/<span class="mbinom"><span class="mpar">\(<\/span><span class="mstack"><span class="mtop">((?:(?!<span)[\s\S])*?)<\/span><span class="mbot">((?:(?!<span)[\s\S])*?)<\/span><\/span><span class="mpar">\)<\/span><\/span>/g,'\\binom{$1}{$2}');
-    t=t.replace(/<span class="mfrac"><span class="mnum">((?:(?!<span)[\s\S])*?)<\/span><span class="mden">((?:(?!<span)[\s\S])*?)<\/span><\/span>/g,'\\dfrac{$1}{$2}');
-    t=t.replace(/<span class="msqrt"><span class="mrad">√<\/span><span class="mrin">((?:(?!<span)[\s\S])*?)<\/span><\/span>/g,'\\sqrt{$1}');
-    t=t.replace(/<span class="mbar">((?:(?!<span)[\s\S])*?)<\/span>/g,'\\overline{$1}');
-    t=t.replace(/<span class="mathv">((?:(?!<span)[\s\S])*?)<\/span>/g,'$1');
-    t=t.replace(/<span class="lexterm"[^>]*>((?:(?!<\/span>)[\s\S])*?)<\/span>/g,'$1');
+function itemsSplitSentences(items){
+  const out=[]; let cur=[];
+  for(const it of items){
+    if(it&&it.k==='t'){
+      const t=it.t; let last=0;
+      for(let i=0;i<t.length;i++){
+        const c=t[i];
+        if((c==='.'||c==='!'||c==='?')&&(i+1>=t.length||t[i+1]===' ')){
+          const a=t.slice(last,i+1);
+          if(a) cur.push({k:'t',t:a,br:(last===0)?it.br:false});
+          if(cur.length) out.push(cur);
+          cur=[]; last=i+1; i++;
+        }
+      }
+      const rest=t.slice(last);
+      if(rest) cur.push({k:'t',t:rest,br:(last===0)?it.br:false});
+    } else cur.push(it);
   }
-  t=t.replace(/<sup class="msup">((?:(?!<\/sup>)[\s\S])*?)<\/sup>/g,'^{$1}');
-  t=t.replace(/<sub class="msub">((?:(?!<\/sub>)[\s\S])*?)<\/sub>/g,'_{$1}');
-  t=t.replace(/<[^>]*>/g,'');
-  t=t.replace(/\u00A0/g,' ');
-  t=t.replace(/[ \t]+/g,' ').replace(/ ?\n ?/g,'\n').trim();
-  return t;
+  if(cur.length) out.push(cur);
+  return out;
 }
-function bilanStepsExpl(expl){ // conversion HTML→texte PUIS découpe en phrases → étapes reliées par connecteurs
-  const t=bilanHtmlToLatex(expl).replace(/\n+/g,' ');
-  if(!t) return ['Donc, la bonne réponse attendue était celle indiquée par le jeu.'];
-  const parts=[]; let cur='';
-  for(let i=0;i<t.length;i++){
-    const ch=t[i];
-    if((ch==='.'||ch==='!'||ch==='?')&&(i+1>=t.length||t[i+1]===' ')){
-      cur+=ch; parts.push(cur.trim()); cur=''; i++; continue;
-    }
-    cur+=ch;
-  }
-  if(cur.trim()) parts.push(cur.trim());
-  const ps=parts.filter(s2=>s2.length>2);
-  return bilanLink(ps.length?ps:[t]);
+function bilanStepsExpl(expl){ /* conversion HTML→items PUIS découpe en phrases → étapes reliées par connecteurs */
+  const items=bilanHtmlToItems(expl);
+  if(!items.length) return [txtItems('Donc, la bonne réponse attendue était celle indiquée par le jeu.')];
+  let ps=itemsSplitSentences(items).filter(s3=>itemsW(s3,10,false)>6);
+  if(!ps.length) ps=[items];
+  return bilanLink(ps);
 }
 function bilanMetaG(pi){ // statistiques du bilan (gloire, taux, points par domaine)
   const p=G.players[pi];
@@ -1286,36 +1342,79 @@ function pdfCharW(ch,size,bold){
   const w=(c>=32&&c<=126)?PDF_HWN[c-32]:556;
   return w*size*(bold?1.08:1)/1000;
 }
+function pdfStrW(t,size,bold){
+  var w=0; t=pdfSan(t);
+  for(var i=0;i<t.length;i++) w+=pdfCharW(t.charAt(i),size,bold);
+  return w;
+}
+function itemW(it,size,bold){
+  if(!it) return 0;
+  if(it.k==='t') return pdfStrW(it.t,size,bold);
+  var fs=size*0.72;
+  if(it.k==='f') return Math.max(itemsW(it.n,fs,bold),itemsW(it.d,fs,bold))+3;
+  if(it.k==='b') return Math.max(itemsW(it.n,fs,bold),itemsW(it.d,fs,bold))+8;
+  if(it.k==='sq') return size*0.30+itemsW(it.its,size,bold)+1;
+  if(it.k==='sup'||it.k==='sub') return itemsW(it.its,size*0.62,bold);
+  if(it.k==='ol') return itemsW(it.its,size,bold);
+  return 0;
+}
+function itemsW(items,size,bold){
+  var w=0;
+  if(items) for(var q=0;q<items.length;q++) w+=itemW(items[q],size,bold);
+  return w;
+}
+function itemHasBinom(items){
+  if(!items) return false;
+  for(var q=0;q<items.length;q++){
+    var it=items[q]; if(!it) continue;
+    if(it.k==='b') return true;
+    if(itemHasBinom(it.n)||itemHasBinom(it.d)||itemHasBinom(it.its)) return true;
+  }
+  return false;
+}
 function pdfDoc(){ return {W:595.28,H:841.89,m:56,pages:[],y:0}; }
 function pdfNewPage(d){ d.pages.push({lines:[],rules:[]}); d.y=d.H-d.m; }
 function pdfNeed(d,h){ if(!d.pages.length)pdfNewPage(d); if(d.y-h<d.m+34)pdfNewPage(d); }
-function pdfAdd(d,str,o){
+function pdfAdd(d,src,o){
   o=o||{};
-  const size=o.size||10.5, bold=!!o.bold, color=o.color||'0.13 0.15 0.25';
-  const indent=o.indent||0, lead=size*(o.leadMul||1.38), before=o.before||0, after=o.after||0;
-  const maxW=d.W-2*d.m-indent-2;
+  var size=o.size||10.5, bold=!!o.bold, color=o.color||'0.13 0.15 0.25';
+  var indent=o.indent||0, lead=size*(o.leadMul||1.38), before=o.before||0, after=o.after||0;
+  var maxW=d.W-2*d.m-indent-2;
   d.y-=before;
-  const paras=pdfSan(str).split('\n');
-  const pushLine=t=>{ pdfNeed(d,lead); d.pages[d.pages.length-1].lines.push({t:t,x:d.m+indent,y:d.y,size:size,bold:bold,color:color}); d.y-=lead; };
-  for(let pi=0;pi<paras.length;pi++){
-    const words=paras[pi].split(' ');
-    let line='', lw=0, any=false;
-    for(let wi=0;wi<words.length;wi++){
-      const w=words[wi]; let ww=0, x;
-      for(x=0;x<w.length;x++) ww+=pdfCharW(w.charAt(x),size,bold);
-      const sp=any?pdfCharW(' ',size,bold):0;
-      if(ww>maxW){
-        if(any){ pushLine(line); line=''; lw=0; any=false; }
-        let cw='', cwl=0;
-        for(x=0;x<w.length;x++){
-          const chw=pdfCharW(w.charAt(x),size,bold);
-          if(cwl+chw>maxW){ pushLine(cw); cw=w.charAt(x); cwl=chw; } else { cw+=w.charAt(x); cwl+=chw; }
+  var paras;
+  if(typeof src==='string'){
+    paras=[]; var ps=pdfSan(src).split('\n');
+    for(var p=0;p<ps.length;p++) paras.push(txtItems(ps[p]));
+  } else { paras=[src||[]]; }
+  function pushLine(its){
+    var h=itemHasBinom(its)?lead*1.5:lead;
+    pdfNeed(d,h);
+    d.pages[d.pages.length-1].lines.push({items:its,x:d.m+indent,y:d.y,size:size,bold:bold,color:color});
+    d.y-=h;
+  }
+  for(var pi=0;pi<paras.length;pi++){
+    var items=paras[pi], line=[], lw=0, any=false;
+    for(var ii=0;ii<items.length;ii++){
+      var it=items[ii];
+      if(!it) continue;
+      if(it.k==='nl'){ pushLine(line); line=[]; lw=0; any=false; continue; }
+      if(it.k==='t'&&!it.t) continue;
+      var w=itemW(it,size,bold);
+      var sp=(any&&it.br)?pdfCharW(' ',size,bold):0;
+      if(it.k==='t'&&w>maxW){ /* mot plus large que la ligne : découpe caractère par caractère */
+        if(any){ pushLine(line); line=[]; lw=0; any=false; }
+        var cw='', cwl=0;
+        for(var x=0;x<it.t.length;x++){
+          var ch2=it.t.charAt(x), chw=pdfCharW(ch2,size,bold);
+          if(cwl+chw>maxW){ pushLine([{k:'t',t:cw,br:false}]); cw=ch2; cwl=chw; }
+          else { cw+=ch2; cwl+=chw; }
         }
-        line=cw; lw=cwl; any=true;
+        line=[{k:'t',t:cw,br:false}]; lw=cwl; any=true;
         continue;
       }
-      if(any&&lw+sp+ww>maxW){ pushLine(line); line=w; lw=ww; }
-      else { line+=(any?' ':'')+w; lw+=sp+ww; any=true; }
+      if(any&&lw+sp+w>maxW){ pushLine(line); line=[it]; lw=w; }
+      else { if(any&&it.br) lw+=sp; line.push(it); lw+=w; }
+      any=true;
     }
     pushLine(line);
   }
@@ -1327,7 +1426,61 @@ function pdfRule(d){
   d.y-=12;
 }
 function pdfBytes(d){
-  const esc=t=>t.replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+  function esc(t){ return t.replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)'); }
+  function txtOp(t,x,y,size,bold,color){
+    return 'BT '+color+' rg /F'+(bold?'2':'1')+' '+size.toFixed(2)+' Tf 1 0 0 1 '+x.toFixed(2)+' '+y.toFixed(2)+' Tm ('+esc(t)+') Tj ET\n';
+  }
+  function strokeOp(color,w,pts){
+    var s=color+' RG '+w+' w '+pts[0].toFixed(2)+' '+pts[1].toFixed(2)+' m';
+    for(var q=2;q+1<pts.length;q+=2) s+=' '+pts[q].toFixed(2)+' '+pts[q+1].toFixed(2)+' l';
+    return s+' S\n';
+  }
+  function itemsOut(items,x,y,size,bold,color){
+    var s='', cx=x;
+    if(items) for(var q=0;q<items.length;q++){
+      var it=items[q]; if(!it) continue;
+      s+=itemOut(it,cx,y,size,bold,color);
+      cx+=itemW(it,size,bold);
+    }
+    return s;
+  }
+  function itemOut(it,x,y,size,bold,color){
+    if(it.k==='t') return txtOp(pdfSan(it.t),x,y,size,bold,color);
+    var fs=size*0.72, s='';
+    if(it.k==='f'){
+      var wn=itemsW(it.n,fs,bold), wd=itemsW(it.d,fs,bold), w=Math.max(wn,wd)+3;
+      var barY=y+size*0.30;
+      s+=itemsOut(it.n,x+(w-wn)/2,barY+fs*0.38,fs,bold,color);
+      s+=itemsOut(it.d,x+(w-wd)/2,barY-fs*0.62,fs,bold,color);
+      s+=strokeOp(color,0.8,[x+0.5,barY,x+w-0.5,barY]);
+      return s;
+    }
+    if(it.k==='b'){
+      var wn2=itemsW(it.n,fs,bold), wd2=itemsW(it.d,fs,bold), w2=Math.max(wn2,wd2)+2;
+      var ax=y+size*0.25, yT=ax+0.62*fs, yB=ax-0.86*fs;
+      s+=color+' RG 0.8 w '+(x+3).toFixed(2)+' '+yT.toFixed(2)+' m '+(x+0.4).toFixed(2)+' '+(yT-0.30*fs).toFixed(2)+' '+(x+0.4).toFixed(2)+' '+(yB+0.30*fs).toFixed(2)+' '+(x+3).toFixed(2)+' '+yB.toFixed(2)+' c S\n';
+      var xr=x+3+w2+3;
+      s+=color+' RG 0.8 w '+(xr-3).toFixed(2)+' '+yT.toFixed(2)+' m '+(xr-0.4).toFixed(2)+' '+(yT-0.30*fs).toFixed(2)+' '+(xr-0.4).toFixed(2)+' '+(yB+0.30*fs).toFixed(2)+' '+(xr-3).toFixed(2)+' '+yB.toFixed(2)+' c S\n';
+      s+=itemsOut(it.n,x+3+(w2-wn2)/2,ax+0.02*fs,fs,bold,color);
+      s+=itemsOut(it.d,x+3+(w2-wd2)/2,ax-0.60*fs,fs,bold,color);
+      return s;
+    }
+    if(it.k==='sq'){
+      var cw=itemsW(it.its,size,bold), pad=size*0.30;
+      s+=strokeOp(color,0.8,[x,y+0.10*size,x+0.08*size,y+0.16*size,x+0.20*size,y+0.82*size,x+pad+cw,y+0.82*size]);
+      s+=itemsOut(it.its,x+pad,y,size,bold,color);
+      return s;
+    }
+    if(it.k==='sup') return itemsOut(it.its,x,y+0.38*size,size*0.62,bold,color);
+    if(it.k==='sub') return itemsOut(it.its,x,y-0.22*size,size*0.62,bold,color);
+    if(it.k==='ol'){
+      var cw3=itemsW(it.its,size,bold);
+      s+=itemsOut(it.its,x,y,size,bold,color);
+      s+=strokeOp(color,0.7,[x,y+0.80*size,x+cw3,y+0.80*size]);
+      return s;
+    }
+    return '';
+  }
   const n=d.pages.length;
   const pageObj=i=>3+2*i, contObj=i=>4+2*i;
   const fR=3+2*n, fB=fR+1;
@@ -1338,9 +1491,7 @@ function pdfBytes(d){
     objs[pageObj(i)]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 '+fR+' 0 R /F2 '+fB+' 0 R >> >> /Contents '+contObj(i)+' 0 R >>';
     let s='';
     pg.rules.forEach(ry=>{ s+='0.55 0.45 0.12 RG 0.7 w '+d.m+' '+ry.toFixed(2)+' m '+(d.W-d.m).toFixed(2)+' '+ry.toFixed(2)+' l S\n'; });
-    pg.lines.forEach(L=>{
-      s+='BT '+L.color+' rg /F'+(L.bold?'2':'1')+' '+L.size+' Tf 1 0 0 1 '+L.x.toFixed(2)+' '+L.y.toFixed(2)+' Tm ('+esc(L.t)+') Tj ET\n';
-    });
+    pg.lines.forEach(L=>{ s+=itemsOut(L.items||[],L.x,L.y,L.size,L.bold,L.color); });
     objs[contObj(i)]='<< /Length '+s.length+' >>\nstream\n'+s+'endstream';
   });
   objs[fR]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
@@ -1390,31 +1541,31 @@ function bilanPdfMake(entries,meta){
     pdfAdd(d,DOMAINS[dm].name+' : +'+((meta.domPts&&meta.domPts[dm])||0)+' Gloire ('+((meta.domOk&&meta.domOk[dm])||0)+'/'+((meta.domTry&&meta.domTry[dm])||0)+' réussis) · cartes Savoir en main : '+((meta.domCnt&&meta.domCnt[dm])||0),{size:9.5,indent:12,after:1});
   }
   pdfAdd(d,'Vols tentés : '+(meta.steals||0)+' · marchés proposés : '+(meta.trades||0)+'.',{size:9.5,indent:12,after:3});
-  pdfAdd(d,"Chaque question est rappelée avec sa liste de propositions, votre réponse et une réponse rédigée. Les formules mathématiques sont écrites en code LaTeX (fractions avec \\dfrac). Ce bilan n'appartient qu'à son joueur : il ne contient aucune information sur les autres héros. Le code secret personnel du joueur a été exigé pour le télécharger.",{size:9,color:'0.42 0.42 0.5',after:4});
+  pdfAdd(d,"Chaque question est rappelée avec sa liste de propositions, votre réponse et une réponse rédigée. Les formules mathématiques sont rendues avec leurs vrais symboles (fractions empilées, coefficients binomiaux en pile, racines, exposants), et non en code LaTeX brut. Ce bilan n'appartient qu'à son joueur : il ne contient aucune information sur les autres héros. Le code secret personnel du joueur a été exigé pour le télécharger.",{size:9,color:'0.42 0.42 0.5',after:4});
   entries.forEach(e=>{
     pdfNeed(d,70);
     pdfRule(d);
     const dn=DOMAINS[e.dom]||{name:'Défi'};
     pdfAdd(d,'Défi '+dn.name+' (niveau '+(e.lvl||1)+(e.blind?", à l'aveugle (+6 Gloire)":', assisté par une carte Savoir (+4 Gloire)')+') — manche '+(e.r||1),{size:11,bold:true,color:'0.2 0.2 0.3'});
-    pdfAdd(d,'Énoncé : '+bilanHtmlToLatex(e.q),{size:10.5,indent:8,after:2});
+    pdfAdd(d,itemCat(txtItems('Énoncé : '),bilanHtmlToItems(e.q)),{size:10.5,indent:8,after:2});
     if(e.opts&&e.opts.length){
       pdfAdd(d,'Propositions :',{size:9.5,bold:true,indent:16,after:1});
       for(let oi=0;oi<e.opts.length;oi++){
         const tag=(oi===e.ci)?'[attendu] ':'[       ] ';
-        pdfAdd(d,tag+String.fromCharCode(65+oi)+'. '+bilanHtmlToLatex(e.opts[oi]),{size:9.5,indent:16,color:(oi===e.ci)?'0 0.35 0.15':'0.35 0.35 0.42',after:1});
+        pdfAdd(d,itemCat(txtItems(tag+String.fromCharCode(65+oi)+'. '),bilanHtmlToItems(e.opts[oi])),{size:9.5,indent:16,color:(oi===e.ci)?'0 0.35 0.15':'0.35 0.35 0.42',after:1});
       }
     }
-    const mine=(e.pick>=0&&e.opts&&e.opts[e.pick]!==undefined)?bilanHtmlToLatex(e.opts[e.pick]):'(aucune réponse donnée)';
+    const mine=(e.pick>=0&&e.opts&&e.opts[e.pick]!==undefined)?bilanHtmlToItems(e.opts[e.pick]):txtItems('(aucune réponse donnée)');
     const verdict=e.ok?'Réponse correcte. Bien joué !':(e.timeout?'Temps dépassé : réponse incomplète.':'Réponse erronée.');
-    pdfAdd(d,'Votre réponse : '+mine+' — '+verdict,{size:10,bold:true,color:e.ok?'0 0.35 0.15':'0.55 0.1 0.1',after:2});
+    pdfAdd(d,itemCat(txtItems('Votre réponse : '),mine,txtItems('— '+verdict)),{size:10,bold:true,color:e.ok?'0 0.35 0.15':'0.55 0.1 0.1',after:2});
     if(e.ok) pdfAdd(d,'Gloire marquée : +'+(e.reward||0)+'.',{size:9.5,indent:8,color:'0 0.35 0.15',after:2});
     pdfAdd(d,'Réponse rédigée :',{size:10.5,bold:true,color:'0.2 0.2 0.3',after:2});
     let steps=(e.steps&&e.steps.length)?e.steps.slice():[];
     if(!steps.length&&e.expl) steps=bilanStepsExpl(e.expl);
-    if(!steps.length) steps=["Donc, la bonne réponse attendue était : "+((e.opts&&e.opts[e.ci]!==undefined)?bilanHtmlToLatex(e.opts[e.ci]):'celle indiquée par le jeu')+"."];
+    if(!steps.length) steps=[itemCat(txtItems('Donc, la bonne réponse attendue était : '),((e.opts&&e.opts[e.ci]!==undefined)?bilanHtmlToItems(e.opts[e.ci]):txtItems('celle indiquée par le jeu')),glueArr(txtItems('.')))];
     steps=bilanLink(steps);
-    steps.forEach((st2,si)=>{ pdfAdd(d,'Étape '+(si+1)+' — '+st2,{size:10,indent:16,after:2}); });
-    if(!e.ok&&e.opts&&e.opts[e.ci]!==undefined) pdfAdd(d,'Bonne réponse : '+bilanHtmlToLatex(e.opts[e.ci]),{size:10,bold:true,indent:8,color:'0 0.35 0.15',after:2});
+    steps.forEach((st2,si)=>{ pdfAdd(d,itemCat(txtItems('Étape '+(si+1)+' — '),st2),{size:10,indent:16,after:2}); });
+    if(!e.ok&&e.opts&&e.opts[e.ci]!==undefined) pdfAdd(d,itemCat(txtItems('Bonne réponse : '),bilanHtmlToItems(e.opts[e.ci])),{size:10,bold:true,indent:8,color:'0 0.35 0.15',after:2});
   });
   pdfRule(d);
   pdfAdd(d,"Fin du bilan — L'Arène de Bernoulli : probabilités et statistiques (loi de Bernoulli, schémas, dénombrement, loi binomiale, espérance, probabilités conditionnelles).",{size:8.5,color:'0.45 0.45 0.52'});

@@ -1,0 +1,2653 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>La Piste de Fermat — Jeu sur le nombre dérivé (2 à 4 joueurs)</title>
+<!--
+  LA PISTE DE FERMAT — version 1.0 (02/12/2026)
+  Jeu de cartes et de défis sur le NOMBRE DÉRIVÉ (2 à 4 joueurs) :
+  taux de variation entre a et b, entre a et a+h, interprétation graphique
+  (sécante, pente), lien taux de variation / f'(a), calcul de f'(a) par la
+  limite du taux de variation. AUCUNE formule de dérivation, AUCUNE primitive :
+  uniquement le nombre dérivé par la limite du taux de variation.
+  Cartes « payantes » : toutes les règles d'algèbre de base (fractions,
+  parenthèses, développement, signes, priorités) du collège à la seconde.
+  Entraide : appel d'aide contre « renvoi d'ascenseur » (faveurs), bonus ou
+  pénalité selon le résultat et l'importance de l'indice.
+  Deux modes : écran partagé (hot-seat) et réseau P2P (PeerJS chargé
+  dynamiquement, hôte autoritaire). Fichier autonome : aucun CDN sauf PeerJS.
+  © 2026 Yann Merdy — tous droits réservés. Toute commercialisation du code
+  ou du contenu est strictement interdite sans autorisation écrite préalable.
+  Contact : yann.merdy@gmail.com
+-->
+<style>
+:root{
+  --bg:#070b18; --bg2:#0c1226; --panel:rgba(13,20,44,.82); --panel2:rgba(20,30,62,.86);
+  --line:rgba(148,163,255,.16); --line2:rgba(148,163,255,.30);
+  --txt:#e8ecff; --dim:#9aa6cf; --dim2:#6b76a8;
+  --cyan:#22d3ee; --violet:#a78bfa; --gold:#fbbf24; --green:#34d399; --red:#fb7185; --pink:#f472b6;
+  --orange:#fb923c; --r:16px; --r-sm:10px;
+  font-size:16px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+  background:radial-gradient(1200px 800px at 75% -10%, #101a3e 0%, transparent 60%),
+             radial-gradient(1000px 700px at -10% 110%, #131a40 0%, transparent 55%),
+             var(--bg);
+  color:var(--txt); overflow:hidden; line-height:1.5;
+}
+button{font-family:inherit}
+.hidden{display:none !important}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:#2a3566;border-radius:9px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ---------- écran ---------- */
+.screen{position:fixed;inset:0;display:flex;flex-direction:column}
+#bgCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+#bgCanvasV{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(900px 500px at 50% 30%, rgba(80,110,255,.10), transparent 70%)}
+.z{position:relative;z-index:2}
+
+/* ---------- accueil ---------- */
+.home{align-items:center;justify-content:center;text-align:center;gap:1.1rem;padding:1.2rem;overflow:auto}
+.badge{display:inline-block;border:1px solid var(--line2);border-radius:999px;
+  padding:.35rem 1.1rem;font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+h1.logo{font-size:clamp(2rem,6vw,3.6rem);font-weight:800;letter-spacing:-.02em;line-height:1.12;
+  background:linear-gradient(92deg,#7dd3fc 0%, var(--cyan) 30%, var(--gold) 65%, var(--pink) 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 4px 30px rgba(90,120,255,.35))}
+.logo small{display:block;font-size:.55em;font-weight:600;letter-spacing:.35em;
+  -webkit-text-fill-color:var(--dim);margin-top:.5rem;text-transform:uppercase}
+.sub{max-width:680px;color:var(--dim);font-size:1rem}
+.menu{display:flex;gap:.9rem;flex-wrap:wrap;justify-content:center;margin-top:.6rem}
+.btn{cursor:pointer;border:1px solid var(--line2);border-radius:var(--r-sm);
+  background:linear-gradient(180deg, rgba(60,80,160,.35), rgba(30,42,90,.35));
+  color:var(--txt);font-size:1rem;font-weight:600;padding:.75rem 1.5rem;
+  transition:transform .18s, box-shadow .18s, border-color .18s;
+  box-shadow:0 2px 14px rgba(0,0,0,.25)}
+.btn:hover{transform:translateY(-2px);border-color:var(--cyan);box-shadow:0 6px 22px rgba(34,211,238,.18)}
+.btn:active{transform:translateY(0)}
+.btn.primary{background:linear-gradient(180deg,#1c8ea4,#14617a);border-color:#2ec5e0}
+.btn.primary:hover{box-shadow:0 6px 24px rgba(34,211,238,.35)}
+.btn.gold{background:linear-gradient(180deg,#a8761a,#7d5410);border-color:var(--gold)}
+.btn.green{background:linear-gradient(180deg,#157f5c,#0d5b41);border-color:var(--green)}
+.btn.danger{background:linear-gradient(180deg,#8f2a3d,#5d1a27);border-color:var(--red)}
+.btn.ghost{background:transparent}
+.btn.small{font-size:.82rem;padding:.42rem .85rem}
+.btn:disabled{opacity:.42;cursor:not-allowed;transform:none}
+.copyrightbar{margin-top:1.2rem;padding-top:.8rem;border-top:1px solid var(--line);width:min(680px,92%)}
+.copyrightbar button{font-size:.78rem;color:var(--dim);border-color:transparent}
+.copyrightbar button:hover{color:var(--cyan)}
+
+/* ---------- configuration ---------- */
+.setup{align-items:flex-start;justify-content:center;overflow:auto;padding:1.4rem}
+.setupBox{width:min(720px,94vw);background:var(--panel);border:1px solid var(--line2);
+  border-radius:var(--r);padding:1.5rem 1.6rem;backdrop-filter:blur(10px)}
+.setupBox h2{font-size:1.25rem;margin-bottom:.9rem}
+.plRow{display:flex;gap:.6rem;align-items:center;margin:.42rem 0}
+.plRow input[type=text]{flex:1;background:rgba(255,255,255,.06);border:1px solid var(--line2);
+  border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:.95rem;outline:none}
+.plRow input[type=text]:focus{border-color:var(--cyan)}
+.dot{width:13px;height:13px;border-radius:50%;display:inline-block;flex:none}
+.netbox{display:flex;gap:.7rem;flex-wrap:wrap;margin-top:.8rem}
+.netbox input{background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:9px;
+  color:var(--txt);padding:.55rem .8rem;font-size:.95rem;outline:none;text-transform:uppercase;letter-spacing:.1em}
+.muted{color:var(--dim);font-size:.88rem}
+.status{margin:.35rem 0;font-size:.9rem}
+.spin{display:inline-block;animation:spn 1s steps(4) infinite}
+@keyframes spn{to{transform:rotate(360deg)}}
+
+/* ---------- plateau ---------- */
+#scrGame{flex-direction:column}
+#hud{display:flex;align-items:center;gap:.7rem;padding:.55rem .9rem;background:var(--panel);
+  border-bottom:1px solid var(--line);flex-wrap:wrap;z-index:3}
+#hud .balise{display:flex;align-items:center;gap:.5rem;background:rgba(255,255,255,.05);
+  border:1px solid var(--line2);border-radius:999px;padding:.3rem .85rem;font-size:.86rem;font-weight:600}
+#hud .balise .bico{font-size:1.05rem}
+#hud .rounds{color:var(--dim);font-size:.85rem}
+.chips{display:flex;gap:.45rem;flex-wrap:wrap;margin-left:auto}
+.chip{position:relative;display:flex;align-items:center;gap:.4rem;background:rgba(255,255,255,.05);
+  border:1px solid var(--line2);border-radius:999px;padding:.28rem .8rem;font-size:.86rem;cursor:pointer;transition:border-color .15s}
+.chip:hover{border-color:var(--cyan)}
+.chip .sc{font-weight:800;font-size:.95rem}
+.chip.me{box-shadow:0 0 0 1px var(--cyan) inset}
+.chip .faveur{font-size:.72rem;color:var(--gold)}
+#gameMain{flex:1;display:flex;min-height:0;position:relative;z-index:2}
+#mainCol{flex:1;display:flex;flex-direction:column;min-width:0;padding:.9rem;gap:.7rem;overflow:auto}
+#sideCol{width:330px;flex:none;border-left:1px solid var(--line);background:var(--panel2);
+  display:flex;flex-direction:column;min-height:0}
+#sideTabs{display:flex;border-bottom:1px solid var(--line)}
+#sideTabs button{flex:1;background:none;border:none;color:var(--dim);font-size:.8rem;font-weight:700;
+  padding:.6rem .3rem;cursor:pointer;letter-spacing:.03em;border-bottom:2px solid transparent}
+#sideTabs button.on{color:var(--txt);border-bottom-color:var(--cyan)}
+#sideBody{flex:1;overflow:auto;padding:.8rem}
+.sideSection{margin-bottom:1rem}
+.sideSection h4{font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-bottom:.45rem}
+.scoreRow{display:flex;align-items:center;gap:.5rem;padding:.32rem .5rem;border-radius:8px;font-size:.9rem}
+.scoreRow.now{background:rgba(34,211,238,.10);border:1px solid rgba(34,211,238,.35)}
+.scoreRow .nm{font-weight:600}
+.scoreRow .pts{margin-left:auto;font-weight:800}
+.jr{display:flex;align-items:center;gap:.45rem;padding:.3rem .45rem;font-size:.78rem;color:var(--dim);
+  border-left:2px solid var(--line2);margin:.25rem 0}
+.jr.ok{border-left-color:var(--green);color:#bfe8d8}
+.jr.ko{border-left-color:var(--red);color:#eac3cb}
+.jr.assisted{border-left-color:var(--gold)}
+.actbox{background:var(--panel);border:1px solid var(--line2);border-radius:var(--r);padding:1rem 1.1rem}
+.actbox h3{font-size:.98rem;margin-bottom:.3rem}
+.turnOf{font-size:.82rem;color:var(--dim);margin-bottom:.6rem}
+
+/* ---------- défi ---------- */
+.defiWrap{background:var(--panel);border:1px solid var(--line2);border-radius:var(--r);padding:1.1rem 1.2rem;position:relative}
+.qtext{font-size:1.02rem;margin:.6rem 0}
+.qdom{display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  border-radius:6px;padding:.18rem .55rem;color:#0c1226}
+.qchrono{position:absolute;top:.8rem;right:1rem;font-weight:800;font-size:1rem;color:var(--dim)}
+.qchrono.low{color:var(--red);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.45}}
+.optGrid{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-top:.7rem}
+@media (max-width:760px){.optGrid{grid-template-columns:1fr}}
+.opt{cursor:pointer;background:rgba(255,255,255,.05);border:1px solid var(--line2);border-radius:10px;
+  padding:.62rem .8rem;font-size:1rem;text-align:left;transition:border-color .15s, background .15s}
+.opt:hover{border-color:var(--cyan);background:rgba(34,211,238,.07)}
+.opt.good{border-color:var(--green);background:rgba(52,211,153,.14)}
+.opt.bad{border-color:var(--red);background:rgba(251,113,133,.14)}
+.fracIn{display:flex;align-items:center;gap:.55rem;justify-content:center;margin:.8rem 0}
+.fracIn input{width:110px;background:rgba(255,255,255,.08);border:1px solid var(--line2);border-radius:9px;
+  color:var(--txt);padding:.5rem .7rem;font-size:1.15rem;text-align:center;outline:none;font-family:Georgia,serif}
+.fracIn input:focus{border-color:var(--cyan)}
+.fracBar{width:120px;border-top:2px solid var(--gold);height:0}
+.expl{margin-top:.75rem;border-left:3px solid var(--gold);padding:.5rem .8rem;background:rgba(251,191,36,.07);
+  border-radius:0 9px 9px 0;font-size:.94rem}
+.expl.win{border-left-color:var(--green);background:rgba(52,211,153,.08)}
+.expl.lost{border-left-color:var(--red);background:rgba(251,113,133,.08)}
+.stepBar{display:flex;gap:.4rem;margin:.55rem 0}
+.stepBar .st{flex:1;height:6px;border-radius:5px;background:rgba(255,255,255,.08)}
+.stepBar .st.done{background:var(--green)}
+.stepBar .st.now{background:var(--gold)}
+.stepBar .st.ko{background:var(--red)}
+
+/* ---------- graphique (canvas) ---------- */
+.plotBox{margin:.7rem 0;display:flex;justify-content:center}
+#plotCv{background:rgba(4,8,20,.55);border:1px solid var(--line2);border-radius:12px;max-width:100%}
+.plotCap{text-align:center;color:var(--dim);font-size:.78rem;margin-top:.25rem}
+.tbl{border-collapse:collapse;margin:.4rem auto}
+.tbl th,.tbl td{border:1px solid var(--line2);padding:.25rem .6rem;font-size:.9rem}
+.tbl th{color:var(--dim);font-weight:700}
+
+/* ---------- entraide ---------- */
+.helpRow{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.7rem}
+.hintBox{margin-top:.7rem;border:1px dashed var(--gold);border-radius:10px;padding:.6rem .9rem;background:rgba(251,191,36,.06)}
+.hintBox b{color:var(--gold)}
+.faveurTag{display:inline-block;font-size:.72rem;border:1px solid var(--gold);color:var(--gold);
+  border-radius:999px;padding:.08rem .55rem;margin-left:.4rem}
+.helpLvl{display:flex;flex-direction:column;gap:.5rem;margin-top:.5rem}
+.helpLvl .hl{display:block;width:100%;text-align:left}
+
+/* ---------- cartes ---------- */
+.cardsGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:.6rem}
+.cardMini{border:1px solid var(--line2);border-radius:10px;padding:.55rem .7rem;background:rgba(255,255,255,.04);cursor:pointer;transition:border-color .15s}
+.cardMini:hover{border-color:var(--gold)}
+.cardMini .ct{font-size:.82rem;font-weight:700}
+.cardMini .cf{font-size:.7rem;color:var(--dim)}
+.cardMini.owned{border-color:var(--gold);background:rgba(251,191,36,.06)}
+.cardMini.locked{opacity:.75}
+.famTag{display:inline-block;font-size:.68rem;font-weight:700;border-radius:5px;padding:.1rem .5rem;margin-bottom:.25rem;color:#0c1226}
+.handWrap{display:flex;gap:.45rem;flex-wrap:wrap;margin-top:.5rem}
+.handChip{border:1px solid var(--gold);border-radius:8px;padding:.28rem .6rem;font-size:.78rem;background:rgba(251,191,36,.08);cursor:pointer}
+.handChip:hover{background:rgba(251,191,36,.16)}
+
+/* ---------- labo ---------- */
+.laboWrap{max-width:760px;margin:0 auto;text-align:center}
+.laboCtl{display:flex;gap:.8rem;align-items:center;justify-content:center;flex-wrap:wrap;margin:.7rem 0}
+.laboCtl input[type=range]{accent-color:var(--gold);width:170px}
+.laboVal{display:inline-block;min-width:74px;font-weight:800;font-size:1.05rem;color:var(--gold)}
+
+/* ---------- modales / couches ---------- */
+#modalRoot{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;
+  background:rgba(3,6,16,.62);backdrop-filter:blur(3px);padding:1rem}
+#modalRoot.on{display:flex}
+.modal{width:min(720px,94vw);max-height:88vh;overflow:auto;background:var(--panel2);
+  border:1px solid var(--line2);border-radius:var(--r);padding:1.3rem 1.4rem;box-shadow:0 24px 80px rgba(0,0,0,.5)}
+.mhead{margin-bottom:.7rem}
+.mtitle{font-size:1.15rem;font-weight:800}
+.msub{color:var(--dim);font-size:.9rem;margin:.25rem 0 .6rem}
+#glosslayer{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;background:rgba(3,6,16,.66);padding:1rem}
+#glosslayer.on{display:flex}
+#glossbox{width:min(560px,92vw);max-height:84vh;overflow:auto;background:var(--panel2);border:1px solid var(--gold);
+  border-radius:14px;padding:1.1rem 1.2rem;box-shadow:0 20px 70px rgba(0,0,0,.55)}
+.lexterm{border-bottom:1px dotted var(--gold);cursor:help;color:#ffe9b0}
+.lexterm:hover{background:rgba(251,191,36,.14);border-radius:3px}
+.gsec{margin:.55rem 0;font-size:.92rem}
+.gsec b{color:var(--gold)}
+#toastRoot{position:fixed;left:50%;bottom:3.4rem;transform:translateX(-50%);z-index:90;display:flex;flex-direction:column;gap:.4rem;align-items:center;pointer-events:none}
+.toast{background:rgba(10,16,36,.95);border:1px solid var(--line2);border-radius:10px;padding:.55rem 1rem;font-size:.9rem;
+  animation:tin .25s;box-shadow:0 8px 30px rgba(0,0,0,.4);max-width:88vw}
+.toast.good{border-color:var(--green)}
+.toast.bad{border-color:var(--red)}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1}}
+
+/* ---------- pied de page ---------- */
+#pageFooter{position:fixed;bottom:0;left:0;right:0;height:2.1rem;display:flex;align-items:center;justify-content:center;
+  background:rgba(5,8,20,.88);border-top:1px solid var(--line);z-index:40}
+#btnCopyright{background:none;border:none;color:var(--dim2);font-size:.74rem;cursor:pointer;padding:.2rem .6rem}
+#btnCopyright:hover{color:var(--cyan)}
+#gameMain{padding-bottom:2.2rem}
+
+/* ---------- podium ---------- */
+.podium{display:flex;gap:.8rem;justify-content:center;align-items:flex-end;margin:1rem 0;flex-wrap:wrap}
+.pcol{text-align:center;min-width:120px}
+.pcol .pname{font-weight:800;margin-bottom:.3rem}
+.pcol .ppts{font-size:1.7rem;font-weight:800}
+.pcol .pbar{border-radius:10px 10px 0 0;margin-top:.4rem;opacity:.9}
+.autoBadge{display:inline-block;border-radius:8px;padding:.25rem .7rem;font-size:.8rem;font-weight:700;margin-top:.3rem}
+
+/* ---------- démo ---------- */
+.demoNav{display:flex;gap:.6rem;justify-content:center;margin-top:.9rem;flex-wrap:wrap}
+.demoLog{max-height:46vh;overflow:auto;border:1px solid var(--line2);border-radius:10px;padding:.7rem .9rem;background:rgba(4,8,20,.5);text-align:left}
+.demoLog .dl{margin:.35rem 0;font-size:.9rem}
+.demoLog .dl b{color:var(--gold)}
+
+/* ---------- responsive ---------- */
+@media (max-width:860px){
+  #gameMain{flex-direction:column}
+  #sideCol{width:auto;border-left:none;border-top:1px solid var(--line);max-height:38vh}
+  #mainCol{overflow:visible}
+}
+/* formules mathématiques au rendu LaTeX (mini-TeX) */
+.mathv{font-family:Georgia,'Times New Roman',serif;white-space:nowrap;letter-spacing:.01em;font-style:normal}
+.mathv i{font-style:italic;letter-spacing:0}
+.mathv .mrm{font-style:normal}
+.mathv .mop{padding:0 .17em}
+.mathv sup.msup{font-size:.67em;vertical-align:.62em;line-height:0;position:relative;top:-.1em;padding:0 .04em}
+.mathv sub.msub{font-size:.67em;vertical-align:-.22em;line-height:0;padding:0 .04em}
+.mathv .mfrac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;
+  margin:0 .13em;font-size:.92em;line-height:1.05;text-align:center}
+.mathv .mfrac>.mnum{border-bottom:1.5px solid currentColor;padding:0 .24em;font-size:.78em}
+.mathv .mfrac>.mden{padding:0 .24em;font-size:.78em}
+.mathv .mbinom{display:inline-flex;align-items:center;vertical-align:middle;margin:0 .07em}
+.mathv .mstack{display:inline-flex;flex-direction:column;align-items:center;line-height:1.22;
+  font-size:.85em;padding:0 .1em;text-align:center}
+.mathv .mpar{display:inline-flex;align-items:center;justify-content:center;
+  font-size:1.5em;line-height:1;height:1.6em;transform:scaleY(1.58);transform-origin:center}
+.mathv .msqrt{display:inline-flex;align-items:baseline;white-space:nowrap}
+.mathv .mrad{font-size:1.24em;line-height:1}
+.mathv .mrin{border-top:1.5px solid currentColor;padding:0 .16em;margin-left:-.04em}
+.mathv .mbar{text-decoration:overline}
+</style>
+</head>
+<body>
+<canvas id="bgCanvas"></canvas>
+<div id="bgCanvasV"></div>
+
+<!-- ============ ACCUEIL ============ -->
+<div class="screen home z" id="scrHome">
+  <span class="badge">Jeu de cartes &amp; défis · 2 à 4 joueurs · collège → seconde</span>
+  <h1 class="logo">La Piste de Fermat<small>Le nombre dérivé par le taux de variation</small></h1>
+  <p class="sub">Grimpez la piste balisée : taux de variation entre <span class="mathv"><i>a</i></span> et <span class="mathv"><i>b</i></span>,
+    entre <span class="mathv"><i>a</i></span> et <span class="mathv"><i>a</i>+<i>h</i></span>, pente de la sécante, limite quand
+    <span class="mathv"><i>h</i></span> tend vers 0, et nombre dérivé <span class="mathv"><i>f</i>′(<i>a</i>)</span>.
+    Achetez des <b style="color:var(--gold)">cartes payantes</b> de règles d'algèbre, entraidez-vous… et renvoyez l'ascenseur&nbsp;!</p>
+  <div class="menu">
+    <button class="btn primary" id="btnHot">🤝 Écran partagé</button>
+    <button class="btn" id="btnNet">🌐 Jouer en ligne</button>
+    <button class="btn ghost" id="btnRules">📜 Règles</button>
+    <button class="btn ghost" id="btnLex">📖 Lexique</button>
+    <button class="btn gold" id="btnLabo">🔬 Labo tangente</button>
+    <button class="btn green" id="btnDemo">🎬 Démo</button>
+  </div>
+  <p class="muted" id="homeHint" style="margin-top:.4rem">Aucune formule de dérivation, aucune primitive : on ne travaille que le nombre dérivé, par la limite du taux de variation.</p>
+  <div class="copyrightbar z"><button class="btn ghost small" id="btnCopyHome">© 2026 Yann Merdy — Droits d'auteur</button></div>
+</div>
+
+<!-- ============ CONFIGURATION ============ -->
+<div class="screen setup z hidden" id="scrSetup">
+  <div class="setupBox">
+    <h2 id="setupTitle">⚙️ Écran partagé — qui joue&nbsp;?</h2>
+    <div id="setupPlayers">
+      <div id="playersList"></div>
+      <div id="setupHint" class="muted" style="margin:.5rem 0">Chaque joueur joue à son tour sur le même appareil. Pensez à vous le passer&nbsp;!</div>
+      <div style="display:flex;gap:.6rem;margin-top:.9rem;flex-wrap:wrap">
+        <button class="btn primary" id="btnStart">▶ Lancer l'ascension</button>
+        <button class="btn ghost" id="btnBackHome">← Retour</button>
+      </div>
+    </div>
+    <div id="setupNetBox" class="hidden">
+      <div class="netbox">
+        <button class="btn primary" id="btnHost">👑 Héberger une salle</button>
+        <input type="text" id="joinCode" maxlength="8" placeholder="CODE" style="width:110px" />
+        <button class="btn gold" id="btnJoin">Rejoindre</button>
+      </div>
+      <p class="status" id="netStatus"></p>
+      <div id="netLobby"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ PLATEAU ============ -->
+<div class="screen hidden" id="scrGame">
+  <div id="hud">
+    <div class="balise" id="hudBalise"><span class="bico">🚩</span><span id="hudBaliseTxt">—</span></div>
+    <div class="rounds" id="hudRounds">Manche 1/16</div>
+    <div class="chips" id="hudChips"></div>
+  </div>
+  <div id="gameMain">
+    <div id="mainCol">
+      <div id="mainBox"></div>
+      <div id="sideSpacer"></div>
+    </div>
+    <div id="sideCol">
+      <div id="sideTabs">
+        <button id="tabAct" class="on">Équipe</button>
+        <button id="tabCards">Cartes</button>
+        <button id="tabLog">Journal</button>
+      </div>
+      <div id="sideBody"></div>
+    </div>
+  </div>
+</div>
+
+<div id="modalRoot"></div>
+<div id="glosslayer"></div>
+<div id="toastRoot"></div>
+<div id="pageFooter" class="hidden"><button id="btnCopyright">© 2026 Yann Merdy — Droits d'auteur</button></div>
+<script>
+'use strict';
+/* ============================================================
+   LA PISTE DE FERMAT — noyau : utils, rationnels exacts, polynômes,
+   mini-TeX (même moteur que l'Arène de Bernoulli v1.6.1)
+   ============================================================ */
+var COLORS=['#22d3ee','#f472b6','#34d399','#fbbf24'];
+var FAMS={
+  frac:{ic:'🧮',name:'Fractions',col:'#fbbf24'},
+  par :{ic:'🪢',name:'Parenthèses & développement',col:'#22d3ee'},
+  op  :{ic:'➕',name:'Opérations',col:'#f472b6'},
+  sign:{ic:'🚦',name:'Signes & priorités',col:'#34d399'}
+};
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function rnd(n){ return Math.floor(Math.random()*n); }
+function pick(arr){ return arr[rnd(arr.length)]; }
+function shuffle(a){ a=a.slice(); for(var i=a.length-1;i>0;i--){ var j=rnd(i+1), t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+function cap(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
+
+/* ---------- rationnels exacts (tous les calculs du jeu) ---------- */
+function gcd(a,b){ a=Math.abs(a); b=Math.abs(b); while(b){ var t=a%b; a=b; b=t; } return a||1; }
+function Fr(n,d){ if(d===undefined)d=1; if(d<0){ n=-n; d=-d; } var g=gcd(n,d); return {n:n/g, d:d/g}; }
+function fAdd(a,b){ return Fr(a.n*b.d+b.n*a.d, a.d*b.d); }
+function fSub(a,b){ return Fr(a.n*b.d-b.n*a.d, a.d*b.d); }
+function fMul(a,b){ return Fr(a.n*b.n, a.d*b.d); }
+function fDiv(a,b){ if(b.n===0) return null; return Fr(a.n*b.d, a.d*b.n); }
+function fEq(a,b){ return a.n===b.n && a.d===b.d; }
+function fIsInt(a){ return a.d===1; }
+function fNeg(a){ return {n:-a.n, d:a.d}; }
+function fAbs(a){ return {n:Math.abs(a.n), d:a.d}; }
+function fVal(a){ return a.n/a.d; }
+function fStr(a){ /* pour mini-TeX : renvoie "3" ou "3/4" (négatif : -3/4) */
+  if(a.d===1) return String(a.n);
+  return a.n+'/'+a.d;
+}
+function fTex(a){ /* rendu $...$ mini-TeX d'un rationnel : nombre ou \frac */
+  if(a.d===1) return String(a.n);
+  var s=(a.n<0?'-':'');
+  return s+'\\frac{'+Math.abs(a.n)+'}{'+a.d+'}';
+}
+function fTexPar(a){ /* fraction toujours empilée, même pour les négatifs */
+  if(a.d===1) return String(a.n);
+  return '\\frac{'+a.n+'}{'+a.d+'}';
+}
+function fParse(s){ /* "3" | "-3" | "3/4" | "6/-8" → rationnel ; null si invalide */
+  s=String(s||'').trim().replace(',','.').replace(/\s+/g,'').replace('−','-');
+  if(!s) return null;
+  var m=/^(-?\d*\.?\d+)$/.exec(s);
+  if(m){ var v=parseFloat(s); if(isNaN(v))return null; return fDec(v); }
+  m=/^(-?\d+)\/(-?\d+)$/.exec(s);
+  if(!m) return null;
+  var n=parseInt(m[1],10), d=parseInt(m[2],10);
+  if(d===0||isNaN(n)||isNaN(d)) return null;
+  return Fr(n,d);
+}
+function fDec(v){ /* décimal exact → rationnel (jusqu'à 4 décimales) */
+  var r=Fr(Math.round(v*10000),10000);
+  return r;
+}
+function fCmpVal(a,b){ return fVal(a)-fVal(b); }
+
+/* ---------- polynômes de degré ≤ 3 (coefficients entiers) ---------- */
+function pNew(c3,c2,c1,c0){ return {c3:c3||0,c2:c2||0,c1:c1||0,c0:c0||0}; }
+function pEval(p,x){ /* évaluation exacte : c3x³+c2x²+c1x+c0 */
+  var s=Fr(p.c0,1);
+  s=fAdd(s,fMul(Fr(p.c1,1),x));
+  var x2=fMul(x,x); s=fAdd(s,fMul(Fr(p.c2,1),x2));
+  var x3=fMul(x2,x); s=fAdd(s,fMul(Fr(p.c3,1),x3));
+  return s;
+}
+function pTex(p){ /* (obsolète : utiliser polyTex) */
+  return polyTex(p);
+}
+/* — version fiable : fabrique l'écriture de gauche à droite — */
+function polyStr(p){
+  var parts=[], pw=[['c3','x^3'],['c2','x^2'],['c1','x'],['c0','']];
+  for(var i=0;i<4;i++){
+    var c=p[pw[i][0]]; if(!c) continue;
+    var sym=pw[i][1];
+    if(parts.length===0){
+      if(c<0) parts.push('-');
+      var ab=Math.abs(c);
+      if(!(ab===1&&sym)) parts.push(String(ab));
+      parts.push(sym.replace('^2','²').replace('^3','³'));
+    }else{
+      parts.push(c>0?' + ':' − ');
+      var a2=Math.abs(c);
+      if(!(a2===1&&sym)) parts.push(String(a2));
+      parts.push(sym.replace('^2','²').replace('^3','³'));
+    }
+  }
+  if(!parts.length) return '0';
+  return parts.join('');
+}
+function polyTex(p){
+  var s=polyStr(p);
+  return '$f(x) = '+s+'$';
+}
+
+/* ---------- mini-TeX (Arène de Bernoulli v1.5.2/1.6.1, éprouvé) ---------- */
+const MATHSYM={times:'×',cdot:'·',div:'÷',approx:'≈',le:'≤',leq:'≤',ge:'≥',geq:'≥',ne:'≠',neq:'≠',in:'∈',cap:'∩',cup:'∪',sum:'∑',ldots:'…',dots:'…',cdots:'⋯',Leftrightarrow:'⇔',Rightarrow:'⇒',quad:'\u2003',';':'\u2005',',':'\u2004',lim:'lim',to:'→',infty:'∞'};
+const MATHOP={'+':'+','×':'×','·':'·','=':'=','≤':'≤','≥':'≥','≈':'≈','≠':'≠','⇔':'⇔','⇒':'⇒','∪':'∪','∩':'∩','∈':'∈'};
+const MATHGREEK={alpha:'α',beta:'β',gamma:'γ',delta:'δ',epsilon:'ε',theta:'θ',lambda:'λ',mu:'μ',pi:'π',rho:'ρ',sigma:'σ',phi:'φ',Sigma:'Σ',Pi:'Π',tau:'τ'};
+function mathParse(src){
+  let i=0;
+  function peekGroup(){
+    let d=1;
+    for(let j=i+1;j<src.length;j++){
+      if(src[j]==='{')d++;
+      else if(src[j]==='}'){ d--; if(!d)return src.slice(i+1,j); }
+    }
+    return src.slice(i+1);
+  }
+  function eatGroup(){
+    if(src[i]==='{'){ const g=peekGroup(); i+=g.length+2; return mathParse(g); }
+    return eatToken();
+  }
+  function eatToken(){
+    if(src[i]==='{')return eatGroup();
+    if(src[i]==='\\'){
+      const m=/^\\([a-zA-Z]+|.)/.exec(src.slice(i));
+      const name=m?m[1]:src[i+1]||'';
+      i+=m?m[0].length:2;
+      if(name==='text'||name==='mathrm'){ const g=peekGroup(); i+=g.length+2; return '<span class="mrm">'+g+'</span>'; }
+      if(MATHGREEK[name])return '<i>'+MATHGREEK[name]+'</i>';
+      if(MATHSYM[name]!==undefined)return '<span class="mop">'+MATHSYM[name]+'</span>';
+      return '';
+    }
+    const ch=src[i++];
+    if(/[a-zA-Z]/.test(ch))return '<i>'+ch+'</i>';
+    if(ch==='-')return '−';
+    if(MATHOP[ch])return '<span class="mop">'+ch+'</span>';
+    if(ch===' '||ch==='~')return '';
+    return ch;
+  }
+  let out='';
+  while(i<src.length){
+    const c=src[i];
+    if(c==='^'||c==='_'){ i++; const t=eatGroup(); out+=(c==='^')?('<sup class="msup">'+t+'</sup>'):('<sub class="msub">'+t+'</sub>'); continue; }
+    if(c==='\\'){
+      const m=/^\\([a-zA-Z]+)/.exec(src.slice(i));
+      const name=m?m[1]:'';
+      if(name==='binom'||name==='frac'){
+        i+=1+name.length;
+        const a=eatGroup(), b=eatGroup();
+        if(name==='binom')out+='<span class="mbinom"><span class="mpar">(</span><span class="mstack"><span class="mtop">'+a+'</span><span class="mbot">'+b+'</span></span><span class="mpar">)</span></span>';
+        else out+='<span class="mfrac"><span class="mnum">'+a+'</span><span class="mden">'+b+'</span></span>';
+        continue;
+      }
+      if(name==='sqrt'){ i+=5; out+='<span class="msqrt"><span class="mrad">√</span><span class="mrin">'+eatGroup()+'</span></span>'; continue; }
+      if(name==='bar'){ i+=4; out+='<span class="mbar">'+eatGroup()+'</span>'; continue; }
+      if(name==='prime'){ i+=6; out+='′'; continue; }    }
+    out+=eatToken();
+  }
+  return out;
+}
+function renderMath(html){
+  if(!html)return html;
+  return html.split(/(<[^>]*>)/).map(function(seg){
+    if(!seg||seg.charAt(0)==='<')return seg;
+    return seg.replace(/\$([^$]+)\$/g,function(_,m){ return '<span class="mathv">'+mathParse(m)+'</span>'; });
+  }).join('');
+}
+
+/* ---------- sons ---------- */
+var SND={on:true};
+function snd(kind){
+  if(!SND.on) return;
+  try{
+    var C={card:[523,659],good:[523,659,784],bad:[196,165],click:[440],gold:[659,784,988]}[kind]||[440];
+    var AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+    if(!SND.ctx) SND.ctx=new AC();
+    var t0=SND.ctx.currentTime;
+    C.forEach(function(f,k){
+      var o=SND.ctx.createOscillator(), g=SND.ctx.createGain();
+      o.type='triangle'; o.frequency.value=f;
+      g.gain.setValueAtTime(0.0001,t0+k*.09);
+      g.gain.exponentialRampToValueAtTime(0.12,t0+k*.09+.02);
+      g.gain.exponentialRampToValueAtTime(0.0001,t0+k*.09+.22);
+      o.connect(g); g.connect(SND.ctx.destination);
+      o.start(t0+k*.09); o.stop(t0+k*.09+.24);
+    });
+  }catch(e){}
+}
+function toastUI(kind,msg){
+  var r=$('toastRoot'); if(!r) return;
+  var d=document.createElement('div'); d.className='toast '+(kind||''); d.innerHTML=msg;
+  r.appendChild(d);
+  setTimeout(function(){ d.style.opacity='0'; d.style.transition='opacity .4s'; },2400);
+  setTimeout(function(){ if(d.parentNode) d.parentNode.removeChild(d); },2900);
+}
+</script>
+<script>
+'use strict';
+/* ============================================================
+   LA PISTE DE FERMAT — données : domaines, piste, cartes payantes,
+   lexique, générateurs de défis (6 domaines, arithmétique exacte)
+   ============================================================ */
+
+/* ---------- domaines & piste balisée ---------- */
+var DOMAINS={
+  taux :{name:'Taux entre a et b',   ic:'🎯', col:'#22d3ee', tag:'$\\tau=\\frac{f(b)-f(a)}{b-a}$'},
+  pash :{name:'Taux entre a et a+h', ic:'🥾', col:'#a78bfa', tag:'$\\tau=\\frac{f(a+h)-f(a)}{h}$'},
+  graph:{name:'Pente de la sécante',ic:'📈', col:'#34d399', tag:'coefficient directeur de $(AB)$'},
+  lim  :{name:'Quand h tend vers 0', ic:'🔍', col:'#fbbf24', tag:'les sécantes pivotent vers la tangente'},
+  fprim:{name:'Nombre dérivé f′(a)', ic:'⛰️', col:'#fb7185', tag:'$f\'(a)=\\lim_{h\\to0}$ du taux de variation'},
+  piege:{name:'Zone piégée',         ic:'⚠️', col:'#f472b6', tag:'attention aux classiques !'}
+};
+var PISTE=['taux','taux','pash','pash','graph','graph','lim','piege','pash','graph','lim','fprim','fprim','piege','fprim','fprim'];
+var GOAL=30, MAXROUNDS=16, CHRONO=90, RAPIDE=45;
+
+/* ---------- cartes payantes (règles d'algèbre collège → seconde) ---------- */
+var SAVOIR=[
+ {id:'f1',fam:'frac',t:'Somme d\'un nombre et d\'une fraction',
+  txt:'$n+\\frac{a}{b}=\\frac{nb+a}{b}$ — on met le nombre sur le même dénominateur.',
+  ex:'$3+\\frac{2}{5}=\\frac{15+2}{5}=\\frac{17}{5}$'},
+ {id:'f2',fam:'frac',t:'Différence d\'un nombre et d\'une fraction',
+  txt:'$n-\\frac{a}{b}=\\frac{nb-a}{b}$ — même dénominateur, puis on soustrait les numérateurs.',
+  ex:'$4-\\frac{3}{2}=\\frac{8-3}{2}=\\frac{5}{2}$'},
+ {id:'f3',fam:'frac',t:'Somme de deux fractions',
+  txt:'$\\frac{a}{b}+\\frac{c}{d}=\\frac{ad+bc}{bd}$ — d\'abord un dénominateur commun.',
+  ex:'$\\frac{1}{2}+\\frac{1}{3}=\\frac{3+2}{6}=\\frac{5}{6}$'},
+ {id:'f4',fam:'frac',t:'Différence de deux fractions',
+  txt:'$\\frac{a}{b}-\\frac{c}{d}=\\frac{ad-bc}{bd}$ — attention à l\'ordre des numérateurs !',
+  ex:'$\\frac{3}{4}-\\frac{1}{6}=\\frac{18-4}{24}=\\frac{14}{24}=\\frac{7}{12}$'},
+ {id:'f5',fam:'frac',t:'Produit d\'un nombre et d\'une fraction',
+  txt:'$k\\times\\frac{a}{b}=\\frac{ka}{b}$ — on multiplie seulement le numérateur.',
+  ex:'$3\\times\\frac{2}{7}=\\frac{6}{7}$'},
+ {id:'f6',fam:'frac',t:'Produit de deux fractions',
+  txt:'$\\frac{a}{b}\\times\\frac{c}{d}=\\frac{ac}{bd}$ — numérateurs entre eux, dénominateurs entre eux.',
+  ex:'$\\frac{2}{3}\\times\\frac{5}{4}=\\frac{10}{12}=\\frac{5}{6}$'},
+ {id:'f7',fam:'frac',t:'Quotient d\'un nombre et d\'une fraction',
+  txt:'Diviser par une fraction = multiplier par son inverse : $k\\div\\frac{a}{b}=k\\times\\frac{b}{a}$.',
+  ex:'$\\frac{5}{2}\\div\\frac{1}{4}=\\frac{5}{2}\\times 4=10$'},
+ {id:'f8',fam:'frac',t:'Quotient de deux fractions',
+  txt:'$\\frac{a}{b}\\div\\frac{c}{d}=\\frac{a}{b}\\times\\frac{d}{c}$ — jamais diviser les dénominateurs !',
+  ex:'$\\frac{3}{4}\\div\\frac{9}{2}=\\frac{3}{4}\\times\\frac{2}{9}=\\frac{6}{36}=\\frac{1}{6}$'},
+ {id:'p1',fam:'par',t:'Rôle des parenthèses',
+  txt:'Les parenthèses forcent la priorité : $(2+3)\\times4=20$ mais $2+3\\times4=14$.',
+  ex:'Dans $\\frac{f(b)-f(a)}{b-a}$, la parenthèse du haut se calcule en entier avant de diviser.'},
+ {id:'p2',fam:'par',t:'Supprimer des parenthèses (précédées de +)',
+  txt:'$a+(b-c)=a+b-c$ — un « + » devant une parenthèse : on recopie sans changer les signes.',
+  ex:'$x+(2x-3)=3x-3$'},
+ {id:'p3',fam:'par',t:'Supprimer des parenthèses (précédées de −)',
+  txt:'$a-(b-c)=a-b+c$ — un « − » devant une parenthèse : on change TOUS les signes à l\'intérieur.',
+  ex:'$x-(x-3)=x-x+3=3$'},
+ {id:'p4',fam:'par',t:'Développer k(a+b)',
+  txt:'$k(a+b)=ka+kb$ — distributivité simple.',
+  ex:'$h(2a+h)=2ah+h^2$'},
+ {id:'p5',fam:'par',t:'Développer k(a−b)',
+  txt:'$k(a-b)=ka-kb$ — le signe se distribue aussi.',
+  ex:'$2(a-h)=2a-2h$'},
+ {id:'p6',fam:'par',t:'Développer (a+b)(c+d)',
+  txt:'$(a+b)(c+d)=ac+ad+bc+bd$ — distributivité double : 4 produits.',
+  ex:'$(a+h)(a+h)=a^2+ah+ah+h^2=a^2+2ah+h^2$'},
+ {id:'o1',fam:'op',t:'Qu\'est-ce qu\'une soustraction',
+  txt:'Soustraire, c\'est additionner l\'opposé : $a-b=a+(-b)$. L\'ordre compte : $a-b\\ne b-a$.',
+  ex:'$f(b)-f(a)$ n\'est pas $f(a)-f(b)$ : ce sont des opposés !'},
+ {id:'o2',fam:'op',t:'Qu\'est-ce qu\'un quotient',
+  txt:'$\\frac{a}{b}$ est le nombre qui, multiplié par $b$, donne $a$ : $\\frac{a}{b}\\times b=a$ (avec $b\\ne0$).',
+  ex:'$\\frac{14}{2}=7$ car $7\\times2=14$'},
+ {id:'o3',fam:'op',t:'Qu\'est-ce qu\'une fraction',
+  txt:'$\\frac{a}{b}=a\\div b$ : numérateur en haut, dénominateur en bas, et $b\\ne0$.',
+  ex:'Le taux $\\frac{f(b)-f(a)}{b-a}$ exige $b\\ne a$.'},
+ {id:'o4',fam:'op',t:'Opposé et inverse : ne pas confondre',
+  txt:'L\'opposé de $a$ est $-a$. L\'inverse de $a$ (si $a\\ne0$) est $\\frac{1}{a}$.',
+  ex:'L\'opposé de $2$ est $-2$ ; son inverse est $\\frac{1}{2}$.'},
+ {id:'s1',fam:'sign',t:'Règle des signes',
+  txt:'Produit ou quotient de deux nombres de même signe : positif. Signes contraires : négatif.',
+  ex:'$\\frac{-6}{2}=-3$ mais $\\frac{-6}{-2}=3$'},
+ {id:'s2',fam:'sign',t:'Priorités opératoires',
+  txt:'1) parenthèses, 2) multiplications et divisions, 3) additions et soustractions, de gauche à droite.',
+  ex:'$1+6\\div2=4$ (pas $3{,}5$)'},
+ {id:'s3',fam:'sign',t:'Fractions égales et simplification',
+  txt:'$\\frac{a}{b}=\\frac{ka}{kb}$ — on obtient la fraction irréductible en divisant par le PGCD.',
+  ex:'$\\frac{8}{12}=\\frac{2}{3}$'},
+ {id:'s4',fam:'sign',t:'Réduire une expression',
+  txt:'On regroupe les termes semblables : les $x^2$ ensemble, les $x$ ensemble, les nombres ensemble.',
+  ex:'$2ah+h^2-ah+h^2=ah+2h^2$'}
+];
+var SAV={}; SAVOIR.forEach(function(c){ SAV[c.id]=c; });
+var FAMIDS=['frac','par','op','sign'];
+
+/* ---------- lexique survolable ---------- */
+var GLOSS={
+ tau:{t:'taux de variation',ic:'🎯',col:'#22d3ee',ph:['taux de variation','taux d\'accroissement'],
+  quoi:'Le <b>taux de variation</b> de $f$ entre $a$ et $b$ mesure la variation <b>moyenne</b> de $f$ : de combien $f$ évolue en moyenne à chaque unité de $x$.',
+  form:'$\\tau=\\frac{f(b)-f(a)}{b-a}$',
+  ex:'Si $f(b)-f(a)=6$ et $b-a=2$, alors $\\tau=3$ : en moyenne, $f$ augmente de 3 par unité.',
+  meth:'1) Calcule $f(b)-f(a)$ (ordre !). 2) Calcule $b-a$. 3) Divise (fraction irréductible).'},
+ sec:{t:'sécante',ic:'📏',col:'#34d399',ph:['sécante','sécantes'],
+  quoi:'La <b>sécante</b> $(AB)$ est la droite qui coupe la courbe en $A$ et $B$. Son coefficient directeur vaut exactement le taux de variation entre $a$ et $b$.',
+  form:'coeff. directeur de $(AB)=\\frac{f(b)-f(a)}{b-a}$',
+  ex:'Une sécante de pente $-2$ signifie : en moyenne, $f$ diminue de 2 par unité entre $a$ et $b$.',
+  meth:'Pour lire sa pente : avance de 1 vers la droite, compte la hauteur parcourue (avec le signe).'},
+ pente:{t:'coefficient directeur (pente)',ic:'⛰',col:'#fbbf24',ph:['coefficient directeur','pente','coeff. directeur'],
+  quoi:'Le <b>coefficient directeur</b> d\'une droite est la hauteur dont on monte (ou descend) quand on avance de 1 vers la droite.',
+  form:'$m=\\frac{\\Delta y}{\\Delta x}$',
+  ex:'Pente $\\frac{3}{2}$ : on monte de 3 quand on avance de 2.',
+  meth:'Sur un graphique : choisir deux points à coordonnées entières, compter le décalage vertical puis horizontal.'},
+ tangente:{t:'tangente',ic:'🧭',col:'#fb7185',ph:['tangente'],
+  quoi:'La <b>tangente</b> à la courbe en $A$ est la position limite des sécantes $(AM)$ quand $M$ se rapproche de $A$ (c\'est-à-dire quand $h$ tend vers 0). Elle « touche » la courbe en $A$.',
+  form:'son coefficient directeur vaut $f\'(a)$',
+  ex:'Si $f\'(a)=2$, la tangente en $A$ monte de 2 par unité.',
+  meth:'Une tangente n\'est pas une sécante : elle ne « traverse » pas la courbe au point de contact (position limite).'},
+ h:{t:'h (le pas)',ic:'🥾',col:'#a78bfa',ph:['\\bh\\b'],
+  quoi:'<b>$h$</b> est l\'écart entre $a$ et la seconde abscisse : on regarde $f$ entre $a$ et $a+h$. Il peut être positif ou négatif, mais <b>jamais nul</b>.',
+  form:'$\\tau=\\frac{f(a+h)-f(a)}{h}$, $h\\ne0$',
+  ex:'$a=2$, $h=-0{,}5$ : on regarde $f$ entre $2$ et $1{,}5$.',
+  meth:'Un petit $h$ (proche de 0) donne une variation « locale » autour de $a$.'},
+ fprim:{t:'nombre dérivé f′(a)',ic:'⭐',col:'#fb7185',ph:['nombre dérivé','f\'\\(a\\)'],
+  quoi:'Le <b>nombre dérivé</b> $f\'(a)$ est la limite du taux de variation entre $a$ et $a+h$ quand $h$ tend vers 0. C\'est la pente de la tangente en $A$ : la variation <b>instantanée</b>.',
+  form:'$f\'(a)=\\lim_{h\\to0}\\frac{f(a+h)-f(a)}{h}$',
+  ex:'Pour $f(x)=x^2$ et $a=3$ : $\\tau=6+h$, donc $f\'(3)=6$.',
+  meth:'1) Développe $f(a+h)-f(a)$. 2) Divise par $h$. 3) Fais tendre $h$ vers 0.'},
+ limite:{t:'limite quand h tend vers 0',ic:'🔍',col:'#fbbf24',ph:['tend vers 0','h\\to 0','limite'],
+  quoi:'<b>Quand $h$ tend vers 0</b> : on regarde ce que devient une expression pour des $h$ de plus en plus proches de 0 (sans jamais être 0).',
+  form:'$\\lim_{h\\to0}(2a+h)=2a$',
+  ex:'$7+h$ tend vers $7$ ; $3h+h^2$ tend vers $0$.',
+  meth:'Remplace mentalement $h$ par $0{,}01$, $0{,}001$… : le terme en $h$ (et $h^2$) s\'évanouit, reste la constante.'},
+ vit:{t:'vitesse moyenne / instantanée',ic:'🚗',col:'#22d3ee',ph:['vitesse moyenne','vitesse instantanée'],
+  quoi:'Si $f(t)$ est une distance, le taux de variation entre $t_1$ et $t_2$ est la <b>vitesse moyenne</b> ; le nombre dérivé $f\'(t)$ est la <b>vitesse instantanée</b> (celle du compteur).',
+  form:'$v_{\\text{moy}}=\\frac{d(t_2)-d(t_1)}{t_2-t_1}$',
+  ex:'120 km en 1 h 30 : vitesse moyenne 80 km/h, même si le compteur a varié.',
+  meth:'La vitesse moyenne se lit sur la sécante, la vitesse instantanée sur la tangente.'},
+ croiss:{t:'signe du taux',ic:'📊',col:'#34d399',ph:['signe du taux'],
+  quoi:'Si le taux de variation entre $a$ et $b$ est <b>positif</b>, $f$ est en moyenne croissante sur cet intervalle ; <b>négatif</b> : décroissante ; <b>nul</b> : $f(a)=f(b)$.',
+  form:'$\\tau>0 \\Rightarrow f(b)>f(a)$',
+  ex:'$\\tau=-4$ : en moyenne, $f$ perd 4 par unité.',
+  meth:'Attention : le taux garde l\'ordre : $\\frac{f(b)-f(a)}{b-a}=\\frac{f(a)-f(b)}{a-b}$.'},
+ tauh:{t:'sécantes qui pivotent',ic:'🌀',col:'#a78bfa',ph:['sécantes qui pivotent','pivotent'],
+  quoi:'Quand $h$ diminue, le point $M(a+h)$ glisse vers $A$ sur la courbe et la sécante $(AM)$ <b>pivote</b> autour de $A$ vers une position limite : la tangente.',
+  form:'$h\\to0$ : sécante $\\to$ tangente',
+  ex:'Pour $f(x)=x^2$ en $a=1$ : $\\tau=2+h$ passe par 3 ; 2,5 ; 2,1 ; 2,01… vers 2.',
+  meth:'Dans le Labo 🔬, fais glisser $h$ vers 0 et regarde la sécante pivoter.'},
+ not:{t:'notation τ et f′(a)',ic:'✍️',col:'#fbbf24',ph:['not'],
+  quoi:'On note souvent $\\tau$ le taux de variation et $f\'(a)$ le nombre dérivé. La double barre $f\'(a)$ se lit « f prime de a ».',
+  form:'$\\tau_{a,b}$ ou $\\tau(h)$ puis $f\'(a)$',
+  ex:'$\\tau(h)=6+h$ ; sa limite est $f\'(a)=6$.',
+  meth:'Le nombre dérivé est un NOMBRE (la pente), pas une fonction ni une droite.'},
+ zero:{t:'division par zéro',ic:'⛔',col:'#f472b6',ph:['division par zéro','jamais nul'],
+  quoi:'Diviser par 0 est impossible : le taux entre $a$ et $a$ n\'existe pas, et $h$ doit rester $\\ne0$. C\'est LE piège classique.',
+  form:'$\\frac{f(a+h)-f(a)}{h}$ exige $h\\ne0$',
+  ex:'Entre $a$ et $a$ : numérateur et dénominateur valent 0 : taux indéfini.',
+  meth:'Avant de diviser, vérifie toujours que le dénominateur n\'est pas nul.'},
+ fder:{t:'fonction dérivée (repère)',ic:'🧩',col:'#fb7185',ph:['fonction dérivée'],
+  quoi:'La <b>fonction dérivée</b> $f\'$ associe à chaque $a$ son nombre dérivé. Ici on ne l\'utilise pas comme boîte à formules : chaque $f\'(a)$ se CALCULE par la limite du taux de variation.',
+  form:'$f\'$ : $a\\mapsto f\'(a)$',
+  ex:'Pour $f(x)=x^2$ : $f\'(a)=2a$, obtenu par $\\frac{(a+h)^2-a^2}{h}=2a+h$ puis $h\\to0$.',
+  meth:'Le jeu n\'utilise AUCUNE formule de dérivation : tout se redémontre avec le taux.'}
+};
+var GLOSS_RXLIST=[];
+Object.keys(GLOSS).forEach(function(k){ (GLOSS[k].ph||[]).forEach(function(p){
+  try{ GLOSS_RXLIST.push([new RegExp(p,'g'),k]); }catch(e){}
+});});
+GLOSS_RXLIST.sort(function(a,b){ return b[0].source.length-a[0].source.length; });
+function markupTerms(html){
+  if(!html) return html;
+  return html.split(/(<[^>]*>)/).map(function(seg){
+    if(!seg||seg.charAt(0)==='<') return seg;
+    GLOSS_RXLIST.forEach(function(pair){
+      seg=seg.replace(pair[0],function(m){ return '<span class="lexterm" data-g="'+pair[1]+'">'+m+'</span>'; });
+    });
+    return seg;
+  }).join('');
+}
+function glossHtml(k){
+  var g=GLOSS[k]; if(!g) return '';
+  return '<div class="mtitle" style="color:'+g.col+'">'+g.ic+' '+renderMath(g.t)+'</div>'
+   +'<div class="gsec"><b>C\'est quoi ?</b> '+renderMath(g.quoi)+'</div>'
+   +'<div class="gsec"><b>La formule</b> '+renderMath(g.form)+'</div>'
+   +'<div class="gsec"><b>Exemple concret</b> '+renderMath(g.ex)+'</div>'
+   +'<div class="gsec"><b>Méthode</b> '+renderMath(g.meth)+'</div>'
+   +'<div style="text-align:center;margin-top:12px"><button class="btn small" id="glOk">Fermer</button></div>';
+}
+
+/* ============================================================
+   GÉNÉRATEURS DE DÉFIS — arithmétique exacte, JSON-série,
+   hints[1..3] (méthode / premier pas / presque la réponse)
+   ============================================================ */
+function txInt(a){ return (a.d===1); }
+function numStr(a){ return fStr(a); }
+
+/* fabrique un QCM : options en chaînes canoniques, 1 correcte, 3 distracteurs
+   distincts ; renvoie {opts:[...], correct:idx} ou null */
+function buildQcm(correctVal, wrongVals, fmt){
+  var key=function(v){ return (typeof v==='string')?v:fStr(v); };
+  var ckey=key(correctVal);
+  var seen={}, w=[];
+  (wrongVals||[]).forEach(function(v){
+    if(v===null||v===undefined) return;
+    var k=key(v);
+    if(k!==ckey && !seen[k] && w.length<8){ seen[k]=1; w.push(v); }
+  });
+  if(w.length<3) return null;
+  w=shuffle(w).slice(0,3);
+  var all=shuffle([correctVal].concat(w));
+  var idx=all.indexOf(correctVal);
+  return {opts:all.map(function(v){ return (typeof v==='string')?v:fmt(v); }), correct:idx};
+}
+function fmtFrac(v){ return '$'+fTexPar(v)+'$'; }
+function fmtStr(v){ return String(v); }
+
+/* petit polynôme aléatoire : quadratique (c2=1 ou 2) ou affine */
+function rndPoly(affineAllowed){
+  var c2=affineAllowed&&Math.random()<0.25?0:pick([1,1,1,2]);
+  return pNew(0,c2,rnd(7)-3,rnd(7)-3);
+}
+function polyNice(p){ /* vraie écriture f(x) = ... */
+  return '$f(x) = '+polyStr(p).replace(/-/g,'-')+'$';
+}
+
+/* ---------- DOMAINE 1 : taux entre a et b ---------- */
+function genTaux(round){
+  var p=rndPoly(false), a=rnd(6)-2, b;
+  if(Math.random()<0.72) b=a+1+rnd(4); else b=a-(1+rnd(3));
+  var fa=pEval(p,Fr(a)), fb=pEval(p,Fr(b));
+  var num=fSub(fb,fa), den=Fr(b-a,1);
+  var tau=fDiv(num,den); if(!tau) return null;
+  var kind=Math.random();
+  if(kind<0.34){ /* expression correcte */
+    var exprs=['\\frac{f(b)-f(a)}{b-a}','\\frac{f(a)-f(b)}{a-b}','\\frac{f(a)-f(b)}{b-a}','\\frac{f(b-a)}{b-a}','\\frac{b-a}{f(b)-f(a)}'];
+    var cands=exprs.map(function(e){ return '$'+e+'$'; });
+    var ci=rnd(2); /* correct : 0 ou 1 (équivalents) */
+    var opts=shuffle([cands[ci],cands[2],cands[3],cands[4]]);
+    return {dom:'taux',kind:'qcm',chk:{t:'fixed'},
+      q:'Le <b>taux de variation</b> de $f$ entre $a$ et $b$ (avec $a\\ne b$) est donné par quelle expression ?',
+      vis:null, opts:opts, correct:opts.indexOf(cands[ci]),
+      expl:'Par définition, le taux de variation de $f$ entre $a$ et $b$ vaut $\\frac{f(b)-f(a)}{b-a}$. Remarque : $\\frac{f(a)-f(b)}{a-b}$ est la même valeur (les deux signes se compensent), mais $\\frac{f(a)-f(b)}{b-a}$ est son opposée.',
+      hints:[null,
+        'La définition part de la variation de $f$ : $f(b)-f(a)$, divisée par la variation de $x$ : $b-a$.',
+        'Cherche la formule qui respecte l\'ordre « $f(b)-f(a)$ au-dessus, $b-a$ en dessous » (ou l\'inverse exact).',
+        'Deux écritures sont équivalentes (les deux différences inversées). Élimine celles qui divisent par $f(b)-f(a)$ ou utilisent $f(b-a)$ : la bonne est la définition.']};
+  }
+  if(kind<0.62){ /* calcul : fraction */
+    return {dom:'taux',kind:'frac',chk:{t:'tau',c2:p.c2,c1:p.c1,c0:p.c0,a:a,b:b},
+      q:'On pose '+polyNice(p)+' Calcule le taux de variation de $f$ entre $a='+a+'$ et $b='+b+'$ (fraction irréductible ou nombre).',
+      vis:null, correct:fStr(tau),
+      expl:'$f(a)='+fTex(fa)+'$ et $f(b)='+fTex(fb)+'$.<br>Numérateur : $f(b)-f(a)='+fTex(fSub(fb,fa))+'$. Dénominateur : $b-a='+(b-a)+'$.<br>Donc $\\tau='+fTexPar(fDiv(num,den))+'='+fTex(tau)+'$.',
+      hints:[null,
+        'Formule : $\\tau=\\frac{f(b)-f(a)}{b-a}$. Calcule d\'abord $f(a)$ et $f(b)$, puis le numérateur en entier, et seulement après divise.',
+        'Ici $f(a)='+fTex(fa)+'$ et $f(b)='+fTex(fb)+'$. Calcule $f(b)-f(a)$, puis divise par $'+(b-a)+'$.',
+        'Le numérateur vaut $'+fTex(fSub(fb,fa))+'$ et le dénominateur $'+(b-a)+'$ : réduis la fraction.']};
+  }
+  /* sens : τ donné, retrouver f(b) */
+  /* correct: f(b) ; distracteurs: f(a)+τ (sans multiplier par b-a) etc. */
+  var correctV=fb;
+  var wrongs=[fa, fAdd(fa,tau), fAdd(fb,Fr(1,1)), fSub(fb,Fr(1,1))];
+  var qq=buildQcm(correctV,wrongs,fmtFrac); if(!qq) return null;
+  return {dom:'taux',kind:'qcm',chk:{t:'fb',c2:p.c2,c1:p.c1,c0:p.c0,a:a,b:b},
+    q:'On pose '+polyNice(p)+' avec $a='+a+'$, $b='+b+'$. Le taux de variation de $f$ entre $a$ et $b$ vaut $'+fTexPar(tau)+'$. Que vaut $f(b)$ ?',
+    vis:null, opts:qq.opts, correct:qq.correct,
+    expl:'$\\tau=\\frac{f(b)-f(a)}{b-a}$, donc $f(b)=f(a)+\\tau\\times(b-a)='+fTex(fa)+'+'+fTexPar(tau)+'\\times'+(b-a)+'='+fTex(fb)+'$.',
+    hints:[null,
+      'Du taux, on peut remonter : $f(b)-f(a)=\\tau\\times(b-a)$, donc $f(b)=f(a)+\\tau\\times(b-a)$.',
+      'Ici $f(a)='+fTex(fa)+'$ et $b-a='+(b-a)+'$. Multiplie le taux par ce décalage.',
+      '$f(b)='+fTex(fa)+'+'+fTexPar(tau)+'\\times'+(b-a)+'$ — effectue le produit puis la somme.']};
+}
+
+/* ---------- DOMAINE 2 : taux entre a et a+h ---------- */
+function genPash(round){
+  var p=rndPoly(false), a=rnd(5)-2;
+  var hs=[Fr(1,1),Fr(2,1),Fr(1,2),Fr(3,2),Fr(-1,1),Fr(-1,2),Fr(1,4),Fr(5,2),Fr(-2,1)];
+  var h=pick(hs), kind=Math.random();
+  var fa=pEval(p,Fr(a)), ah=fAdd(Fr(a),h), fah=pEval(p,ah);
+  var num=fSub(fah,fa), tau=fDiv(num,h);
+  if(!tau) return null;
+  if(kind<0.30){ /* expression symbolique (2a+h pour x²) */
+    if(p.c2!==1||p.c1!==0||p.c0!==0){ p=pNew(0,1,0,0); fa=Fr(a*a,1); }
+    var correct='$2a+h$';
+    var opts=shuffle([correct,'$2a$','$2ah$','$h^2$','$2h+a$']);
+    opts=opts.slice(0,4);
+    return {dom:'pash',kind:'qcm',chk:{t:'fixed'},
+      q:'On pose $f(x)=x^2$ et $a$ un nombre. On simplifie le taux de variation de $f$ entre $a$ et $a+h$ : $\\tau=\\frac{(a+h)^2-a^2}{h}$. Quelle est la bonne simplification (pour $h\\ne0$) ?',
+      vis:null, opts:opts, correct:opts.indexOf(correct),
+      expl:'$(a+h)^2-a^2=a^2+2ah+h^2-a^2=2ah+h^2$.<br>$\\tau=\\frac{2ah+h^2}{h}=\\frac{h(2a+h)}{h}=2a+h$. Ce résultat prépare le nombre dérivé : quand $h\\to0$, $\\tau\\to2a$.',
+      hints:[null,
+        'Développe $(a+h)^2$ avec la double distributivité : $(a+b)(c+d)$.',
+        '$(a+h)^2=a^2+2ah+h^2$. Le $a^2$ se simplifie avec $-a^2$ : reste $2ah+h^2$ au numérateur.',
+        '$\\frac{2ah+h^2}{h}=2a+h$ : chaque terme se divise par $h$ (règle du quotient d\'un nombre et d\'une fraction).']};
+  }
+  if(kind<0.5&&h.d===1){ /* QCM numérique */
+    var wrongs=[fAdd(tau,Fr(1,1)), fNeg(tau), num, fAdd(tau,h), fSub(tau,Fr(2,1))];
+    var qq=buildQcm(tau,wrongs,fmtFrac); if(!qq) return null;
+    return {dom:'pash',kind:'qcm',chk:{t:'tauh',c2:p.c2,c1:p.c1,c0:p.c0,a:a,hn:h.n,hd:h.d},
+      q:'On pose '+polyNice(p)+' Calcule le taux de variation de $f$ entre $a='+a+'$ et $a+h$, avec $h='+fTex(h)+'$.',
+      vis:null, opts:qq.opts, correct:qq.correct,
+      expl:'$a+h='+fTex(ah)+'$.<br>$f(a)='+fTex(fa)+'$ et $f(a+h)='+fTex(fah)+'$.<br>$\\tau=\\frac{f(a+h)-f(a)}{h}=\\frac{'+fTex(fSub(fah,fa))+'}{'+fTex(h)+'}='+fTex(tau)+'$.',
+      hints:[null,
+        'Calcule d\'abord $a+h$, puis $f(a+h)$, puis $f(a+h)-f(a)$, et divise enfin par $h$.',
+        'Ici $a+h='+fTex(ah)+'$, donc $f(a+h)='+fTex(fah)+'$ et $f(a)='+fTex(fa)+'$.',
+        'Le numérateur vaut $'+fTex(fSub(fah,fa))+'$, le dénominateur $'+fTex(h)+'$ : divise (et fais attention au signe de $h$).']};
+  }
+  /* fraction entrée */
+  return {dom:'pash',kind:'frac',chk:{t:'tauh',c2:p.c2,c1:p.c1,c0:p.c0,a:a,hn:h.n,hd:h.d},
+    q:'On pose '+polyNice(p)+' Calcule le taux de variation de $f$ entre $a='+a+'$ et $a+h$, avec $h='+fTex(h)+'$ (fraction irréductible ou nombre).',
+    vis:null, correct:fStr(tau),
+    expl:'$a+h='+fTex(ah)+'$ ; $f(a)='+fTex(fa)+'$ ; $f(a+h)='+fTex(fah)+'$.<br>$\\tau=\\frac{'+fTex(fSub(fah,fa))+'}{'+fTex(h)+'}='+fTex(tau)+'$'+(h.n<0?' (ne pas oublier : diviser par un $h$ négatif change le signe !)':'')+'.',
+    hints:[null,
+      'Formule : $\\tau=\\frac{f(a+h)-f(a)}{h}$. Calcule $a+h$ d\'abord : c\'est une somme d\'un nombre et d\'une fraction.',
+      '$a+h='+fTex(ah)+'$, donc $f(a+h)='+fTex(fah)+'$ et $f(a)='+fTex(fa)+'$.',
+      'Le numérateur vaut $'+fTex(fSub(fah,fa))+'$, le dénominateur $'+fTex(h)+'$ : diviser par une fraction = multiplier par son inverse.']};
+}
+
+/* ---------- DOMAINE 3 : lecture graphique ---------- */
+function genGraph(round){
+  var p=pNew(0,1,rnd(5)-2,0); /* x²+bx : points entiers lisibles */
+  var a=rnd(4)-2, kind=Math.random();
+  if(kind<0.5){ /* lecture pente sécante (a,b) */
+    var b=a+1+rnd(3);
+    var tau=Fr(a+b+p.c1,1);
+    var wrongs=[Fr(a-b+p.c1,1),Fr(b-a,1),Fr(a+b+p.c1+1,1),Fr(-(a+b+p.c1),1),Fr(a*b,1)];
+    var qq=buildQcm(tau,wrongs,fmtFrac); if(!qq) return null;
+    return {dom:'graph',kind:'qcm',
+      chk:{t:'pente',c1:p.c1,a:a,b:b,mode:'ab'},
+      q:'La courbe ci-dessous représente '+polyNice(p)+' Les points $A$ et $B$ ont pour abscisses $a='+a+'$ et $b='+b+'$.<br><b>Quelle est la pente de la sécante $(AB)$</b> (taux de variation de $f$ entre $a$ et $b$) ?',
+      vis:{k:'plot',p:p,a:a,b:b}, opts:qq.opts, correct:qq.correct,
+      expl:'$A('+a+'\\,;\\,'+pEval(p,Fr(a)).n+')$ et $B('+b+'\\,;\\,'+pEval(p,Fr(b)).n+')$ : en avançant de $'+(b-a)+'$ vers la droite, on monte de $'+fTex(fSub(pEval(p,Fr(b)),pEval(p,Fr(a))))+'$.<br>Pente $=\\frac{'+fTex(fSub(pEval(p,Fr(b)),pEval(p,Fr(a))))+'}{'+(b-a)+'}='+fTex(tau)+'$ : c\'est le coefficient directeur de la sécante.',
+      hints:[null,
+        'La pente de la sécante se lit : décalage vertical entre $A$ et $B$ (avec signe), divisé par le décalage horizontal.',
+        'Repère les coordonnées entières de $A$ et $B$ sur le quadrillage, puis applique $\\frac{f(b)-f(a)}{b-a}$.',
+        'En avançant de $'+(b-a)+'$, la hauteur varie de $'+fTex(fSub(pEval(p,Fr(b)),pEval(p,Fr(a))))+'$ : divise.']};
+  }
+  if(kind<0.75){ /* a et a+h graphique */
+    var h=pick([1,2,3]);
+    var ah=a+h;
+    var fa=pEval(p,Fr(a)), fh=pEval(p,Fr(ah));
+    var tau2=fDiv(fSub(fh,fa),Fr(h,1));
+    var wrongs2=[fAdd(tau2,Fr(1,1)), fNeg(tau2), fSub(fh,fa), fAdd(tau2,Fr(2,1))];
+    var qq2=buildQcm(tau2,wrongs2,fmtFrac); if(!qq2) return null;
+    return {dom:'graph',kind:'qcm',
+      chk:{t:'pente',c1:p.c1,a:a,h:h,mode:'ah'},
+      q:'La courbe ci-dessous représente '+polyNice(p)+' Le point $A$ a pour abscisse $a='+a+'$ et le point $M$ pour abscisse $a+h='+ah+'$ (donc $h='+h+'$).<br><b>Quelle est la pente de la sécante $(AM)$</b> (taux de variation de $f$ entre $a$ et $a+h$) ?',
+      vis:{k:'plot',p:p,a:a,h:h}, opts:qq2.opts, correct:qq2.correct,
+      expl:'$A('+a+'\\,;\\,'+fa.n+')$ et $M('+ah+'\\,;\\,'+fh.n+')$.<br>Pente $=\\frac{'+(fh.n-fa.n)+'}{'+h+'}='+fTex(tau2)+'$. C\'est le taux de variation de $f$ entre $a$ et $a+h$.',
+      hints:[null,
+        'Le point $M$ est à la distance $h$ de $A$ : la pente de $(AM)$ est le taux entre $a$ et $a+h$.',
+        'Lis les hauteurs de $A$ et $M$ : $'+fa.n+'$ et $'+fh.n+'$. La différence se divise par $h='+h+'$.',
+        'Variation verticale : $'+(fh.n-fa.n)+'$, horizontale : $'+h+'$. Divise.']};
+  }
+  /* quelle droite est la sécante ? (B caché) */
+  var a3=rnd(3)-1, b3=a3+2;
+  var p3=pNew(0,1,rnd(4)-2,0);
+  var fa3=pEval(p3,Fr(a3)), fb3=pEval(p3,Fr(b3));
+  var t3=fDiv(fSub(fb3,fa3),Fr(b3-a3,1));
+  if(!t3||t3.n===0) return null;
+  var s3=[t3, fAdd(t3,Fr(1,1)), fNeg(t3)];
+  var cols=['#fb7185','#22d3ee','#34d399'];
+  var names=['rouge','bleue','verte'];
+  var ci=rnd(3);
+  var drawn=[s3[ci],s3[(ci+1)%3],s3[(ci+2)%3]];
+  var colorOrder=shuffle([0,1,2]);
+  var optsJ=[],mapIdx=[];
+  for(var i=0;i<3;i++){
+    var pos=colorOrder[i]; /* pos = pente drawn[pos] */
+    var which=null;
+    for(var j=0;j<3;j++) if(s3[j]===drawn[pos]) which=j;
+    optsJ.push('la '+names[pos]); mapIdx.push(which);
+  }
+  return {dom:'graph',kind:'qcm',
+    chk:{t:'fixed'},
+    q:'La courbe représente '+polyNice(p3)+' Le point $A$ est visible ($a='+a3+'$). Un point $B$ de la courbe a pour abscisse $b='+b3+'$ (il n\'est pas marqué).<br><b>Quelle droite est la sécante $(AB)$ ?</b>',
+    vis:{k:'plot3',p:p3,a:a3,slopes:drawn,cols:cols}, opts:optsJ, correct:mapIdx.indexOf(0),
+    expl:'La sécante $(AB)$ doit passer par $A('+a3+'\\,;\\,'+fa3.n+')$ et par $B('+b3+'\\,;\\,'+fb3.n+')$ (non marqué). Sa pente est le taux de variation : $\\frac{'+(fb3.n-fa3.n)+'}{'+(b3-a3)+'}='+fTex(t3)+'$. Une seule droite tracée a cette pente et passe par $A$.',
+    hints:[null,
+      'La bonne droite passe par $A$ ET par le point caché $B$ d\'abscisse $b='+b3+'$. Calcule la pente théorique de $(AB)$.',
+      'Le taux de variation entre $a='+a3+'$ et $b='+b3+'$ vaut $'+fTex(t3)+'$ : cherche la droite qui monte/descend de $'+fTex(t3)+'$ par unité depuis $A$.',
+      'Depuis $A('+a3+'\\,;\\,'+fa3.n+')$, avance de 1 vers la droite : la sécante doit monter de $'+fTex(t3)+'$. C\'est la droite '+names[ci]+'.']};
+}
+
+/* ---------- DOMAINE 4 : limite quand h → 0 ---------- */
+function genLim(round){
+  var kind=Math.random();
+  if(kind<0.30){ /* conceptuel : sécantes pivotent */
+    var qs=shuffle([
+      {q:'Quand $h$ tend vers $0$, le point $M(a+h\\,;\\,f(a+h))$ se rapproche de $A$, et la sécante $(AM)$ pivote autour de $A$. Vers quelle droite se rapproche-t-elle ?',
+       opts:['la tangente à la courbe en $A$','la droite verticale passant par $A$','la droite $(OM)$','aucune : elle part à l\'infini'],correct:0,
+       expl:'Position limite des sécantes : la tangente en $A$. Son coefficient directeur est le nombre dérivé $f\'(a)$.',
+       h2:'Pense au Labo 🔬 : quand $h$ diminue, la sécante « s\'assoit » sur une droite limite.'},
+      {q:'Quand $h$ tend vers $0$ (sans jamais être $0$), le taux de variation $\\frac{f(a+h)-f(a)}{h}$ se rapproche de…',
+       opts:['$f\'(a)$, le nombre dérivé','$f(a)$','$0$ toujours','$f(a+h)$'],correct:0,
+       expl:'Par définition, $f\'(a)=\\lim_{h\\to0}\\frac{f(a+h)-f(a)}{h}$ : la limite du taux de variation est le nombre dérivé.',
+       h2:'La limite du taux quand $h\\to0$ porte un nom très précis : c\'est LE nombre dérivé.'},
+      {q:'Vrai ou faux : plus $h$ est petit (par exemple $h=0{,}01$), plus le taux de variation entre $a$ et $a+h$ est proche de $f\'(a)$.',
+       opts:['Vrai : le taux « converge » vers $f\'(a)$','Faux : il s\'en éloigne','Faux : cela dépend du signe de $a$','Faux : il vaut exactement $f\'(a)$ pour tout $h$'],correct:0,
+       expl:'Le taux $\\tau(h)$ tend vers $f\'(a)$ quand $h\\to0$ : il s\'en rapproche sans forcément l\'atteindre (sauf fonction affine).',
+       h2:'Teste dans le Labo : $h=0{,}01$ donne un τ presque égal à $f\'(a)$.'}
+    ])[0];
+    return {dom:'lim',kind:'qcm',chk:{t:'fixed'},q:qs.q,vis:null,opts:qs.opts,correct:qs.correct,expl:qs.expl,
+      hints:[null,'Relis la fiche « sécantes qui pivotent » du Lexique 📖 : la sécante tend vers la tangente, le taux tend vers le nombre dérivé.',qs.h2]};
+  }
+  if(kind<0.60){ /* table de valeurs → limite */
+    var p=pNew(0,1,0,0), a=rnd(5)-2;
+    var fa=pEval(p,Fr(a));
+    var lim=Fr(2*a,1);
+    var hs=[Fr(1,1),Fr(1,10),Fr(1,100)];
+    var rows='';
+    hs.forEach(function(hh){
+      var t=fAdd(lim,hh);
+      rows+='<tr><td>$'+fTex(hh)+'$</td><td>$'+fTex(t)+'$</td></tr>';
+    });
+    var wrongs=[Fr(2*a+1,1),Fr(a,1),Fr(2*a-1,1),Fr(2*a+2,1)];
+    var qq=buildQcm(lim,wrongs,fmtFrac); if(!qq) return null;
+    return {dom:'lim',kind:'qcm',chk:{t:'num',v:2*a},
+      q:'On pose $f(x)=x^2$ et $a='+a+'$. Le taux de variation de $f$ entre $a$ et $a+h$ vaut $\\tau(h)='+ (2*a)+'+h$.<br>Voici ses valeurs :<table class="tbl" style="margin:.5rem auto"><tr><th>$h$</th><th>$\\tau(h)$</th></tr>'+rows+'</table><b>Vers quel nombre $\\tau(h)$ se rapproche-t-il quand $h$ tend vers $0$ ?</b>',
+      vis:null,opts:qq.opts,correct:qq.correct,
+      expl:'$\\tau(h)='+(2*a)+'+h$ : le terme $h$ s\'évanouit quand $h\\to0$. La limite est $'+(2*a)+'$, c\'est-à-dire $f\'('+a+')$ : la pente de la tangente.',
+      hints:[null,
+        'Dans $'+(2*a)+'+h$, regarde ce qui reste si $h$ devient minuscule.',
+        'Remplace mentalement $h$ par $0{,}001$ : $'+(2*a)+'+0{,}001\\approx$ … ?',
+        'La limite est $'+(2*a)+'$ (le $+h$ disparaît) : c\'est $f\'('+a+')$.']};
+  }
+  /* expression : limite de (kh + lh²)/h */
+  var k=2+rnd(6), l=1+rnd(3); /* τ(h) = k + l·h */
+  var correct=Fr(k,1);
+  var wrongs=[Fr(k+l+1,1),Fr(k-1,1),Fr(k+l-1,1),Fr(k+1,1)];
+  var qq=buildQcm(correct,wrongs,fmtFrac); if(!qq) return null;
+  return {dom:'lim',kind:'qcm',chk:{t:'num',v:k},
+    q:'Un taux de variation s\'écrit, pour $h\\ne0$ : $\\tau(h)=\\frac{'+k+'h+'+l+'h^2}{h}$ (après division par $h$ : $\\tau(h)='+k+'+'+l+'h$).<br><b>Que vaut sa limite quand $h$ tend vers $0$ ?</b>',
+    vis:null,opts:qq.opts,correct:qq.correct,
+    expl:'On divise chaque terme par $h$ : $\\frac{'+k+'h}{h}='+k+'$ et $\\frac{'+l+'h^2}{h}='+l+'h$. Donc $\\tau(h)='+k+'+'+l+'h$.<br>Quand $h\\to0$, $'+l+'h\\to0$ : la limite est $'+k+'$. Cette limite est un nombre dérivé !',
+    hints:[null,
+      'Divise chaque terme du numérateur par $h$ (quotient d\'un nombre et d\'une fraction), puis regarde ce qui reste quand $h$ disparaît.',
+      '$\\tau(h)='+k+'+'+l+'h$. Le terme $'+l+'h$ tend vers $0$.',
+      'La limite est $'+k+'$ : c\'est le $'+k+'$ seul qui survit quand $h\\to0$.']};
+}
+
+/* ---------- DOMAINE 5 : f'(a) par la limite du taux ---------- */
+function genFprim(round){
+  var kind=Math.random();
+  if(round>=13&&Math.random()<0.35){ /* défi sommet : x³ */
+    var a=pick([1,2,-1,-2]);
+    var o1=shuffle(unique(['$3a^2h+3ah^2+h^3$','$3a^2h+ah^2+h^3$','$3a^2h+h^3$','$3ah+3a^2h^2$']));
+    var o2=shuffle(unique(['$3a^2+3ah+h^2$','$3a^2+3ah$','$3a^2+h^2$','$3a+3ah+h$']));
+    var o3=shuffle(unique(['$'+(3*a*a)+'$','$'+(3*a)+'$','$'+(a*a)+'$','$'+(3*a*a+3)+'$']));
+    var steps=[
+      {q:'Étape 1 — développe le numérateur : $f(a+h)-f(a)=(a+h)^3-a^3$. Qu\'obtient-on ?',
+       correct:o1.indexOf('$3a^2h+3ah^2+h^3$'), opts:o1,
+       expl:'$(a+h)^3=a^3+3a^2h+3ah^2+h^3$, donc $f(a+h)-f(a)=3a^2h+3ah^2+h^3$.'},
+      {q:'Étape 2 — divise par $h$ ($h\\ne0$) : $\\tau=\\frac{3a^2h+3ah^2+h^3}{h}$. Qu\'obtient-on ?',
+       correct:o2.indexOf('$3a^2+3ah+h^2$'), opts:o2,
+       expl:'Chaque terme se divise par $h$ : $\\tau=3a^2+3ah+h^2$.'},
+      {q:'Étape 3 — fais tendre $h$ vers $0$ : $f\'(a)=\\lim_{h\\to0}(3a^2+3ah+h^2)$ pour $a='+a+'$. Que vaut $f\'('+a+')$ ?',
+       correct:o3.indexOf('$'+(3*a*a)+'$'), opts:o3,
+       expl:'Les termes $3ah$ et $h^2$ tendent vers $0$, reste $3a^2='+(3*a*a)+'$. Donc $f\'('+a+')='+(3*a*a)+'$.'}
+    ];
+    return {dom:'fprim',kind:'steps',chk:{t:'steps3',a:a},
+      q:'Défi sommet ⛰️ : on pose $f(x)=x^3$. Calcule $f\'('+a+')$ en trois étapes, par la limite du taux de variation.',
+      vis:null,steps:steps,
+      expl:'$f(a+h)-f(a)=3a^2h+3ah^2+h^3$ ; $\\tau=3a^2+3ah+h^2$ ; limite quand $h\\to0$ : $3a^2='+(3*a*a)+'$.',
+      hints:[null,
+        'Développe $(a+h)^3$ avec la double distributivité, simplifie le $-a^3$, divise chaque terme par $h$, puis fais disparaître les termes en $h$.',
+        'Le développement donne $3a^2h+3ah^2+h^3$ ; la division par $h$ donne $3a^2+3ah+h^2$.',
+        'Dans $3a^2+3ah+h^2$, seuls les termes en $h$ disparaissent : reste $3a^2='+(3*a*a)+'$ pour $a='+a+'$.']};
+  }
+  if(kind<0.5){ /* démarche guidée en 3 étapes */
+    var p=rndPoly(false), a=rnd(5)-2;
+    /* τ = (2c2·a + c1) + c2·h */
+    var A=2*p.c2*a+p.c1, B=p.c2;
+    var e1c='$'+A+'h+'+B+'h^2$', e1w=['$'+A+'h+'+B+'h^2$','$'+(A+1)+'h+'+B+'h^2$','$'+A+'h-'+B+'h^2$','$'+(A-1)+'h+'+B+'h^2$'];
+    var e2c='$'+A+'+'+B+'h$', e2w=['$'+A+'+'+B+'h$','$'+(A+1)+'+'+B+'h$','$'+A+'+'+(B+1)+'h$','$'+A+'-'+B+'h$'];
+    var e3c='$'+(A)+'$', e3w=['$'+A+'$','$'+(A+1)+'$','$'+(A-1)+'$','$'+(A+B)+'$'];
+    var o1=shuffle(unique([e1c,e1w[1],e1w[2],e1w[3]]));
+    var o2=shuffle(unique([e2c,e2w[1],e2w[2],e2w[3]]));
+    var o3=shuffle(unique([e3c,e3w[1],e3w[2],e3w[3]]));
+    var steps=[
+      {q:'Étape 1 — développe et réduis le numérateur $f(a+h)-f(a)$ (avec $a='+a+'$). Qu\'obtient-on ?',
+       correct:o1.indexOf(e1c), opts:o1,
+       expl:'$f(a+h)-f(a)='+polyDeltaStr(p,a)+'='+A+'h+'+B+'h^2$.'},
+      {q:'Étape 2 — divise par $h$ ($h\\ne0$) : $\\tau=\\frac{'+A+'h+'+B+'h^2}{h}$. Qu\'obtient-on ?',
+       correct:o2.indexOf(e2c), opts:o2,
+       expl:'Chaque terme se divise par $h$ : $\\tau='+A+'+'+B+'h$.'},
+      {q:'Étape 3 — limite quand $h\\to0$ : $f\'('+a+')=\\lim_{h\\to0}('+A+'+'+B+'h)$. Que vaut $f\'('+a+')$ ?',
+       correct:o3.indexOf(e3c), opts:o3,
+       expl:'Le terme $'+B+'h$ tend vers $0$ : $f\'('+a+')='+A+'$. C\'est le coefficient directeur de la tangente en $A$.'}
+    ];
+    return {dom:'fprim',kind:'steps',chk:{t:'steps',A:A,B:B,a:a},
+      q:'Calcule $f\'('+a+')$ en trois étapes, par la limite du taux de variation. On pose '+polyNice(p),
+      vis:null,steps:steps,
+      expl:'$f(a+h)-f(a)='+polyDeltaStr(p,a)+'$, donc $\\tau='+A+'+'+B+'h$, et $f\'('+a+')='+A+'$ (limite quand $h\\to0$).',
+      hints:[null,
+        'Étape 1 : développe $f(a+h)$ en remplaçant $x$ par $a+h$ (double distributivité), puis soustrais $f(a)$ et réduis.',
+        'Le numérateur vaut $'+A+'h+'+B+'h^2$ ; divisé par $h$ (h≠0) : $'+A+'+'+B+'h$.',
+        'Il ne reste qu\'à faire tendre $h$ vers 0 dans $'+A+'+'+B+'h$ : le résultat est $'+A+'$.']};
+  }
+  /* QCM direct */
+  var p2=rndPoly(false), a2=rnd(5)-2;
+  var A2=2*p2.c2*a2+p2.c1;
+  var correct2=Fr(A2,1);
+  var wrongs2=[Fr(A2+1,1),Fr(A2-1,1),Fr(2*a2,1),Fr(A2+2,1),Fr(p2.c2*a2+p2.c1,1)];
+  var qq=buildQcm(correct2,wrongs2,fmtFrac); if(!qq) return null;
+  return {dom:'fprim',kind:'qcm',chk:{t:'num',v:A2},
+    q:'On pose '+polyNice(p2)+' En calculant $\\frac{f('+a2+'+h)-f('+a2+')}{h}$ puis en faisant tendre $h$ vers $0$, que vaut $f\'('+a2+')$ ?',
+    vis:null,opts:qq.opts,correct:qq.correct,
+    expl:'$f('+a2+'+h)-f('+a2+')='+polyDeltaStr(p2,a2)+'$, donc le taux vaut $'+A2+'+'+p2.c2+'h$ pour $h\\ne0$.<br>Quand $h\\to0$ : $f\'('+a2+')='+A2+'$.',
+    hints:[null,
+      'Écris $\\tau=\\frac{f(a+h)-f(a)}{h}$, développe, divise chaque terme par $h$, puis fais tendre $h$ vers 0.',
+      'Le taux simplifié vaut $'+A2+'+'+p2.c2+'h$.',
+      'Le terme $+'+p2.c2+'h$ disparaît quand $h\\to0$ : la limite est $'+A2+'$.']};
+}
+function polyDeltaStr(p,a){
+  /* f(a+h)-f(a) développé : (2c2·a + c1)h + c2 h² — écriture lisible */
+  var A=2*p.c2*a+p.c1, B=p.c2;
+  var t1=(A===1?'':(A===-1?'-':A))+'h';
+  if(A===0) t1='';
+  var t2=(B===1?'':(B===-1?'-':B))+'h^2';
+  if(B===0) t2='';
+  if(A===0&&B===0) return '0';
+  if(t1==='') return t2;
+  if(t2==='') return t1;
+  return '$'+t1+'+'+t2+'$';
+}
+function unique(arr){
+  var seen={},out=[];
+  arr.forEach(function(v){ var k=String(v).replace(/−/g,'-'); if(!seen[k]){ seen[k]=1; out.push(v); } });
+  return out;
+}
+
+/* ---------- DOMAINE 6 : pièges ---------- */
+function genPiege(round){
+  var bank=shuffle([
+    function(){
+      var a=rnd(4)-2;
+      return {q:'Un élève écrit : « le taux de variation de $f$ entre $a='+a+'$ et $b='+a+'$ vaut $\\frac{0}{0}=0$ ». Quel est le bon diagnostic ?',
+       opts:['Ce taux n\'est pas défini : on ne divise jamais par $0$','Il vaut $0$','Il vaut $1$','Il vaut $f(a)$'],correct:0,
+       expl:'Entre $a$ et $a$ : $b-a=0$, division impossible. Le taux de variation exige $a\\ne b$ (et pour $a+h$ : $h\\ne0$).',
+       h2:'Regarde le dénominateur : que vaut $b-a$ ici ?'}; },
+    function(){
+      var a=rnd(4)-1, b=a+2;
+      return {q:'Le taux de variation de $f$ entre $a='+a+'$ et $b='+b+'$ vaut $\\tau=\\frac{f(b)-f(a)}{b-a}$. Un élève échange $a$ et $b$ : $\\frac{f(a)-f(b)}{a-b}$. Que vaut cette seconde expression ?',
+       opts:['La même valeur : $\\tau$ (les deux différences changent de signe)','$-\\tau$','Elle est indéfinie','Elle vaut $0$'],correct:0,
+       expl:'$f(a)-f(b)=-(f(b)-f(a))$ et $a-b=-(b-a)$ : le quotient des deux opposés est identique. $\\tau(a,b)=\\tau(b,a)$ !',
+       h2:'Chaque différence est multipliée par $-1$ : que devient un quotient dont numérateur ET dénominateur changent de signe ?'}; },
+    function(){
+      return {q:'On choisit $h=-0{,}5$. Le calcul du taux de variation entre $a$ et $a+h$ est-il possible ?',
+       opts:['Oui : $h$ peut être négatif, il suffit que $h\\ne0$','Non : $h$ doit être positif','Non : $h$ doit être un entier','Seulement si $a$ est négatif'],correct:0,
+       expl:'$h$ est un écart : négatif, il signifie juste qu\'on regarde $f$ un peu à gauche de $a$. La seule interdiction : $h=0$ (division par zéro).',
+       h2:'La seule valeur interdite pour un dénominateur est $0$.'}; },
+    function(){
+      var num=rnd(5)+2;
+      return {q:'Un élève écrit : $\\frac{f(b)-f(a)}{b-a}=f(b)-\\frac{f(a)}{b-a}$. Où est l\'erreur ?',
+       opts:['Les parenthèses : le numérateur entier $f(b)-f(a)$ se calcule AVANT la division','Il n\'y en a pas','L\'erreur est dans l\'ordre $f(b)$ et $f(a)$','Il fallait additionner au lieu de soustraire'],correct:0,
+       expl:'Sans parenthèses, la division est prioritaire sur la soustraction. Le trait de fraction agit comme des parenthèses : $\\frac{f(b)-f(a)}{b-a}=\\big(f(b)-f(a)\\big)\\div(b-a)$.',
+       h2:'Revois la carte « rôle des parenthèses » et les priorités opératoires.'}; },
+    function(){
+      var k=3+rnd(5);
+      return {q:'Pour $h\\ne0$, simplifie : $\\frac{'+k+'h}{h}$. Un élève répond $'+k+'h$. Quelle est la bonne réponse ?',
+       opts:['$'+k+'$','$'+k+'h$','$h$','$\\frac{'+k+'}{2h}$'],correct:0,
+       expl:'$\\frac{'+k+'h}{h}='+k+'\\times\\frac{h}{h}='+k+'$. Diviser par $h$ revient à multiplier par l\'inverse $\\frac{1}{h}$ : le $h$ disparaît.',
+       h2:'Produit d\'un nombre et d\'une fraction : $'+k+'\\times\\frac{h}{1}$ divisé par $h$…'}; },
+    function(){
+      var s=rnd(2)?1:-1, m=(rnd(4)+2)*s;
+      return {q:'Le taux de variation de $f$ entre $a$ et $b$ vaut $'+(m>0?m:'('+m+')')+'$. Que peut-on affirmer ?',
+       opts:[(m>0?'$f$ est en moyenne croissante entre $a$ et $b$':'$f$ est en moyenne décroissante entre $a$ et $b$'),'$f(a)=f(b)$','$f$ est toujours croissante','La sécante $(AB)$ est horizontale'],correct:0,
+       expl:m>0?'Un taux positif signifie qu\'en moyenne, $f$ augmente de $'+m+'$ par unité entre $a$ et $b$ (sécante qui monte).':'Un taux négatif signifie qu\'en moyenne, $f$ diminue de $'+Math.abs(m)+'$ par unité (sécante qui descend).',
+       h2:'Le signe du taux = le signe de la pente de la sécante.'}; },
+    function(){
+      return {q:'$f\'(a)$ est…',
+       opts:['un nombre : la pente de la tangente en $A$','une fonction','une droite','toujours positif'],correct:0,
+       expl:'$f\'(a)$ est un NOMBRE (par exemple $6$). La tangente est une droite ; la fonction dérivée $f\'$ associe chaque $a$ à son nombre dérivé.',
+       h2:'« nombre » dérivé : le mot important est dans le nom.'}; },
+    function(){
+      var fa=rnd(6)-3, fb=fa+(rnd(2)?2:-2)*rnd(3);
+      if(fb===fa) fb=fa+3;
+      return {q:'On sait que $f(a)='+fa+'$, $f(b)='+fb+'$ et $f(b)-f(a)='+(fb-fa)+'$. Un élève calcule le taux en divisant par $f(b)-f(a$ au lieu de $b-a$. Le taux de variation se calcule avec quel dénominateur ?',
+       opts:['$b-a$ : la variation de $x$, pas celle de $f$','$f(b)-f(a)$','$a+b$','$f(a)$'],correct:0,
+       expl:'Le taux de variation divise la variation de $f$ ($f(b)-f(a)$, numérateur) par la variation de $x$ ($b-a$, dénominateur).',
+       h2:'En haut : la variation de $f$. En bas : la variation de $x$.'}; },
+    function(){
+      var a=rnd(3)-1, b=a+1+rnd(3), fa=a*a, fb=b*b;
+      return {q:'Pour $f(x)=x^2$, un élève calcule le taux entre $a='+a+'$ et $b='+b+'$ : il trouve $\\tau=\\frac{'+fb+'-('+fa+')}{'+b+'-('+a+')}='+((fb-fa)/(b-a))+'$, puis annonce que $f\'('+a+')='+((fb-fa)/(b-a))+'$. L\'annonce est-elle correcte ?',
+       opts:['Non : $'+((fb-fa)/(b-a))+'$ est le taux (pente de la sécante), pas nécessairement le nombre dérivé (pente de la tangente)','Oui, toujours','Oui, mais seulement si $a$ est positif','Non : il faut multiplier par $h$'],correct:0,
+       expl:'Le nombre dérivé est la limite du taux quand l\'écart tend vers 0. Ici l\'écart vaut $'+(b-a)+'$ : c\'est une pente de sécante, pas la tangente.',
+       h2:'Sécante (deux points distincts) ou tangente (écart qui tend vers 0) ?'}; },
+    function(){
+      return {q:'Vrai ou faux : si le taux de variation de $f$ entre $a$ et $b$ vaut $0$, alors $f(a)=f(b)$.',
+       opts:['Vrai : un quotient nul a un numérateur nul','Faux : cela veut dire $a=b$','Faux : le taux serait indéfini','Vrai seulement si $f$ est une droite'],correct:0,
+       expl:'$\\tau=\\frac{f(b)-f(a)}{b-a}=0$ avec $b\\ne a$ impose $f(b)-f(a)=0$. La sécante est horizontale.',
+       h2:'Une fraction vaut $0$ seulement si son numérateur vaut $0$ (dénominateur non nul).'}; }
+  ]).slice(0,1)[0]();
+  return {dom:'piege',kind:'qcm',chk:{t:'fixed'},q:bank.q,vis:null,opts:bank.opts,correct:bank.correct,expl:bank.expl,
+    hints:[null,'Chaque piège du jeu a sa fiche dans le Lexique 📖 (division par zéro, signes, parenthèses…). Relis les phrases en doré de l\'énoncé.',bank.h2,'Relis l\'énoncé lentement : la bonne réponse est la règle EXACTE. Élimine les options qui contredisent une définition (numérateur, dénominateur, priorités, parenthèses).']};
+}
+
+/* ---------- maître générateur ---------- */
+function genDefi(dom,round){
+  for(var t=0;t<60;t++){
+    var d=null;
+    try{
+      if(dom==='taux') d=genTaux(round);
+      else if(dom==='pash') d=genPash(round);
+      else if(dom==='graph') d=genGraph(round);
+      else if(dom==='lim') d=genLim(round);
+      else if(dom==='fprim') d=genFprim(round);
+      else d=genPiege(round);
+    }catch(e){ d=null; }
+    if(d&&defiOk(d)) return d;
+  }
+  /* repli : un piège simple toujours valide */
+  return genPiege(1);
+}
+function defiOk(d){
+  if(!d||!d.q||!d.expl) return false;
+  if(!d.hints||!d.hints[1]||!d.hints[2]||!d.hints[3]) return false;
+  if(d.kind==='qcm'){
+    if(!d.opts||d.opts.length!==4) return false;
+    if(d.correct===undefined||d.correct<0||d.correct>3) return false;
+    for(var i=0;i<4;i++){ if(d.opts[i]===undefined||d.opts[i]===null) return false; }
+    var s={}; for(var j=0;j<4;j++){ if(s[d.opts[j]]) return false; s[d.opts[j]]=1; }
+    return true;
+  }
+  if(d.kind==='frac'){ return !!d.correct && /^\-?\d+(\/\d+)?$/.test(d.correct); }
+  if(d.kind==='steps'){
+    if(!d.steps||d.steps.length<2) return false;
+    for(var k=0;k<d.steps.length;k++){
+      var st=d.steps[k];
+      if(!st.q||!st.opts||st.opts.length!==4) return false;
+      if(st.correct===undefined||st.correct<0||st.correct>3) return false;
+      var seen={}; for(var m=0;m<4;m++){ if(!st.opts[m]||seen[st.opts[m]]) return false; seen[st.opts[m]]=1; }
+    }
+    return true;
+  }
+  return false;
+}
+</script>
+<script>
+'use strict';
+/* ============================================================
+   LA PISTE DE FERMAT — moteur : état, actions, entraide/faveurs,
+   cartes payantes, journal d'apprentissage, sanitisation réseau
+   ============================================================
+   Phases : 'draw' (début de tour), 'defi', 'help' (appel d'aide),
+   'resolve' (résultat), 'over'.
+   Dettes : player.owes = [{to: idxCréditeur, why: manche}] —
+   « X doit une faveur à Y ». Appel classique : le demandeur doit
+   une faveur à l'aideur. Renvoi d'ascenseur : le créancier force
+   le débiteur à aider, la dette est soldée à la remise d'indice. */
+var PF={};
+
+PF.newState=function(defs,mode){
+  var st={mode:mode,players:[],round:0,cur:0,phase:'draw',challenge:null,deadline:0,
+          help:null,over:false,winner:null,log:[],hist:[],deck:[],seq:0,drawn:false,lastResult:null};
+  defs.forEach(function(d,i){
+    st.players.push({name:d.name,color:d.color,score:0,hand:[],auto:0,assisted:0,
+      okDom:{},owes:[],helped:0,given:0,recv:0,gone:false,isWinner:false,finalFams:0,finalBadges:0});
+    st.hist.push([]);
+  });
+  st.deck=shuffle(SAVOIR.map(function(c){ return c.id; }));
+  return st;
+};
+PF.curDom=function(st){ return PISTE[Math.min(st.round,PISTE.length-1)]; };
+
+/* journal */
+PF.hadd=function(st,pi,e){ e.r=st.round+1; st.hist[pi].push(e); if(st.hist[pi].length>80) st.hist[pi].shift(); };
+
+/* tirer une carte du paquet (priorité aux cartes que personne ne possède) */
+PF.drawCard=function(st){
+  for(var t=0;t<st.deck.length;t++){
+    var id=st.deck[t];
+    var owned=st.players.some(function(pp){ return pp.hand.indexOf(id)>=0; });
+    if(!owned){ st.deck.splice(t,1); return id; }
+  }
+  return st.deck.length?st.deck.splice(0,1)[0]:pick(SAVOIR).id;
+};
+
+/* ---------- validation d'une réponse ---------- */
+PF.checkAnswer=function(ch,given){
+  if(ch.kind==='qcm') return given===ch.correct;
+  if(ch.kind==='frac'){
+    var f=fParse(given); if(!f) return false;
+    return fEq(f,fParse(ch.correct));
+  }
+  return false;
+};
+
+/* ---------- application d'une action (hôte autoritaire) ---------- */
+PF.applyAction=function(st,act,actor){
+  if(!st||(st.over&&act.t!=='abandon')) return {ok:false,err:'Partie terminée.'};
+  var p=st.players[actor];
+  if(!p) return {ok:false,err:'Joueur inconnu.'};
+  var isCur=(actor===st.cur);
+
+  switch(act.t){
+  case 'startDefi':{
+    if(!isCur||st.phase!=='draw') return {ok:false,err:'Ce n\'est pas le moment de lancer un défi.'};
+    var dom=PF.curDom(st);
+    var ch=genDefi(dom,st.round+1);
+    ch.stepIdx=0; ch.stepOk=0; ch.hint=null; ch.assisted=false; ch.helper=null; ch.hlevel=0; ch.helped=false;
+    st.challenge=ch; st.phase='defi';
+    st.deadline=Date.now()+CHRONO*1000;
+    PF.hadd(st,actor,{k:'defi',dom:dom,q:stripTags(ch.q).slice(0,90)});
+    return {ok:true};
+  }
+  case 'drawCard':{
+    if(!isCur||st.phase!=='draw') return {ok:false,err:'Piochez pendant votre tour, avant le défi.'};
+    if(st.drawn) return {ok:false,err:'Carte gratuite déjà piochée ce tour.'};
+    var id=PF.drawCard(st);
+    if(p.hand.indexOf(id)>=0){ p.score+=1; st.drawn=true;
+      return {ok:true,note:'dup',card:id,msg:'« '+SAV[id].t+' » déjà connue : +1 point !'}; }
+    p.hand.push(id); st.drawn=true;
+    return {ok:true,note:'draw',card:id,msg:'Carte gagnée : « '+SAV[id].t+' »'};
+  }
+  case 'buyCard':{
+    if(!isCur||(st.phase!=='draw'&&st.phase!=='defi')) return {ok:false,err:'Achat possible sur votre tour.'};
+    var cid=act.id;
+    if(!SAV[cid]) return {ok:false,err:'Carte inconnue.'};
+    if(p.hand.indexOf(cid)>=0) return {ok:false,err:'Vous possédez déjà cette carte.'};
+    if(p.score<2) return {ok:false,err:'Il faut 2 points pour acheter une carte.'};
+    p.score-=2; p.hand.push(cid);
+    PF.hadd(st,actor,{k:'buy',card:cid});
+    return {ok:true,note:'buy',card:cid,msg:'Carte achetée : « '+SAV[cid].t+' » (−2 pts)'};
+  }
+  case 'consultCard':{
+    if(!isCur||(st.phase!=='draw'&&st.phase!=='defi')) return {ok:false,err:'Consultation possible sur votre tour.'};
+    var cid2=act.id;
+    if(!SAV[cid2]) return {ok:false,err:'Carte inconnue.'};
+    if(p.hand.indexOf(cid2)>=0) return {ok:false,err:'Cette carte est déjà dans votre main (consultation gratuite).'};
+    if(p.score<1) return {ok:false,err:'Il faut 1 point pour consulter une carte non possédée.'};
+    p.score-=1;
+    PF.hadd(st,actor,{k:'consult',card:cid2});
+    return {ok:true,note:'consult',card:cid2,msg:'Consultation payante (−1 pt) : « '+SAV[cid2].t+' »'};
+  }
+  case 'helpCall': case 'renvoi':{
+    if(!isCur||st.phase!=='defi'||!st.challenge) return {ok:false,err:'L\'aide se demande pendant votre défi.'};
+    if(st.challenge.helped) return {ok:false,err:'Un seul appel d\'aide par défi.'};
+    var to=act.to;
+    if(to===undefined||to===actor||!st.players[to]||st.players[to].gone) return {ok:false,err:'Choisissez un autre joueur.'};
+    var forced=(act.t==='renvoi');
+    if(forced){
+      var hasDebt=st.players[to].owes.some(function(o){ return o.to===actor; });
+      if(!hasDebt) return {ok:false,err:st.players[to].name+' ne vous doit pas de faveur.'};
+    }
+    st.challenge.helped=true; /* l'appel est consommé, même en cas de refus */
+    st.phase='help';
+    st.help={from:actor,to:to,forced:forced,level:0,deadline:Date.now()+30000};
+    PF.hadd(st,actor,{k:'ask',to:to,forced:forced});
+    return {ok:true,note:'helpCall',to:to,forced:forced};
+  }
+  case 'helpGive':{
+    if(st.phase!=='help'||!st.help) return {ok:false,err:'Aucun appel d\'aide en cours.'};
+    if(actor!==st.help.to) return {ok:false,err:'Ce n\'est pas à vous de répondre.'};
+    var lvl=act.level|0;
+    if(lvl<1||lvl>3) return {ok:false,err:'Niveau d\'indice invalide.'};
+    var ch=st.challenge;
+    ch.hint=ch.hints[lvl]; ch.hlevel=lvl; ch.assisted=true; ch.helper=st.help.to;
+    var from=st.help.from, to=st.help.to, forced=st.help.forced;
+    st.help=null; st.phase='defi';
+    if(forced){
+      /* renvoi d'ascenseur : la dette du débiteur (l'aideur) est soldée */
+      st.players[to].owes=st.players[to].owes.filter(function(o){ return o.to!==from; });
+    }else{
+      /* appel classique : le demandeur doit une faveur à l'aideur */
+      if(!st.players[from].owes.some(function(o){ return o.to===to; }))
+        st.players[from].owes.push({to:to,why:st.round+1});
+    }
+    PF.hadd(st,to,{k:'give',lvl:lvl,forced:forced});
+    return {ok:true,note:'helpGiven',lvl:lvl,forced:forced};
+  }
+  case 'helpDecline':{
+    if(st.phase!=='help'||!st.help) return {ok:false,err:'Aucun appel d\'aide en cours.'};
+    if(actor!==st.help.to) return {ok:false,err:'Ce n\'est pas à vous de répondre.'};
+    if(st.help.forced) return {ok:false,err:'Renvoi d\'ascenseur : impossible de refuser !'};
+    var from=st.help.from;
+    st.help=null; st.phase='defi';
+    PF.hadd(st,actor,{k:'decline',to:from});
+    return {ok:true,note:'helpDecline'};
+  }
+  case 'answer':{
+    if(!isCur||st.phase!=='defi'||!st.challenge) return {ok:false,err:'Aucun défi en cours.'};
+    if(st.challenge.kind==='steps') return {ok:false,err:'Répondez étape par étape.'};
+    return PF.resolveDefi(st,actor,PF.checkAnswer(st.challenge,act.given),act.given,false,false);
+  }
+  case 'stepAnswer':{
+    if(!isCur||st.phase!=='defi'||!st.challenge) return {ok:false,err:'Aucun défi en cours.'};
+    var c2=st.challenge;
+    if(c2.kind!=='steps') return {ok:false,err:'Ce défi n\'est pas en étapes.'};
+    var s=c2.steps[c2.stepIdx];
+    var ok=(act.given===s.correct);
+    PF.hadd(st,actor,{k:'step',n:c2.stepIdx+1,ok:ok,given:String(act.given)});
+    if(ok){
+      c2.stepOk++;
+      if(c2.stepIdx<c2.steps.length-1){ c2.stepIdx++; return {ok:true,note:'stepOk',step:c2.stepIdx}; }
+      return PF.resolveDefi(st,actor,true,null,true,false);
+    }
+    return PF.resolveDefi(st,actor,false,act.given,true,false);
+  }
+  case 'timeout':{
+    if(st.phase!=='defi'||!st.challenge) return {ok:false,err:'Aucun défi en cours.'};
+    if(st.mode!=='hot'&&actor!==st.cur) return {ok:false,err:'Seul le joueur actif subit le chrono.'};
+    return PF.resolveDefi(st,actor,false,null,false,true);
+  }
+  case 'resolveNext':{
+    if(st.phase!=='resolve') return {ok:false,err:'Aucun résultat à valider.'};
+    st.challenge=null; st.drawn=false;
+    PF.nextTurn(st);
+    return {ok:true};
+  }
+  case 'pass':{
+    if(!isCur||st.phase!=='draw') return {ok:false,err:'On ne peut passer qu\'au début de son tour.'};
+    PF.hadd(st,actor,{k:'pass'});
+    st.drawn=false;
+    PF.nextTurn(st);
+    return {ok:true};
+  }
+  case 'abandon':{
+    if(st.players[actor].gone) return {ok:false,err:'Vous avez déjà quitté la partie.'};
+    st.players[actor].gone=true;
+    st.log.push({r:st.round+1,msg:st.players[actor].name+' quitte l\'ascension.'});
+    if(st.players.filter(function(pp){ return !pp.gone; }).length<2){ st.over=true; PF.endGame(st); }
+    else if(actor===st.cur){
+      st.challenge=null; st.help=null; st.drawn=false;
+      PF.nextTurn(st);
+    }
+    return {ok:true};
+  }
+  }
+  return {ok:false,err:'Action inconnue.'};
+};
+
+/* résolution d'un défi (réponse finale ou étape ratée) */
+PF.resolveDefi=function(st,actor,ok,given,partial,isTimeout){
+  var ch=st.challenge, p=st.players[actor];
+  var dom=ch.dom;
+  var res={ok:true,note:'resolve',win:ok,assisted:!!ch.assisted,timeout:!!isTimeout};
+  var gained=0;
+  if(ok){
+    var base=(ch.kind==='steps')?3:3;
+    var rapide=(Date.now()<=st.deadline-RAPIDE*1000);
+    if(ch.assisted) base=2;
+    gained=base+((rapide&&!ch.assisted)?1:0);
+    p.score+=gained;
+    p.okDom[dom]=(p.okDom[dom]||0)+1;
+    if(ch.assisted) p.assisted+=1; else p.auto+=1;
+    res.gained=gained; res.rapide=rapide&&!ch.assisted;
+    if(Object.keys(p.okDom).length===6&&!p.domDoneAll){
+      p.domDoneAll=true; p.score+=5; res.domBonus=5;
+    }
+    if(ch.assisted&&ch.helper!==null&&ch.helper!==undefined){
+      var helper=st.players[ch.helper];
+      var prime=ch.hlevel; /* bonus selon l'importance de l'indice : 1, 2 ou 3 pts */
+      helper.score+=prime; helper.helped+=1;
+      res.helper={pi:ch.helper,gain:prime};
+      PF.hadd(st,ch.helper,{k:'helped',to:actor,lvl:ch.hlevel,win:true});
+    }
+  }else{
+    gained=0;
+    if(ch.assisted&&ch.helper!==null&&ch.helper!==undefined){
+      var helper2=st.players[ch.helper];
+      var mal=(ch.hlevel>=3)?2:1; /* pénalité plus lourde si l'indice était fort */
+      helper2.score=Math.max(0,helper2.score-mal);
+      res.helper={pi:ch.helper,gain:-mal};
+      PF.hadd(st,ch.helper,{k:'helped',to:actor,lvl:ch.hlevel,win:false});
+    }
+  }
+  PF.hadd(st,actor,{k:'defiRes',dom:dom,ok:ok,assisted:!!ch.assisted,gained:gained,
+    given:(given===null||given===undefined)?'':String(given),ans:answerLabel(ch),timeout:!!isTimeout});
+  st.log.push({r:st.round+1,msg:p.name+(ok
+    ?' franchit la balise « '+DOMAINS[dom].name+' » (+'+gained+')'
+    :(isTimeout?' ne répond pas à temps à « '+DOMAINS[dom].name+' »'
+              :' échoue à la balise « '+DOMAINS[dom].name+' »'))+'.'});
+  st.lastResult={pi:actor,win:ok,assisted:!!ch.assisted,helper:ch.helper,hlevel:ch.hlevel||0,gained:gained,dom:dom,
+    rapide:res.rapide||false,domBonus:res.domBonus||0,helperGain:(res.helper&&res.helper.gain)||0,timeout:!!isTimeout};
+  st.phase='resolve';
+  return res;
+};
+
+/* ---------- tours & manches ---------- */
+PF.nextTurn=function(st){
+  if(st.over) return;
+  var n=st.players.length, idx=st.cur, guard=0;
+  do{ idx=(idx+1)%n; guard++; }while(st.players[idx].gone&&guard<=n);
+  if(idx<=st.cur){ /* tour de tableau : manche suivante */
+    st.round++;
+    if(st.round>=PISTE.length||PF.goalReached(st)){ PF.endGame(st); return; }
+  }
+  st.cur=idx; st.phase='draw'; st.help=null; st.drawn=false;
+};
+PF.goalReached=function(st){
+  return st.players.some(function(p){ return !p.gone&&p.score>=GOAL; });
+};
+PF.endGame=function(st){
+  st.over=true; st.phase='over';
+  st.players.forEach(function(p){
+    var fams=0;
+    FAMIDS.forEach(function(f){
+      var hasAll=SAVOIR.filter(function(c){ return c.fam===f; }).every(function(c){ return p.hand.indexOf(c.id)>=0; });
+      if(hasAll) fams++;
+    });
+    if(fams){ p.score+=2*fams; st.log.push({msg:p.name+' complète '+fams+' famille(s) de cartes : +'+(2*fams)+' pts.'}); }
+    var badges=Math.floor(p.auto/3);
+    if(badges){ p.score+=2*badges; st.log.push({msg:p.name+' décroche '+badges+' badge(s) d\'autonomie : +'+(2*badges)+' pts.'}); }
+    p.finalFams=fams; p.finalBadges=badges;
+  });
+  var best=-1;
+  st.players.forEach(function(p){ if(!p.gone&&p.score>best) best=p.score; });
+  st.players.forEach(function(p){ p.isWinner=!p.gone&&p.score===best; });
+};
+
+/* ---------- helpers ---------- */
+function stripTags(s){ return String(s).replace(/<[^>]*>/g,'').replace(/\$[^$]*\$/g,''); }
+function answerLabel(ch){
+  if(ch.kind==='qcm') return String(ch.opts[ch.correct]);
+  if(ch.kind==='frac') return String(ch.correct);
+  if(ch.kind==='steps') return ch.steps.map(function(s){ return String(s.opts[s.correct]); }).join(' → ');
+  return '';
+}
+
+/* ---------- état public (sanitisation réseau) ---------- */
+PF.publicState=function(st,viewerIdx,reveal){
+  var s=JSON.parse(JSON.stringify(st));
+  try{
+    if(s.challenge){
+      if(s.challenge.kind==='qcm') s.challenge.correct=-1;
+      if(s.challenge.kind==='frac') s.challenge.correct='';
+      if(s.challenge.kind==='steps'&&s.challenge.steps) s.challenge.steps.forEach(function(x){ x.correct=-1; });
+      if(s.challenge.chk) s.challenge.chk=null;
+      /* les indices ne voyagent jamais dans l'état : le texte est remis par l'événement helpGive */
+      if(s.challenge.hints) s.challenge.hints=[null,null,null,null];
+      if(s.challenge.hint&&s.mode!=='hot'){ s.challenge.hint=null; }
+      /* la solution expliquée ne part qu'une fois le défi résolu */
+      if(s.phase!=='resolve'&&!s.over){ s.challenge.expl=''; }
+    }
+    if(s.help) s.help.hints=null;
+    s.hist=s.hist.map(function(h,i){ return (reveal||i===viewerIdx)?h:[]; });
+  }catch(e){}
+  return s;
+};
+
+/* ---------- démo : fausse partie commentée (jamais deux fois identique) ---------- */
+var DEMO_NAMES=['Alba','Milo','Zoé','Nino','Iris','Théo','Léa','Marco','Sacha','Nora'];
+function demoBuild(){
+  var names=shuffle(DEMO_NAMES).slice(0,3);
+  var st=PF.newState(names.map(function(n,i){ return {name:n,color:COLORS[i]}; }),'demo');
+  var steps=[], guard=0;
+  function narrate(t,m){ steps.push({t:t,m:m,st:demoSnap(st)}); }
+  narrate('intro','Bienvenue sur la piste ! '+names.join(', ')+' s\'élancent. Objectif : '+GOAL+' points — chaque manche traverse une balise : taux entre a et b, taux entre a et a+h, lecture graphique, limite, nombre dérivé, pièges.');
+  while(!st.over&&guard++<400){
+    var cur=st.cur, p=st.players[cur], dom=PF.curDom(st);
+    narrate('turn','Manche '+(st.round+1)+' — balise « '+DOMAINS[dom].name+' ». Au tour de '+p.name+' ('+p.score+' pts).');
+    var r1=PF.applyAction(st,{t:'drawCard'},cur);
+    if(r1.ok) narrate('draw',p.name+' pioche une carte payante : '+r1.msg.replace(/^Carte (gagnée|achetée) : /,'')+'.');
+    if(Math.random()<0.3&&p.score>=2){
+      var notOwned=SAVOIR.filter(function(c){ return p.hand.indexOf(c.id)<0; });
+      if(notOwned.length){
+        var r2=PF.applyAction(st,{t:'buyCard',id:pick(notOwned).id},cur);
+        if(r2.ok) narrate('buy',p.name+' achète une carte de règles d\'algèbre (−2 pts) : elle se consultera gratuitement pendant les défis.');
+      }
+    }
+    var r3=PF.applyAction(st,{t:'startDefi'},cur);
+    if(!r3.ok){ narrate('err','(démo) action refusée : '+r3.err); break; }
+    var ch=st.challenge;
+    narrate('defi',p.name+' affronte un défi « '+DOMAINS[dom].name+' » : « '+stripTags(ch.q).slice(0,120)+'… » (chrono : '+CHRONO+' s).');
+    if(Math.random()<0.55){
+      var others=st.players.map(function(pp,i){ return i; }).filter(function(i){ return i!==cur&&!st.players[i].gone; });
+      if(others.length){
+        var target=pick(others);
+        var rr=PF.applyAction(st,{t:'helpCall',to:target},cur);
+        if(rr.ok){
+          narrate('ask',p.name+' appelle '+st.players[target].name+' à l\'aide — en échange d\'une faveur. '+(st.players[cur].owes.length?'(Des faveurs sont déjà en jeu !)':''));
+          if(Math.random()<0.85){
+            var lvl=1+rnd(3);
+            var r4=PF.applyAction(st,{t:'helpGive',level:lvl},target);
+            if(r4.ok) narrate('help',st.players[target].name+' choisit l\'indice n°'+lvl+' (+'+lvl+' si réussite, −1 ou −2 si échec) : « '+stripTags(st.challenge.hint||ch.hints[lvl]).slice(0,100)+'… »');
+          }else{
+            var r5=PF.applyAction(st,{t:'helpDecline'},target);
+            if(r5.ok) narrate('decline',st.players[target].name+' décline poliment : ni bonus ni malus, mais l\'appel est consommé.');
+          }
+        }
+      }
+    }
+    var succeed=Math.random()<0.67;
+    var lr=null;
+    if(succeed){
+      var g2=0;
+      while(st.phase==='defi'&&st.challenge&&st.challenge.kind==='steps'&&g2++<10){
+        PF.applyAction(st,{t:'stepAnswer',given:st.challenge.steps[st.challenge.stepIdx].correct},cur);
+      }
+      if(st.phase==='defi'&&st.challenge&&st.challenge.kind!=='steps')
+        PF.applyAction(st,{t:'answer',given:st.challenge.correct},cur);
+      lr=st.lastResult;
+      narrate('win',p.name+' réussit ! +'+(lr?lr.gained:0)+' pt(s)'+((lr&&lr.helper!==null&&lr.helper!==undefined)?' — et '+st.players[lr.helper].name+' encaisse la prime d\'entraide.':'')+'.');
+    }else{
+      if(ch.kind==='steps'){
+        PF.applyAction(st,{t:'stepAnswer',given:(st.challenge.steps[st.challenge.stepIdx].correct+1)%4},cur);
+      }else if(ch.kind==='frac'){
+        PF.applyAction(st,{t:'answer',given:'9999/1'},cur);
+      }else{
+        PF.applyAction(st,{t:'answer',given:(ch.correct+1)%4},cur);
+      }
+      narrate('lose',p.name+' échoue : la solution expliquée s\'affiche, aucune pénalité de score'+(st.challenge&&st.challenge.assisted?', mais l\'aideur subit sa pénalité d\'entraide':'')+'.');
+    }
+    PF.applyAction(st,{t:'resolveNext'},cur);
+  }
+  var rank=st.players.slice().sort(function(a,b){ return b.score-a.score; });
+  narrate('end','Sommet ! Classement : '+rank.map(function(pp){ return pp.name+' ('+pp.score+' pts)'; }).join(', ')
+    +'. Journaux révélés : défis tentés/réussis, aides données et reçues, faveurs, autonomie, familles de cartes complètes.');
+  return {steps:steps,players:st.players.map(function(p){ return {name:p.name,score:p.score}; }),hist:st.hist};
+}
+function demoSnap(st){
+  return {round:st.round+1,cur:st.cur,dom:PF.curDom(st),
+    scores:st.players.map(function(p){ return {n:p.name,s:p.score,c:p.color,owes:p.owes.map(function(o){ return o.to; })}; })};
+}
+</script>
+<script>
+'use strict';
+/* ============================================================
+   LA PISTE DE FERMAT — interface (DOM + canvas 2D, autonome)
+   ============================================================ */
+var APP={mode:'hot',role:'host',myIdx:0,st:null,memo:{},demo:null,sideTab:'act'};
+var UI={chronoInt:null,homeInt:null,labo:null,pass:false};
+
+function showScreen(id){
+  ['scrHome','scrSetup','scrGame'].forEach(function(s){ $(s).classList.toggle('hidden',s!==id); });
+  $('pageFooter').classList.toggle('hidden',id!=='scrGame'&&id!=='scrSetup');
+}
+
+/* ---------- modales ---------- */
+function openModal(html){
+  var r=$('modalRoot'); r.innerHTML='<div class="modal">'+html+'</div>'; r.classList.add('on');
+  return r.firstChild;
+}
+function closeModal(){ var r=$('modalRoot'); r.classList.remove('on'); r.innerHTML=''; }
+function openGlossLayer(html){
+  var l=$('glosslayer'); l.innerHTML='<div id="glossbox">'+html+'</div>'; l.classList.add('on');
+  var ok=$('glOk'); if(ok) ok.onclick=function(){ l.classList.remove('on'); l.innerHTML=''; };
+}
+document.addEventListener('click',function(e){
+  var t=e.target;
+  while(t&&t!==document.body){
+    if(t.classList&&t.classList.contains('lexterm')){
+      var k=t.getAttribute('data-g');
+      if(k&&GLOSS[k]) openGlossLayer(glossHtml(k));
+      return;
+    }
+    t=t.parentNode;
+  }
+});
+
+/* ---------- fond animé de l'accueil ---------- */
+function startHomeBg(){
+  var cv=$('bgCanvas'); if(!cv) return;
+  cv.width=innerWidth; cv.height=innerHeight;
+  var ctx=cv.getContext('2d');
+  var stars=[]; for(var i=0;i<60;i++) stars.push({x:Math.random(),y:Math.random()*.55,r:Math.random()*1.8+.4,p:Math.random()*6.28});
+  var t0=Date.now();
+  if(UI.homeInt) clearInterval(UI.homeInt);
+  UI.homeInt=setInterval(function(){
+    if($('scrHome').classList.contains('hidden')) return;
+    var t=(Date.now()-t0)/1000;
+    ctx.clearRect(0,0,cv.width,cv.height);
+    stars.forEach(function(s){
+      ctx.globalAlpha=.35+.3*Math.sin(t*1.4+s.p);
+      ctx.fillStyle='#bcd4ff';
+      ctx.beginPath(); ctx.arc(s.x*cv.width,s.y*cv.height,s.r,0,6.29); ctx.fill();
+    });
+    ctx.globalAlpha=1;
+    /* courbe + tangente décorative */
+    var cx=cv.width*.72, cy=cv.height*.62, sc=Math.min(cv.width,cv.height)*.055;
+    ctx.strokeStyle='rgba(251,191,36,.5)'; ctx.lineWidth=2.4; ctx.beginPath();
+    for(var x=-6;x<=6;x+=.05){
+      var X=cx+x*sc, Y=cy-(x*x*.12+x*.5)*sc;
+      if(x===-6) ctx.moveTo(X,Y); else ctx.lineTo(X,Y);
+    }
+    ctx.stroke();
+    var ax=2, ay=ax*ax*.12+ax*.5;
+    ctx.strokeStyle='rgba(34,211,238,.75)'; ctx.lineWidth=2; ctx.setLineDash([7,6]);
+    ctx.beginPath(); ctx.moveTo(cx+(ax-4)*sc,cy-(ay-4*(2*ax*.12+.5))*sc);
+    ctx.lineTo(cx+(ax+4)*sc,cy-(ay+4*(2*ax*.12+.5))*sc); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='#e8ecff'; ctx.beginPath(); ctx.arc(cx+ax*sc,cy-ay*sc,4.5,0,6.29); ctx.fill();
+  },80);
+}
+function stopHomeBg(){ if(UI.homeInt){ clearInterval(UI.homeInt); UI.homeInt=null; } }
+
+/* ---------- graphique : tracé d'une courbe ---------- */
+function drawPlot(cv,vis){
+  var W=cv.clientWidth||560, H=Math.round(W*.62);
+  cv.width=W*2; cv.height=H*2; cv.style.height=H+'px';
+  var ctx=cv.getContext('2d'); ctx.scale(2,2);
+  var xmin=-7,xmax=7,ymin=-8,ymax=12;
+  var ux=(W-10)/(xmax-xmin), uy=(H-10)/(ymax-ymin);
+  function X(x){ return 5+(x-xmin)*ux; }
+  function Y(y){ return H-5-(y-ymin)*uy; }
+  ctx.clearRect(0,0,W,H);
+  /* grille */
+  ctx.strokeStyle='rgba(148,163,255,.10)'; ctx.lineWidth=1;
+  for(var gx=Math.ceil(xmin);gx<=xmax;gx++){ ctx.beginPath(); ctx.moveTo(X(gx),0); ctx.lineTo(X(gx),H); ctx.stroke(); }
+  for(var gy=Math.ceil(ymin);gy<=ymax;gy++){ ctx.beginPath(); ctx.moveTo(0,Y(gy)); ctx.lineTo(W,Y(gy)); ctx.stroke(); }
+  /* axes */
+  ctx.strokeStyle='rgba(232,236,255,.55)'; ctx.lineWidth=1.6;
+  ctx.beginPath(); ctx.moveTo(0,Y(0)); ctx.lineTo(W,Y(0)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(X(0),0); ctx.lineTo(X(0),H); ctx.stroke();
+  ctx.fillStyle='rgba(154,166,207,.9)'; ctx.font='10px Georgia';
+  for(var nx=xmin+1;nx<xmax;nx++){ if(nx!==0) ctx.fillText(nx,X(nx)-3,Y(0)+12); }
+  for(var ny=ymin+1;ny<ymax;ny++){ if(ny!==0) ctx.fillText(ny,X(0)+5,Y(ny)+3); }
+  /* courbe */
+  var p=vis.p, c2=p.c2, c1=p.c1, c0=p.c0||0;
+  ctx.strokeStyle='#a78bfa'; ctx.lineWidth=2.6; ctx.beginPath();
+  var first=true;
+  for(var x=xmin;x<=xmax;x+=.02){
+    var y=c2*x*x+c1*x+c0;
+    if(y>ymin-2&&y<ymax+2){ var px=X(x),py=Y(y);
+      if(first){ ctx.moveTo(px,py); first=false; } else ctx.lineTo(px,py);
+    } else { first=true; }
+  }
+  ctx.stroke();
+  function fy(x){ return c2*x*x+c1*x+c0; }
+  var a=vis.a, fa=fy(a);
+  var bx=vis.b!==undefined?vis.b:(a+vis.h), fb=fy(bx);
+  if(vis.k==='plot3'){
+    var cols=vis.cols||['#fb7185','#22d3ee','#34d399'];
+    vis.slopes.forEach(function(m,i){
+      ctx.strokeStyle=cols[i]; ctx.lineWidth=2.2; ctx.beginPath();
+      ctx.moveTo(X(a-6),Y(fa-m*6)); ctx.lineTo(X(a+6),Y(fa+m*6)); ctx.stroke();
+    });
+    ctx.fillStyle='#e8ecff'; ctx.beginPath(); ctx.arc(X(a),Y(fa),5,0,6.29); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.font='bold 12px Georgia'; ctx.fillText('A',X(a)+7,Y(fa)-6);
+    ctx.fillStyle='rgba(154,166,207,.95)'; ctx.font='11px Georgia';
+    ctx.fillText('A('+a+' ; '+fa+')',X(a)+8,Y(fa)-20);
+    return;
+  }
+  /* sécante prolongée */
+  var m=(fb-fa)/((bx-a)||1);
+  ctx.strokeStyle='#fb923c'; ctx.lineWidth=2.2; ctx.beginPath();
+  ctx.moveTo(X(a-7),Y(fa-m*7)); ctx.lineTo(X(a+7),Y(fa+m*7)); ctx.stroke();
+  /* points A et B/M */
+  [[a,fa,'A'],[bx,fb,(vis.b!==undefined?'B':'M')]].forEach(function(P){
+    ctx.fillStyle='#22d3ee'; ctx.beginPath(); ctx.arc(X(P[0]),Y(P[1]),5,0,6.29); ctx.fill();
+    ctx.strokeStyle='#0a1024'; ctx.lineWidth=1.4; ctx.stroke();
+    ctx.fillStyle='#fff'; ctx.font='bold 12px Georgia'; ctx.fillText(P[2],X(P[0])+7,Y(P[1])-6);
+  });
+  ctx.fillStyle='rgba(154,166,207,.95)'; ctx.font='11px Georgia';
+  ctx.fillText('A('+a+' ; '+fa+')',Math.max(6,X(a)-40),Y(fa)-24);
+  ctx.fillText((vis.b!==undefined?'B':'M')+'('+bx+' ; '+fb+')',Math.min(W-70,X(bx)-20),Y(fb)-24);
+  /* légende h */
+  if(vis.h!==undefined&&vis.h>0){
+    ctx.strokeStyle='rgba(251,191,36,.8)'; ctx.lineWidth=1.4; ctx.setLineDash([4,3]);
+    ctx.beginPath(); ctx.moveTo(X(a),Y(Math.max(fa,fb)+1.6)); ctx.lineTo(X(bx),Y(Math.max(fa,fb)+1.6)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='#fbbf24'; ctx.font='bold 11.5px Georgia';
+    ctx.fillText('h = '+String(vis.h).replace('.',','),(X(a)+X(bx))/2-14,Y(Math.max(fa,fb)+1.6)-6);
+  }
+}
+
+/* ---------- helpers de rendu ---------- */
+function domChip(dom){ var d=DOMAINS[dom]; return '<span class="qdom" style="background:'+d.col+'">'+d.ic+' '+d.name+'</span>'; }
+function playerDot(p){ return '<span class="dot" style="background:'+p.color+'"></span>'; }
+function faveurIcons(p,st){
+  var n=p.owes.length; return n?'<span class="faveur">🎭'+n+'</span>':'';
+}
+function chronoHtml(){
+  if(!APP.st||APP.st.phase!=='defi'&&APP.st.phase!=='help') return '';
+  var left=Math.max(0,Math.round((APP.st.deadline-Date.now())/1000));
+  return '<span class="qchrono'+(left<=15?' low':'')+'" id="chrono">⏱ '+left+' s</span>';
+}
+function startChrono(){
+  stopChrono();
+  UI.chronoInt=setInterval(function(){
+    var el=$('chrono'); if(!el){ stopChrono(); return; }
+    var st=APP.st; if(!st) return;
+    if(st.phase!=='defi'){ stopChrono(); return; }
+    var left=Math.max(0,Math.round((st.deadline-Date.now())/1000));
+    el.textContent='⏱ '+left+' s';
+    el.classList.toggle('low',left<=15);
+    /* chrono local échu (hot/demo) : l'hôte/hot applique le timeout */
+    if(left<=0&&(APP.mode==='hot')){
+      doAct({t:'timeout'});
+    }
+  },500);
+}
+function stopChrono(){ if(UI.chronoInt){ clearInterval(UI.chronoInt); UI.chronoInt=null; } }
+
+function qHtml(ch){
+  return markupTerms(renderMath(ch.q));
+}
+
+/* visuel d'un défi (canvas inséré puis dessiné) */
+function visHtml(ch){
+  if(!ch.vis) return '';
+  return '<div class="plotBox"><canvas id="defiPlot" style="width:100%;max-width:560px"></canvas></div>';
+}
+function drawVis(ch){
+  if(!ch.vis) return;
+  var cv=$('defiPlot'); if(!cv) return;
+  drawPlot(cv,ch.vis);
+}
+
+/* ---------- HUD ---------- */
+function renderHud(){
+  var st=APP.st; if(!st) return;
+  var dom=PF.curDom(st), d=DOMAINS[dom];
+  $('hudBalise').innerHTML='<span class="bico" style="color:'+d.col+'">'+d.ic+'</span><span>'+d.name+'</span>';
+  $('hudBalise').style.borderColor=d.col;
+  $('hudRounds').textContent='Manche '+(st.round+1)+'/'+PISTE.length+' — objectif '+GOAL+' pts';
+  var h='';
+  st.players.forEach(function(p,i){
+    h+='<div class="chip'+(i===st.cur?' me':'')+'" onclick="showJournal('+i+')" title="Journal de '+esc(p.name)+'">'
+      +playerDot(p)+esc(p.name)+' <span class="sc">'+p.score+'</span>'+faveurIcons(p,st)+'</div>';
+  });
+  $('hudChips').innerHTML=h;
+}
+
+/* ---------- panneau principal ---------- */
+function renderMain(){
+  var st=APP.st; if(!st) return;
+  var box=$('mainBox');
+  if(st.over){ box.innerHTML=podiumHtml(); wirePodium(); return; }
+  var me=APP.myIdx, myTurn=(st.cur===me&&(APP.mode==='hot'||APP.role==='host'||APP.mode==='net'));
+  if(APP.mode==='net') myTurn=(st.cur===NET.myIdx);
+  if(st.phase==='draw'){ box.innerHTML=drawHtml(myTurn); wireDraw(); return; }
+  if(st.phase==='defi'){ box.innerHTML=defiHtml(); wireDefi(); drawVis(st.challenge); startChrono(); return; }
+  if(st.phase==='help'){ if(!st.help){ st.phase=st.challenge?'defi':'draw'; } else { box.innerHTML=helpPhaseHtml(); wireHelpPhase(); drawVis(st.challenge); startChrono(); return; } }
+  if(st.phase==='resolve'){ box.innerHTML=resolveHtml(); drawVis(st.challenge); stopChrono(); wireResolve(); return; }
+}
+function drawHtml(myTurn){
+  var st=APP.st, p=st.players[st.cur], dom=PF.curDom(st), d=DOMAINS[dom];
+  if(!myTurn){
+    return '<div class="actbox"><h3>'+DOMAINS[dom].ic+' Balise « '+d.name+' »</h3>'
+      +'<div class="turnOf">Au tour de '+playerDot(p)+' <b>'+esc(p.name)+'</b>…</div>'
+      +'<p class="muted">Prépare-toi : chaque manche, un défi de la balise en cours. Tu peux déjà relire le Lexique 📖 ou tes cartes.</p></div>';
+  }
+  /* écran de relai (hot-seat) */
+  if(APP.mode==='hot'&&APP.memo.turnSeen!==(st.cur+':'+st.round)){
+    return '<div class="actbox" style="text-align:center"><h3>🤝 Passez l\'appareil à '+esc(p.name)+'</h3>'
+      +'<p class="muted">Manche '+(st.round+1)+' — balise '+d.ic+' « '+d.name+' »</p>'
+      +'<button class="btn primary" id="btnTurnGo">C\'est parti !</button></div>';
+  }
+  var hand=p.hand.map(function(id){ return '<span class="handChip" onclick="showCard(\''+id+'\')">🃏 '+esc(SAV[id].t)+'</span>'; }).join(' ');
+  return '<div class="actbox"><h3>'+d.ic+' Balise « '+d.name+' » — ton tour, '+esc(p.name)+' !</h3>'
+    +'<div class="turnOf">Marque : '+DOMAINS[dom].tag+'</div>'
+    +(st.drawn?'':'<div class="helpRow"><button class="btn gold small" id="btnDraw">🎴 Piocher une carte (gratuite)</button></div>')
+    +'<div class="helpRow">'
+    +'<button class="btn primary" id="btnStartDefi">▶ Lancer le défi</button>'
+    +'<button class="btn ghost small" id="btnShop">🛒 Boutique (cartes payantes)</button>'
+    +'<button class="btn ghost small" id="btnPassTurn">Passer</button></div>'
+    +(hand?'<div style="margin-top:.6rem"><div class="sideSection" style="margin-bottom:0"><h4>Tes cartes (consultation gratuite)</h4><div class="handWrap">'+hand+'</div></div></div>':'')
+    +'</div>';
+}
+function wireDraw(){
+  var st=APP.st, me=(APP.mode==='net')?NET.myIdx:st.cur;
+  var g=$('btnTurnGo'); if(g) g.onclick=function(){ APP.memo.turnSeen=st.cur+':'+st.round; renderMain(); };
+  var d=$('btnDraw'); if(d) d.onclick=function(){ doAct({t:'drawCard'}); };
+  var s=$('btnStartDefi'); if(s) s.onclick=function(){ doAct({t:'startDefi'}); };
+  var sh=$('btnShop'); if(sh) sh.onclick=function(){ showShop(); };
+  var pt=$('btnPassTurn'); if(pt) pt.onclick=function(){ doAct({t:'pass'}); };
+}
+
+function defiHtml(){
+  var st=APP.st, ch=st.challenge, p=st.players[st.cur];
+  var isMine=(APP.mode==='net')?(st.cur===NET.myIdx):true;
+  var d=DOMAINS[ch.dom];
+  var h='<div class="defiWrap">'+chronoHtml()
+    +'<div>'+domChip(ch.dom)+'</div>';
+  if(ch.kind==='steps'){
+    var b='';
+    ch.steps.forEach(function(s,i){
+      b+='<div class="st'+(i<ch.stepIdx?(ch.steps[i]._ok?' done':' done'):(i===ch.stepIdx?' now':''))+'"></div>';
+    });
+    h+='<div class="stepBar">'+b+'</div>';
+    h+='<div class="qtext">'+qHtml(ch)+'</div>';
+    var stp=ch.steps[ch.stepIdx];
+    h+='<div class="qtext" style="color:var(--gold)"><b>'+markupTerms(renderMath(stp.q))+'</b></div>';
+    if(isMine){
+      h+='<div class="optGrid">'+stp.opts.map(function(o,i){
+        return '<button class="opt" data-i="'+i+'">'+renderMath(o)+'</button>'; }).join('')+'</div>';
+    } else {
+      h+='<p class="muted">'+esc(p.name)+' réfléchit…</p>';
+    }
+  } else {
+    h+='<div class="qtext">'+qHtml(ch)+'</div>'+visHtml(ch);
+    if(isMine){
+      if(ch.kind==='qcm'){
+        h+='<div class="optGrid">'+ch.opts.map(function(o,i){
+          return '<button class="opt" data-i="'+i+'">'+renderMath(o)+'</button>'; }).join('')+'</div>';
+      } else {
+        h+='<div class="fracIn"><div style="text-align:center"><input id="fracN" inputmode="decimal" placeholder="numérateur" /><div class="fracBar"></div><input id="fracD" inputmode="decimal" placeholder="dénominateur" /></div>'
+          +'<button class="btn primary" id="btnFracOk">Valider</button></div>'
+          +'<p class="muted">Écris la fraction irréductible (ou un nombre comme 3 ou -1,5), puis valide.</p>';
+      }
+    } else {
+      h+='<p class="muted">'+esc(p.name)+' réfléchit…</p>';
+    }
+  }
+  if(ch.hint){
+    h+='<div class="hintBox">🎭 <b>Indice n°'+ch.hlevel+'</b> de '+esc((st.players[ch.helper]||{}).name||'un coéquipier')+' : '+renderMath(markupTerms(ch.hint))+'</div>';
+  }
+  if(isMine){
+    var owesMe=st.players.map(function(pp,i){ return {p:pp,i:i}; }).filter(function(o){
+      return o.i!==st.cur&&o.p.owes.some(function(x){ return x.to===st.cur; });
+    });
+    h+='<div class="helpRow">'
+      +((!ch.helped&&st.players.length>1)?'<button class="btn gold small" id="btnHelp">🤝 Appeler un joueur (faveur en jeu)</button>':'')
+      +((!ch.helped&&owesMe.length&&st.players.length>1)?'<button class="btn gold small" id="btnRenvoi">🎭 Renvoi d\'ascenseur</button>':'')
+      +'<button class="btn ghost small" id="btnLexD">📖 Lexique</button>'
+      +'<button class="btn ghost small" id="btnHandD">🃏 Mes cartes</button></div>';
+  }
+  h+='</div>';
+  return h;
+}
+function wireDefi(){
+  var st=APP.st, ch=st.challenge;
+  var isMine=(APP.mode==='net')?(st.cur===NET.myIdx):true;
+  document.querySelectorAll('#mainBox .opt').forEach(function(b){
+    b.onclick=function(){
+      if(ch.kind==='steps') doAct({t:'stepAnswer',given:parseInt(b.getAttribute('data-i'),10)});
+      else doAct({t:'answer',given:parseInt(b.getAttribute('data-i'),10)});
+    };
+  });
+  var fo=$('btnFracOk'); if(fo) fo.onclick=function(){
+    var v=($('fracN').value.trim()||'')+(($('fracD').value.trim()||'')!==''?('/'+$('fracD').value.trim()):'');
+    doAct({t:'answer',given:v});
+  };
+  var fk=$('fracN'); if(fk) fk.addEventListener('keydown',function(e){ if(e.key==='Enter'&&$('btnFracOk')) $('btnFracOk').click(); });
+  var bh=$('btnHelp'); if(bh) bh.onclick=function(){ showHelpTarget(false); };
+  var br=$('btnRenvoi'); if(br) br.onclick=function(){ showHelpTarget(true); };
+  var bl=$('btnLexD'); if(bl) bl.onclick=function(){ showLexique(); };
+  var bhh=$('btnHandD'); if(bhh) bhh.onclick=function(){ showHand(); };
+}
+
+function helpPhaseHtml(){
+  var st=APP.st, help=st.help, ch=st.challenge;
+  if(!help){ return defiHtml(); }
+  var me=(APP.mode==='net')?NET.myIdx:st.cur;
+  var d=DOMAINS[ch.dom];
+  var h='<div class="defiWrap">'+chronoHtml()+'<div>'+domChip(ch.dom)+'</div>';
+  h+='<div class="qtext">'+qHtml(ch)+'</div>'+visHtml(ch);
+  var helperName=esc(st.players[help.to].name);
+  if(APP.mode==='hot'){
+    var key=st.cur+':'+st.round;
+    if(APP.memo.helpSeen!==key){
+      h+='<div style="text-align:center"><h3>🤝 Passez l\'appareil à '+helperName+'</h3>'
+        +'<p class="muted">'+esc(st.players[help.from].name)+' a besoin d\'un indice. Seul·e '+helperName
+        +(help.forced?' (renvoi d\'ascenseur : impossible de refuser !)':'')+' doit voir les indices.</p>'
+        +'<button class="btn primary" id="btnHelpGo">Je suis '+helperName+'</button></div></div>';
+      return h;
+    }
+    h+='<div class="hintBox" style="border-style:solid"><b>🎭 '+esc(st.players[help.from].name)+' t\'appelle à l\'aide !</b><br>'
+      +(help.forced?'<b style="color:var(--red)">Renvoi d\'ascenseur : tu ne peux pas refuser !</b><br>':'')
+      +'Choisis ton niveau d\'indice — plus il est fort, plus tu gagnes s\'il réussit… et plus tu perds s\'il échoue :</div>'
+      +'<div class="helpLvl">'
+      +[1,2,3].map(function(l){
+        return '<button class="btn hl" data-l="'+l+'"><b>Indice '+l+'</b> — '+(l===1?'méthode (+1 si réussite)':(l===2?'premier pas (+2 si réussite)':'presque la réponse (+3 si réussite, −2 si échec)'))
+          +'<br><span style="font-weight:400;font-size:.8rem;color:var(--dim)">'+markupTerms(renderMath(ch.hints[l]))+'</span></button>';
+      }).join('')+'</div>';
+    if(!help.forced) h+='<div class="helpRow"><button class="btn ghost small" id="btnDecline">Refuser poliment</button></div>';
+    h+='</div>';
+    return h;
+  }
+  var iAmHelper=(help.to===me);
+  var iAmAsker=(help.from===me);
+  if(iAmHelper){
+    h+='<div class="hintBox" style="border-style:solid"><b>🎭 '+esc(st.players[help.from].name)+' t\'appelle à l\'aide !</b><br>'
+      +(help.forced?'<b style="color:var(--red)">Renvoi d\'ascenseur : tu ne peux pas refuser !</b><br>':'')
+      +'Choisis le niveau de ton indice — plus il est fort, plus tu gagnes s\'il réussit… et plus tu perds s\'il échoue :</div>'
+      +'<div class="helpLvl">'
+      +[1,2,3].map(function(l){
+        return '<button class="btn hl" data-l="'+l+'"><b>Indice '+l+'</b> — '+(l===1?'méthode ('+(l===1?'+1':'')+')':(l===2?'premier pas (+2 si réussite)':'presque la réponse (+3 si réussite, −2 si échec)'))
+          +'<br><span style="font-weight:400;font-size:.8rem;color:var(--dim)">'+renderMath(markupTerms(ch.hints[l]))+'</span></button>';
+      }).join('')+'</div>';
+    if(!help.forced) h+='<div class="helpRow"><button class="btn ghost small" id="btnDecline">Refuser poliment</button></div>';
+  } else if(iAmAsker){
+    h+='<div class="hintBox">⏳ Appel envoyé à <b>'+esc(st.players[help.to].name)+'</b>… il choisit son indice (30 s max).</div>';
+  } else {
+    h+='<div class="hintBox">🎭 <b>'+esc(st.players[help.from].name)+'</b> demande de l\'aide à <b>'+esc(st.players[help.to].name)+'</b>…</div>';
+  }
+  h+='</div>';
+  return h;
+}
+function wireHelpPhase(){
+  var st=APP.st, help=st.help;
+  var me=(APP.mode==='net')?NET.myIdx:st.cur;
+  var go=$('btnHelpGo');
+  if(go) go.onclick=function(){ APP.memo.helpSeen=st.cur+':'+st.round; renderMain(); };
+  document.querySelectorAll('#mainBox .hl').forEach(function(b){
+    b.onclick=function(){ doAct({t:'helpGive',level:parseInt(b.getAttribute('data-l'),10)}); };
+  });
+  var dc=$('btnDecline'); if(dc) dc.onclick=function(){ doAct({t:'helpDecline'}); };
+}
+
+function resolveHtml(){
+  var st=APP.st, lr=st.lastResult, ch=st.challenge, p=st.players[lr.pi];
+  var cls=lr.win?'win':'lost';
+  var h='<div class="defiWrap"><div>'+domChip(lr.dom)+'</div>'
+    +'<h3 style="margin:.4rem 0">'+(lr.win?'✅ Défi réussi !':'❌ Défi '+(lr.timeout?'expiré (temps écoulé)':'manqué'))+'</h3>'
+    +(lr.win?'<p><b>'+esc(p.name)+' +'+lr.gained+'</b> pt(s)'+(lr.rapide?' (dont +1 rapidité)':'')+(lr.assisted?' — défi assisté : bonus complet réduit, mais l\'aideur est récompensé':' — plein régime, autonomie +1')+'</p>':'<p>Pas de pénalité de score. La solution expliquée :</p>')
+    +'<div class="expl '+cls+'">'+markupTerms(renderMath(ch.expl))+'</div>';
+  if(lr.domBonus) h+='<div class="hintBox">🏅 <b>Balises complètes !</b> Tu as réussi au moins un défi dans chacun des 6 domaines : <b>+5 pts</b>.</div>';
+  if(lr.assisted){
+    var gain=lr.helperGain;
+    var helper=st.players[lr.helper]||{name:'?'};
+    h+='<div class="hintBox" style="border-color:'+(gain>0?'var(--green)':'var(--red)')+'">🎭 Entraide : <b>'+esc(helper.name)+'</b> '
+      +(gain>0?'reçoit <b>+'+gain+'</b> pt(s) (indice n°'+lr.hlevel+', défi réussi)':'subit <b>'+gain+'</b> pt(s) (indice n°'+lr.hlevel+', défi échoué)')
+      +'. '+esc(p.name)+' doit désormais une faveur… à renvoyer d\'ascenseur !</div>';
+  }
+  h+='<div class="helpRow"><button class="btn primary" id="btnNext">Continuer →</button></div></div>';
+  return h;
+}
+function wireResolve(){ var n=$('btnNext'); if(n) n.onclick=function(){ doAct({t:'resolveNext'}); }; }
+
+/* ---------- panneau latéral ---------- */
+function renderSide(){
+  var st=APP.st, b=$('sideBody'); if(!st||!b) return;
+  ['act','cards','log'].forEach(function(t){
+    var el=$('tab'+(t==='act'?'Act':(t==='cards'?'Cards':'Log')));
+    if(el) el.classList.toggle('on',APP.sideTab===t);
+  });
+  if(APP.sideTab==='act') b.innerHTML=sideActHtml();
+  else if(APP.sideTab==='cards') b.innerHTML=sideCardsHtml();
+  else b.innerHTML=sideLogHtml();
+  var qg=$('btnQuitGame'); if(qg) qg.onclick=function(){ if(confirm('Quitter la Piste de Fermat ?')) doAct({t:'abandon'}); };
+}
+function sideActHtml(){
+  var st=APP.st, h='<div class="sideSection"><h4>Escouade</h4>';
+  st.players.forEach(function(p,i){
+    h+='<div class="scoreRow'+(i===st.cur?' now':'')+'">'+playerDot(p)
+      +'<span class="nm">'+esc(p.name)+(p.gone?' (parti)':'')+'</span>'
+      +'<span class="pts" style="color:'+p.color+'">'+p.score+'</span></div>';
+    var debts=p.owes.map(function(o){ return '🎭 doit une faveur à '+esc(st.players[o.to].name); }).join('<br>');
+    if(debts) h+='<div class="jr">'+debts+'</div>';
+  });
+  h+='</div>';
+  var d=DOMAINS[PF.curDom(st)];
+  h+='<div class="sideSection"><h4>Balise de la manche</h4>'
+    +'<div class="scoreRow"><span style="color:'+d.col+';font-size:1.2rem">'+d.ic+'</span> <b>'+d.name+'</b></div>'
+    +'<div class="jr">'+d.tag+'</div></div>';
+  h+='<div class="sideSection"><h4>Prochaines balises</h4>';
+  for(var r=st.round+1;r<Math.min(st.round+4,PISTE.length);r++){
+    var dd=DOMAINS[PISTE[r]];
+    h+='<div class="jr">'+dd.ic+' '+dd.name+'</div>';
+  }
+  h+='</div>';
+  h+='<div class="sideSection" style="text-align:center"><button class="btn ghost small" id="btnQuitGame" style="width:100%">⏏ Abandonner la partie</button></div>';
+  h+='<div class="sideSection"><h4>Aide & faveurs</h4><div class="jr">🤝 Appeler un joueur pendant ton défi : il choisit un indice (1 à 3). Réussite : il gagne autant de points. Échec : il en perd 1 (ou 2 pour un indice n°3). L\'appelé qui refuse ne subit rien.</div>'
+    +'<div class="jr">🎭 Tu deviens son débiteur : il pourra un jour forcer ton aide (« renvoi d\'ascenseur »), sans que tu puisses refuser.</div></div>';
+  return h;
+}
+function sideCardsHtml(){
+  var st=APP.st, me=(APP.mode==='net')?NET.myIdx:st.cur;
+  var p=st.players[me]||st.players[st.cur];
+  var h='<div class="sideSection"><h4>Cartes payantes — règles d\'algèbre</h4>'
+    +'<p class="muted">Consultation gratuite pour tes cartes. Carte inconnue : 1 pt la consultation, 2 pts l\'achat.</p></div>';
+  FAMIDS.forEach(function(f){
+    var fam=SAVOIR.filter(function(c){ return c.fam===f; });
+    h+='<div class="sideSection"><h4>'+FAMS[f].ic+' '+FAMS[f].name+'</h4><div class="cardsGrid" style="grid-template-columns:1fr">';
+    fam.forEach(function(c){
+      var owned=p&&p.hand.indexOf(c.id)>=0;
+      h+='<div class="cardMini '+(owned?'owned':'')+'" onclick="showCard(\''+c.id+'\')">'
+        +'<div class="ct">'+(owned?'🃏 ':'🔒 ')+esc(c.t)+'</div></div>';
+    });
+    h+='</div></div>';
+  });
+  return h;
+}
+function sideLogHtml(){
+  var st=APP.st;
+  var me=(APP.mode==='net')?NET.myIdx:st.cur;
+  var h='<div class="sideSection"><h4>Journal d\'apprentissage</h4>'
+    +'<p class="muted">Chaque action est tracée : défis, réponses, indices donnés et reçus, cartes. Privé pendant la partie, révélé au sommet.</p></div>';
+  st.players.forEach(function(p,i){
+    if(i!==me) return;
+    var hs=st.hist[i]||[];
+    h+='<div class="sideSection"><h4>'+esc(p.name)+' — '+hs.length+' entrées</h4>';
+    hs.slice().reverse().forEach(function(e){ h+=histEntryHtml(e,st); });
+    if(!hs.length) h+='<div class="jr">(rien encore)</div>';
+    h+='</div>';
+  });
+  return h;
+}
+function histEntryHtml(e,st){
+  var cl='',txt='';
+  switch(e.k){
+    case 'defi': cl=''; txt='📥 Défi lancé (« '+DOMAINS[e.dom].name+' »)'+(e.q?e.q?' — '+e.q:'':''); break;
+    case 'defiRes': cl=e.ok?'ok':'ko'; if(e.assisted)cl='assisted';
+      txt=(e.ok?'✅ Réussite':'❌ '+(e.timeout?'Temps écoulé':'Échec'))+' (+ '+DOMAINS[e.dom].name+')'+(e.assisted?' [assisté]':'')+(e.gained?' +'+e.gained:'');
+      if(e.given!==''&&e.given!==undefined&&e.given!==null&&!e.ok) txt+='<br>ta réponse : '+esc(String(e.given).slice(0,30));
+      if(e.ok) txt+='<br>réponse attendue : '+esc(String(e.ans||'').slice(0,80));
+      break;
+    case 'step': cl=e.ok?'ok':'ko'; txt=(e.ok?'✅ Étape '+e.n+' validée':'❌ Étape '+e.n+' manquée'); break;
+    case 'ask': cl='assisted'; txt='🤝 Demande d\'aide à '+esc((st.players[e.to]||{name:'?'}).name)+(e.forced?' (renvoi d\'ascenseur)':''); break;
+    case 'give': cl='assisted'; txt='🎭 Indice n°'+e.lvl+' donné'+(e.forced?' (faveur soldée)':''); break;
+    case 'decline': cl='ko'; txt='🙅 Aide refusée'; break;
+    case 'helped': cl=e.win?'ok':'ko'; txt=(e.win?'💰 Prime d\'entraide +'+e.lvl:'⚠️ Pénalité d\'entraide')+' (indice n°'+e.lvl+', défi '+(e.win?'réussi':'échoué')+')'; break;
+    case 'draw': case 'dup': cl=''; txt='🎴 Carte piochée : '+esc((SAV[e.card]||{}).t||''); break;
+    case 'buy': cl=''; txt='🛒 Carte achetée (−2) : '+esc((SAV[e.card]||{}).t||''); break;
+    case 'consult': cl=''; txt='👀 Consultation payante (−1) : '+esc((SAV[e.card]||{}).t||''); break;
+    case 'pass': cl=''; txt='⏭ Tour passé'; break;
+    default: cl=''; txt=JSON.stringify(e).slice(0,60);
+  }
+  return '<div class="jr '+cl+'"><b>M'+e.r+'</b> '+txt+'</div>';
+}
+
+/* ---------- podium ---------- */
+function podiumHtml(){
+  var st=APP.st;
+  var rank=st.players.slice().sort(function(a,b){ return b.score-a.score; });
+  var max=Math.max.apply(null,rank.map(function(p){ return Math.max(p.score,1); }));
+  var h='<div class="actbox"><h3>⛰️ Sommet atteint !</h3><div class="podium">';
+  rank.forEach(function(p,i){
+    var hgt=30+Math.round(90*p.score/max);
+    h+='<div class="pcol"><div class="pname" style="color:'+p.color+'">'+(p.isWinner?'👑 ':'')+esc(p.name)+'</div>'
+      +'<div class="ppts">'+p.score+'</div>'
+      +'<div class="autoBadge" style="background:rgba(52,211,153,.15);color:#34d399">'+p.auto+' défis en autonomie</div>'
+      +'<div class="autoBadge" style="background:rgba(251,191,36,.15);color:#fbbf24">'+p.finalFams+' famille(s) · '+p.finalBadges+' badge(s)</div>'
+      +'<div class="pbar" style="height:'+hgt+'px;background:linear-gradient(180deg,'+p.color+',rgba(10,16,36,.2))"></div></div>';
+  });
+  h+='</div><p class="muted" style="text-align:center">Badges d\'autonomie : +2 pts par tranche de 3 défis réussis sans aide · familles de cartes complètes : +2 pts chacune.</p>'
+    +'<div class="helpRow" style="justify-content:center">'
+    +rank.map(function(p,i){ return '<button class="btn ghost small" onclick="showJournal('+st.players.indexOf(p)+')">📖 '+esc(p.name)+'</button>'; }).join('')
+    +'<button class="btn ghost small" onclick="showDemoJournalAll()">📜 Tous les journaux</button>'
+    +'<button class="btn primary" onclick="location.reload()">Rejouer</button></div></div>';
+  return h;
+}
+function wirePodium(){}
+
+/* ---------- journaux ---------- */
+function showJournal(pi){
+  var st=APP.st; if(!st) return;
+  var p=st.players[pi], hs=st.hist[pi]||[];
+  var ok=hs.filter(function(e){ return e.k==='defiRes'&&e.ok; }).length;
+  var ko=hs.filter(function(e){ return e.k==='defiRes'&&!e.ok; }).length;
+  var asks=hs.filter(function(e){ return e.k==='ask'; }).length;
+  var giv=hs.filter(function(e){ return e.k==='helped'; }).length;
+  var h='<div class="mhead"><div class="mtitle">'+playerDot(p)+' Journal de '+esc(p.name)+'</div></div>'
+    +'<p class="muted">Défis réussis : <b>'+ok+'</b> · échoués : <b>'+ko+'</b> · aides demandées : <b>'+asks+'</b> · entraides récompensées : <b>'+giv+'</b> · autonomie : <b>'+p.auto+'</b></p>'
+    +'<div class="demoLog">';
+  hs.forEach(function(e){ h+=histEntryHtml(e,st); });
+  if(!hs.length) h+='<div class="dl">Aucune action encore.</div>';
+  h+='</div><div style="text-align:center;margin-top:10px"><button class="btn" onclick="closeModal()">Fermer</button></div>';
+  openModal(h);
+}
+function showDemoJournalAll(){
+  var st=APP.st;
+  var h='<div class="mhead"><div class="mtitle">📜 Journaux révélés</div></div>';
+  st.players.forEach(function(p,i){ h+='<h4 style="margin:.6rem 0 .2rem">'+playerDot(p)+' '+esc(p.name)+'</h4>';
+    (st.hist[i]||[]).forEach(function(e){ h+=histEntryHtml(e,st); });
+    if(!(st.hist[i]||[]).length) h+='<p class="muted">(vide)</p>';
+  });
+  h+='<div style="text-align:center;margin-top:10px"><button class="btn" onclick="closeModal()">Fermer</button></div>';
+  openModal(h);
+}
+
+/* ---------- cartes ---------- */
+function showCard(id){
+  var c=SAV[id]; if(!c) return;
+  var f=FAMS[c.fam];
+  var h='<div class="mhead"><div class="mtitle">🃏 Carte payante</div></div>'
+    +'<div style="border:1px solid '+f.col+';border-radius:12px;padding:1rem 1.1rem;background:rgba(255,255,255,.03)">'
+    +'<span class="famTag" style="background:'+f.col+'">'+f.ic+' '+f.name+'</span>'
+    +'<h3>'+esc(c.t)+'</h3>'
+    +'<p style="margin:.5rem 0">'+renderMath(c.txt)+'</p>'
+    +'<p class="muted">Exemple : '+markupTerms(renderMath(c.ex))+'</p></div>'
+    +'<div style="text-align:center;margin-top:12px"><button class="btn" onclick="closeModal()">Fermer</button></div>';
+  openModal(h);
+}
+function showHand(){
+  var st=APP.st, me=(APP.mode==='net')?NET.myIdx:st.cur;
+  var p=st.players[me];
+  var h='<div class="mhead"><div class="mtitle">🃏 Tes cartes (consultation gratuite)</div></div><div class="cardsGrid">';
+  SAVOIR.forEach(function(c){
+    var owned=p.hand.indexOf(c.id)>=0;
+    if(owned) h+='<div class="cardMini owned" onclick="showCard(\''+c.id+'\')"><div class="ct">🃏 '+esc(c.t)+'</div><div class="cf">'+FAMS[c.fam].name+'</div></div>';
+  });
+  if(!p.hand.length) h+='<p class="muted">Aucune carte : pioche-en une à chaque tour (bouton 🎴), ou achètes-en à la boutique (2 pts).</p>';
+  h+='</div><div style="text-align:center;margin-top:12px"><button class="btn" onclick="closeModal()">Fermer</button></div>';
+  openModal(h);
+}
+function showShop(){
+  var st=APP.st, me=(APP.mode==='net')?NET.myIdx:st.cur;
+  var p=st.players[me];
+  var h='<div class="mhead"><div class="mtitle">🛒 Boutique des cartes payantes</div></div>'
+    +'<p class="muted">Tes points : <b>'+p.score+'</b> · Achat : 2 pts (consultation ensuite gratuite à vie) · Consultation d\'une carte non possédée : 1 pt.</p>';
+  FAMIDS.forEach(function(f){
+    h+='<h4 style="margin:.8rem 0 .3rem;color:'+FAMS[f].col+'">'+FAMS[f].ic+' '+FAMS[f].name+'</h4><div class="cardsGrid">';
+    SAVOIR.filter(function(c){ return c.fam===f; }).forEach(function(c){
+      var owned=p.hand.indexOf(c.id)>=0;
+      h+='<div class="cardMini '+(owned?'owned':'locked')+'">'
+        +'<div class="ct">'+(owned?'✅ ':esc(c.t))+'</div>'
+        +(owned?'':'<div class="ct" style="font-weight:400">'+esc(c.t)+'</div>')
+        +'<div class="helpRow" style="margin-top:.35rem">'
+        +(owned?'':'<button class="btn gold small" onclick="doAct({t:\'buyCard\',id:\''+c.id+'\'});showShop()">Acheter −2</button>'
+               +'<button class="btn ghost small" onclick="doAct({t:\'consultCard\',id:\''+c.id+'\'});showCard(\''+c.id+'\')">Consulter −1</button>')
+        +'</div></div>';
+    });
+    h+='</div>';
+  });
+  h+='<div style="text-align:center;margin-top:12px"><button class="btn" onclick="closeModal()">Fermer</button></div>';
+  openModal(h);
+}
+
+/* ---------- entraide : choix de la cible ---------- */
+function showHelpTarget(forced){
+  var st=APP.st, me=(APP.mode==='net')?NET.myIdx:st.cur;
+  var h='<div class="mhead"><div class="mtitle">'+(forced?'🎭 Renvoi d\'ascenseur':'🤝 Appeler un joueur')+'</div></div>'
+    +'<p class="muted">'+(forced?'Ton débiteur devra t\'aider : il ne pourra pas refuser, et sa faveur sera soldée.':'Choisis qui peut t\'aider. En échange, tu lui devras une faveur… qu\'il pourra renvoyer d\'ascenseur plus tard !')+'</p>';
+  st.players.forEach(function(p,i){
+    if(i===me||p.gone) return;
+    var owes=p.owes.some(function(o){ return o.to===me; });
+    h+='<div class="scoreRow"><span class="dot" style="background:'+p.color+'"></span> <b>'+esc(p.name)+'</b>'
+      +(owes?' <span class="faveurTag">te doit une faveur 🎭</span>'
+            :(forced?' <span class="faveurTag" style="border-color:var(--red);color:var(--red)">ne te doit rien</span>':''))+'</div>';
+  });
+  h+='<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.8rem">';
+  st.players.forEach(function(p,i){
+    if(i===me||p.gone) return;
+    var owes=p.owes.some(function(o){ return o.to===me; });
+    if(forced&&!owes) return;
+    h+='<button class="btn gold small" onclick="doAct({t:\''+(forced?'renvoi':'helpCall')+'\',to:'+i+'});closeModal()">'+esc(p.name)+'</button>';
+  });
+  h+='<button class="btn ghost small" onclick="closeModal()">Annuler</button></div>';
+  openModal(h);
+}
+
+/* ---------- lexique ---------- */
+function showLexique(){
+  var h='<div class="mhead"><div class="mtitle">📖 Lexique du nombre dérivé</div></div>'
+    +'<p class="msub">Les termes <b class="lexterm">soulignés en doré</b> s\'ouvrent aussi au survol dans tout le jeu. Le lexique ne donne jamais la réponse d\'un défi : seulement les définitions et méthodes.</p>'
+    +'<div class="cardsGrid">';
+  Object.keys(GLOSS).forEach(function(k){
+    var g=GLOSS[k];
+    h+='<div class="cardMini" style="border-color:'+g.col+'55" onclick="openGlossLayer(glossHtml(\''+k+'\'))"><div class="ct" style="color:'+g.col+'">'+g.ic+' '+esc(g.t)+'</div></div>';
+  });
+  h+='</div><div style="text-align:center;margin-top:12px"><button class="btn" onclick="closeModal()">Fermer</button></div>';
+  openModal(h);
+}
+
+/* ---------- règles ---------- */
+function showRules(){
+  var h='<div class="mhead"><div class="mtitle">📜 Règles de la Piste de Fermat</div></div>'
+   +'<div style="font-size:.93em;line-height:1.6;max-height:64vh;overflow:auto;padding-right:.4rem;text-align:left">'
+   +'<h3 style="color:var(--gold);margin:.7rem 0 .3rem">1 · L\'ascension</h3>'
+   +'De 2 à 4 joueurs grimpent une piste de <b>'+MAXROUNDS+' manches</b>. Chaque manche porte une <b>balise</b> : taux entre a et b, taux entre a et a+h, pente de la sécante, limite quand h tend vers 0, nombre dérivé, pièges. À ton tour : (option) piocher une carte payante, acheter, puis <b>lancer le défi</b> de la balise. Premier à <b>'+GOAL+' points</b> ; la manche en cours se termine pour que tous jouent le même nombre de défis.'
+   +'<h3 style="color:var(--gold);margin:.7rem 0 .3rem">2 · Défis (chrono '+CHRONO+' s)</h3>'
+   +'+3 pts par réussite, <b>+1 rapidité</b> si tu réponds dans les '+RAPIDE+' premières secondes. Échec : 0 pt (jamais de points négatifs), et la <b>solution expliquée</b> s\'affiche. Les défis « en 3 étapes » se jouent étape par étape.'
+   +'<h3 style="color:var(--gold);margin:.7rem 0 .3rem">3 · Cartes payantes 🃏</h3>'
+   +'<b>'+SAVOIR.length+' cartes de règles d\'algèbre</b> (fractions, parenthèses, développement, signes, priorités) en 4 familles. Tu en pioches une <b>gratuitement à chaque tour</b> (si tu la connais déjà : +1 pt). Tu peux en <b>acheter</b> (2 pts) ou <b>consulter</b> une carte non possédée (1 pt). Tes cartes se consultent gratuitement pendant les défis. À la fin : <b>+2 pts par famille complète</b>.'
+   +'<h3 style="color:var(--gold);margin:.7rem 0 .3rem">4 · Entraide 🤝</h3>'
+   +'Pendant ton défi, tu peux <b>appeler un autre joueur</b> (une fois par défi). Il choisit un indice : n°1 méthode, n°2 premier pas, n°3 presque la réponse. Résultat : <b>s\'il t\'aide et tu réussis</b>, il gagne +1, +2 ou +3 pts (selon l\'indice) ; <b>si tu échoues</b>, il perd 1 pt (2 pour l\'indice n°3). Refuser n\'a aucune conséquence. Mais l\'appel consommé crée une <b>dette</b> : tu lui dois une <b>faveur</b> 🎭.'
+   +'<h3 style="color:var(--gold);margin:.7rem 0 .3rem">5 · Renvoi d\'ascenseur 🎭</h3>'
+   +'Plus tard, ton créancier peut, pendant son propre défi, <b>forcer ton aide</b> : impossible de refuser, l\'indice que tu choisis compte comme d\'habitude (prime ou pénalité) et la faveur est soldée. Aide bien : c\'est en expliquant qu\'on apprend deux fois !'
+   +'<h3 style="color:var(--gold);margin:.7rem 0 .3rem">6 · Autonomie & fin de partie</h3>'
+   +'Réussir <b>sans aide</b> vaut mieux : +2 pts à la fin par tranche de 3 défis autonomes, et les défis assistés ne rapportent que 2 pts. Balises complètes (au moins 1 réussite dans les 6 domaines) : <b>+5 pts</b>. Au sommet : podium, badges, et tous les journaux d\'apprentissage sont révélés.'
+   +'<h3 style="color:var(--gold);margin:.7rem 0 .3rem">7 · Les deux modes</h3>'
+   +'<b>Écran partagé</b> : un seul appareil, on se le passe. <b>Réseau</b> : l\'hôte crée une salle (code à 5 caractères), les autres la rejoignent depuis n\'importe quel navigateur connecté ; l\'hôte est autoritaire (le même code marche partout).'
+   +'<h3 style="color:var(--gold);margin:.7rem 0 .3rem">8 · Le programme</h3>'
+   +'Uniquement le <b>nombre dérivé</b> : taux de variation entre a et b, entre a et a+h, interprétation graphique (sécante, pente), lien taux ↔ f\'(a), calcul de f\'(a) par la limite du taux. <b>Aucune formule de dérivation, aucune primitive</b> : tout se redémontre avec le taux de variation.'
+   +'</div><div style="text-align:center;margin-top:12px"><button class="btn" onclick="closeModal()">Fermer</button></div>';
+  openModal(h);
+}
+
+/* ---------- labo tangente ---------- */
+function showLabo(){
+  var h='<div class="mhead"><div class="mtitle">🔬 Labo — la sécante qui pivote</div></div>'
+    +'<div class="laboWrap">'
+    +'<p class="muted">Choisis <b>a</b> et fais glisser <b>h</b> vers 0 : le point M glisse vers A et la sécante (orange) pivote vers la tangente (verte, pointillés = position limite). Le taux τ(h) se rapproche du nombre dérivé f\'(a).</p>'
+    +'<canvas id="laboCv" style="width:100%;max-width:640px;background:rgba(4,8,20,.55);border:1px solid var(--line2);border-radius:12px"></canvas>'
+    +'<div class="laboCtl">a : <input type="range" id="laboA" min="-3" max="3" step="1" value="1" /> <span class="laboVal" id="laboAv">1</span>'
+    +'&nbsp;&nbsp; h : <input type="range" id="laboH" min="0" max="5" step="1" value="2" /> <span class="laboVal" id="laboHv">1</span></div>'
+    +'<div id="laboOut" style="font-size:1.05rem;min-height:3.4rem"></div>'
+    +'</div><div style="text-align:center;margin-top:6px"><button class="btn" onclick="closeLabo()">Fermer</button></div>';
+  openModal(h);
+  UI.labo={a:1,hi:2};
+  var HS=[1,0.5,0.2,0.1,0.05,0.01];
+  $('laboA').oninput=function(){ UI.labo.a=parseInt(this.value,10); laboTick(); };
+  $('laboH').oninput=function(){ UI.labo.hi=parseInt(this.value,10); laboTick(); };
+  laboTick();
+}
+function closeLabo(){ UI.labo=null; closeModal(); }
+function laboTick(){
+  if(!UI.labo) return;
+  var cv=$('laboCv'); if(!cv) return;
+  var HS=[1,0.5,0.2,0.1,0.05,0.01];
+  var a=UI.labo.a, h=HS[UI.labo.hi];
+  $('laboAv').textContent=a; $('laboHv').textContent=h;
+  var vis={k:'plot',p:pNew(0,1,0,0),a:a,h:h};
+  drawPlot(cv,vis);
+  /* tangente limite : pente = limite du taux = 2a (position limite des sécantes) */
+  var cv2=cv.getContext('2d');
+  /* τ(h) et f'(a) affichés */
+  var tau=fDiv(fSub(pEval(vis.p,Fr(a+h)),pEval(vis.p,Fr(a))),fDec(h));
+  var fa=2*a;
+  $('laboOut').innerHTML='τ('+h+') = $'+fTexPar(tau)+'$ &nbsp;→&nbsp; quand h tend vers 0 : <b style="color:var(--green)">f\'('+a+') = '+fa+'</b>'
+    +'<br><span class="muted">τ(h) = '+(2*a)+' + h : retire le « +h » et il reste le nombre dérivé.</span>';
+  $('laboOut').innerHTML=renderMath($('laboOut').innerHTML);
+  /* dessine la tangente limite en vert */
+  var W=cv.clientWidth, H=cv.height/2;
+  var xmin=-7,xmax=7,ymin=-8,ymax=12;
+  var ux=(W-10)/(xmax-xmin), uy=(H-10)/(ymax-ymin);
+  function X(x){ return 5+(x-xmin)*ux; }
+  function Y(y){ return H-5-(y-ymin)*uy; }
+  cv2.setTransform(1,0,0,1,0,0); cv2.scale(2,2);
+  cv2.strokeStyle='rgba(52,211,153,.9)'; cv2.lineWidth=1.8; cv2.setLineDash([8,6]);
+  cv2.beginPath(); cv2.moveTo(X(a-7),Y(a*a-2*a*7)); cv2.lineTo(X(a+7),Y(a*a+2*a*7)); cv2.stroke();
+  cv2.setTransform(1,0,0,1,0,0);
+}
+
+/* ---------- démo ---------- */
+function showDemo(){
+  if(!APP.demo) APP.demo=demoBuild();
+  APP.demoIdx=0;
+  demoRender();
+}
+function demoRender(){
+  var dm=APP.demo, s=dm.steps[APP.demoIdx];
+  var snap=s.st;
+  var chips=snap.scores.map(function(p){
+    return '<span class="chip" style="cursor:default"><span class="dot" style="background:'+p.c+'"></span>'+esc(p.n)+' <span class="sc">'+p.s+'</span>'+(p.owes.length?'<span class="faveur">🎭'+p.owes.length+'</span>':'')+'</span>';
+  }).join(' ');
+  var h='<div class="mhead"><div class="mtitle">🎬 Démo commentée — étape '+(APP.demoIdx+1)+'/'+dm.steps.length+'</div></div>'
+    +'<p class="muted">Manche '+snap.round+' · balise « '+DOMAINS[snap.dom].name+' » · joueur actif : '+esc((snap.scores[snap.cur]||{}).n||'?')+'</p>'
+    +'<div class="chips" style="justify-content:center;margin:.4rem 0">'+chips+'</div>'
+    +'<div class="demoLog"><div class="dl"><b>'+s.m+'</b></div></div>'
+    +'<div class="demoNav">'
+    +'<button class="btn ghost small" id="dPrev" '+(APP.demoIdx===0?'disabled':'')+'>← Précédent</button>'
+    +'<button class="btn primary" id="dNext" '+(APP.demoIdx>=dm.steps.length-1?'disabled':'')+'>Suivant →</button>'
+    +'<button class="btn green small" id="dAuto">▶ Auto</button>'
+    +'<button class="btn ghost small" onclick="APP.demo=null;closeModal()">Rejouer une autre démo</button>'
+    +'<button class="btn ghost small" onclick="closeModal()">Fermer</button>'
+    +'</div>';
+  openModal(h);
+  $('dPrev').onclick=function(){ if(APP.demoIdx>0){ APP.demoIdx--; demoRender(); } };
+  $('dNext').onclick=function(){ if(APP.demoIdx<dm.steps.length-1){ APP.demoIdx++; demoRender(); } };
+  $('dAuto').onclick=function(){
+    if(UI.demoInt) { clearInterval(UI.demoInt); UI.demoInt=null; return; }
+    UI.demoInt=setInterval(function(){
+      if(!APP.demo||APP.demoIdx>=APP.demo.steps.length-1){ clearInterval(UI.demoInt); UI.demoInt=null; return; }
+      APP.demoIdx++; demoRender();
+    },2600);
+  };
+}
+
+/* ---------- copyright ---------- */
+var COPYRIGHT_HTML='<div class="mhead"><div class="mtitle">© Droits d\'auteur</div></div>'
+ +'<div style="max-width:620px;margin:0 auto;font-size:0.95em;line-height:1.65;text-align:left">'
+ +'<p><b>⛰️ La Piste de Fermat</b> — © 2026 <b>Yann Merdy</b>. Tous droits réservés.</p>'
+ +'<p>L\'ensemble de ce jeu est protégé par le droit d\'auteur : <b>code source, textes, règles, défis et solutions, visuels, animations et contenus pédagogiques</b>.</p>'
+ +'<p><b>Toute commercialisation, partielle ou complète, du code ou du contenu est strictement interdite</b> — y compris la revente, la mise en accès payant, l\'intégration dans un produit ou service commercial ou toute autre exploitation lucrative — <b>sans autorisation écrite préalable de l\'auteur</b>.</p>'
+ +'<p>📧 Contact et demandes d\'autorisation : <a href="mailto:yann.merdy@gmail.com" style="color:var(--gold);font-weight:700">yann.merdy@gmail.com</a></p>'
+ +'<p style="color:var(--dim);font-size:0.85em">Le jeu est diffusé gratuitement pour l\'apprentissage : partagez-le tel quel, avec cette mention.</p>'
+ +'<div style="text-align:center;margin-top:12px"><button class="btn" onclick="closeModal()">Fermer</button></div>'
+ +'</div>';
+
+/* ---------- rendu global ---------- */
+function renderAll(){
+  if(!APP.st) return;
+  renderHud(); renderMain(); renderSide();
+}
+
+/* ---------- action locale / réseau ---------- */
+function doAct(a){
+  if(APP.mode==='net'&&APP.role==='client'){
+    netSend({t:'act',a:a});
+    return;
+  }
+  var actor=(APP.mode==='net')?NET.myIdx:APP.st.cur;
+  var r=PF.applyAction(APP.st,a,actor);
+  if(!r.ok){ toastUI('bad','⚠️ '+r.err); return; }
+  if(r.msg) toastUI('good',r.msg);
+  if(APP.mode==='net') netBroadcastState();
+  renderAll();
+  /* auto-déclin d'aide expiré (hôte + hot) */
+}
+</script>
+<script>
+'use strict';
+/* ============================================================
+   LA PISTE DE FERMAT — réseau P2P (PeerJS dynamique, hôte
+   autoritaire) + amorçage + suivi d'usage anonyme v2
+   ============================================================ */
+var NET={peer:null,host:false,code:'',myIdx:0,lobby:[],conns:{},started:false,hostConn:null};
+
+function netStatus(msg,spin){
+  var el=$('netStatus'); if(el) el.innerHTML=(spin?'<span class="spin">⠋</span> ':'')+msg;
+}
+function netCode(){
+  var C='BCDFGHJKLMNPQRSTVWXZ',V='AEIOU',s='';
+  for(var i=0;i<2;i++) s+=C[Math.floor(Math.random()*C.length)]+V[Math.floor(Math.random()*V.length)];
+  return s+Math.floor(Math.random()*10);
+}
+function netDestroy(){ try{ if(NET.peer) NET.peer.destroy(); }catch(e){} NET.peer=null; NET.host=false; NET.lobby=[]; NET.conns={}; NET.started=false; NET.hostConn=null; }
+function netSend(o){ try{ if(NET.hostConn&&NET.hostConn.open) NET.hostConn.send(o); }catch(e){} }
+function netLeave(){ netDestroy(); location.reload(); }
+
+function netEnsure(cb){
+  if(window.Peer) return cb(true);
+  var urls=['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',
+            'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
+            'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js'];
+  (function tryUrl(i){
+    if(i>=urls.length){
+      netStatus('⚠️ Module réseau indisponible ici (aperçu hors-ligne). Utilisez l\'écran partagé, ou la version en ligne.');
+      toastUI('bad','🌐 Réseau indisponible dans cet environnement : jouez à l\'écran partagé ou en ligne.');
+      return cb(false);
+    }
+    netStatus('Chargement du module réseau…',true);
+    var s=document.createElement('script'); s.src=urls[i];
+    s.onload=function(){ if(window.Peer) cb(true); else tryUrl(i+1); };
+    s.onerror=function(){ tryUrl(i+1); };
+    document.head.appendChild(s);
+  })(0);
+}
+
+/* ---- héberger ---- */
+function netHost(){
+  var name=($('netName').value||'Hôte').slice(0,14);
+  NET.host=true; NET.code=netCode();
+  NET.lobby=[{idx:0,name:name,color:COLORS[0],host:true,connected:true}];
+  netStatus('Création de la salle…',true);
+  netEnsure(function(ok){
+    if(!ok){ NET.host=false; return; }
+    var peer=new Peer('piste-fermat-'+NET.code,{debug:0});
+    NET.peer=peer;
+    peer.on('open',function(){
+      netRenderLobby('Salle créée. Code : <b style="color:var(--gold)">'+NET.code+'</b> — communiquez-le aux autres joueurs (2 à 4).');
+      snd('card');
+    });
+    peer.on('error',function(e){
+      if(e&&e.type==='unavailable-id'){ NET.code=netCode(); peer.destroy(); return netHost(); }
+      netStatus('⚠️ Erreur réseau : '+esc(e.type||'inconnu'));
+    });
+    peer.on('connection',function(conn){
+      conn.on('open',function(){ conn._opened=true; });
+      conn.on('data',function(d){ netOnHostData(conn,d); });
+      conn.on('close',function(){ netDropConn(conn); });
+    });
+  });
+}
+/* ---- rejoindre ---- */
+function netJoin(){
+  var code=$('joinCode').value.trim().toUpperCase();
+  var name=($('netName').value||('Invité')).slice(0,14);
+  if(code.length<4){ netStatus('Entrez le code donné par l\'hôte.'); return; }
+  netStatus('Connexion à la salle '+code+'…',true);
+  netEnsure(function(ok){
+    if(!ok) return;
+    var peer=new Peer({debug:0});
+    NET.peer=peer; NET.host=false;
+    peer.on('open',function(){
+      var conn=peer.connect('piste-fermat-'+code,{reliable:true});
+      NET.hostConn=conn;
+      conn.on('open',function(){ conn.send({t:'join',name:name}); });
+      conn.on('data',function(d){ netOnClientData(d); });
+      conn.on('close',function(){
+        if(!NET.started){ netStatus('⚠️ L\'hôte a fermé la salle.'); toastUI('bad','⚠️ L\'hôte a fermé la salle.'); }
+        else { toastUI('bad','⚠️ Connexion avec l\'hôte perdue.'); setTimeout(function(){ location.reload(); },2500); }
+      });
+    });
+    peer.on('error',function(e){
+      netStatus('⚠️ Impossible de rejoindre ('+(e&&e.type?e.type:'erreur')+'). Vérifiez le code.');
+    });
+  });
+}
+
+function netOnHostData(conn,d){
+  if(!d||typeof d!=='object') return;
+  if(d.t==='join'&&!NET.started){
+    if(NET.lobby.length>=4){ conn.send({t:'full'}); return; }
+    var idx=NET.lobby.length;
+    conn._idx=idx;
+    NET.lobby.push({idx:idx,name:String(d.name||('Invité '+idx)).slice(0,14),color:COLORS[idx],connected:true,conn:conn});
+    NET.conns[idx]=conn;
+    conn.send({t:'welcome',idx:idx});
+    netBroadcastLobby(); snd('card');
+  } else if(d.t==='act'&&NET.started&&APP.st){
+    var p=NET.lobby.filter(function(x){ return x.conn===conn; })[0];
+    var who=p?p.idx:0;
+    var r=PF.applyAction(APP.st,d.a,who);
+    if(r.ok){
+      /* événements à diffuser : texte d'indice, toasts */
+      if(d.a.t==='helpGive'&&APP.st.challenge&&APP.st.challenge.hint){
+        netBroadcastEv({k:'hint',txt:APP.st.challenge.hint,lvl:APP.st.challenge.hlevel,helper:who});
+      }
+      if(r.msg) netBroadcastEv({k:'toast',txt:r.msg,kind:'good'});
+      netBroadcastState();
+    } else { conn.send({t:'err',msg:r.err}); }
+  } else if(d.t==='quit'){ netDropConn(conn); }
+}
+function netBroadcastEv(ev){
+  Object.keys(NET.conns).forEach(function(k){ try{ NET.conns[k].send({t:'ev',ev:ev}); }catch(e){} });
+}
+function netDropConn(conn){
+  var p=NET.lobby.filter(function(x){ return x.conn===conn; })[0];
+  NET.lobby=NET.lobby.filter(function(x){ return x.conn!==conn; });
+  if(p) delete NET.conns[p.idx];
+  if(!NET.started) netBroadcastLobby();
+  else if(p&&APP.st&&!APP.st.over){
+    PF.applyAction(APP.st,{t:'abandon'},p.idx);
+    netBroadcastState();
+  }
+}
+function netBroadcastLobby(){
+  var list=NET.lobby.map(function(p){ return {name:p.name,color:p.color}; });
+  Object.keys(NET.conns).forEach(function(k){ try{ NET.conns[k].send({t:'lobby',players:list}); }catch(e){} });
+  netRenderLobby('');
+}
+function netRenderLobby(statusMsg){
+  var b='';
+  if(statusMsg) b+='<p style="margin-bottom:.7rem">'+statusMsg+'</p>';
+  b+='<div class="sideSection" style="margin-top:.6rem"><h4>Joueurs connectés ('+NET.lobby.length+'/4)</h4>';
+  NET.lobby.forEach(function(p){
+    b+='<div class="scoreRow"><span class="dot" style="background:'+p.color+'"></span><span class="nm">'+esc(p.name)+(p.host?' 👑':'')+'</span></div>';
+  });
+  b+='</div>';
+  if(NET.host){
+    b+='<div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center">'
+      +'<button class="btn primary" id="netStart"'+(NET.lobby.length<2?' disabled':'')+'>▶ Lancer l\'ascension</button>'
+      +'<button class="btn ghost small" id="netCancel">Annuler</button></div>';
+    if(NET.lobby.length<2) b+='<p class="muted" style="margin-top:.5rem">Attendez au moins un autre joueur (code : <b>'+NET.code+'</b>).</p>';
+  } else b+='<p class="muted">En attente que l\'hôte lance la partie…</p>';
+  b+='<p class="muted" style="margin-top:.8rem">Le même code marche depuis n\'importe quel navigateur connecté à Internet.</p>';
+  $('netLobby').innerHTML=b;
+  var ns=$('netStart'); if(ns) ns.onclick=netStartGame;
+  var nc=$('netCancel'); if(nc) nc.onclick=function(){ netDestroy(); netShowSetupUI(); };
+}
+function netStartGame(){
+  if(NET.lobby.length<2) return;
+  var defs=NET.lobby.map(function(p){ return {name:p.name,color:p.color}; });
+  NET.started=true;
+  APP.mode='net'; APP.role='host'; APP.myIdx=0; APP.memo={};
+  APP.st=PF.newState(defs,'net');
+  stopHomeBg(); showScreen('scrGame');
+  snd('gold');
+  netBroadcastState();
+  renderAll();
+}
+function netBroadcastState(){
+  Object.keys(NET.conns).forEach(function(k){
+    try{ NET.conns[k].send({t:'state',st:PF.publicState(APP.st,parseInt(k,10),false)}); }catch(e){}
+  });
+}
+function netOnClientData(d){
+  if(!d||typeof d!=='object') return;
+  if(d.t==='welcome'){ NET.myIdx=d.idx; netStatus('Connecté ! En attente des autres joueurs…'); }
+  else if(d.t==='full'){ netStatus('⚠️ Salle complète (4 joueurs).'); }
+  else if(d.t==='err'){ toastUI('bad','⚠️ '+esc(d.msg)); }
+  else if(d.t==='lobby'){ NET.lobbyList=d.players; netRenderLobbyClient(d.players); }
+  else if(d.t==='ev'){
+    if(d.ev&&d.ev.k==='hint'){
+      NET.lastHint={txt:d.ev.txt,lvl:d.ev.lvl,helper:d.ev.helper};
+      if(APP.st&&APP.st.challenge){
+        APP.st.challenge.hint=d.ev.txt; APP.st.challenge.hlevel=d.ev.lvl; APP.st.challenge.helper=d.ev.helper;
+        snd('gold'); toastUI('good','🎭 Indice reçu !');
+      }
+      renderAll();
+    } else if(d.ev&&d.ev.k==='toast'){ toastUI(d.ev.kind||'good',esc(d.ev.txt)); }
+  }
+  else if(d.t==='state'){
+    if(NET.lastHint&&d.st.phase==='defi'&&d.st.challenge){
+      d.st.challenge.hint=NET.lastHint.txt;
+      d.st.challenge.hlevel=NET.lastHint.lvl;
+      d.st.challenge.helper=NET.lastHint.helper;
+    }
+    if(d.st.phase!=='defi') NET.lastHint=null;
+    APP.st=d.st;
+    if($('scrGame').classList.contains('hidden')){
+      APP.mode='net'; APP.role='client'; APP.myIdx=NET.myIdx; APP.memo={};
+      stopHomeBg(); showScreen('scrGame');
+      snd('gold');
+    }
+    renderAll();
+  }
+}
+function netRenderLobbyClient(players){
+  var b='<p style="margin-bottom:.7rem">Connecté à la salle. Joueurs :</p>';
+  players.forEach(function(p){ b+='<div class="scoreRow"><span class="dot" style="background:'+p.color+'"></span><span class="nm">'+esc(p.name)+'</span></div>'; });
+  b+='<p class="muted">En attente que l\'hôte lance la partie…</p>';
+  $('netLobby').innerHTML=b;
+}
+function netShowSetupUI(){
+  $('setupNetBox').classList.remove('hidden');
+  $('playersList').classList.add('hidden');
+  $('btnStart').classList.add('hidden');
+  $('setupHint').classList.add('hidden');
+  var nl=$('netLobby'); if(nl) nl.remove();
+  var old=$('netNameBox'); if(old) old.remove();
+  var b='<div class="sideSection" style="margin-top:.9rem" id="netNameBox"><h4 style="font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-bottom:.45rem">Votre nom</h4>'
+    +'<input type="text" id="netName" maxlength="14" placeholder="Votre nom" style="width:100%;background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:.95rem;outline:none" /></div>'
+    +'<div id="netLobby"></div>';
+  $('setupPlayers').insertAdjacentHTML('beforeend',b);
+  netStatus('');
+}
+function netShowHotUI(){
+  $('setupNetBox').classList.add('hidden');
+  $('playersList').classList.remove('hidden');
+  $('btnStart').classList.remove('hidden');
+  $('setupHint').classList.remove('hidden');
+  var nl=$('netLobby'); if(nl) nl.remove();
+  var nb=$('netNameBox'); if(nb) nb.remove();
+  netDestroy();
+}
+
+/* ============================================================
+   CONFIGURATION ÉCRAN PARTAGÉ
+   ============================================================ */
+var HOT_NAMES=['Joueur 1','Joueur 2','Joueur 3','Joueur 4'];
+function renderSetup(){
+  var h='';
+  for(var i=0;i<4;i++){
+    h+='<div class="plRow"><span class="dot" style="background:'+COLORS[i]+'"></span>'
+      +'<input type="text" id="pl'+i+'" maxlength="14" placeholder="'+HOT_NAMES[i]+'" value="'+(i<2?HOT_NAMES[i]:'')+'" /></div>';
+  }
+  $('playersList').innerHTML=h;
+  $('setupHint').textContent='Chaque joueur joue à son tour sur le même appareil. Pensez à vous le passer ! (2 à 4 joueurs.)';
+}
+function startHotGame(){
+  var defs=[];
+  for(var i=0;i<4;i++){
+    var v=($('pl'+i).value||'').trim();
+    if(v) defs.push({name:v.slice(0,14),color:COLORS[defs.length]});
+  }
+  if(defs.length<2){ toastUI('bad','⚠️ Au moins 2 joueurs !'); return; }
+  APP.mode='hot'; APP.role='host'; APP.myIdx=0; APP.memo={};
+  APP.st=PF.newState(defs,'hot');
+  stopHomeBg(); showScreen('scrGame');
+  snd('gold');
+  renderAll();
+}
+
+/* ============================================================
+   AMORÇAGE + VEILLE (chrono réseau, délai d'aide)
+   ============================================================ */
+window.addEventListener('DOMContentLoaded',function(){
+  showScreen('scrHome');
+  startHomeBg();
+
+  $('btnHot').onclick=function(){ APP.mode='hot'; netShowHotUI(); $('setupTitle').textContent='⚙️ Écran partagé — qui joue ?'; renderSetup(); showScreen('scrSetup'); };
+  $('btnNet').onclick=function(){ APP.mode='net'; $('setupTitle').textContent='🌐 Jouer en ligne — héberger ou rejoindre'; netShowSetupUI(); showScreen('scrSetup'); };
+  $('btnBackHome').onclick=function(){ netDestroy(); showScreen('scrHome'); startHomeBg(); };
+  $('btnStart').onclick=startHotGame;
+  $('btnHost').onclick=netHost;
+  $('btnJoin').onclick=netJoin;
+  $('joinCode').addEventListener('keydown',function(e){ if(e.key==='Enter') netJoin(); });
+  $('btnRules').onclick=function(){ showRules(); snd('card'); };
+  $('btnLex').onclick=function(){ showLexique(); snd('card'); };
+  $('btnLabo').onclick=function(){ showLabo(); snd('card'); };
+  $('btnDemo').onclick=function(){ showDemo(); snd('gold'); };
+  $('btnCopyHome').onclick=$('btnCopyright').onclick=function(){ openModal(COPYRIGHT_HTML); };
+  $('tabAct').onclick=function(){ APP.sideTab='act'; renderSide(); };
+  $('tabCards').onclick=function(){ APP.sideTab='cards'; renderSide(); };
+  $('tabLog').onclick=function(){ APP.sideTab='log'; renderSide(); };
+
+  /* veille : échéances (réseau : seul l'hôte décide ; écran partagé : local) */
+  setInterval(function(){
+    var st=APP.st; if(!st) return;
+    var isRef=(APP.mode==='hot')||(APP.mode==='net'&&NET.host);
+    if(!isRef||st.over) return;
+    if(st.phase==='defi'&&st.deadline&&Date.now()>=st.deadline){
+      var r=PF.applyAction(st,{t:'timeout'},st.cur);
+      if(r.ok){ if(APP.mode==='net') netBroadcastState(); renderAll(); }
+    }
+    if(st.phase==='help'&&st.help&&st.help.deadline&&Date.now()>=st.help.deadline){
+      var r2=PF.applyAction(st,{t:'helpDecline'},st.help.to);
+      if(r2.ok){ if(APP.mode==='net') netBroadcastState(); renderAll(); toastUI('bad','⌛ Personne n\'a répondu : l\'appel d\'aide expire sans effet.'); }
+    }
+  },1000);
+});
+</script>
+<script>
+/* Suivi d'usage anonyme et invisible v2 (compteurs publics CountAPI, aucune donnee personnelle, aucune inscription).
+   Incremente 15 compteurs d'usage : document, depot et global, chacun sur 5 periodes (total, annee, mois, semaine ISO, jour).
+   Ajoute 4 compteurs de dispersion : un identifiant aleatoire LOCAL (localStorage, jamais transmis) range anonymement
+   dans 1 panier parmi 64 (total, annee, mois, jour), pour estimer le nombre de postes distincts sans donnee personnelle.
+   Page d'analyse : STATISTIQUES_GITHUB.html a la racine de SEPT2026-JUIN2027. Rien ne s'affiche sur la page. */
+(function(){
+  try{
+    var IDS=["h451","r26","GLOBAL"];
+    var B="ymc7k2x9";
+    var seen=B+"_v_"+IDS[0];
+    if(sessionStorage.getItem(seen))return;
+    sessionStorage.setItem(seen,"1");
+    var d=new Date();
+    var y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),j=String(d.getDate()).padStart(2,"0");
+    var t=new Date(Date.UTC(y,d.getMonth(),d.getDate()));
+    t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));
+    var ys=new Date(Date.UTC(t.getUTCFullYear(),0,1));
+    var w=Math.ceil(((t-ys)/86400000+1)/7);
+    var P=["total",String(y),y+"-"+m,y+"-W"+String(w).padStart(2,"0"),y+"-"+m+"-"+j];
+    var U="https://countapi.mileshilliard.com/api/v1/hit/";
+    for(var a=0;a<3;a++)for(var b2=0;b2<5;b2++)
+      fetch(U+B+"_"+IDS[a]+"_"+P[b2]).catch(function(){});
+    try{
+      var L=window.localStorage;
+      var did=L.getItem(B+"_did");
+      if(!did){
+        var h=function(){try{var o=new Uint8Array(1);crypto.getRandomValues(o);return String("0"+o[0].toString(16)).slice(-2);}catch(e){return String("0"+Math.floor(Math.random()*256).toString(16)).slice(-2);}};
+        did=h()+h();
+        L.setItem(B+"_did",did);
+      }
+      var bk="D"+String(parseInt(did.slice(0,2),16)%64).padStart(2,"0");
+      fetch(U+B+"_"+bk).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y+"-"+m).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y+"-"+m+"-"+j).catch(function(){});
+    }catch(e){}
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

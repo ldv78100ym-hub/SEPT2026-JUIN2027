@@ -9,7 +9,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>L'Arène de Bernoulli — Jeu de probabilités 3D (4 joueurs)</title>
 <!--
-  L'ARÈNE DE BERNOULLI — version 1.6.2 (02/12/2026)
+  L'ARÈNE DE BERNOULLI — version 1.6.3 (02/12/2026)
+  v1.6.3 : Labo Galton — cohérence rétablie entre la hauteur des piles et le point
+  d'atterrissage des billes : cases-tubes sous la dernière rangée de clous (chute
+  toujours descendante), hauteur de pile calculée par la même formule au dessin et à
+  l'atterrissage, cible recalculée à chaque tick pendant la chute (la bille se pose
+  toujours sur le sommet), échelle auto-ajustée pour que les piles restent sous les clous.
   v1.6.2 : mention « Droits d'auteur » en bas de l'accueil : bouton ouvrant le copyright
   (© 2026 Yann Merdy, contact yann.merdy@gmail.com) — toute commercialisation, partielle
   ou complète, du code ou du contenu est interdite sans autorisation écrite préalable.
@@ -397,7 +402,6 @@ sup{font-size:.72em}
 .visbox svg{max-width:100%;height:auto;background:rgba(0,0,30,.5);border:1px solid rgba(255,255,255,.12);border-radius:12px}
 .visbox .vcap{font-size:.78rem;color:var(--muted);margin-top:5px}
 .visbox text{font-family:Georgia,'Times New Roman',serif}
-
 
 /* pièce 3D */
 .coinwrap{perspective:800px;display:flex;justify-content:center;margin:18px 0}
@@ -799,7 +803,6 @@ function renderVis(v){ if(!v)return '';
   if(v.k==='galton')return '<div class="visbox">'+visGalton(v)+'<div class="vcap">Une bille : ➜ à droite avec p = '+fmtFr(v.p,2)+', sinon ◀ à gauche, à chaque clou.</div></div>';
   return ''; }
 
-
 const SAVOIR = [
   {id:"b1",dom:"bern",title:"Épreuve de Bernoulli",txt:"Une expérience aléatoire à <b>deux issues</b> : succès (probabilité <b>$p$</b>) ou échec (probabilité <b>$1-p$</b>)."},
   {id:"b2",dom:"bern",title:"Loi de Bernoulli B(p)",txt:"$X=1$ si succès, $X=0$ si échec. <b>$P(X=1)=p$</b> et <b>$P(X=0)=1-p$</b>."},
@@ -1200,7 +1203,6 @@ function actDefiDraft(pi){
 function actDraftPick(pi,i){
   if(G.phase!=='draft')return false;
   if(i<0||i>=G.draft.opts.length)return false;
-
   const qIdx=G.draft.opts[i]; const q=DEFIS[qIdx];
   const blind=!hasDom(G.players[pi].hand,q.dom);
   const perm=shuffle([0,1,2,3]);
@@ -1601,7 +1603,6 @@ function statusLine(){
   return '';
 }
 function renderLog(){
-
   $('logbox').innerHTML=S.log.map(l=>'<div class="l '+l.c+'">'+l.m+'</div>').join('');
   $('logbox').scrollTop=99999;
 }
@@ -2002,7 +2003,6 @@ function demoStart(){
   const P = demoShuffle(DEMO_NAMES).slice(0,3).map(n=>({name:n[0], f:n[1], hero:0, g:0, hand:[], dice:demoDice()}));
   const hIdx = demoShuffle([0,1,2,3]);
   P.forEach((p,i)=>p.hero=hIdx[i]);
-
   P.sort((a,b)=>b.dice-a.dice);
   const used={}; let deck=24; let cur=-1;
   const draw=p=>{ const avail=SAVOIR.filter(c=>!used[c.id]); if(!avail.length) return null; const c=demoPick(avail); used[c.id]=1; deck--; p.hand.push(c); return c; };
@@ -2234,9 +2234,12 @@ let LABO={on:false,iv:null,n:8,p:0.35,balls:[],bins:[],total:0,sum:0,spawn:0,pau
 function laboGeom(){
   const cv=$('laboCv'); if(!cv)return null;
   const W=cv.width,H=cv.height;
-  const rowH=(H-170)/(LABO.n>1?LABO.n-1:1);
+  const topY=48, pegBot=176;
+  const rowH=(pegBot-topY)/(LABO.n>1?LABO.n-1:1);
   const gap=Math.min(56,(W-110)/LABO.n);
-  return {W,H,cx:W/2,topY:56,rowH,gap,binY:H-92};
+  const binY=H-22;
+  const pileMax=binY-(pegBot+26);
+  return {W,H,cx:W/2,topY,rowH,gap,binY,pegBot,pileMax};
 }
 function laboPegXY(r,k){
   const g=laboGeom(); if(!g)return [0,0];
@@ -2245,6 +2248,16 @@ function laboPegXY(r,k){
 function laboBinX(k){
   const g=laboGeom(); if(!g)return 0;
   return g.cx+(k-LABO.n/2)*g.gap;
+}
+function laboPx(){
+  let mx=0;
+  for(let i=0;i<LABO.bins.length;i++)if(LABO.bins[i]>mx)mx=LABO.bins[i];
+  const g=laboGeom(); if(!g)return 4;
+  return Math.min(4,g.pileMax/Math.max(8,mx));
+}
+function laboBarH(cnt){
+  const g=laboGeom(); if(!g)return Math.min(cnt*4,176);
+  return Math.min(cnt*laboPx(),g.pileMax);
 }
 function laboReset(){
   LABO.bins=new Array(LABO.n+1).fill(0);
@@ -2258,7 +2271,7 @@ function laboSetN(v){
 function laboNewBall(){
   const g=laboGeom(); if(!g)return;
   if(LABO.balls.length>90)return;
-  LABO.balls.push({r:0,k:0,t:0,fx:g.cx,fy:g.topY-30,tx:g.cx,ty:g.topY,fall:false,x:g.cx,y:g.topY-30});
+  LABO.balls.push({r:0,k:0,t:0,fx:g.cx,fy:g.topY-14,tx:g.cx,ty:g.topY,fall:false,x:g.cx,y:g.topY-14});
 }
 function laboTick(){
   const cv=$('laboCv');
@@ -2275,6 +2288,7 @@ function laboTick(){
   for(let i=LABO.balls.length-1;i>=0;i--){
     const b=LABO.balls[i];
     b.t+=0.085;
+    if(b.fall)b.ty=g.binY-laboBarH(LABO.bins[b.k])-6;
     if(b.t>=1){
       if(!b.fall){
         if(Math.random()<LABO.p)b.k++;
@@ -2286,7 +2300,7 @@ function laboTick(){
           b.fall=true;b.t=0;
           b.fx=b.tx;b.fy=b.ty;
           b.tx=laboBinX(b.k);
-          b.ty=g.binY-Math.min(LABO.bins[b.k],26)*4-6;
+          b.ty=g.binY-laboBarH(LABO.bins[b.k])-6;
         }
       }else{
         LABO.bins[b.k]++;LABO.total++;LABO.sum+=b.k;
@@ -2309,19 +2323,20 @@ function laboDraw(){
   const bw=g.gap*0.8;
   for(let k=0;k<=LABO.n;k++){
     const x=laboBinX(k);
-    c.fillStyle='#1d2540';c.fillRect(x-bw/2,g.binY,bw,g.H-g.binY-22);
+    c.fillStyle='#1d2540';c.fillRect(x-bw/2,g.pegBot+8,bw,g.binY-(g.pegBot+8));
     const cnt=LABO.bins[k];
     if(cnt>0){
-      const bh=Math.min(cnt*4,g.binY-64);
+      const bh=laboBarH(cnt);
       const grd=c.createLinearGradient(0,g.binY-bh,0,g.binY);
       grd.addColorStop(0,'#ffd27a');grd.addColorStop(1,'#9c6f10');
       c.fillStyle=grd;c.fillRect(x-bw/2,g.binY-bh,bw,bh);
     }
     if(LABO.th&&LABO.total>=10){
-      const thB=binomP(LABO.n,k,LABO.p)*LABO.total*4;
-      const bh=Math.min(thB,g.binY-64);
-      c.strokeStyle='#ffd27a';c.setLineDash([4,3]);c.lineWidth=1.4;
-      c.strokeRect(x-bw/2,g.binY-bh,bw,bh);c.setLineDash([]);
+      const thB=Math.min(binomP(LABO.n,k,LABO.p)*LABO.total*laboPx(),g.pileMax);
+      if(thB>1){
+        c.strokeStyle='#ffd27a';c.setLineDash([4,3]);c.lineWidth=1.4;
+        c.strokeRect(x-bw/2,g.binY-thB,bw,thB);c.setLineDash([]);
+      }
     }
     c.fillStyle='#8fa3c8';c.font='12px Georgia';c.textAlign='center';
     c.fillText(String(k),x,g.H-8);
@@ -2403,7 +2418,6 @@ window.addEventListener('DOMContentLoaded',()=>{
   $('btnHotseat').onclick=()=>setupScreen('hotseat');
   $('btnRulesMenu').onclick=()=>showM(markupTerms(RULES_HTML));
   $('btnDemoMenu').onclick=()=>demoStart();
-
   $('btnRules').onclick=()=>showM(markupTerms(RULES_HTML));
   $('btnLex').onclick=()=>showM(LEX_HTML);
   $('btnLabo').onclick=()=>showLabo();

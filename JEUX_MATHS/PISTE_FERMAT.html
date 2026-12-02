@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>La Piste de Fermat — Jeu sur le nombre dérivé (2 à 4 joueurs)</title>
 <!--
-  LA PISTE DE FERMAT — version 1.1.4 (02/12/2026)
+  LA PISTE DE FERMAT — version 1.1.5 (02/12/2026)
+  v1.1.5 : bilan PDF retravaillé — pour CHAQUE question : énoncé, liste des
+  propositions (QCM), réponse du joueur et réponse rédigée ; formules en code
+  LaTeX (fractions en \dfrac), disponibles aussi pour les défis réussis.
   v1.1.4 : lisibilité sur fond clair — étiquettes des points (A, B, M) du
   tracé écrites en blanc, axes et graduations en tons clairs : illisibles
   sur la zone claire ; palette claire dédiée pour les défis (le labo garde
@@ -343,7 +346,7 @@ h1.logo{font-size:clamp(2rem,6vw,3.6rem);font-weight:800;letter-spacing:-.02em;l
     entre <span class="mathv"><i>a</i></span> et <span class="mathv"><i>a</i>+<i>h</i></span>, pente de la sécante, limite quand
     <span class="mathv"><i>h</i></span> tend vers 0, et nombre dérivé <span class="mathv"><i>f</i>′(<i>a</i>)</span>.
     Achetez des <b style="color:var(--gold)">cartes payantes</b> de règles d'algèbre, entraidez-vous… et renvoyez l'ascenseur&nbsp;!</p>
-  <p class="sub" style="font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-top:-.2rem">Version 1.1.4</p>
+  <p class="sub" style="font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-top:-.2rem">Version 1.1.5</p>
   <div class="menu">
     <button class="btn primary" id="btnHot">🤝 Écran partagé</button>
     <button class="btn" id="btnNet">🌐 Jouer en ligne</button>
@@ -1595,7 +1598,7 @@ PF.resolveDefi=function(st,actor,ok,given,partial,isTimeout){
       bl.steps=ch.steps; bl.givens=(ch.givens||[]).slice(); bl.stepOk=ch.stepOk||0;
       bl.given=(given===null||given===undefined||given==='')?'':String(given);
     }
-    if(!ok||isTimeout){ bl.sol=ch.sol||null; bl.expl=ch.expl||''; }
+    bl.sol=ch.sol||null; bl.expl=ch.expl||'';
     st.bilan[actor].push(bl);
   }catch(e){}
   st.log.push({r:st.round+1,msg:p.name+(ok
@@ -2592,6 +2595,22 @@ function _tConv(s){
   }
   return out;
 }
+function texToLatex(src){
+  if(src===null||src===undefined) return '';
+  var s=String(src);
+  s=s.replace(/<br\s*\/?>/gi,'\n');
+  s=s.replace(/<\/(p|div|tr|table|h\d|li)>/gi,'\n');
+  s=s.replace(/<tr[^>]*>/gi,'\n');
+  s=s.replace(/<t[dh][^>]*>/gi,' ');
+  s=s.replace(/<[^>]*>/g,'');
+  s=s.replace(/&nbsp;/g,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&middot;/g,'·');
+  var parts=s.split('$'), out='';
+  for(var k=0;k<parts.length;k++){
+    if(k%2){ out+='$'+parts[k].replace(/\\tfrac/g,'\\dfrac').replace(/\\frac/g,'\\dfrac')+'$'; }
+    else{ out+=parts[k].replace(/\\,/g,',').replace(/\\;/g,' '); }
+  }
+  return out.replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n');
+}
 function texToText(src){
   if(src===null||src===undefined) return '';
   var s=String(src);
@@ -2783,46 +2802,45 @@ function bilanPdfMake(entries,meta){
   Object.keys(DOMAINS).forEach(function(k){
     pdfAdd(d,DOMAINS[k].name+' : +'+domPts[k]+' pts ('+domOk[k]+'/'+domTry[k]+' réussis)',{size:9.5,indent:12,after:1});
   });
-  pdfAdd(d,'Chaque solution détaillée n\'est fournie que pour les défis ratés ou laissés incomplets. Ce bilan n\'appartient qu\'à son joueur : il ne contient aucune information sur les autres participants. Le code secret personnel du joueur a été exigé pour le télécharger.',{size:9,color:'0.42 0.42 0.5',after:4});
+  pdfAdd(d,'Chaque question est rappelée avec sa liste de propositions (QCM), la réponse du joueur et une réponse rédigée. Les formules mathématiques sont écrites en code LaTeX (fractions avec \\dfrac). Ce bilan n\'appartient qu\'à son joueur : il ne contient aucune information sur les autres participants. Le code secret personnel du joueur a été exigé pour le télécharger.',{size:9,color:'0.42 0.42 0.5',after:4});
   entries.forEach(function(e,idx){
     pdfNeed(d,70);
     pdfRule(d);
     pdfAdd(d,'Défi '+(idx+1)+' — Balise « '+(DOMAINS[e.dom]?DOMAINS[e.dom].name:e.dom)+' » (manche '+e.r+')',{size:11,bold:true,color:'0.2 0.2 0.3'});
-    pdfAdd(d,'Énoncé : '+texToText(e.q),{size:10.5,indent:8,after:2});
+    pdfAdd(d,'Énoncé : '+texToLatex(e.q),{size:10.5,indent:8,after:2});
     if(e.kind==='qcm'&&e.opts){
+      pdfAdd(d,'Propositions :',{size:9.5,bold:true,indent:16,after:1});
       for(var oi=0;oi<e.opts.length;oi++){
         var tag=(oi===e.correct)?'[attendu] ':'[       ] ';
-        pdfAdd(d,tag+String.fromCharCode(65+oi)+'. '+texToText(e.opts[oi]),{size:9.5,indent:16,color:(oi===e.correct)?'0 0.35 0.15':'0.35 0.35 0.42',after:1});
+        pdfAdd(d,tag+String.fromCharCode(65+oi)+'. '+texToLatex(e.opts[oi]),{size:9.5,indent:16,color:(oi===e.correct)?'0 0.35 0.15':'0.35 0.35 0.42',after:1});
       }
     }
     if(e.kind==='steps'&&e.steps){
       e.steps.forEach(function(s2,si){
         var mine=(e.givens&&e.givens[si]!==undefined)?('(ta réponse : '+texToText(e.givens[si])+')'):'(non atteinte)';
         var good=(si<e.stepOk)||e.ok;
-        pdfAdd(d,'Étape '+(si+1)+' : '+texToText(s2.q),{size:9.8,indent:16,after:1});
-        pdfAdd(d,'   '+mine+' — attendu : '+texToText(s2.opts[s2.correct])+(good?'':'  <-- ratée ici'),{size:9.5,indent:16,color:good?'0 0.35 0.15':'0.55 0.1 0.1',after:1});
+        pdfAdd(d,'Étape '+(si+1)+' : '+texToLatex(s2.q),{size:9.8,indent:16,after:1});
+        pdfAdd(d,'   '+mine+' — attendu : '+texToLatex(s2.opts[s2.correct])+(good?'':'  <-- ratée ici'),{size:9.5,indent:16,color:good?'0 0.35 0.15':'0.55 0.1 0.1',after:1});
       });
     }
     var verdict;
     if(e.ok) verdict='Réponse correcte. Bien joué !';
     else if(e.timeout) verdict='Temps dépassé : réponse incomplète.';
     else verdict='Réponse erronée.';
-    pdfAdd(d,'Ta réponse : '+((e.kind==='steps')?(e.givens&&e.givens.length?texToText(e.givens.join(' ; ')):'(aucune)'):texToText(e.given||'(aucune)'))+' — '+verdict,{size:10,bold:true,color:e.ok?'0 0.35 0.15':'0.55 0.1 0.1',after:2});
+    pdfAdd(d,'Ta réponse : '+((e.kind==='steps')?(e.givens&&e.givens.length?texToLatex(e.givens.join(' ; ')):'(aucune)'):texToLatex(e.given||'(aucune)'))+' — '+verdict,{size:10,bold:true,color:e.ok?'0 0.35 0.15':'0.55 0.1 0.1',after:2});
     if(e.assisted) pdfAdd(d,'(défi joué avec l\'aide d\'un coéquipier)',{size:9,indent:8,color:'0.5 0.35 0.05',after:2});
-    if(!e.ok&&e.kind==='frac'&&e.correct) pdfAdd(d,'Réponse attendue : '+texToText(e.correct),{size:9.5,indent:8,color:'0 0.35 0.15',after:2});
-    if(!e.ok){
-      pdfAdd(d,'Solution détaillée pas à pas :',{size:10.5,bold:true,color:'0.2 0.2 0.3',after:2});
-      var sol=(e.sol&&e.sol.length)?e.sol.slice():[];
-      if(!sol.length&&e.expl) sol=[texToText(e.expl)];
-      sol=bilanLinkF(sol.map(function(s4){ return String(s4||''); }));
-      sol.forEach(function(st2,si){
-        pdfAdd(d,'Étape '+(si+1)+' — '+texToText(st2),{size:10,indent:16,after:2});
+    if(e.kind==='frac'&&e.correct) pdfAdd(d,'Réponse attendue : '+texToLatex(e.correct),{size:9.5,indent:8,color:'0 0.35 0.15',after:2});
+    pdfAdd(d,'Réponse rédigée :',{size:10.5,bold:true,color:'0.2 0.2 0.3',after:2});
+    var sol=(e.sol&&e.sol.length)?e.sol.slice():[];
+    if(!sol.length&&e.expl) sol=[e.expl];
+    sol=bilanLinkF(sol.map(function(s4){ return String(s4||''); }));
+    sol.forEach(function(st2,si){
+      pdfAdd(d,'Étape '+(si+1)+' — '+texToLatex(st2),{size:10,indent:16,after:2});
+    });
+    if(e.kind==='steps'&&e.steps){
+      e.steps.forEach(function(s3,si){
+        pdfAdd(d,'Rappel étape '+(si+1)+' : '+texToLatex(s3.expl),{size:9.5,indent:16,color:'0.35 0.35 0.42',after:1});
       });
-      if(e.kind==='steps'&&e.steps){
-        e.steps.forEach(function(s3,si){
-          pdfAdd(d,'Rappel étape '+(si+1)+' : '+texToText(s3.expl),{size:9.5,indent:16,color:'0.35 0.35 0.42',after:1});
-        });
-      }
     }
   });
   pdfRule(d);

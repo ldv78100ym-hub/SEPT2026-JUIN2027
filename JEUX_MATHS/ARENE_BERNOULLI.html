@@ -9,7 +9,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>L'Arène de Bernoulli — Jeu de probabilités 3D (4 joueurs)</title>
 <!--
-  L'ARÈNE DE BERNOULLI — version 1.7 (02/12/2026)
+  L'ARÈNE DE BERNOULLI — version 1.8 (02/12/2026)
+  v1.8 : bilan PDF retravaillé — pour CHAQUE question : énoncé, liste des propositions,
+  réponse du joueur et réponse rédigée (aussi pour les défis réussis) ; formules en code
+  LaTeX (fractions en \dfrac, coefficients binomiaux en \binom). Indicateur de version accueil.
+  v1.7 : bilan PDF individuel
   v1.7 : bilan PDF individuel à l'issue de la partie — chaque joueur ne peut accéder qu'à SON bilan :
   code secret à 4 chiffres par joueur (défini à la préparation en écran partagé, saisi sur son propre
   appareil en réseau, jamais transmis), exigé au téléchargement ; en réseau le bilan est envoyé en
@@ -498,6 +502,7 @@ sup{font-size:.72em}
     <p class="gsub">Jeu de cartes compétitif <b>3D</b> pour 4 héros : <b><span class="lexterm" data-g="loiBern">loi de Bernoulli</span></b>, <b><span class="lexterm" data-g="binom">loi binomiale</span></b>,<br />
       dénombrement, <span class="lexterm" data-g="coef">coefficients binomiaux</span>, <span class="lexterm" data-g="esp">espérance</span>, <span class="lexterm" data-g="cond">probabilités conditionnelles</span>…<br />
       Collectionnez les <b>cartes Savoir</b>, marchandez, volez… et régnerez sur l'Arène&nbsp;!</p>
+    <p class="gsub" style="font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:-.2rem 0 .8rem">Version 1.8</p>
     <p class="lexsmall">💡 Les termes <b>soulignés en doré</b> s'ouvrent au survol (ou au toucher) : définition, formule, exemple et méthode — essayez sur <span class="lexterm" data-g="epreuve">épreuve de Bernoulli</span>.</p>
     <div class="menucols">
       <button class="menubtn" id="btnHost">🌐 Créer une arène en réseau<small>4 ordinateurs, un code de salle à partager (P2P navigateur, aucun serveur)</small></button>
@@ -1192,8 +1197,31 @@ function bilanHtmlToText(html){
   t=t.replace(/[ \t]+/g,' ').replace(/ ?\n ?/g,'\n').trim();
   return t;
 }
+function bilanHtmlToLatex(html){ /* même structure que bilanHtmlToText, mais sortie en code LaTeX (fractions \dfrac) */
+  let t=String(html||'');
+  t=t.replace(/<br\s*\/?>/gi,'\n');
+  t=t.replace(/&nbsp;/gi,' ').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&quot;/g,'"').replace(/&amp;/g,'&');
+  let prev=null;
+  while(prev!==t){
+    prev=t;
+    t=t.replace(/<span class="mop">((?:(?!<span)[\s\S])*?)<\/span>/g,'$1');
+    t=t.replace(/<span class="mrm">((?:(?!<span)[\s\S])*?)<\/span>/g,'$1');
+    t=t.replace(/<span class="mbinom"><span class="mpar">\(<\/span><span class="mstack"><span class="mtop">((?:(?!<span)[\s\S])*?)<\/span><span class="mbot">((?:(?!<span)[\s\S])*?)<\/span><\/span><span class="mpar">\)<\/span><\/span>/g,'\\binom{$1}{$2}');
+    t=t.replace(/<span class="mfrac"><span class="mnum">((?:(?!<span)[\s\S])*?)<\/span><span class="mden">((?:(?!<span)[\s\S])*?)<\/span><\/span>/g,'\\dfrac{$1}{$2}');
+    t=t.replace(/<span class="msqrt"><span class="mrad">√<\/span><span class="mrin">((?:(?!<span)[\s\S])*?)<\/span><\/span>/g,'\\sqrt{$1}');
+    t=t.replace(/<span class="mbar">((?:(?!<span)[\s\S])*?)<\/span>/g,'\\overline{$1}');
+    t=t.replace(/<span class="mathv">((?:(?!<span)[\s\S])*?)<\/span>/g,'$1');
+    t=t.replace(/<span class="lexterm"[^>]*>((?:(?!<\/span>)[\s\S])*?)<\/span>/g,'$1');
+  }
+  t=t.replace(/<sup class="msup">((?:(?!<\/sup>)[\s\S])*?)<\/sup>/g,'^{$1}');
+  t=t.replace(/<sub class="msub">((?:(?!<\/sub>)[\s\S])*?)<\/sub>/g,'_{$1}');
+  t=t.replace(/<[^>]*>/g,'');
+  t=t.replace(/\u00A0/g,' ');
+  t=t.replace(/[ \t]+/g,' ').replace(/ ?\n ?/g,'\n').trim();
+  return t;
+}
 function bilanStepsExpl(expl){ // conversion HTML→texte PUIS découpe en phrases → étapes reliées par connecteurs
-  const t=bilanHtmlToText(expl).replace(/\n+/g,' ');
+  const t=bilanHtmlToLatex(expl).replace(/\n+/g,' ');
   if(!t) return ['Donc, la bonne réponse attendue était celle indiquée par le jeu.'];
   const parts=[]; let cur='';
   for(let i=0;i<t.length;i++){
@@ -1362,32 +1390,31 @@ function bilanPdfMake(entries,meta){
     pdfAdd(d,DOMAINS[dm].name+' : +'+((meta.domPts&&meta.domPts[dm])||0)+' Gloire ('+((meta.domOk&&meta.domOk[dm])||0)+'/'+((meta.domTry&&meta.domTry[dm])||0)+' réussis) · cartes Savoir en main : '+((meta.domCnt&&meta.domCnt[dm])||0),{size:9.5,indent:12,after:1});
   }
   pdfAdd(d,'Vols tentés : '+(meta.steals||0)+' · marchés proposés : '+(meta.trades||0)+'.',{size:9.5,indent:12,after:3});
-  pdfAdd(d,"Chaque solution détaillée n'est fournie que pour les défis ratés ou laissés incomplets. Ce bilan n'appartient qu'à son joueur : il ne contient aucune information sur les autres héros. Le code secret personnel du joueur a été exigé pour le télécharger.",{size:9,color:'0.42 0.42 0.5',after:4});
+  pdfAdd(d,"Chaque question est rappelée avec sa liste de propositions, votre réponse et une réponse rédigée. Les formules mathématiques sont écrites en code LaTeX (fractions avec \\dfrac). Ce bilan n'appartient qu'à son joueur : il ne contient aucune information sur les autres héros. Le code secret personnel du joueur a été exigé pour le télécharger.",{size:9,color:'0.42 0.42 0.5',after:4});
   entries.forEach(e=>{
     pdfNeed(d,70);
     pdfRule(d);
     const dn=DOMAINS[e.dom]||{name:'Défi'};
     pdfAdd(d,'Défi '+dn.name+' (niveau '+(e.lvl||1)+(e.blind?", à l'aveugle (+6 Gloire)":', assisté par une carte Savoir (+4 Gloire)')+') — manche '+(e.r||1),{size:11,bold:true,color:'0.2 0.2 0.3'});
-    pdfAdd(d,'Énoncé : '+bilanHtmlToText(e.q),{size:10.5,indent:8,after:2});
+    pdfAdd(d,'Énoncé : '+bilanHtmlToLatex(e.q),{size:10.5,indent:8,after:2});
     if(e.opts&&e.opts.length){
+      pdfAdd(d,'Propositions :',{size:9.5,bold:true,indent:16,after:1});
       for(let oi=0;oi<e.opts.length;oi++){
         const tag=(oi===e.ci)?'[attendu] ':'[       ] ';
-        pdfAdd(d,tag+String.fromCharCode(65+oi)+'. '+bilanHtmlToText(e.opts[oi]),{size:9.5,indent:16,color:(oi===e.ci)?'0 0.35 0.15':'0.35 0.35 0.42',after:1});
+        pdfAdd(d,tag+String.fromCharCode(65+oi)+'. '+bilanHtmlToLatex(e.opts[oi]),{size:9.5,indent:16,color:(oi===e.ci)?'0 0.35 0.15':'0.35 0.35 0.42',after:1});
       }
     }
-    const mine=(e.pick>=0&&e.opts&&e.opts[e.pick]!==undefined)?bilanHtmlToText(e.opts[e.pick]):'(aucune réponse donnée)';
+    const mine=(e.pick>=0&&e.opts&&e.opts[e.pick]!==undefined)?bilanHtmlToLatex(e.opts[e.pick]):'(aucune réponse donnée)';
     const verdict=e.ok?'Réponse correcte. Bien joué !':(e.timeout?'Temps dépassé : réponse incomplète.':'Réponse erronée.');
     pdfAdd(d,'Votre réponse : '+mine+' — '+verdict,{size:10,bold:true,color:e.ok?'0 0.35 0.15':'0.55 0.1 0.1',after:2});
     if(e.ok) pdfAdd(d,'Gloire marquée : +'+(e.reward||0)+'.',{size:9.5,indent:8,color:'0 0.35 0.15',after:2});
-    else {
-      pdfAdd(d,'Solution détaillée pas à pas :',{size:10.5,bold:true,color:'0.2 0.2 0.3',after:2});
-      let steps=(e.steps&&e.steps.length)?e.steps.slice():[];
-      if(!steps.length&&e.expl) steps=bilanStepsExpl(e.expl);
-      if(!steps.length) steps=["Donc, la bonne réponse attendue était : "+((e.opts&&e.opts[e.ci]!==undefined)?bilanHtmlToText(e.opts[e.ci]):'celle indiquée par le jeu')+"."];
-      steps=bilanLink(steps);
-      steps.forEach((st2,si)=>{ pdfAdd(d,'Étape '+(si+1)+' — '+st2,{size:10,indent:16,after:2}); });
-      if(e.opts&&e.opts[e.ci]!==undefined) pdfAdd(d,'Bonne réponse : '+bilanHtmlToText(e.opts[e.ci]),{size:10,bold:true,indent:8,color:'0 0.35 0.15',after:2});
-    }
+    pdfAdd(d,'Réponse rédigée :',{size:10.5,bold:true,color:'0.2 0.2 0.3',after:2});
+    let steps=(e.steps&&e.steps.length)?e.steps.slice():[];
+    if(!steps.length&&e.expl) steps=bilanStepsExpl(e.expl);
+    if(!steps.length) steps=["Donc, la bonne réponse attendue était : "+((e.opts&&e.opts[e.ci]!==undefined)?bilanHtmlToLatex(e.opts[e.ci]):'celle indiquée par le jeu')+"."];
+    steps=bilanLink(steps);
+    steps.forEach((st2,si)=>{ pdfAdd(d,'Étape '+(si+1)+' — '+st2,{size:10,indent:16,after:2}); });
+    if(!e.ok&&e.opts&&e.opts[e.ci]!==undefined) pdfAdd(d,'Bonne réponse : '+bilanHtmlToLatex(e.opts[e.ci]),{size:10,bold:true,indent:8,color:'0 0.35 0.15',after:2});
   });
   pdfRule(d);
   pdfAdd(d,"Fin du bilan — L'Arène de Bernoulli : probabilités et statistiques (loi de Bernoulli, schémas, dénombrement, loi binomiale, espérance, probabilités conditionnelles).",{size:8.5,color:'0.45 0.45 0.52'});
@@ -1577,7 +1604,7 @@ function actAnswer(pi,choice){
     G.bilan[pi].push({k:'defi',r:G.round,dom:c.dom,lvl:qd.lvl,blind:c.blind,reward:c.reward,ok:c.correct,timeout:(choice===-1),
       q:qd.q,opts:(c.opts||qd.opts.slice()),ci:c.ansIdx,pick:choice,
       mine:(choice>=0&&choice<c.opts.length)?c.opts[choice]:null, good:c.opts[c.ansIdx], expl:qd.expl,
-      steps:(!c.correct||choice===-1)?bilanStepsExpl(qd.expl):null});
+      steps:bilanStepsExpl(qd.expl)});
   }catch(e){}
   if(choice===-1){plog('⌛ Temps écoulé pour <span class="who">'+esc(p.name)+'</span> !','bad');}
   if(c.correct){ p.gloire+=c.reward;

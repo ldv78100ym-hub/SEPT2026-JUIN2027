@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>La Piste de Fermat — Jeu sur le nombre dérivé (2 à 4 joueurs)</title>
 <!--
-  LA PISTE DE FERMAT — version 1.1.3 (02/12/2026)
+  LA PISTE DE FERMAT — version 1.1.4 (02/12/2026)
+  v1.1.4 : lisibilité sur fond clair — étiquettes des points (A, B, M) du
+  tracé écrites en blanc, axes et graduations en tons clairs : illisibles
+  sur la zone claire ; palette claire dédiée pour les défis (le labo garde
+  la palette nuit), tableaux des défis recolorés, légende h en ambre sombre.
   v1.1.3 : zone de défi à fond clair — les propositions (boutons blancs à
   bordure foncée, texte sombre) étaient quasi invisibles sur certains écrans
   (fond nocturne + boutons translucides) ; tout l'intérieur de la zone de défi
@@ -226,6 +230,10 @@ h1.logo{font-size:clamp(2rem,6vw,3.6rem);font-weight:800;letter-spacing:-.02em;l
 .defiWrap .hintBox b{color:#8a5a0e}
 .defiWrap .btn.ghost{color:#2b3670;border-color:#33427f}
 .defiWrap .btn.ghost:hover{color:#8a5a0e}
+.defiWrap .lexterm{color:#8a5a0e;border-bottom-color:#a8761a}
+.defiWrap .plotCap{color:#43507e}
+.defiWrap .tbl th{color:#10163a}
+.defiWrap .tbl th,.defiWrap .tbl td{border-color:#8f9cc9}
 .faveurTag{display:inline-block;font-size:.72rem;border:1px solid var(--gold);color:var(--gold);
   border-radius:999px;padding:.08rem .55rem;margin-left:.4rem}
 .helpLvl{display:flex;flex-direction:column;gap:.5rem;margin-top:.5rem}
@@ -335,7 +343,7 @@ h1.logo{font-size:clamp(2rem,6vw,3.6rem);font-weight:800;letter-spacing:-.02em;l
     entre <span class="mathv"><i>a</i></span> et <span class="mathv"><i>a</i>+<i>h</i></span>, pente de la sécante, limite quand
     <span class="mathv"><i>h</i></span> tend vers 0, et nombre dérivé <span class="mathv"><i>f</i>′(<i>a</i>)</span>.
     Achetez des <b style="color:var(--gold)">cartes payantes</b> de règles d'algèbre, entraidez-vous… et renvoyez l'ascenseur&nbsp;!</p>
-  <p class="sub" style="font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-top:-.2rem">Version 1.1.3</p>
+  <p class="sub" style="font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-top:-.2rem">Version 1.1.4</p>
   <div class="menu">
     <button class="btn primary" id="btnHot">🤝 Écran partagé</button>
     <button class="btn" id="btnNet">🌐 Jouer en ligne</button>
@@ -1812,7 +1820,10 @@ function startHomeBg(){
 function stopHomeBg(){ if(UI.homeInt){ clearInterval(UI.homeInt); UI.homeInt=null; } }
 
 /* ---------- graphique : tracé d'une courbe ---------- */
-function drawPlot(cv,vis){
+function drawPlot(cv,vis,light){
+  var PL=light
+    ?{grid:'rgba(30,42,90,.13)',axes:'rgba(20,28,70,.65)',nums:'rgba(35,45,95,.95)',dot:'#10163a',lbl:'#10163a',co:'rgba(35,45,95,.95)',gold:'#8a5a0e'}
+    :{grid:'rgba(148,163,255,.10)',axes:'rgba(232,236,255,.55)',nums:'rgba(154,166,207,.9)',dot:'#e8ecff',lbl:'#fff',co:'rgba(154,166,207,.95)',gold:'#fbbf24'};
   var W=cv.clientWidth||560, H=Math.round(W*.62);
   cv.width=W*2; cv.height=H*2; cv.style.height=H+'px';
   var ctx=cv.getContext('2d'); ctx.scale(2,2);
@@ -1822,14 +1833,14 @@ function drawPlot(cv,vis){
   function Y(y){ return H-5-(y-ymin)*uy; }
   ctx.clearRect(0,0,W,H);
   /* grille */
-  ctx.strokeStyle='rgba(148,163,255,.10)'; ctx.lineWidth=1;
+  ctx.strokeStyle=PL.grid; ctx.lineWidth=1;
   for(var gx=Math.ceil(xmin);gx<=xmax;gx++){ ctx.beginPath(); ctx.moveTo(X(gx),0); ctx.lineTo(X(gx),H); ctx.stroke(); }
   for(var gy=Math.ceil(ymin);gy<=ymax;gy++){ ctx.beginPath(); ctx.moveTo(0,Y(gy)); ctx.lineTo(W,Y(gy)); ctx.stroke(); }
   /* axes */
-  ctx.strokeStyle='rgba(232,236,255,.55)'; ctx.lineWidth=1.6;
+  ctx.strokeStyle=PL.axes; ctx.lineWidth=1.6;
   ctx.beginPath(); ctx.moveTo(0,Y(0)); ctx.lineTo(W,Y(0)); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(X(0),0); ctx.lineTo(X(0),H); ctx.stroke();
-  ctx.fillStyle='rgba(154,166,207,.9)'; ctx.font='10px Georgia';
+  ctx.fillStyle=PL.nums; ctx.font='10px Georgia';
   for(var nx=xmin+1;nx<xmax;nx++){ if(nx!==0) ctx.fillText(nx,X(nx)-3,Y(0)+12); }
   for(var ny=ymin+1;ny<ymax;ny++){ if(ny!==0) ctx.fillText(ny,X(0)+5,Y(ny)+3); }
   /* courbe */
@@ -1852,9 +1863,9 @@ function drawPlot(cv,vis){
       ctx.strokeStyle=cols[i]; ctx.lineWidth=2.2; ctx.beginPath();
       ctx.moveTo(X(a-6),Y(fa-m*6)); ctx.lineTo(X(a+6),Y(fa+m*6)); ctx.stroke();
     });
-    ctx.fillStyle='#e8ecff'; ctx.beginPath(); ctx.arc(X(a),Y(fa),5,0,6.29); ctx.fill();
-    ctx.fillStyle='#fff'; ctx.font='bold 12px Georgia'; ctx.fillText('A',X(a)+7,Y(fa)-6);
-    ctx.fillStyle='rgba(154,166,207,.95)'; ctx.font='11px Georgia';
+    ctx.fillStyle=PL.dot; ctx.beginPath(); ctx.arc(X(a),Y(fa),5,0,6.29); ctx.fill();
+    ctx.fillStyle=PL.lbl; ctx.font='bold 12px Georgia'; ctx.fillText('A',X(a)+7,Y(fa)-6);
+    ctx.fillStyle=PL.co; ctx.font='11px Georgia';
     ctx.fillText('A('+a+' ; '+fa+')',X(a)+8,Y(fa)-20);
     return;
   }
@@ -1866,16 +1877,16 @@ function drawPlot(cv,vis){
   [[a,fa,'A'],[bx,fb,(vis.b!==undefined?'B':'M')]].forEach(function(P){
     ctx.fillStyle='#22d3ee'; ctx.beginPath(); ctx.arc(X(P[0]),Y(P[1]),5,0,6.29); ctx.fill();
     ctx.strokeStyle='#0a1024'; ctx.lineWidth=1.4; ctx.stroke();
-    ctx.fillStyle='#fff'; ctx.font='bold 12px Georgia'; ctx.fillText(P[2],X(P[0])+7,Y(P[1])-6);
+    ctx.fillStyle=PL.lbl; ctx.font='bold 12px Georgia'; ctx.fillText(P[2],X(P[0])+7,Y(P[1])-6);
   });
-  ctx.fillStyle='rgba(154,166,207,.95)'; ctx.font='11px Georgia';
+  ctx.fillStyle=PL.co; ctx.font='11px Georgia';
   ctx.fillText('A('+a+' ; '+fa+')',Math.max(6,X(a)-40),Y(fa)-24);
   ctx.fillText((vis.b!==undefined?'B':'M')+'('+bx+' ; '+fb+')',Math.min(W-70,X(bx)-20),Y(fb)-24);
   /* légende h */
   if(vis.h!==undefined&&vis.h>0){
     ctx.strokeStyle='rgba(251,191,36,.8)'; ctx.lineWidth=1.4; ctx.setLineDash([4,3]);
     ctx.beginPath(); ctx.moveTo(X(a),Y(Math.max(fa,fb)+1.6)); ctx.lineTo(X(bx),Y(Math.max(fa,fb)+1.6)); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle='#fbbf24'; ctx.font='bold 11.5px Georgia';
+    ctx.fillStyle=PL.gold; ctx.font='bold 11.5px Georgia';
     ctx.fillText('h = '+String(vis.h).replace('.',','),(X(a)+X(bx))/2-14,Y(Math.max(fa,fb)+1.6)-6);
   }
 }
@@ -1920,7 +1931,7 @@ function visHtml(ch){
 function drawVis(ch){
   if(!ch.vis) return;
   var cv=$('defiPlot'); if(!cv) return;
-  drawPlot(cv,ch.vis);
+  drawPlot(cv,ch.vis,true);
 }
 
 /* ---------- HUD ---------- */

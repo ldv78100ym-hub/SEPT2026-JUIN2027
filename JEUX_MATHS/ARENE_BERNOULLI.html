@@ -9,7 +9,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>L'Arène de Bernoulli — Jeu de probabilités 3D (4 joueurs)</title>
 <!--
-  L'ARÈNE DE BERNOULLI — version 1.9 (02/12/2026)
+  L'ARÈNE DE BERNOULLI — version 1.9.1 (02/12/2026)
+  v1.9.1 : diagnostic visible — toute erreur JavaScript (clic « Bilan PDF », téléchargement
+  ou ailleurs) s'affiche désormais en notification rouge à l'écran, avec le bouton du bilan
+  blindé par un garde-fou, au lieu d'échouer en silence.
   v1.9 : bilan PDF — les formules sont RENDUES dans le PDF (fractions empilées avec
   barre, coefficients binomiaux en pile, racines, exposants/indices), plus de code
   LaTeX brut ni de $...$.
@@ -504,7 +507,7 @@ sup{font-size:.72em}
     <p class="gsub">Jeu de cartes compétitif <b>3D</b> pour 4 héros : <b><span class="lexterm" data-g="loiBern">loi de Bernoulli</span></b>, <b><span class="lexterm" data-g="binom">loi binomiale</span></b>,<br />
       dénombrement, <span class="lexterm" data-g="coef">coefficients binomiaux</span>, <span class="lexterm" data-g="esp">espérance</span>, <span class="lexterm" data-g="cond">probabilités conditionnelles</span>…<br />
       Collectionnez les <b>cartes Savoir</b>, marchandez, volez… et régnerez sur l'Arène&nbsp;!</p>
-    <p class="gsub" style="font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:-.2rem 0 .8rem">Version 1.9</p>
+    <p class="gsub" style="font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:-.2rem 0 .8rem">Version 1.9.1</p>
     <p class="lexsmall">💡 Les termes <b>soulignés en doré</b> s'ouvrent au survol (ou au toucher) : définition, formule, exemple et méthode — essayez sur <span class="lexterm" data-g="epreuve">épreuve de Bernoulli</span>.</p>
     <div class="menucols">
       <button class="menubtn" id="btnHost">🌐 Créer une arène en réseau<small>4 ordinateurs, un code de salle à partager (P2P navigateur, aucun serveur)</small></button>
@@ -1152,6 +1155,8 @@ let S = null;            // dernier état public reçu pour ce client
 const NET = {mode:null, peer:null, conns:new Map(), myId:null, code:null, hostConn:null, myBilan:null, myBilanMeta:null, bilanSent:false};
 let EVQ = []; let evSeen = -1;
 const $ = id => document.getElementById(id);
+/* v1.9.1 : aucune erreur JavaScript ne doit rester invisible pour l'enseignant */
+window.addEventListener('error',function(ev){ try{ if(ev&&ev.message) toast('Erreur : '+ev.message,'bad'); }catch(e){} });
 const esc = s => String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 function now(){return Date.now();}
@@ -1588,9 +1593,11 @@ function bilanCodeOk(idx,code){
 }
 /* ---------- écran partagé : relai de confidentialité (un par joueur, code secret) ---------- */
 function showBilanRelay(){
-  if(!G||G.phase!=='over'||G.mode!=='hotseat'){ toast('Le bilan est proposé à la fin de la partie.','bad'); return; }
-  if(!SEC.codes||!SEC.codes.length||SEC.codes.some(c=>String(c||'').length!==4)){ toast('Codes secrets indisponibles : le bilan est protégé par les codes définis à la préparation.','bad'); return; }
-  BILAN.idx=0; bilanRelayStep();
+  try{
+    if(!G||G.phase!=='over'||G.mode!=='hotseat'){ toast('Le bilan est proposé à la fin de la partie.','bad'); return; }
+    if(!SEC.codes||!SEC.codes.length||SEC.codes.some(c=>String(c||'').length!==4)){ toast('Codes secrets indisponibles : le bilan est protégé par les codes définis à la préparation.','bad'); return; }
+    BILAN.idx=0; bilanRelayStep();
+  }catch(e){ toast('Bilan indisponible ('+e.name+') : '+e.message,'bad'); }
 }
 function bilanRelayStep(){
   if(!G||BILAN.idx>=G.players.length){
@@ -1608,10 +1615,12 @@ function bilanRelayStep(){
    +'<div style="text-align:center;margin-top:.5rem"><button class="btn ghost small" id="btnBilanSkip">'+esc(p.name)+' ne souhaite pas son bilan</button></div>';
   showM(h);
   const tryDl=()=>{
-    const code=$('bilanCode')?$('bilanCode').value:'';
-    if(!bilanCodeOk(BILAN.idx,code)){ toast('Code secret incorrect : le bilan de '+esc(p.name)+' reste protégé.','bad'); return; }
-    bilanDownloadData((G.bilan&&G.bilan[BILAN.idx])||[],bilanMetaG(BILAN.idx),p.name);
-    BILAN.idx++; bilanRelayStep();
+    try{
+      const code=$('bilanCode')?$('bilanCode').value:'';
+      if(!bilanCodeOk(BILAN.idx,code)){ toast('Code secret incorrect : le bilan de '+esc(p.name)+' reste protégé.','bad'); return; }
+      bilanDownloadData((G.bilan&&G.bilan[BILAN.idx])||[],bilanMetaG(BILAN.idx),p.name);
+      BILAN.idx++; bilanRelayStep();
+    }catch(e){ toast('Bilan PDF impossible ('+e.name+') : '+e.message,'bad'); }
   };
   $('btnBilanDl').onclick=tryDl;
   if($('bilanCode')) $('bilanCode').onkeydown=ev=>{ if(ev&&ev.key==='Enter')tryDl(); };

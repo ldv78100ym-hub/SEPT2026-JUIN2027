@@ -75,6 +75,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
 <div class="tabs">
   <button class="tab on" data-t="cles">🔑 Clés</button>
   <button class="tab" data-t="bord">📊 Tableau de bord</button>
+  <button class="tab" data-t="inscr">📥 Inscriptions</button>
   <button class="tab" data-t="manuel">✍️ Valider sans GitHub</button>
   <button class="tab" data-t="guide">📖 Guide & sécurité</button>
 </div>
@@ -143,6 +144,42 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
   <div id="bordDetail"></div>
 </div>
 
+<!-- ================= INSCRIPTIONS EN ATTENTE ================= -->
+<div id="tab-inscr" hidden>
+  <div class="card">
+    <h2>📥 Inscriptions en attente de validation</h2>
+    <p class="sub">Chaque élève qui complète la page INSCRIPTION apparaît ici <b>automatiquement</b>
+    via le relais. Pour chaque élève, cochez <b>Oui</b> (créer sa page) ou <b>Non</b> (refuser),
+    puis « Enregistrer mes décisions » : la page est publiée sur le site sans aucune autre action
+    de votre part ni de la sienne.</p>
+    <div class="statligne" style="margin:8px 0">
+      <button class="btn small" id="btnInscrRafraichir">🔄 Actualiser la liste</button>
+      <span class="sub" id="inscrCompteur"></span>
+    </div>
+    <div id="inscrMsg"></div>
+    <div class="grid" id="inscrGrid"></div>
+    <div class="statligne" style="margin-top:12px">
+      <button class="btn violet" id="btnInscrValider">✔ Enregistrer mes décisions</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Relais d'inscription (à configurer une seule fois)</h2>
+    <p class="sub">Le relais est le script <b>RELAIS_INSCRIPTION.gs</b> (Google Apps Script) fourni
+    dans le dossier PARCOURSUP du dépôt : il transmet inscriptions et décisions au dépôt GitHub.
+    Déployez-le (mode d'emploi en tête du fichier et dans l'onglet Guide), puis mémorisez ici son
+    adresse et votre mot de passe enseignant. Ils restent <b>uniquement dans ce navigateur</b>.</p>
+    <label>Adresse du relais (URL se terminant par /exec)</label>
+    <input type="text" id="relaisUrl" placeholder="https://script.google.com/macros/s/…/exec">
+    <label>Mot de passe enseignant du relais</label>
+    <input type="password" id="relaisMdp" autocomplete="current-password">
+    <div class="statligne" style="margin-top:10px">
+      <button class="btn" id="btnRelaisSauver">💾 Mémoriser dans ce navigateur</button>
+      <button class="btn ghost" id="btnRelaisTest">🔌 Tester le relais</button>
+    </div>
+    <div id="relaisMsg"></div>
+  </div>
+</div>
+
 <!-- ================= VALIDATION MANUELLE ================= -->
 <div id="tab-manuel" hidden>
   <div class="card">
@@ -173,13 +210,20 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
     <ol class="etapes">
       <li><b>Initialisation (une fois)</b> : générez votre paire de clés ici, téléversez
       CLE_PUBLIQUE.txt dans PARCOURSUP/.</li>
+      <li><b>Relais d'inscription (une fois)</b> : déployez <b>RELAIS_INSCRIPTION.gs</b> (Google
+      Apps Script, mode d'emploi en tête du fichier) avec un jeton GitHub « fine-grained »
+      <i>Contents: Read and write</i> limité à ce seul dépôt. Copiez l'URL /exec dans
+      <b>CONFIG_INSCRIPTION.txt</b> du dépôt, puis mémorisez adresse et mot de passe dans
+      l'onglet 📥 Inscriptions. Sans relais, les voies de secours restent fonctionnelles.</li>
       <li><b>L'élève s'inscrit seul</b> sur la page INSCRIPTION : pseudo + mot de passe, fiche vide
-      chiffrée dans son navigateur, issue GitHub pré-remplie (ou bloc envoyé par l'ENT).</li>
-      <li><b>Vous modérez</b> : sur l'issue, vérifiez le pseudo puis ajoutez le label
-      <b>parcoursup-valide</b>. Le workflow GitHub Actions vérifie les formats, crée la page
-      dédiée de l'élève et son fichier chiffré, met à jour le registre LISTE.txt, répond à l'élève
-      avec l'adresse de sa page et ferme l'issue. Un pseudo inapproprié ? Ne labelisez pas :
-      fermez l'issue, l'élève se réinscrit.</li>
+      chiffrée dans son navigateur, <b>transmise automatiquement au professeur</b> : aucun compte
+      GitHub, aucune manipulation. (Secours sans relais : issue GitHub pré-remplie ou bloc
+      envoyé par l'ENT.)</li>
+      <li><b>Vous modérez</b> : l'onglet <b>📥 Inscriptions</b> affiche la liste d'attente
+      automatiquement. Cochez <b>Oui</b> ou <b>Non</b> pour chaque élève : la page dédiée et le
+      fichier chiffré sont créés, le registre LISTE.txt mis à jour. Un pseudo inapproprié ?
+      Cochez <b>Non</b> : l'élève se réinscrit avec un autre pseudo. (La voie historique par
+      label <b>parcoursup-valide</b> sur une issue reste disponible.)</li>
       <li><b>L'élève travaille</b> sur sa page (protocole en 7 jours : sujet, sources, journal,
       plan en 5 parties, chiffres, répétitions). Pour publier ses modifications : issue
       « MAJ PARCOURSUP » que vous validez du même label. Le workflow refuse toute mise à jour
@@ -415,12 +459,13 @@ var PUB_AFFICHE = '';    // ligne PUBK1 pour upload
 
 /* ================= Onglets ================= */
 function montrer(t) {
-  ['cles','bord','manuel','guide'].forEach(function (k) {
+  ['cles','bord','inscr','manuel','guide'].forEach(function (k) {
     $('tab-' + k).hidden = (k !== t);
   });
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
     b.classList.toggle('on', b.dataset.t === t);
   });
+  if (t === 'inscr') chargerAttente();
   if (t === 'bord' && !CLEPRIV) {
     $('bordMsg').innerHTML = '<div class="msg warn">Importez d\'abord votre clé privée (onglet Clés).</div>';
   }
@@ -504,6 +549,128 @@ $('btnOublier').onclick = function () {
   if (!localStorage.getItem('psup_priv')) $('cardImp').hidden = false;
   if (localStorage.getItem('psup_priv')) { $('cardImp').hidden = false; }
 })();
+
+/* ================= Inscriptions en attente (relais) ================= */
+var RELAIS_URL = '', RELAIS_MDP = '';
+(function () {
+  try {
+    RELAIS_URL = localStorage.getItem('psup_relay_url') || '';
+    RELAIS_MDP = localStorage.getItem('psup_relay_mdp') || '';
+  } catch (e) {}
+  $('relaisUrl').value = RELAIS_URL;
+  $('relaisMdp').value = RELAIS_MDP;
+})();
+$('btnRelaisSauver').onclick = function () {
+  RELAIS_URL = $('relaisUrl').value.trim();
+  RELAIS_MDP = $('relaisMdp').value;
+  try {
+    localStorage.setItem('psup_relay_url', RELAIS_URL);
+    localStorage.setItem('psup_relay_mdp', RELAIS_MDP);
+  } catch (e) {}
+  $('relaisMsg').innerHTML = '<div class="msg ok">Relais mémorisé dans ce navigateur.</div>';
+};
+$('btnRelaisTest').onclick = function () {
+  var u = $('relaisUrl').value.trim();
+  if (!u) { $('relaisMsg').innerHTML = '<div class="msg bad">Renseignez d\'abord l\'adresse du relais.</div>'; return; }
+  $('relaisMsg').innerHTML = '<div class="msg warn">Test en cours…</div>';
+  fetch(u).then(function (r) { return r.json(); }).then(function (j) {
+    $('relaisMsg').innerHTML = (j && j.service === 'parcoursup-relais')
+      ? '<div class="msg ok">✅ Relais joignable et fonctionnel.</div>'
+      : '<div class="msg bad">Réponse inattendue : ce n\'est pas le relais PARCOURSUP.</div>';
+  }).catch(function () {
+    $('relaisMsg').innerHTML = '<div class="msg warn">Le relais ne renvoie pas de réponse lisible depuis ce navigateur (cas fréquent avec Apps Script) : les envois se feront alors en aveugle. Le résultat se vérifie sur cette même liste après une vraie inscription.</div>';
+  });
+};
+
+function chargerAttente() {
+  $('inscrCompteur').textContent = 'chargement…';
+  fetchTexte(CFG.base + 'ATTENTE.json').then(function (t) {
+    var att = null;
+    try { att = JSON.parse(t); } catch (e) {}
+    afficherAttente(att && att.attente ? att.attente : []);
+  }).catch(function () {
+    afficherAttente([]);
+    $('inscrMsg').innerHTML = '<div class="msg warn">File d\'attente introuvable : aucune inscription en attente pour le moment.</div>';
+  });
+}
+function afficherAttente(liste) {
+  var g = $('inscrGrid');
+  g.innerHTML = '';
+  $('inscrCompteur').textContent = liste.length + (liste.length > 1 ? ' inscriptions en attente' : ' inscription en attente');
+  liste.forEach(function (e) {
+    var d = document.createElement('div');
+    d.className = 'elv';
+    var maj = e.type === 'maj';
+    d.innerHTML = '<b>' + esc(e.pseudo) + '</b> <span class="pill ' + (maj ? 'warn' : 'ok') + '">' +
+      (maj ? 'mise à jour' : 'nouvelle inscription') + '</span>' +
+      '<div class="sub">ID : ' + esc(e.id) + ' · demandé le ' +
+      esc(String(e.date || '').replace('T', ' ').slice(0, 16)) + '</div>' +
+      '<div class="statligne" style="margin-top:8px">' +
+      '<label class="statligne" style="margin:0"><input type="checkbox" class="decOui"> ' +
+      '<b style="color:var(--ok)">Oui</b> — créer / publier</label>' +
+      '<label class="statligne" style="margin:0"><input type="checkbox" class="decNon"> ' +
+      '<b style="color:var(--bad)">Non</b> — refuser</label></div>';
+    d.dataset.id = e.id;
+    var oui = d.querySelector('.decOui'), non = d.querySelector('.decNon');
+    oui.onchange = function () { if (oui.checked) non.checked = false; };
+    non.onchange = function () { if (non.checked) oui.checked = false; };
+    g.appendChild(d);
+  });
+  if (!liste.length) {
+    g.innerHTML = '<p class="sub">Aucune inscription en attente pour le moment. La liste s\'actualise à chaque ouverture de l\'onglet ou clic sur Actualiser.</p>';
+  }
+}
+$('btnInscrRafraichir').onclick = chargerAttente;
+
+$('btnInscrValider').onclick = function () {
+  var decisions = Array.prototype.slice.call(document.querySelectorAll('#inscrGrid .elv')).map(function (c) {
+    return { id: c.dataset.id,
+             decision: c.querySelector('.decOui').checked ? 'oui' :
+                       (c.querySelector('.decNon').checked ? 'non' : '') };
+  }).filter(function (d) { return d.decision; });
+  var msg = $('inscrMsg');
+  if (!decisions.length) {
+    msg.innerHTML = '<div class="msg bad">Cochez Oui ou Non pour au moins un élève.</div>';
+    return;
+  }
+  RELAIS_URL = $('relaisUrl').value.trim();
+  RELAIS_MDP = $('relaisMdp').value;
+  if (!RELAIS_URL || !RELAIS_MDP) {
+    msg.innerHTML = '<div class="msg bad">Configurez le relais ci-dessous (adresse + mot de passe) avant de valider.</div>';
+    return;
+  }
+  msg.innerHTML = '<div class="msg warn">Transmission des décisions au relais…</div>';
+  var poster = function (d, aveugle) {
+    var o = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ type: 'decision', id: d.id, decision: d.decision, mdp: RELAIS_MDP }) };
+    if (aveugle) o.mode = 'no-cors';
+    return fetch(RELAIS_URL, o);
+  };
+  var resultats = [];
+  var chaine = Promise.resolve();
+  decisions.forEach(function (d) {
+    chaine = chaine.then(function () {
+      return poster(d, false).then(function (r) { return r.json(); }).then(function (j) {
+        resultats.push({ id: d.id, ok: !!(j && j.ok), aveugle: false,
+                         message: (j && j.message) || 'réponse illisible' });
+      }).catch(function () {
+        return poster(d, true).then(function () {
+          resultats.push({ id: d.id, ok: true, aveugle: true,
+                           message: 'envoyé sans confirmation lisible : la liste se réactualise ci-dessous ; si l\'élève y figure encore, réessayez' });
+        }, function () {
+          resultats.push({ id: d.id, ok: false, aveugle: false, message: 'relais injoignable' });
+        });
+      });
+    });
+  });
+  chaine.then(function () {
+    msg.innerHTML = resultats.map(function (r) {
+      return '<div class="msg ' + (r.ok ? (r.aveugle ? 'warn' : 'ok') : 'bad') + '">' +
+        esc(r.id) + ' : ' + (r.ok ? '✔ ' : '✖ ') + esc(r.message) + '</div>';
+    }).join('');
+    return new Promise(function (res) { setTimeout(res, 6000); });
+  }).then(function () { chargerAttente(); });
+};
 
 /* ================= Statut d'avancement (pure, partagée avec la page élève) ================= */
 var VIVANTES = { video: 1, interview: 1, jpo: 1 };
@@ -654,7 +821,7 @@ function pageEleve(template, id, pseudo, classe) {
     .replace(/__PSUP_ID__/g, id)
     .replace(/__PSUP_PSEUDO_JSON__/g, JSON.stringify(pseudo))
     .replace(/__PSUP_PSEUDO_HTML__/g, pseudo.replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }))
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' }[c]; }))
     .replace(/__PSUP_CLASSE_JSON__/g, JSON.stringify(classe))
     .replace(/__PSUP_CLASSE_HTML__/g, classe)
     .replace(/__PSUP_DATA__/g, '../DATA/' + id + '.txt');

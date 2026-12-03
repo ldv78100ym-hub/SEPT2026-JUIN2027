@@ -106,9 +106,11 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
 </div>
 
 <div class="card" id="cardOk" hidden>
-  <h2>✅ Demande prête à envoyer</h2>
+  <h2>✅ Demande chiffrée prête</h2>
   <div id="resume"></div>
   <div class="msg warn" id="rappelMdp"></div>
+  <div id="autoOk" hidden></div>
+  <div id="manuelWrap" hidden>
   <p class="sub" style="margin-top:6px"><b>Il reste une étape : envoyer votre demande au professeur.</b></p>
   <ol>
     <li>Cliquez sur <b>« Ouvrir l'issue GitHub pré-remplie »</b> (il faut un compte GitHub gratuit ;
@@ -124,6 +126,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
     <textarea id="blocManuel" class="mono" rows="6" readonly></textarea>
     <button class="btn ghost" id="btnCopier">📋 Copier le bloc</button>
   </details>
+  </div>
 </div>
 
 <footer>Votre fiche est chiffrée localement (AES-256-GCM) avant tout envoi. Le professeur peut
@@ -300,6 +303,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = PSUP;
 var CFG = {
   cle: 'CLE_PUBLIQUE.txt',
   liste: 'LISTE.txt',
+  relais: 'CONFIG_INSCRIPTION.txt',
   repoIssues: 'https://github.com/ldv78100ym-hub/SEPT2026-JUIN2027/issues/new'
 };
 function $(x) { return document.getElementById(x); }
@@ -379,6 +383,57 @@ $('btnInscrire').onclick = function () {
   });
 };
 
+/* ---------- Envoi automatique via le relais (sans compte GitHub) ---------- */
+function chargerRelais() {
+  return fetch(CFG.relais + '?t=' + Date.now()).then(function (r) {
+    if (!r.ok) return '';
+    return r.text();
+  }).then(function (t) {
+    var m = (t || '').match(/^RELAIS_URL=(\S+)$/m);
+    return m ? m[1] : '';
+  }).catch(function () { return ''; });
+}
+function envoyerAutomatiquement(id, l1, l2) {
+  chargerRelais().then(function (url) {
+    if (!url) { $('manuelWrap').hidden = false; return; }
+    var corps = JSON.stringify({ type: 'inscription', id: id, pseudo: PSEUDO, bloc1: l1, bloc2: l2 });
+    var poster = function (modeAveugle) {
+      var o = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: corps };
+      if (modeAveugle) o.mode = 'no-cors';
+      return fetch(url, o);
+    };
+    poster(false).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.ok) termine(true, j.message || '');
+      else termine(false, (j && j.message) || 'le relais a refusé la demande');
+    }).catch(function () {
+      /* réponse illisible depuis le navigateur : envoi en aveugle puis secours */
+      poster(true).then(function () { termine(true, ''); },
+                         function () { termine(false, 'relais injoignable'); });
+    });
+  });
+}
+function termine(okAuto, message) {
+  if (okAuto) {
+    $('autoOk').hidden = false;
+    $('manuelWrap').hidden = true;
+    $('autoOk').innerHTML = '<div class="msg ok">✅ Demande transmise automatiquement au professeur' +
+      (message ? ' : ' + esc(message) : '') + '.</div>' +
+      '<p class="sub">Elle apparaît dans sa liste d\'inscriptions en attente : votre page sera créée dès sa validation. ' +
+      '<b>Conservez votre mot de passe</b>, il n\'est stocké nulle part.</p>';
+  } else {
+    $('autoOk').hidden = true;
+    $('manuelWrap').hidden = false;
+    var bandeau = document.getElementById('bandeauErreurAuto');
+    if (!bandeau) {
+      $('manuelWrap').insertAdjacentHTML('afterbegin',
+        '<div class="msg bad" id="bandeauErreurAuto">Envoi automatique impossible : ' + esc(message) +
+        '. Utilisez une voie de secours ci-dessous.</div>');
+    } else {
+      bandeau.textContent = 'Envoi automatique impossible : ' + message + '. Utilisez une voie de secours ci-dessous.';
+    }
+  }
+}
+
 $('btnVerif').onclick = function () {
   var msg = $('confirmMsg');
   if ($('inMdpVerif').value !== MDP) {
@@ -410,6 +465,7 @@ $('btnVerif').onclick = function () {
     $('rappelMdp').innerHTML = '⚠️ Conservez précieusement votre mot de passe : il chiffre votre fiche et ne peut être régénéré par personne.';
     $('cardConfirm').hidden = true;
     $('cardOk').hidden = false;
+    envoyerAutomatiquement(id, l1, l2);
   }).catch(function (e) {
     msg.innerHTML = '<div class="msg bad">' + esc(e.message) + '</div>';
   });

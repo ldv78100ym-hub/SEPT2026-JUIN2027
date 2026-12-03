@@ -1,0 +1,282 @@
+/**
+ * PARCOURSUP — Relais d'inscription (Google Apps Script)
+ * ------------------------------------------------------
+ * Rôle : recevoir les inscriptions des élèves (sans compte GitHub) et les
+ * décisions Oui/Non de l'enseignant, puis écrire dans le dépôt GitHub.
+ *
+ * INSTALLATION (une seule fois, ~10 minutes) :
+ *   1. Ouvrez https://script.google.com → « Nouveau projet ».
+ *   2. Collez TOUT le contenu de ce fichier dans Code.gs, enregistrez.
+ *   3. Paramètres du projet → Propriétés du script → ajoutez :
+ *        PAT       : jeton GitHub « fine-grained » (Contents: Read and write,
+ *                    uniquement le dépôt SEPT2026-JUIN2027)
+ *        MDP_PROF  : mot de passe enseignant (pour les décisions Oui/Non)
+ *   4. Déployer → Nouveau déploiement → type « Application web » :
+ *        Exécuter en tant que : moi  ·  Accès : tout le monde → Déployer.
+ *   5. Copiez l'URL qui se termine par /exec :
+ *        - dans PARCOURSUP/CONFIG_INSCRIPTION.txt du dépôt (ligne RELAIS_URL=...)
+ *        - dans l'onglet « Inscriptions » de PROF.html.
+ * Les blocs transmis sont chiffrés de bout en bout : ce relais ne voit jamais
+ * aucun contenu en clair, aucun mot de passe, aucune clé.
+ */
+
+var OWNER = 'ldv78100ym-hub';
+var REPO = 'SEPT2026-JUIN2027';
+var BRANCHE = 'main';
+var MAX_ATTENTE = 60;
+var PAGES = 'https://ldv78100ym-hub.github.io/SEPT2026-JUIN2027/PARCOURSUP';
+var CHEM = {
+  attente: 'PARCOURSUP/ATTENTE.json',
+  liste: 'PARCOURSUP/LISTE.txt',
+  refus: 'PARCOURSUP/REFUS.txt',
+  template: 'PARCOURSUP/TEMPLATE_ELEVE.html',
+  page: 'PARCOURSUP/ELEVES/',
+  data: 'PARCOURSUP/DATA/'
+};
+var MAXLIGNE = 200000;
+var RE_LIGNE1 = /^PSUP1\|[A-Za-z0-9+/=]{16,30}\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]+$/;
+var RE_LIGNE2 = /^PSUP2\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]{300,900}\|[A-Za-z0-9+/=]+$/;
+var RE_PSEUDO = /^[A-Za-zÀ-ÿ0-9 '’\-_.]+$/;
+var RE_ID = /^E[A-Z0-9]{1,12}$/;
+
+/* ================= Cœur pur (testé hors ligne) ================= */
+
+function normaliserId(pseudo) {
+  var s = String(pseudo || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  s = s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (s.length < 2) return '';
+  return 'E' + s.slice(0, 13);
+}
+
+function validerPseudo(p) {
+  return typeof p === 'string' && p.length >= 2 && p.length <= 24 &&
+    RE_PSEUDO.test(p) && !/^\s|\s$/.test(p);
+}
+
+function validerInscription(d) {
+  if (!d || typeof d !== 'object') return { ok: false, message: 'Requête invalide.' };
+  var p = String(d.pseudo || ''), i = String(d.id || '');
+  if (!validerPseudo(p)) {
+    return { ok: false, message: 'Pseudo invalide (2 à 24 caractères, lettres/chiffres).' };
+  }
+  if (normaliserId(p) !== i || !RE_ID.test(i)) {
+    return { ok: false, message: 'Identifiant incohérent avec le pseudo.' };
+  }
+  if (typeof d.bloc1 !== 'string' || !RE_LIGNE1.test(d.bloc1) || d.bloc1.length > MAXLIGNE) {
+    return { ok: false, message: 'Bloc élève (BLOC1) invalide : régénérez-le depuis la page.' };
+  }
+  if (typeof d.bloc2 !== 'string' || !RE_LIGNE2.test(d.bloc2) || d.bloc2.length > MAXLIGNE) {
+    return { ok: false, message: 'Bloc prof (BLOC2) invalide : régénérez-le depuis la page.' };
+  }
+  return { ok: true, message: '' };
+}
+
+function htmlEchappe(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' }[c];
+  });
+}
+
+/* Substitution du gabarit — parité stricte avec PROF.html (pageEleve). */
+function ecrirePageEleve(template, id, pseudo, classe) {
+  var page = template;
+  var remplace = function (marqueur, valeur) {
+    page = page.split(marqueur).join(valeur);
+  };
+  remplace('__PSUP_ID__', id);
+  remplace('__PSUP_PSEUDO_JSON__', JSON.stringify(pseudo));
+  remplace('__PSUP_PSEUDO_HTML__', htmlEchappe(pseudo));
+  remplace('__PSUP_CLASSE_JSON__', JSON.stringify(classe));
+  remplace('__PSUP_CLASSE_HTML__', htmlEchappe(classe));
+  remplace('__PSUP_DATA__', '../DATA/' + id + '.txt');
+  ['__PSUP_ID__', '__PSUP_PSEUDO_JSON__', '__PSUP_PSEUDO_HTML__',
+   '__PSUP_CLASSE_JSON__', '__PSUP_CLASSE_HTML__', '__PSUP_DATA__'].forEach(function (m) {
+    if (page.indexOf(m) !== -1) throw new Error('Marqueur non substitué : ' + m);
+  });
+  return page;
+}
+
+/* Fusion d'une inscription dans la file d'attente (pure). */
+function fusionAttente(attente, ligne) {
+  var liste = (attente && attente.attente) ? attente.attente : [];
+  var reste = liste.filter(function (x) { return x.id !== ligne.id; });
+  reste.push(ligne);
+  var res = { attente: reste };
+  return res;
+}
+
+/* Validation Oui : prépare les fichiers (pure, à partir du dépôt lu). */
+function preparerValidation(entree, listeTxt, template, maintenant) {
+  var liste = listeTxt ? JSON.parse(listeTxt) : { classe: 'Terminale', eleves: [] };
+  var existant = (liste.eleves || []).filter(function (x) { return x.id === entree.id; })[0] || null;
+  var fichiers = [{ chemin: CHEM.data + entree.id + '.txt',
+                    contenu: entree.bloc1 + '\n' + entree.bloc2 + '\n' }];
+  var message;
+  if (existant) {
+    if (existant.pseudo !== entree.pseudo) {
+      return { ok: false, message: 'Pseudo différent du registre : refusez la demande.' };
+    }
+    existant.maj = maintenant;
+    message = 'Mise à jour publiée : ' + PAGES + '/ELEVES/' + entree.id + '.html';
+  } else {
+    if (!template) return { ok: false, message: 'TEMPLATE_ELEVE.html introuvable dans le dépôt.' };
+    var classe = liste.classe || 'Terminale';
+    fichiers.push({ chemin: CHEM.page + entree.id + '.html',
+                    contenu: ecrirePageEleve(template, entree.id, entree.pseudo, classe) });
+    (liste.eleves = liste.eleves || []).push(
+      { id: entree.id, pseudo: entree.pseudo, gh: '', inscrit: maintenant, maj: maintenant });
+    message = 'Page créée : ' + PAGES + '/ELEVES/' + entree.id + '.html';
+  }
+  fichiers.push({ chemin: CHEM.liste, contenu: JSON.stringify(liste, null, 1) + '\n' });
+  return { ok: true, fichiers: fichiers, message: message };
+}
+
+/* ================= Accès au dépôt GitHub ================= */
+
+function props() {
+  return PropertiesService.getScriptProperties().getProperties();
+}
+
+function api(chemin, method, payload) {
+  var p = props();
+  var opts = {
+    method: method,
+    muteHttpExceptions: true,
+    contentType: 'application/json',
+    headers: {
+      Authorization: 'Bearer ' + (p.PAT || ''),
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28'
+    }
+  };
+  if (payload !== undefined) opts.payload = JSON.stringify(payload);
+  var r = UrlFetchApp.fetch('https://api.github.com/repos/' + OWNER + '/' + REPO + '/' + chemin, opts);
+  var body = r.getContentText();
+  var json = null;
+  try { json = JSON.parse(body); } catch (e) { json = null; }
+  return { code: r.getResponseCode(), body: body, json: json };
+}
+
+function lireDepot(chemin) {
+  var r = api('contents/' + chemin.split('/').map(encodeURIComponent).join('/') + '?ref=' + BRANCHE, 'get');
+  if (r.code !== 200 || !r.json || typeof r.json.content !== 'string') return null;
+  return Utilities.newBlob(Utilities.base64Decode(r.json.content), 'text/plain').getDataAsString();
+}
+
+function lireJSON(chemin, defaut) {
+  var t = lireDepot(chemin);
+  if (!t) return defaut;
+  try { return JSON.parse(t); } catch (e) { return defaut; }
+}
+
+/* Un seul commit pour tous les fichiers (blobs → arbre → commit → réf). */
+function commitUneFois(fichiers, message) {
+  var ref = api('git/ref/' + BRANCHE, 'get');
+  if (ref.code !== 200) return { ok: false, message: 'branche introuvable (' + ref.code + ')' };
+  var tete = ref.json.object.sha;
+  var commit = api('git/commits/' + tete, 'get');
+  if (commit.code !== 200) return { ok: false, message: 'commit illisible (' + commit.code + ')' };
+  var arbre = [];
+  for (var i = 0; i < fichiers.length; i++) {
+    var b = api('git/blobs', 'post', { content: fichiers[i].contenu, encoding: 'utf-8' });
+    if (b.code !== 201) return { ok: false, message: 'blob refusé (' + b.code + ')' };
+    arbre.push({ path: fichiers[i].chemin, mode: '100644', type: 'blob', sha: b.json.sha });
+  }
+  var nArbre = api('git/trees', 'post', { base_tree: commit.json.tree.sha, tree: arbre });
+  if (nArbre.code !== 201) return { ok: false, message: 'arbre refusé (' + nArbre.code + ')' };
+  var nCommit = api('git/commits', 'post', { message: message, tree: nArbre.json.sha, parents: [tete] });
+  if (nCommit.code !== 201) return { ok: false, message: 'commit refusé (' + nCommit.code + ')' };
+  var maj = api('git/refs/heads/' + BRANCHE, 'patch', { sha: nCommit.json.sha });
+  if (maj.code !== 200) return { ok: false, message: 'mise à jour refusée (' + maj.code + ')' };
+  return { ok: true, sha: nCommit.json.sha };
+}
+
+function commitFichiers(fichiers, message) {
+  var r = commitUneFois(fichiers, message);
+  if (!r.ok) r = commitUneFois(fichiers, message);   // une reprise en cas de conflit de tête
+  return r;
+}
+
+/* ================= Points d'entrée ================= */
+
+function sortie(rep) {
+  return ContentService.createTextOutput(JSON.stringify(rep))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var rep = { ok: false, message: 'Requête invalide.' };
+  try {
+    var corps = (e && e.postData && e.postData.contents) || '';
+    if (!corps || corps.length > 400000) return sortie({ ok: false, message: 'Requête vide ou trop volumineuse.' });
+    var d = JSON.parse(corps);
+    if (d && d.type === 'inscription') rep = recevoirInscription(d);
+    else if (d && d.type === 'decision') rep = recevoirDecision(d);
+    else rep = { ok: false, message: 'Type de requête inconnu.' };
+  } catch (err) {
+    rep = { ok: false, message: 'Requête illisible.' };
+  }
+  return sortie(rep);
+}
+
+function doGet() {
+  return sortie({ ok: true, service: 'parcoursup-relais', maintenant: new Date().toISOString() });
+}
+
+function recevoirInscription(d) {
+  var v = validerInscription(d);
+  if (!v.ok) return { ok: false, message: v.message };
+  var listeTxt = lireDepot(CHEM.liste);
+  var liste = listeTxt ? JSON.parse(listeTxt) : { classe: 'Terminale', eleves: [] };
+  var existant = (liste.eleves || []).filter(function (x) { return x.id === d.id; })[0] || null;
+  if (existant && existant.pseudo !== d.pseudo) {
+    return { ok: false, message: 'Ce pseudo est déjà utilisé dans la classe : choisissez-en un autre.' };
+  }
+  var att = lireJSON(CHEM.attente, { attente: [] });
+  if ((att.attente || []).length >= MAX_ATTENTE) {
+    return { ok: false, message: 'File d\'attente pleine : prévenez le professeur.' };
+  }
+  var ligne = { id: d.id, pseudo: d.pseudo,
+                type: existant ? 'maj' : 'inscription',
+                date: new Date().toISOString(), bloc1: d.bloc1, bloc2: d.bloc2 };
+  var nouvelle = fusionAttente(att, ligne);
+  var r = commitFichiers([{ chemin: CHEM.attente, contenu: JSON.stringify(nouvelle, null, 1) + '\n' }],
+    'relais parcoursup : inscription en attente ' + d.id);
+  if (!r.ok) return { ok: false, message: 'Dépôt GitHub inaccessible (' + r.message + ').' };
+  return { ok: true, type: ligne.type,
+    message: ligne.type === 'maj'
+      ? 'Mise à jour transmise au professeur : elle sera publiée après sa validation.'
+      : 'Inscription transmise au professeur : votre page sera créée après sa validation.' };
+}
+
+function recevoirDecision(d) {
+  var mdp = String(d.mdp || '');
+  var attendu = String(props().MDP_PROF || '');
+  if (!attendu || mdp.length !== attendu.length) return { ok: false, message: 'Mot de passe enseignant incorrect.' };
+  var diff = 0;
+  for (var i = 0; i < mdp.length; i++) diff |= mdp.charCodeAt(i) ^ attendu.charCodeAt(i);
+  if (diff !== 0) return { ok: false, message: 'Mot de passe enseignant incorrect.' };
+  if (d.decision !== 'oui' && d.decision !== 'non') return { ok: false, message: 'Décision inconnue.' };
+  var att = lireJSON(CHEM.attente, { attente: [] });
+  var entree = (att.attente || []).filter(function (x) { return x.id === d.id; })[0] || null;
+  if (!entree) return { ok: false, message: 'Inscription introuvable dans la file d\'attente (déjà traitée ?).' };
+  var reste = (att.attente || []).filter(function (x) { return x.id !== d.id; });
+  var fichiers = [{ chemin: CHEM.attente, contenu: JSON.stringify({ attente: reste }, null, 1) + '\n' }];
+  var message;
+  if (d.decision === 'oui') {
+    var maintenant = new Date().toISOString();
+    var res = preparerValidation(entree, lireDepot(CHEM.liste), lireDepot(CHEM.template), maintenant);
+    if (!res.ok) return { ok: false, message: res.message };
+    fichiers = fichiers.concat(res.fichiers);
+    message = res.message;
+  } else {
+    var refusTxt = lireDepot(CHEM.refus) || '';
+    fichiers.push({ chemin: CHEM.refus,
+                    contenu: refusTxt + entree.id + '|' + entree.pseudo + '|' + new Date().toISOString() + '\n' });
+    message = 'Inscription refusée et retirée de la file d\'attente.';
+  }
+  var r = commitFichiers(fichiers,
+    'relais parcoursup : ' + (d.decision === 'oui' ? 'validation' : 'refus') + ' ' + d.id);
+  if (!r.ok) return { ok: false, message: 'Dépôt GitHub inaccessible (' + r.message + ').' };
+  return { ok: true, message: message };
+}

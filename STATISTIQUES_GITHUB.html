@@ -27,6 +27,13 @@
   .bar{fill:var(--acc)}
   .bar:hover{fill:#c3d9ff}
   .axis{font-size:9px;fill:var(--mut)}
+  .topcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .topcard h4{margin:0 0 4px;font-size:14px;word-break:break-word;cursor:pointer}
+  .topcard h4:hover{color:var(--acc)}
+  .topstats{font-size:12px;color:var(--mut);margin-bottom:8px}
+  .topstats b{color:var(--tx)}
+  .topstats .mbar{max-width:150px}
+  .topcap{font-size:11px;color:var(--mut)}
   .filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
   select,button{background:var(--card2);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
   button:hover{border-color:var(--acc)}
@@ -63,11 +70,11 @@
 <body>
 <div class="wrap">
   <h1>Statistiques d'usage - documents GitHub</h1>
-  <div class="sub">Tous les documents HTML et PDF du compte ldv78100ym-hub (29 depots, 607 documents) - compteurs publics anonymes, aucune donnee personnelle.<br>
+  <div class="sub">Tous les documents HTML et PDF du compte ldv78100ym-hub (29 depots, 610 documents) - compteurs publics anonymes, aucune donnee personnelle.<br>
   Derniere mise a jour : <b id="ts">...</b> - actualisation automatique toutes les 10 minutes.</div>
 
   <div class="sub" id="optoutBox" style="margin-top:8px;padding:10px 12px;border:1px solid #2b3b66;border-radius:10px;background:rgba(43,59,102,.25)">
-    <b>Exclusion du poste de l'auteur (suivi v3, mis en place le 03/12/2026) :</b> les 607 documents sont instrument&eacute;s en version v3.
+    <b>Exclusion du poste de l'auteur (suivi v3, mis en place le 03/12/2026) :</b> les 610 documents sont instrument&eacute;s en version v3.
     Ouvrir une fois n'importe quelle page du site avec <code>?nocount</code> pour que ce navigateur cesse d'&ecirc;tre compt&eacute;
     (marqueur local, aucune donn&eacute;e envoy&eacute;e ; <code>?recompte</code> pour r&eacute;activer). Effet futur uniquement, par navigateur ;
     les compteurs ant&eacute;rieurs au 03/12/2026 incluent les visites de l'auteur.
@@ -101,6 +108,26 @@
     <div class="chart"><h3>Paniers anonymes actifs (64 max)</h3><div id="dispChart"></div></div>
     <div class="chart"><h3>Synth&egrave;se</h3><div id="dispStats"></div></div>
   </div>
+
+  <h2>Les fichiers les plus utilis&eacute;s</h2>
+  <div class="sub" style="margin-bottom:10px">Classement des documents par ouvertures cumul&eacute;es, avec leur taux d'utilisation (part des ouvertures totales des 610 documents) et la r&eacute;partition des ouvertures dans le temps pour chacun. Cliquez sur le nom d'un fichier pour ouvrir son d&eacute;tail par p&eacute;riode.</div>
+  <div class="filters">
+    <label class="live">Nombre : <select id="topN">
+      <option value="5">Top 5</option>
+      <option value="10" selected>Top 10</option>
+      <option value="20">Top 20</option>
+    </select></label>
+    <label class="live">R&eacute;partition : <select id="topWin">
+      <option value="day30" selected>30 derniers jours</option>
+      <option value="week12">12 derni&egrave;res semaines</option>
+      <option value="month6">6 derniers mois</option>
+    </select></label>
+    <button id="topBtn">Analyser les fichiers les plus utilis&eacute;s</button>
+    <div class="prog"><div id="topProgBar"></div></div>
+    <span class="live" id="topTxt"></span>
+  </div>
+  <div class="sub" id="topSummary" style="margin-bottom:10px"></div>
+  <div class="grid2" id="topList"></div>
 
   <h2>Classement par depot</h2>
   <div class="repolist" id="repolist"></div>
@@ -268,12 +295,12 @@ function loadDocs(){
   }
   return chunk(0).then(function(){
     DOCVALS=all;txt.textContent="";bar.style.width="100%";
-    btn.disabled=false;renderDocs();
+    btn.disabled=false;renderDocs();if(TOPV)renderTop();
   });
 }
 function renderDocs(){
   var tb=document.querySelector("#docTable tbody");
-  if(!DOCVALS){tb.innerHTML='<tr><td colspan="5" style="color:var(--mut)">Cliquez sur &laquo; Charger / actualiser les documents &raquo; pour interroger les compteurs des 607 documents.</td></tr>';return}
+  if(!DOCVALS){tb.innerHTML='<tr><td colspan="5" style="color:var(--mut)">Cliquez sur &laquo; Charger / actualiser les documents &raquo; pour interroger les compteurs des '+DOCS.length+' documents.</td></tr>';return}
   var list=DOCS.map(function(d,i){return{d:d,v:DOCVALS[i]||0}})
     .filter(function(x){return curRepo===-1||x.d[1]===curRepo});
   list.sort(function(a,b){
@@ -312,6 +339,92 @@ function showDoc(id){
     document.getElementById("panel").style.display="flex";
   });
 }
+
+/* ---- fichiers les plus utilises ---- */
+var TOPV=false,TOPWIN="day30";
+function pct(v,s){var r=Math.round(v*1000/s)/10;return String(r).replace(".",",")}
+function loadDocValues(bar,txt){
+  var todo=DOCS.map(function(d){return get(key(d[0],"total"))});
+  var done=0,CH=36,all=new Array(DOCS.length);
+  function chunk(s){
+    var part=todo.slice(s,s+CH);
+    if(!part.length)return Promise.resolve();
+    return Promise.all(part.map(function(p,i){return p.then(function(v){all[s+i]=v;done++;if(bar){bar.style.width=Math.round(done/todo.length*100)+"%";txt.textContent=done+" / "+todo.length}})}))
+      .then(function(){return chunk(s+CH)});
+  }
+  return chunk(0).then(function(){return all});
+}
+function topWindowKeys(){
+  var d=now(),i,t,w,m,keys=[],labs=[];
+  if(TOPWIN==="day30"){
+    for(i=29;i>=0;i--){t=new Date(d.getTime()-i*86400000);labs.push(pad(t.getDate())+"/"+pad(t.getMonth()+1));keys.push(dkey(t))}
+  }else if(TOPWIN==="week12"){
+    for(i=11;i>=0;i--){t=new Date(d.getTime()-i*7*86400000);w=isoWeek(t);labs.push("S"+pad(w.w)+" "+w.y);keys.push(w.y+"-W"+pad(w.w))}
+  }else{
+    for(i=5;i>=0;i--){m=new Date(d.getFullYear(),d.getMonth()-i,1);labs.push(pad(m.getMonth()+1)+"/"+String(m.getFullYear()).slice(2));keys.push(m.getFullYear()+"-"+pad(m.getMonth()+1))}
+  }
+  return{keys:keys,labs:labs,unit:TOPWIN==="day30"?"jour":TOPWIN==="week12"?"semaine":"mois"};
+}
+function analyzeTop(){
+  var btn=document.getElementById("topBtn");btn.disabled=true;
+  var bar=document.getElementById("topProgBar"),txt=document.getElementById("topTxt");
+  var p=DOCVALS?Promise.resolve(DOCVALS):loadDocValues(bar,txt);
+  p.then(function(all){
+    if(!DOCVALS){DOCVALS=all;renderDocs()}
+    TOPV=true;
+    return renderTop();
+  }).then(function(){btn.disabled=false},function(){btn.disabled=false});
+}
+function renderTop(){
+  var n=+document.getElementById("topN").value;
+  TOPWIN=document.getElementById("topWin").value;
+  var sum=0,i;
+  for(i=0;i<DOCVALS.length;i++)sum+=DOCVALS[i]||0;
+  var sumEl=document.getElementById("topSummary"),box=document.getElementById("topList");
+  if(!sum){sumEl.textContent="Aucune ouverture comptee pour l'instant sur les "+DOCS.length+" documents.";box.innerHTML="";return Promise.resolve()}
+  var list=DOCS.map(function(d,idx){return{d:d,v:DOCVALS[idx]||0}}).sort(function(a,b){return b.v-a.v}).slice(0,n);
+  var topSum=0;list.forEach(function(x){topSum+=x.v});
+  sumEl.innerHTML="<b>"+sum+"</b> ouvertures cumul&eacute;es sur les "+DOCS.length+" documents ; les "+list.length+" fichiers les plus utilis&eacute;s en concentrent <b>"+pct(topSum,sum)+"%</b>.";
+  var gmax=Math.max(1,list[0].v);
+  var h="";
+  list.forEach(function(x,i){
+    var name=x.d[3].split("/").pop().replace(/\.(html|pdf)$/,"");
+    h+='<div class="topcard"><h4 data-id="'+x.d[0]+'" title="'+x.d[3].replace(/"/g,"&quot;")+'">'+(i+1)+'. '+name
+      +(x.d[2]?' <span class="repochip">[PDF]</span>':'')+' <span class="repochip">'+REPOS[x.d[1]]+'</span></h4>'
+      +'<div class="topstats">Ouvertures : <b>'+x.v+'</b> <span class="mbar" style="width:'+Math.min(100,Math.round(x.v/gmax*100))+'%"></span><br>'
+      +'Taux d\'utilisation : <b>'+pct(x.v,sum)+'%</b> des ouvertures totales</div>'
+      +'<div class="topchart" id="tc'+i+'"></div><div class="topcap" id="tcs'+i+'"></div></div>';
+  });
+  box.innerHTML=h;
+  Array.prototype.forEach.call(box.querySelectorAll(".topcard h4"),function(el){
+    el.addEventListener("click",function(){showDoc(el.dataset.id)});
+  });
+  var win=topWindowKeys();
+  var bar=document.getElementById("topProgBar"),txt=document.getElementById("topTxt");
+  var vals=list.map(function(){return new Array(win.keys.length)});
+  var tasks=[];
+  list.forEach(function(x,i){win.keys.forEach(function(k,w){tasks.push({i:i,w:w,k:key(x.d[0],k)})})});
+  var done=0,CH=24;
+  function chunk(s){
+    var part=tasks.slice(s,s+CH);
+    if(!part.length)return Promise.resolve();
+    return Promise.all(part.map(function(t){return get(t.k).then(function(v){vals[t.i][t.w]=v;done++;bar.style.width=Math.round(done/tasks.length*100)+"%";txt.textContent="r\u00e9partition : "+done+" / "+tasks.length})}))
+      .then(function(){return chunk(s+CH)});
+  }
+  return chunk(0).then(function(){
+    txt.textContent="";bar.style.width="0";
+    list.forEach(function(x,i){
+      bars(document.getElementById("tc"+i),win.labs,vals[i]);
+      var s=0,mx=-1,mi=0;
+      vals[i].forEach(function(v,w){s+=v||0;if(v>mx){mx=v;mi=w}});
+      var avg=Math.round(s*10/win.keys.length)/10;
+      document.getElementById("tcs"+i).textContent="Fen\u00eatre : "+s+" ouvertures ; moyenne "+String(avg).replace(".",",")+" par "+win.unit+(mx>0?" ; pic : "+win.labs[mi]+" ("+mx+")":"");
+    });
+  });
+}
+document.getElementById("topBtn").addEventListener("click",analyzeTop);
+document.getElementById("topN").addEventListener("change",function(){if(TOPV)renderTop()});
+document.getElementById("topWin").addEventListener("change",function(){if(TOPV)renderTop()});
 
 /* ---- tri / filtres / rafraichissement ---- */
 Array.prototype.forEach.call(document.querySelectorAll("#docTable th[data-k]"),function(th){
@@ -436,4 +549,5 @@ setInterval(refreshAll,10*60*1000);
 </script>
 </body>
 </html>
+
 

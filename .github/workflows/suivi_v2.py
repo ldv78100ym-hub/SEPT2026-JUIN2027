@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Relance : reprise apres conflit de push concurrent avec le workflow mega.
 # Suivi d'usage v4 : remplace les blocs de suivi v1/v2/v3 par la version v4 (datation des visites par poste et par document).
 # Idempotent : les fichiers deja en v4 ne sont pas retouches.
 import os

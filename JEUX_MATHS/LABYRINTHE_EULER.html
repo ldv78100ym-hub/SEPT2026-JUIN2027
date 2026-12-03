@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Le Labyrinthe d'Euler — Jeu de graphes 3D (2 à 4 joueurs)</title>
 <!--
-  LE LABYRINTHE D'EULER — version 1.3.8 (03/12/2026)
+  LE LABYRINTHE D'EULER — version 1.3.9 (03/12/2026)
+  v1.3.9 : compte rendu de fin de partie enrichi : analyse pédagogique (réussites, points à
+  travailler, méthode pour éviter de reproduire chaque erreur), conseil ciblé après chaque
+  épreuve ratée, mention de la fin anticipée ou non, et bilan téléchargeable même sans épreuve.
   v1.3.8 : corrections de disposition sur l'écran de préparation : joueurs sur une seule colonne,
   champ code secret élargi et placeholder lisible, indicateurs prêt/absent à largeur fixe, boutons alignés.
   v1.3.7 : thème clair : l'interface passe des fonds nuit à des fonds clairs (demande du 03/12/2026).
@@ -381,7 +384,7 @@ table.matrix td.mrCell:hover{border-color:var(--cyan);background:rgba(34,211,238
     <p class="sub">Explorez des <b>graphes en 3D</b>, relevez des <b>défis</b> (ordre, degrés, connexité,
       graphes complets, chaînes et cycles eulériens, matrices d'adjacence, coloration)
       et amassez des <b>informations</b>… que l'on peut s'<b>échanger</b>, se <b>voler</b> ou se <b>prêter</b>.</p>
-    <p class="sub" style="font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-top:-.2rem">Version 1.3.8</p>
+    <p class="sub" style="font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-top:-.2rem">Version 1.3.9</p>
     <div class="menu">
       <button class="btn primary" id="btnHot">👥 Écran partagé</button>
       <button class="btn" id="btnNet">🌐 Réseau (P2P)</button>
@@ -2759,15 +2762,58 @@ function bilanCellsStr(cells,n){
   for(i=0;i<n;i++){ line=[]; for(j=0;j<n;j++) line.push(String(cells[i][j])); out.push(LGY.lbl(i)+': '+line.join(' ')); }
   return out.join(' ; ');
 }
+/* ---------- analyse pédagogique : maîtrises, méthodes, conseils ---------- */
+var BILAN_MASTERY={
+ VOC:'vous savez lire un graphe : sommets, arêtes, chaînes et boucles.',
+ DEG:'vous comptez les degrés avec justesse et contrôlez avec le lemme des poignées de main.',
+ CON:'vous repérez les composantes connexes et jugez la connexité correctement.',
+ COM:'vous reconnaissez un graphe complet et comptez ses arêtes.',
+ EUL:'vous appliquez le critère d\'Euler (degrés impairs) avec rigueur.',
+ MAT:'vous construisez et lisez la matrice d\'adjacence avec justesse.',
+ COL:'vous savez colorier proprement un graphe et raisonner sur le nombre chromatique.'};
+var BILAN_ADVICE={
+ VOC:'avant de répondre, nommez chaque sommet et suivez les arêtes du doigt ; relisez la question : l\'ordre compte les sommets, la longueur compte les arêtes traversées, un vortex relie un sommet à lui-même.',
+ DEG:'comptez les arêtes une à une en pointant chaque voisin, un vortex (boucle) compte deux fois ; contrôlez-vous : la somme des degrés vaut toujours 2 fois le nombre d\'arêtes.',
+ CON:'partez d\'un sommet et entourez tout ce qu\'il peut atteindre : chaque groupe est une composante connexe (un îlot) ; le graphe est connexe s\'il n\'y a qu\'un seul îlot.',
+ COM:'un graphe complet possède toutes ses arêtes : chaque sommet touche tous les autres ; une seule arête manquante suffit pour répondre non.',
+ EUL:'comptez les sommets de degré impair : 0 permet un cycle eulérien, 2 une chaîne eulérienne (sans cycle), plus de 2 interdit tout trajet eulérien ; un vortex conserve la parité.',
+ MAT:'remplissez ligne par ligne : m(i,j) vaut 1 si et seulement si une arête relie i et j ; contrôlez la symétrie, la diagonale (1 sur les vortex) et la somme de chaque ligne (le degré du sommet).',
+ COL:'deux sommets voisins n\'ont jamais la même couleur : coloriez d\'abord les sommets de plus grand degré ; le nombre chromatique est le plus petit nombre de couleurs qui suffit.'};
+var BILAN_TIPS=[
+ {d:'VOC',k:['ordre'],t:'l\'ordre est le nombre de sommets (les sphères), pas le nombre d\'arêtes : comptez-les un par un.'},
+ {d:'VOC',k:['vortex','boucle'],t:'repérez d\'abord les vortex (anneaux roses) : une boucle relie un sommet à lui-même, compte 2 dans le degré et met un 1 sur la diagonale de la matrice.'},
+ {d:'VOC',k:['adjacent'],t:'deux sommets sont adjacents seulement s\'ils sont reliés par une arête directe : suivez les traits du doigt sans sauter de case.'},
+ {d:'VOC',k:['longueur'],t:'la longueur d\'une chaîne compte les arêtes traversées, pas les sommets.'},
+ {d:'DEG',k:['somme'],t:'la somme des degrés vaut 2 fois le nombre d\'arêtes : chaque arête est comptée à ses deux extrémités.'},
+ {d:'EUL',k:['impair','eulérien'],t:'comptez uniquement les sommets de degré impair : leur nombre décide du trajet eulérien possible.'},
+ {d:'MAT',k:['diagonal'],t:'un 1 sur la diagonale signifie que le sommet porte un vortex ; sinon la diagonale vaut 0.'},
+ {d:'MAT',k:['ligne'],t:'vérifiez chaque ligne : sa somme vaut le degré du sommet.'},
+ {d:'MAT',k:['total'],t:'le total des 1 vaut 2 fois le nombre d\'arêtes plus le nombre de vortex.'},
+ {d:'MAT',k:['longueur 2','longueur 3'],t:'le coefficient (i,j) de la puissance k de M compte les chaînes de longueur k de i à j, vortex compris.'},
+ {d:'COL',k:['chromatique'],t:'le nombre chromatique est le plus petit nombre de couleurs qui suffit : vérifiez qu\'on ne peut pas faire avec moins.'},
+ {d:'CON',k:['composante','îlot'],t:'entourez chaque groupe de sommets reliés entre eux : le nombre de groupes est le nombre de composantes connexes.'}];
+function bilanAdviceFor(e){
+  if(e.k==='mrace'){
+    if(e.timeout) return 'le temps a manqué : entraînez-vous à remplir la matrice ligne par ligne depuis la liste des voisins, en remplissant m(i,j) et m(j,i) en même temps (symétrie).';
+    return 'relisez la matrice ligne par ligne (m(i,j) vaut 1 si une arête relie i et j) et contrôlez avec la somme de la ligne : elle vaut le degré du sommet.';
+  }
+  var q=(e.q||'')+' '+(e.sub||'');
+  for(var i=0;i<BILAN_TIPS.length;i++){
+    if(BILAN_TIPS[i].d===e.dom){ for(var j=0;j<BILAN_TIPS[i].k.length;j++){ if(q.indexOf(BILAN_TIPS[i].k[j])>=0) return BILAN_TIPS[i].t; } }
+  }
+  return BILAN_ADVICE[e.dom]||'relisez la solution rédigée ci-dessus, puis reprenez mentalement la même question pour ancrer la méthode.';
+}
 function bilanPdfMake(entries,meta){
+  meta=meta||{};
   var d=pdfDoc(); pdfNewPage(d);
   pdfAdd(d,'LE LABYRINTHE D\'EULER',{size:17,bold:true,color:'0.35 0.2 0.55'});
-  pdfAdd(d,'Bilan individuel et confidentiel',{size:10.5,color:'0.35 0.35 0.42'});
-  pdfAdd(d,'Joueur : '+meta.name,{size:12,bold:true,before:6});
+  pdfAdd(d,'Compte rendu pédagogique individuel et confidentiel',{size:10.5,color:'0.35 0.35 0.42'});
+  pdfAdd(d,'Joueur : '+(meta.name||'Joueur'),{size:12,bold:true,before:6});
   var rk=['1er','2e','3e','4e'][Math.max(0,(meta.rank||1)-1)]||String(meta.rank||1);
-  pdfAdd(d,'Partie du '+bilanDateStr()+' — score final : '+meta.score+' pts ('+rk+' de la partie, objectif '+meta.goal+') — manches jouées : '+meta.rounds,{size:10,color:'0.3 0.3 0.38'});
+  pdfAdd(d,'Partie du '+bilanDateStr()+' — score final : '+(meta.score||0)+' pts ('+rk+' de la partie, objectif '+(meta.goal||0)+') — manche '+(meta.rounds||0)+' sur '+LGY.MAXR+(meta.rounds>=LGY.MAXR?' (toutes les manches jouées)':' (partie terminée en avance)'),{size:10,color:'0.3 0.3 0.38'});
   pdfRule(d);
   pdfAdd(d,'Synthèse : '+entries.length+' épreuve(s) jouée(s) — '+(meta.okN||0)+' réussie(s), '+(meta.koN||0)+' échouée(s), '+(meta.toN||0)+' non terminée(s) à temps. Taux de réussite : '+(meta.taux||0)+' %.',{size:10.5,bold:true,after:2});
+  if(!entries.length) pdfAdd(d,'Aucune épreuve enregistrée pour ce joueur : la partie s\'est terminée très tôt ou ce joueur n\'a pas eu l\'occasion de jouer. Rejouez une partie complète pour bénéficier du détail des épreuves.',{size:9.5,indent:8,color:'0.42 0.42 0.5',after:2});
   var dp=[], i;
   for(i=0;i<LGY.DOMAINS.length;i++){
     var dm=LGY.DOMAINS[i];
@@ -2775,8 +2821,21 @@ function bilanPdfMake(entries,meta){
   }
   pdfAdd(d,'Points par domaine (défis, audits, course à la matrice) :',{size:10.5,bold:true,after:2});
   for(i=0;i<dp.length;i++) pdfAdd(d,dp[i],{size:9.5,indent:12,after:1});
-  pdfAdd(d,'Domaine(s) complet(s) : '+meta.domBonusN+' (bonus +5 pts chacun) · cartes Information détenues : '+meta.cards+'.',{size:9.5,indent:12,after:3});
-  pdfAdd(d,'Chaque question est rappelée avec sa liste de propositions (QCM), la réponse du joueur et une réponse rédigée (aussi pour les épreuves réussies). Ce bilan n\'appartient qu\'à son joueur : il ne contient aucune information sur les autres participants. Pour le télécharger, le code secret personnel du joueur a été exigé.',{size:9,color:'0.42 0.42 0.5',after:4});
+  pdfAdd(d,'Domaine(s) complet(s) : '+(meta.domBonusN||0)+' (bonus +5 pts chacun) · cartes Information détenues : '+(meta.cards||0)+'.',{size:9.5,indent:12,after:3});
+    pdfAdd(d,'Ce compte rendu détaille vos réussites, vos erreurs et la méthode pour ne plus les reproduire. Chaque question est rappelée avec sa liste de propositions (QCM), la réponse du joueur et une réponse rédigée (aussi pour les épreuves réussies). Ce bilan n\'appartient qu\'à son joueur : il ne contient aucune information sur les autres participants. Pour le télécharger, le code secret personnel du joueur a été exigé.',{size:9,color:'0.42 0.42 0.5',after:4});
+  // analyse pédagogique : réussites, points à travailler, conseils
+  var stats={};
+  LGY.DOMAINS.forEach(function(dm){ stats[dm]={try:0,ok:0,ko:0}; });
+  entries.forEach(function(e){ if(!stats[e.dom]) return; stats[e.dom].try++; if(e.ok) stats[e.dom].ok++; else stats[e.dom].ko++; });
+  pdfAdd(d,'Analyse pédagogique',{size:12.5,bold:true,color:'0.35 0.2 0.55',before:2,after:1});
+  pdfAdd(d,'Vos réussites',{size:10.5,bold:true,before:2,after:1});
+  var anyOk=false;
+  LGY.DOMAINS.forEach(function(dm){ var s=stats[dm]; if(s.ok>0){ anyOk=true; pdfAdd(d,'- '+LGY.DOM_NAME[dm]+' : '+s.ok+'/'+s.try+' réussite(s) : '+BILAN_MASTERY[dm],{size:9.5,indent:10,after:1}); } });
+  if(!anyOk) pdfAdd(d,'Aucune épreuve réussie cette fois : lisez chaque solution rédigée ci-dessous, puis rejouez une manche pour vérifier que la méthode est acquise.',{size:9.5,indent:10,after:1});
+  pdfAdd(d,'Vos points à travailler et comment éviter de les reproduire',{size:10.5,bold:true,before:3,after:1});
+  var anyKo=false;
+  LGY.DOMAINS.forEach(function(dm){ var s=stats[dm]; if(s.ko>0){ anyKo=true; pdfAdd(d,'- '+LGY.DOM_NAME[dm]+' : '+s.ko+' épreuve(s) à retravailler. Méthode : '+BILAN_ADVICE[dm],{size:9.5,indent:10,after:2}); } });
+  if(!anyKo) pdfAdd(d,'Aucune erreur à signaler : bravo ! Pour progresser encore, visez la rapidité (bonus avant 20 s) et complétez des domaines entiers de cartes Information.',{size:9.5,indent:10,after:1});
   entries.forEach(function(e,idx){
     pdfNeed(d,70);
     pdfRule(d);
@@ -2810,6 +2869,7 @@ function bilanPdfMake(entries,meta){
       pdfAdd(d,'Étape '+(si+1)+' — '+st2,{size:10,indent:16,after:2});
     });
     if(!e.ok&&e.opts&&e.k!=='mrace') pdfAdd(d,'Bonne réponse : '+e.opts[e.ci],{size:10,bold:true,indent:8,color:'0 0.35 0.15',after:2});
+    if(!e.ok) pdfAdd(d,'Pour éviter de reproduire cette erreur : '+bilanAdviceFor(e),{size:9.5,indent:12,color:'0.35 0.2 0.55',after:3});
   });
   pdfRule(d);
   pdfAdd(d,'Fin du bilan — Le Labyrinthe d\'Euler, jeu de graphes 3D (ordre, degrés, connexité, complétude, eulérien, matrices, coloration).',{size:8.5,color:'0.45 0.45 0.52'});
@@ -2817,7 +2877,7 @@ function bilanPdfMake(entries,meta){
   return pdfBytes(d);
 }
 function bilanDownloadData(entries,meta,name){
-  if(!entries||!entries.length){ toastUI('bad','Aucune épreuve enregistrée pour ce joueur : bilan vide.'); return false; }
+  if(!entries) entries=[];
   var bytes=bilanPdfMake(entries,meta);
   pdfDownload('LabyrintheEuler_Bilan_'+bilanFileName(name)+'.pdf',bytes);
   return true;
@@ -2839,7 +2899,7 @@ function bilanRelayStep(){
   var st=APP.st;
   if(BILAN.idx>=st.players.length){
     var h='<div class="mhead"><div class="mtitle">Bilans PDF distribués</div></div>'
-      +'<p class="muted">Chaque joueur a pu télécharger SON bilan, à son tour, après avoir saisi son code secret : énoncés, réponses données et solutions détaillées. Les PDF téléchargés restent sur l\'appareil de chacun.</p>'
+      +'<p class="muted">Chaque joueur a pu télécharger SON bilan, à son tour, après avoir saisi son code secret : réussites, erreurs, solutions rédigées et conseils personnalisés. Les PDF téléchargés restent sur l\'appareil de chacun.</p>'
       +'<div style="text-align:center;margin-top:10px"><button class="btn" onclick="closeModal()">Fermer</button></div>';
     openModal(h); return;
   }
@@ -2847,7 +2907,7 @@ function bilanRelayStep(){
   var n=(st.bilan&&st.bilan[BILAN.idx])?st.bilan[BILAN.idx].length:0;
   var h='<div class="mhead"><div class="mtitle">Bilan privé — passez l\'appareil</div></div>'
     +'<h3 style="text-align:center;margin:.6rem 0"><span class="dot" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+p.color+'"></span> '+esc(p.name)+'</h3>'
-    +'<p class="muted" style="text-align:center">Le bilan de '+esc(p.name)+' ('+n+' épreuve(s)) est confidentiel : énoncés, réponses données et solutions détaillées. Passez l\'appareil à '+esc(p.name)+', puis laissez-lui saisir son code secret (4 chiffres).</p>'
+    +'<p class="muted" style="text-align:center">Le bilan de '+esc(p.name)+' ('+n+' épreuve(s)) est confidentiel : réussites, erreurs, solutions rédigées pas à pas et conseils personnalisés pour progresser. Passez l\'appareil à '+esc(p.name)+', puis laissez-lui saisir son code secret (4 chiffres).</p>'
     +'<div style="text-align:center;margin-top:.8rem"><input type="password" inputmode="numeric" maxlength="4" id="bilanCode" placeholder="code secret" style="width:190px;text-align:center;letter-spacing:.12em;background:rgba(28,40,90,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:1.05rem;outline:none" /></div>'
     +'<div style="text-align:center;margin-top:.8rem">'
     +'<button class="btn primary" id="btnBilanDl">Je suis '+esc(p.name)+' — télécharger mon bilan PDF</button></div>'
@@ -2874,7 +2934,6 @@ function bilanNetMine(){
     entries=NET.myBilan||[];
     meta=NET.myBilanMeta||{};
   }
-  if(!entries.length){ toastUI('bad','Aucune épreuve enregistrée : bilan vide.'); return; }
   var h='<div class="mhead"><div class="mtitle">Mon bilan PDF</div></div>'
     +'<p class="muted" style="text-align:center">Votre bilan est confidentiel. Saisissez votre code secret personnel (4 chiffres, défini au lancement de la partie) pour le télécharger.</p>'
     +'<div style="text-align:center;margin-top:.8rem"><input type="password" inputmode="numeric" maxlength="4" id="bilanCode" placeholder="code secret" style="width:190px;text-align:center;letter-spacing:.12em;background:rgba(28,40,90,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:1.05rem;outline:none" /></div>'

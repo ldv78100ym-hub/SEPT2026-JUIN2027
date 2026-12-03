@@ -5,16 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Le Labyrinthe d'Euler — Jeu de graphes 3D (2 à 4 joueurs)</title>
 <!--
-  LE LABYRINTHE D'EULER — version 1.3.9 (03/12/2026)
-  v1.3.9 : compte rendu de fin de partie enrichi : analyse pédagogique (réussites, points à
-  travailler, méthode pour éviter de reproduire chaque erreur), conseil ciblé après chaque
-  épreuve ratée, mention de la fin anticipée ou non, et bilan téléchargeable même sans épreuve.
-  v1.3.8 : corrections de disposition sur l'écran de préparation : joueurs sur une seule colonne,
-  champ code secret élargi et placeholder lisible, indicateurs prêt/absent à largeur fixe, boutons alignés.
-  v1.3.7 : thème clair : l'interface passe des fonds nuit à des fonds clairs (demande du 03/12/2026).
-  v1.3.6 : Dijkstra retiré du jeu jusqu'à nouvel ordre : plus aucun défi, carte information,
-  graphe pondéré ni entrée de lexique Dijkstra pour les joueurs. Pour rétablir : DIJ_OFF=false
-  et restaurer les textes listés au drapeau dans le code.
+  LE LABYRINTHE D'EULER — version 1.3.6 (03/12/2026)
+  v1.3.6 : fond clair — page, panneaux, modales et menus passent en thème clair (bleu papier) ;
+  accents et couleurs de domaine assombris pour la lisibilité ; la scène 3D et le graphe
+  de fond restent en ardoise sombre.
   v1.3.5 : bilan PDF retravaillé — pour CHAQUE épreuve : énoncé, liste des propositions
   (QCM), réponse du joueur et réponse rédigée, désormais aussi pour les réussites ;
   indicateur de version visible sur l'accueil.
@@ -45,7 +39,7 @@
   ajout du 📖 Lexique (toutes les notions expliquées), accessible à l'accueil, en jeu et pendant un défi.
   Jeu de cartes et de défis 3D pour 2 à 4 joueurs sur les graphes :
   sommets, arêtes, ordre, degré, sommets adjacents, chaîne et sa longueur, graphes connexes et complets,
-  matrice d'adjacence, chaîne eulérienne, cycle eulérien, coloration.
+  matrice d'adjacence, chaîne eulérienne, cycle eulérien, algorithme de Dijkstra, coloration.
   Deux modes : écran partagé (hot-seat) et réseau P2P (PeerJS chargé dynamiquement, hôte autoritaire).
   Cartes Action : Échange (échanger une information), Ogive (voler une information),
   Miroir Magique (prêter une information pour 2 manches).
@@ -53,10 +47,10 @@
 -->
 <style>
 :root{
-  --bg:#eef2fb; --bg2:#e4eaf7; --panel:rgba(255,255,255,.92); --panel2:rgba(248,250,255,.95);
-  --line:rgba(28,40,90,.14); --line2:rgba(28,40,90,.30);
-  --txt:#171c3d; --dim:#43506f; --dim2:#66708f;
-  --cyan:#0e7490; --violet:#6d28d9; --gold:#a16207; --green:#047857; --red:#be123c; --pink:#be185d;
+  --bg:#eef2fb; --bg2:#e2e9f8; --panel:rgba(255,255,255,.88); --panel2:rgba(250,252,255,.94);
+  --line:rgba(60,80,160,.16); --line2:rgba(60,80,160,.34);
+  --txt:#10163a; --dim:#43507e; --dim2:#8090b8;
+  --cyan:#0891b2; --violet:#7c3aed; --gold:#a8761a; --green:#0d8a55; --red:#c2314b; --pink:#be185d;
   --r:16px; --r-sm:10px;
   font-size:16px;
 }
@@ -64,15 +58,15 @@
 html,body{height:100%}
 body{
   font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
-  background:radial-gradient(1200px 800px at 75% -10%, #dbe4f8 0%, transparent 60%),
-             radial-gradient(1000px 700px at -10% 110%, #e2e8f9 0%, transparent 55%),
+  background:radial-gradient(1200px 800px at 75% -10%, #d7e2f8 0%, transparent 60%),
+             radial-gradient(1000px 700px at -10% 110%, #dfe7fa 0%, transparent 55%),
              var(--bg);
   color:var(--txt); overflow:hidden; line-height:1.5;
 }
 button{font-family:inherit}
 .hidden{display:none !important}
 ::-webkit-scrollbar{width:9px;height:9px}
-::-webkit-scrollbar-thumb{background:#b9c4de;border-radius:9px}
+::-webkit-scrollbar-thumb{background:#b9c4e4;border-radius:9px}
 ::-webkit-scrollbar-track{background:transparent}
 
 /* ---------- écran ---------- */
@@ -87,25 +81,25 @@ button{font-family:inherit}
 .badge{display:inline-block;border:1px solid var(--line2);border-radius:999px;
   padding:.35rem 1.1rem;font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
 h1.logo{font-size:clamp(2rem,6vw,3.6rem);font-weight:800;letter-spacing:-.02em;line-height:1.12;
-  background:linear-gradient(92deg,#0284c7 0%, var(--cyan) 30%, var(--violet) 65%, var(--pink) 100%);
+  background:linear-gradient(92deg,#1d4ed8 0%, var(--cyan) 30%, var(--violet) 65%, var(--pink) 100%);
   -webkit-background-clip:text;background-clip:text;color:transparent;
-  filter:drop-shadow(0 4px 22px rgba(80,100,200,.20))}
+  filter:drop-shadow(0 4px 30px rgba(90,120,255,.18))}
 .logo small{display:block;font-size:.55em;font-weight:600;letter-spacing:.35em;
   -webkit-text-fill-color:var(--dim);margin-top:.5rem;text-transform:uppercase}
 .sub{max-width:660px;color:var(--dim);font-size:1rem}
 .menu{display:flex;gap:.9rem;flex-wrap:wrap;justify-content:center;margin-top:.6rem}
 .btn{cursor:pointer;border:1px solid var(--line2);border-radius:var(--r-sm);
-  background:linear-gradient(180deg,#ffffff,#e9eefb);
+  background:linear-gradient(180deg, rgba(255,255,255,.85), rgba(238,244,255,.85));
   color:var(--txt);font-size:1rem;font-weight:600;padding:.75rem 1.5rem;
   transition:transform .18s, box-shadow .18s, border-color .18s;
-  box-shadow:0 6px 18px rgba(30,45,110,.16)}
+  box-shadow:0 6px 22px rgba(30,40,90,.16)}
 .btn:hover{transform:translateY(-2px);border-color:var(--cyan);box-shadow:0 10px 30px rgba(34,211,238,.18)}
 .btn:active{transform:translateY(0)}
-.btn.primary{background:linear-gradient(180deg,#e3f5fd,#cfe8fb);
-  border-color:rgba(14,116,144,.55)}
+.btn.primary{background:linear-gradient(180deg, rgba(8,145,178,.20), rgba(124,58,237,.12));
+  border-color:rgba(8,145,178,.6)}
 .btn.ghost{background:transparent;font-weight:500;color:var(--dim)}
 .btn.ghost:hover{color:var(--txt)}
-.btn.warn{border-color:rgba(190,18,60,.45);background:linear-gradient(180deg, rgba(251,113,133,.14), rgba(251,113,133,.05))}
+.btn.warn{border-color:rgba(194,49,75,.55);background:linear-gradient(180deg, rgba(194,49,75,.10), rgba(255,235,238,.9))}
 .btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
 .btn.small{padding:.4rem .85rem;font-size:.85rem;border-radius:8px}
 .menuNote{color:var(--dim2);font-size:.8rem;max-width:640px}
@@ -113,28 +107,26 @@ h1.logo{font-size:clamp(2rem,6vw,3.6rem);font-weight:800;letter-spacing:-.02em;l
 /* ---------- réglages joueurs ---------- */
 .setup{align-items:center;justify-content:center;padding:1.2rem}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
-  box-shadow:0 20px 60px rgba(30,45,110,.22);backdrop-filter:blur(14px)}
+  box-shadow:0 20px 60px rgba(30,40,90,.22);backdrop-filter:blur(14px)}
 .setupCard{width:min(680px,94vw);padding:1.6rem 1.8rem}
-.setupCard h2{font-size:1.3rem;margin-bottom:.9rem;display:flex;align-items:center;gap:.45rem}
-.players{display:grid;grid-template-columns:1fr;gap:.7rem;margin:.8rem 0 1.2rem}
-.plRow{display:flex;align-items:center;gap:.6rem;background:rgba(28,40,90,.05);
+.setupCard h2{font-size:1.3rem;margin-bottom:.9rem}
+.players{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin:.8rem 0 1.2rem}
+.plRow{display:flex;align-items:center;gap:.6rem;background:rgba(238,244,255,.9);
   border:1px solid var(--line);border-radius:var(--r-sm);padding:.55rem .7rem;transition:opacity .3s, filter .3s}
 .plRow.off{opacity:.45;filter:grayscale(.6)}
 .swatch{width:26px;height:26px;border-radius:50%;flex-shrink:0;cursor:pointer;
-  border:2px solid rgba(28,40,90,.25);box-shadow:0 0 10px currentColor}
+  border:2px solid rgba(60,80,160,.4);box-shadow:0 0 10px currentColor}
 .plRow input[type=text]{flex:1;background:transparent;border:none;outline:none;color:var(--txt);
   font-size:.95rem;min-width:0}
-.plRow input.codeIn{width:150px;flex:none;background:rgba(28,40,90,.06);border:1px solid var(--line2);
-  border-radius:8px;color:var(--txt);font-size:.85rem;padding:.35rem .55rem;letter-spacing:.15em;outline:none}
+.plRow input.codeIn{width:118px;flex:none;background:#ffffff;border:1px solid var(--line2);
+  border-radius:8px;color:var(--txt);font-size:.85rem;padding:.35rem .55rem;letter-spacing:.18em;outline:none}
 .plRow input.codeIn:focus{border-color:var(--cyan)}
-.plRow input::placeholder{color:var(--dim2);opacity:1}
-.plRow .muted{flex:none;min-width:4.6rem;text-align:right;font-size:.74rem}
 .optRow{display:flex;align-items:center;gap:.6rem;margin:.45rem 0;color:var(--dim);font-size:.92rem}
-.optRow input{accent-color:var(--cyan);width:18px;height:18px}
+.optRow input{accent-color:var(--cyan);width:16px;height:16px}
 
 /* ---------- écran de jeu ---------- */
 .gameTop{display:flex;align-items:center;gap:.8rem;padding:.55rem .9rem;
-  background:linear-gradient(180deg, rgba(255,255,255,.94), rgba(255,255,255,.70));
+  background:linear-gradient(180deg, rgba(255,255,255,.94), rgba(247,250,255,.8));
   border-bottom:1px solid var(--line);flex-wrap:wrap}
 .gameTop .title{font-weight:800;font-size:1.02rem;letter-spacing:.02em}
 .gameTop .title span{color:var(--cyan)}
@@ -142,23 +134,23 @@ h1.logo{font-size:clamp(2rem,6vw,3.6rem);font-weight:800;letter-spacing:-.02em;l
 .hudInfo b{color:var(--txt)}
 .chipTurn{display:inline-flex;align-items:center;gap:.45rem;border-radius:999px;
   padding:.28rem .9rem;font-weight:700;font-size:.9rem;border:1px solid var(--line2);
-  background:rgba(28,40,90,.06);box-shadow:0 0 18px rgba(120,140,255,.15)}
+  background:#ffffff;box-shadow:0 0 18px rgba(120,140,255,.15)}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
 .gameMain{flex:1;display:grid;grid-template-columns:1fr 400px;min-height:0}
-#stageWrap{position:relative;min-width:0;background:radial-gradient(1000px 700px at 50% 45%, #ffffff 0%, #e8edf9 70%)}
+#stageWrap{position:relative;min-width:0;background:radial-gradient(1000px 700px at 50% 45%, #0b1330 0%, #050814 70%)}
 #stage{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
 #stage.drag{cursor:grabbing}
 .stageTools{position:absolute;top:.7rem;left:.7rem;display:flex;gap:.4rem;flex-wrap:wrap;z-index:3}
 .stageHint{position:absolute;bottom:2.1rem;left:.8rem;color:var(--dim2);font-size:.75rem;z-index:3;pointer-events:none}
 .graphName{position:absolute;top:.7rem;right:.8rem;z-index:3;text-align:right;color:var(--dim);
-  font-size:.78rem;background:rgba(255,255,255,.75);border:1px solid var(--line);
+  font-size:.78rem;background:rgba(255,255,255,.8);border:1px solid var(--line);
   padding:.35rem .8rem;border-radius:999px;backdrop-filter:blur(6px)}
 .graphName b{color:var(--cyan)}
 #fxLayer{position:absolute;inset:0;pointer-events:none;z-index:2}
 
 /* panneau latéral */
 .side{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line);
-  background:linear-gradient(180deg, rgba(255,255,255,.94), rgba(247,250,255,.94));backdrop-filter:blur(10px)}
+  background:linear-gradient(180deg, rgba(255,255,255,.94), rgba(245,249,255,.92));backdrop-filter:blur(10px)}
 .sideTabs{display:flex;border-bottom:1px solid var(--line)}
 .sideTabs button{flex:1;background:transparent;border:none;color:var(--dim);font-weight:700;
   padding:.7rem .2rem;font-size:.85rem;cursor:pointer;border-bottom:2px solid transparent;letter-spacing:.03em}
@@ -168,7 +160,7 @@ h1.logo{font-size:clamp(2rem,6vw,3.6rem);font-weight:800;letter-spacing:-.02em;l
 .sideSection h4{font-size:.78rem;text-transform:uppercase;letter-spacing:.12em;color:var(--dim2);margin-bottom:.5rem}
 
 /* scores */
-.scoreRow{display:flex;align-items:center;gap:.55rem;background:rgba(28,40,90,.05);
+.scoreRow{display:flex;align-items:center;gap:.55rem;background:rgba(255,255,255,.8);
   border:1px solid var(--line);border-radius:var(--r-sm);padding:.45rem .65rem;margin-bottom:.42rem;
   transition:box-shadow .3s, border-color .3s;position:relative;overflow:hidden}
 .scoreRow.current{border-color:var(--cyan);box-shadow:0 0 16px rgba(34,211,238,.25)}
@@ -182,14 +174,14 @@ h1.logo{font-size:clamp(2rem,6vw,3.6rem);font-weight:800;letter-spacing:-.02em;l
 .actionCard{position:relative;border-radius:12px;padding:.6rem .6rem .55rem;cursor:pointer;
   border:1px solid var(--line2);min-height:86px;display:flex;flex-direction:column;gap:.25rem;
   transition:transform .2s, box-shadow .2s;transform-style:preserve-3d;perspective:500px}
-.actionCard:hover{transform:translateY(-3px) rotateX(6deg);box-shadow:0 12px 26px rgba(30,45,110,.22)}
+.actionCard:hover{transform:translateY(-3px) rotateX(6deg);box-shadow:0 12px 26px rgba(30,40,90,.2)}
 .actionCard:disabled{opacity:.45;cursor:not-allowed;transform:none}
 .actionCard .ico{font-size:1.5rem;line-height:1}
 .actionCard .nm{font-weight:800;font-size:.85rem}
-.actionCard .ds{font-size:.7rem;color:rgba(40,52,95,.8);line-height:1.3}
-.a-ech{background:linear-gradient(160deg, rgba(209,250,229,.75), rgba(52,211,153,.30));border-color:rgba(4,120,87,.5)}
-.a-ogi{background:linear-gradient(160deg, rgba(255,228,233,.75), rgba(251,113,133,.30));border-color:rgba(190,18,60,.5)}
-.a-mir{background:linear-gradient(160deg, rgba(237,233,254,.75), rgba(167,139,250,.32));border-color:rgba(109,40,217,.55)}
+.actionCard .ds{font-size:.7rem;color:#43507e;line-height:1.3}
+.a-ech{background:linear-gradient(160deg, rgba(52,211,153,.28), rgba(255,255,255,.55));border-color:rgba(52,211,153,.5)}
+.a-ogi{background:linear-gradient(160deg, rgba(251,113,133,.30), rgba(255,255,255,.55));border-color:rgba(251,113,133,.5)}
+.a-mir{background:linear-gradient(160deg, rgba(167,139,250,.30), rgba(255,255,255,.55));border-color:rgba(167,139,250,.55)}
 
 /* base d'informations */
 .baseGrid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
@@ -198,31 +190,31 @@ h1.logo{font-size:clamp(2rem,6vw,3.6rem);font-weight:800;letter-spacing:-.02em;l
 .infoCard:hover{transform:translateY(-2px)}
 .infoCard .dom{font-size:.62rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;opacity:.85}
 .infoCard .tt{font-weight:700;font-size:.8rem;margin:.15rem 0}
-.infoCard .fx{font-size:.68rem;color:rgba(40,52,95,.8);line-height:1.35}
+.infoCard .fx{font-size:.68rem;color:#43507e;line-height:1.35}
 .infoCard .pv{position:absolute;top:.4rem;right:.5rem;font-size:.66rem;font-weight:800;opacity:.8}
 .infoCard.lent{opacity:.55;border-style:dashed}
 .infoCard .loanTag{font-size:.6rem;color:var(--gold)}
-.dom-VOC{background:linear-gradient(160deg, rgba(224,242,254,.85), rgba(125,211,252,.28));border-color:rgba(2,132,199,.5)}
-.dom-DEG{background:linear-gradient(160deg, rgba(209,250,229,.85), rgba(52,211,153,.28));border-color:rgba(4,120,87,.5)}
-.dom-CON{background:linear-gradient(160deg, rgba(219,234,254,.85), rgba(96,165,250,.28));border-color:rgba(29,78,216,.5)}
-.dom-COM{background:linear-gradient(160deg, rgba(254,249,231,.85), rgba(251,191,36,.30));border-color:rgba(161,98,7,.5)}
-.dom-EUL{background:linear-gradient(160deg, rgba(253,242,248,.85), rgba(244,114,182,.28));border-color:rgba(190,24,93,.5)}
-.dom-MAT{background:linear-gradient(160deg, rgba(237,233,254,.85), rgba(167,139,250,.28));border-color:rgba(109,40,217,.5)}
-.dom-DIJ{background:linear-gradient(160deg, rgba(207,250,254,.85), rgba(34,211,238,.28));border-color:rgba(14,116,144,.5)}
-.dom-COL{background:linear-gradient(160deg, rgba(254,242,242,.85), rgba(248,113,113,.28));border-color:rgba(185,28,28,.5)}
+.dom-VOC{background:linear-gradient(160deg, rgba(125,211,252,.22), rgba(255,255,255,.55));border-color:rgba(125,211,252,.45)}
+.dom-DEG{background:linear-gradient(160deg, rgba(52,211,153,.22), rgba(255,255,255,.55));border-color:rgba(52,211,153,.45)}
+.dom-CON{background:linear-gradient(160deg, rgba(96,165,250,.22), rgba(255,255,255,.55));border-color:rgba(96,165,250,.45)}
+.dom-COM{background:linear-gradient(160deg, rgba(251,191,36,.22), rgba(255,255,255,.55));border-color:rgba(251,191,36,.45)}
+.dom-EUL{background:linear-gradient(160deg, rgba(244,114,182,.22), rgba(255,255,255,.55));border-color:rgba(244,114,182,.45)}
+.dom-MAT{background:linear-gradient(160deg, rgba(167,139,250,.22), rgba(255,255,255,.55));border-color:rgba(167,139,250,.45)}
+.dom-DIJ{background:linear-gradient(160deg, rgba(34,211,238,.22), rgba(255,255,255,.55));border-color:rgba(34,211,238,.45)}
+.dom-COL{background:linear-gradient(160deg, rgba(248,113,113,.22), rgba(255,255,255,.55));border-color:rgba(248,113,113,.45)}
 
 /* journal */
 .logBox{font-size:.78rem;color:var(--dim);display:flex;flex-direction:column;gap:.3rem}
-.logBox div{padding:.35rem .5rem;border-left:2px solid var(--line2);background:rgba(28,40,90,.05);border-radius:0 8px 8px 0}
+.logBox div{padding:.35rem .5rem;border-left:2px solid var(--line2);background:rgba(255,255,255,.7);border-radius:0 8px 8px 0}
 .logBox b{color:var(--txt)}
 
 /* boutons d'action du tour */
 .turnActions{display:flex;flex-direction:column;gap:.55rem}
 .bigAction{display:flex;align-items:center;gap:.8rem;text-align:left;width:100%;
   border-radius:12px;padding:.7rem .9rem;cursor:pointer;font-size:.92rem;font-weight:700;color:var(--txt);
-  border:1px solid var(--line2);background:linear-gradient(180deg,#ffffff,#eef2fc);
+  border:1px solid var(--line2);background:linear-gradient(180deg, rgba(255,255,255,.85), rgba(238,244,255,.9));
   transition:transform .18s, box-shadow .18s, border-color .18s}
-.bigAction:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 10px 26px rgba(30,45,110,.20);border-color:var(--cyan)}
+.bigAction:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 10px 26px rgba(30,40,90,.18);border-color:var(--cyan)}
 .bigAction:disabled{opacity:.45;cursor:not-allowed}
 .bigAction .bic{font-size:1.4rem}
 .bigAction small{display:block;font-weight:400;color:var(--dim);font-size:.72rem;margin-top:.1rem}
@@ -247,8 +239,8 @@ table.matrix td.mrCell:hover{border-color:var(--cyan);background:rgba(34,211,238
   animation:slideIn .3s cubic-bezier(.34,1.2,.64,1);
   pointer-events:auto;backdrop-filter:blur(16px);
   border-radius:var(--r) 0 0 var(--r);
-  box-shadow:-18px 0 60px rgba(30,45,110,.30);
-  background:linear-gradient(180deg, rgba(255,255,255,.98), rgba(250,251,255,.98))}
+  box-shadow:-18px 0 60px rgba(30,40,90,.3);
+  background:linear-gradient(180deg, rgba(255,255,255,.97), rgba(245,249,255,.97))}
 @keyframes slideIn{from{transform:translateX(70px);opacity:0}to{transform:none;opacity:1}}
 .modal h3{padding-right:1.5rem}
 .modal h3{font-size:1.25rem;margin-bottom:.6rem;display:flex;align-items:center;gap:.5rem}
@@ -258,10 +250,10 @@ table.matrix td.mrCell:hover{border-color:var(--cyan);background:rgba(34,211,238
 .qText .qSub{color:var(--dim);font-size:.88rem;display:block;margin-top:.3rem}
 .qcm{display:flex;flex-direction:column;gap:.55rem}
 .qcm button{display:flex;align-items:center;gap:.7rem;text-align:left;padding:.7rem .9rem;
-  border-radius:11px;border:1px solid var(--line2);background:rgba(28,40,90,.05);color:var(--txt);
+  border-radius:11px;border:1px solid var(--line2);background:rgba(238,244,255,.9);color:var(--txt);
   font-size:.95rem;font-weight:600;cursor:pointer;transition:transform .15s, border-color .15s, background .15s}
 .qcm button:hover:not(:disabled){transform:translateX(4px);border-color:var(--cyan);background:rgba(34,211,238,.08)}
-.qcm button .k{width:26px;height:26px;border-radius:7px;background:rgba(28,40,90,.10);
+.qcm button .k{width:26px;height:26px;border-radius:7px;background:rgba(60,80,160,.12);
   display:inline-flex;align-items:center;justify-content:center;font-size:.78rem;flex-shrink:0;font-weight:800}
 .qcm button.ok{border-color:var(--green);background:rgba(52,211,153,.14)}
 .qcm button.ko{border-color:var(--red);background:rgba(251,113,133,.12)}
@@ -272,13 +264,13 @@ table.matrix td.mrCell:hover{border-color:var(--cyan);background:rgba(34,211,238
 .verdict.bad{border-color:rgba(251,113,133,.5);background:rgba(251,113,133,.10)}
 .verdict b{display:block;margin-bottom:.2rem;font-size:1rem}
 .chrono{display:inline-flex;align-items:center;gap:.4rem;color:var(--dim);font-size:.85rem;font-weight:700}
-.chronoBar{width:110px;height:7px;background:rgba(28,40,90,.12);border-radius:99px;overflow:hidden}
+.chronoBar{width:110px;height:7px;background:rgba(60,80,160,.14);border-radius:99px;overflow:hidden}
 .chronoBar i{display:block;height:100%;background:linear-gradient(90deg,var(--green),var(--gold),var(--red));border-radius:99px}
 
 /* sélection de carte / joueur */
 .pickGrid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;max-height:46vh;overflow-y:auto;padding:.2rem}
 .pickTarget{display:flex;align-items:center;gap:.6rem;padding:.6rem .8rem;border-radius:11px;cursor:pointer;
-  border:1px solid var(--line2);background:rgba(28,40,90,.05);font-weight:700;transition:transform .15s,border-color .15s}
+  border:1px solid var(--line2);background:rgba(238,244,255,.9);font-weight:700;transition:transform .15s,border-color .15s}
 .pickTarget:hover{transform:translateY(-2px);border-color:var(--cyan)}
 .pickTarget small{color:var(--dim);font-weight:400}
 
@@ -286,13 +278,13 @@ table.matrix td.mrCell:hover{border-color:var(--cyan);background:rgba(34,211,238
 #toastRoot{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:80;
   display:flex;flex-direction:column;gap:.5rem;align-items:center;pointer-events:none}
 .toast{background:rgba(255,255,255,.97);border:1px solid var(--line2);border-radius:12px;
-  padding:.6rem 1.1rem;font-size:.88rem;font-weight:600;box-shadow:0 14px 40px rgba(30,45,110,.25);
+  padding:.6rem 1.1rem;font-size:.88rem;font-weight:600;box-shadow:0 14px 40px rgba(30,40,90,.24);
   animation:tin .3s ease;max-width:min(560px,92vw);text-align:center}
 
 /* ---------- pied de page / droits d'auteur ---------- */
 #pageFooter{position:fixed;bottom:0;left:0;right:0;z-index:40;display:flex;align-items:center;justify-content:center;
   padding:.3rem .5rem;pointer-events:none}
-#btnCopyright{pointer-events:auto;background:rgba(255,255,255,.86);border:1px solid var(--line);color:var(--dim2);
+#btnCopyright{pointer-events:auto;background:rgba(255,255,255,.9);border:1px solid var(--line);color:var(--dim2);
   font-size:.72rem;font-weight:600;padding:.24rem .9rem;border-radius:999px;cursor:pointer;
   transition:color .15s,border-color .15s}
 #btnCopyright:hover{color:var(--txt);border-color:var(--cyan)}
@@ -318,7 +310,7 @@ table.matrix td.mrCell:hover{border-color:var(--cyan);background:rgba(34,211,238
 .endTitle{font-size:2rem;font-weight:800;text-align:center;margin-bottom:.2rem}
 .podium{display:flex;flex-direction:column;gap:.5rem;margin:1rem 0}
 .podRow{display:flex;align-items:center;gap:.8rem;padding:.7rem 1rem;border-radius:12px;
-  border:1px solid var(--line2);background:rgba(28,40,90,.05)}
+  border:1px solid var(--line2);background:rgba(238,244,255,.9)}
 .podRow.first{border-color:var(--gold);background:rgba(251,191,36,.10);box-shadow:0 0 26px rgba(251,191,36,.15)}
 .podRow .rank{font-size:1.3rem;font-weight:900;width:2rem;text-align:center}
 .podRow .pn{flex:1;font-weight:800}
@@ -328,16 +320,16 @@ table.matrix td.mrCell:hover{border-color:var(--cyan);background:rgba(34,211,238
 /* ---------- lexique ---------- */
 .lexNav{display:flex;flex-wrap:wrap;gap:.35rem;margin:.5rem 0 .9rem}
 .lexNav button{cursor:pointer;font-size:.72rem;font-weight:700;padding:.3rem .7rem;border-radius:999px;
-  border:1px solid var(--line2);background:rgba(28,40,90,.05);color:var(--dim);transition:color .15s,border-color .15s}
+  border:1px solid var(--line2);background:rgba(238,244,255,.9);color:var(--dim);transition:color .15s,border-color .15s}
 .lexNav button:hover{color:var(--txt);border-color:var(--cyan)}
 .lexGroup h4{font-size:.8rem;text-transform:uppercase;letter-spacing:.1em;margin:1rem 0 .5rem;color:var(--cyan)}
 .lexEntry{border:1px solid var(--line);border-left:3px solid var(--cyan);border-radius:10px;
-  padding:.55rem .8rem;background:rgba(28,40,90,.04);margin-bottom:.45rem}
+  padding:.55rem .8rem;background:rgba(255,255,255,.75);margin-bottom:.45rem}
 .lexEntry h5{font-size:.92rem;margin-bottom:.15rem}
 .lexEntry p{font-size:.8rem;color:var(--dim);line-height:1.5}
 .lexEntry .ex{font-size:.77rem;color:var(--gold);margin-top:.25rem;display:block}
 .lexTop{position:sticky;top:-1.4rem;margin:-1.4rem -1.5rem .6rem;padding:.9rem 1.5rem .8rem;
-  background:linear-gradient(180deg, rgba(255,255,255,.99), rgba(255,255,255,.94));
+  background:linear-gradient(180deg, rgba(255,255,255,.99), rgba(250,252,255,.95));
   border-bottom:1px solid var(--line);z-index:2}
 .lexTop h3{margin-bottom:.4rem}
 .lexBackBar{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.8rem}
@@ -353,7 +345,7 @@ table.matrix td.mrCell:hover{border-color:var(--cyan);background:rgba(34,211,238
 .statLine{display:flex;justify-content:space-between;font-size:.85rem;color:var(--dim);padding:.15rem 0}
 .statLine b{color:var(--txt)}
 .connect{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}
-.connect input{background:rgba(28,40,90,.06);border:1px solid var(--line2);border-radius:9px;
+.connect input{background:#ffffff;border:1px solid var(--line2);border-radius:9px;
   color:var(--txt);padding:.6rem .8rem;font-size:1rem;width:150px;text-transform:uppercase;
   letter-spacing:.25em;font-weight:800;outline:none}
 .connect input:focus{border-color:var(--cyan)}
@@ -368,7 +360,7 @@ table.matrix td.mrCell:hover{border-color:var(--cyan);background:rgba(34,211,238
   .rules .cardLegend{grid-template-columns:1fr}
   #modalRoot{align-items:flex-end}
   .modal{width:100%;max-height:47vh;border-radius:var(--r) var(--r) 0 0;
-    box-shadow:0 -18px 60px rgba(30,45,110,.30)}
+    box-shadow:0 -18px 60px rgba(30,40,90,.3)}
 }
 </style>
 </head>
@@ -382,9 +374,9 @@ table.matrix td.mrCell:hover{border-color:var(--cyan);background:rgba(34,211,238
     <span class="badge">◈ Graphes &amp; réseaux — Mathématiques 2026-2027</span>
     <h1 class="logo">Le Labyrinthe d'Euler<small>Jeu de graphes 3D · 2 à 4 joueurs</small></h1>
     <p class="sub">Explorez des <b>graphes en 3D</b>, relevez des <b>défis</b> (ordre, degrés, connexité,
-      graphes complets, chaînes et cycles eulériens, matrices d'adjacence, coloration)
+      graphes complets, chaînes et cycles eulériens, matrices d'adjacence, Dijkstra, coloration)
       et amassez des <b>informations</b>… que l'on peut s'<b>échanger</b>, se <b>voler</b> ou se <b>prêter</b>.</p>
-    <p class="sub" style="font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-top:-.2rem">Version 1.3.9</p>
+    <p class="sub" style="font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-top:-.2rem">Version 1.3.6</p>
     <div class="menu">
       <button class="btn primary" id="btnHot">👥 Écran partagé</button>
       <button class="btn" id="btnNet">🌐 Réseau (P2P)</button>
@@ -412,11 +404,11 @@ table.matrix td.mrCell:hover{border-color:var(--cyan);background:rgba(34,211,238
       <div class="players" id="playersList"></div>
       <div class="optRow"><input type="checkbox" id="optSound" checked /><label for="optSound">Effets sonores</label></div>
       <div class="sepLine"></div>
-      <div style="display:flex;gap:.7rem;flex-wrap:wrap;justify-content:flex-end">
+      <div style="display:flex;gap:.7rem;flex-wrap:wrap">
         <button class="btn primary" id="btnStart" disabled>▶ Lancer la partie</button>
         <button class="btn ghost" id="btnBackHome">← Retour</button>
       </div>
-      <p class="muted" id="setupHint" style="margin-top:.7rem">Cliquez sur une pastille pour activer/désactiver un joueur. 2 joueurs minimum. Code secret à 4 chiffres par joueur : il protège l'accès au bilan PDF en fin de partie.</p>
+      <p class="muted" id="setupHint" style="margin-top:.7rem">Cliquez sur une pastille pour activer/désactiver un joueur. 2 joueurs minimum.</p>
     </div>
   </div>
 </section>
@@ -612,7 +604,7 @@ function key(u,v){ return u<v? u+'-'+v : v+'-'+u; }
 function makeGraph(){
   var roll=Math.random(), g;
   if(roll<0.13){ g=makeComplete(); }
-  else if(roll<0.33 && !DIJ_OFF){ g=makeWeighted(); }
+  else if(roll<0.33){ g=makeWeighted(); }
   else if(roll<0.50){ g=makeNonConnexe(); }
   else { g=makeConnexe(); }
   g.pos=spherePos(g.n);
@@ -684,13 +676,9 @@ function makeNonConnexe(){
 }
 
 /* ---------- domaine & cartes information ---------- */
-/* v1.3.6 : Dijkstra retire du jeu jusqu'a nouvel ordre (demande du 02/12/2026).
-   Pour le retablir : DIJ_OFF=false, puis restaurer les mentions dans la meta description,
-   l'accueil, RULES_HTML (3 endroits), le pied du bilan PDF et JEUX_MATHS/index.html. */
-var DIJ_OFF=true;
-var DOMAINS=DIJ_OFF?['VOC','DEG','CON','COM','EUL','MAT','COL']:['VOC','DEG','CON','COM','EUL','MAT','DIJ','COL'];
+var DOMAINS=['VOC','DEG','CON','COM','EUL','MAT','DIJ','COL'];
 var DOM_NAME={VOC:'Vocabulaire',DEG:'Degrés',CON:'Connexité',COM:'Complétude',EUL:'Eulérien',MAT:'Matrices',DIJ:'Dijkstra',COL:'Coloration'};
-var DOM_COLOR={VOC:'#0369a1',DEG:'#047857',CON:'#1d4ed8',COM:'#b45309',EUL:'#be185d',MAT:'#6d28d9',DIJ:'#0e7490',COL:'#b91c1c'};
+var DOM_COLOR={VOC:'#0284c7',DEG:'#0d8a55',CON:'#2563eb',COM:'#a8761a',EUL:'#be185d',MAT:'#6d28d9',DIJ:'#0891b2',COL:'#c2314b'};
 var INFO_CARDS=[
  {id:0, dom:'VOC', pv:1, tt:'Ordre d\'un graphe', fx:'L\'ordre d\'un graphe est le nombre de ses sommets.'},
  {id:1, dom:'VOC', pv:1, tt:'Arête', fx:'Une arête relie deux sommets : ils sont alors dits adjacents.'},
@@ -1008,7 +996,7 @@ var GENS=[
 ];
 
 function genChallenge(g, domWeights){
-  var avail=GENS.filter(function(x){ return (x.dom!=='MAT'||!g.weighted)&&(!DIJ_OFF||x.dom!=='DIJ'); });
+  var avail=GENS.filter(function(x){ return x.dom!=='MAT'||!g.weighted; });
   var pools={};
   avail.forEach(function(x){ (pools[x.dom]=pools[x.dom]||[]).push(x); });
   var doms=Object.keys(pools);
@@ -1368,7 +1356,7 @@ function newState(playerDefs, mode){
     round:1, cur:0, turnCount:0,
     players:playerDefs.map(function(p,i){ return {name:p.name, color:p.color, idx:i,
       chal:0, bonus:0, hand:[drawAction()], base:[], domBonus:{}, auditUsed:false, connected:true, host:p.host||false}; }),
-    graph:null, deck:shuffle((DIJ_OFF?INFO_CARDS.filter(function(c){return c.dom!=='DIJ';}):INFO_CARDS).map(function(c){return c.id;})),
+    graph:null, deck:shuffle(INFO_CARDS.map(function(c){return c.id;})),
     loans:[], challenge:null, audit:null, phase:'main',
     log:[], over:null, lastEvt:null, bilan:playerDefs.map(function(){ return []; })
   };
@@ -1890,12 +1878,12 @@ function Renderer(canvas){
     // fond
     ctx.clearRect(0,0,W,H);
     var neb=ctx.createRadialGradient(W*.5,H*.42,0,W*.5,H*.42,Math.max(W,H)*.75);
-    neb.addColorStop(0,'rgba(150,170,255,.20)'); neb.addColorStop(1,'rgba(255,255,255,0)');
+    neb.addColorStop(0,'rgba(46,64,140,.22)'); neb.addColorStop(1,'rgba(5,8,20,0)');
     ctx.fillStyle=neb; ctx.fillRect(0,0,W,H);
     stars.forEach(function(s){
       var x=(s[0]*W + yaw*22)%W; if(x<0)x+=W;
       var a=s[2]*(.55+.45*Math.sin(t/900+s[0]*40));
-      ctx.fillStyle='rgba(110,130,205,'+a.toFixed(2)+')';
+      ctx.fillStyle=(canvas.id==='bgCanvas'?'rgba(90,110,190,':'rgba(190,205,255,')+a.toFixed(2)+')';
       ctx.fillRect(x, s[1]*H, 1.4, 1.4);
     });
     var g=self.g; if(!g) return;
@@ -1915,11 +1903,11 @@ function Renderer(canvas){
       var lw=Math.max(1.2, 2.6*Math.min(E.a.s,E.b.s));
       ctx.lineWidth=lw;
       if(onPath){
-        ctx.strokeStyle='rgba(180,100,8,'+(0.85+0.15*Math.sin(t/150))+')';
+        ctx.strokeStyle='rgba(251,191,36,'+(0.85+0.15*Math.sin(t/150))+')';
         ctx.shadowColor='rgba(251,191,36,.9)'; ctx.shadowBlur=14;
       } else {
-        ctx.strokeStyle='rgba(43,60,160,.72)';
-        ctx.shadowColor='rgba(80,100,220,.35)'; ctx.shadowBlur=5;
+        ctx.strokeStyle='rgba(126,160,255,.55)';
+        ctx.shadowColor='rgba(100,140,255,.5)'; ctx.shadowBlur=6;
       }
       ctx.stroke(); ctx.shadowBlur=0;
     });
@@ -1929,13 +1917,13 @@ function Renderer(canvas){
       var txt=String(E.e[2]);
       ctx.font='bold 11px Segoe UI, sans-serif';
       var w=ctx.measureText(txt).width+10;
-      ctx.fillStyle='rgba(255,255,255,.92)';
+      ctx.fillStyle='rgba(8,12,30,.85)';
       ctx.beginPath();
       var rr=9;
       ctx.roundRect ? ctx.roundRect(mx-w/2,my-rr,w,2*rr,7) : ctx.rect(mx-w/2,my-rr,w,2*rr);
       ctx.fill();
-      ctx.strokeStyle='rgba(14,116,144,.5)'; ctx.lineWidth=1; ctx.stroke();
-      ctx.fillStyle='#0e7490'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.strokeStyle='rgba(34,211,238,.4)'; ctx.lineWidth=1; ctx.stroke();
+      ctx.fillStyle='#7ee7f5'; ctx.textAlign='center'; ctx.textBaseline='middle';
       ctx.fillText(txt,mx,my+.5);
     });
     // sommets triés
@@ -1948,7 +1936,7 @@ function Renderer(canvas){
         var ang=-0.95, R2=r*1.15; // rayon nettement agrandi : le cercle touche le sommet sans être masqué
         var cx2=V.p.x+Math.cos(ang)*(r+R2), cy2=V.p.y+Math.sin(ang)*(r+R2);
         ctx.beginPath(); ctx.arc(cx2,cy2,R2,0,7);
-        ctx.strokeStyle='rgba(219,39,119,.95)';
+        ctx.strokeStyle='rgba(244,114,182,.98)';
         ctx.lineWidth=Math.max(2.4,3.6*V.p.s);
         ctx.shadowColor='rgba(244,114,182,1)'; ctx.shadowBlur=16;
         ctx.stroke(); ctx.shadowBlur=0;
@@ -1965,7 +1953,7 @@ function Renderer(canvas){
       ctx.shadowColor= odd?'rgba(244,114,182,.9)':'rgba(90,130,255,.55)';
       ctx.shadowBlur= odd?16:10; ctx.fill(); ctx.shadowBlur=0;
       if(deg||odd){ ctx.beginPath(); ctx.arc(V.p.x,V.p.y,r+4,0,7);
-        ctx.strokeStyle= odd?'rgba(219,39,119,.9)':'rgba(14,116,144,.95)'; ctx.lineWidth=2; ctx.stroke(); }
+        ctx.strokeStyle= odd?'rgba(244,114,182,.85)':'rgba(34,211,238,.9)'; ctx.lineWidth=2; ctx.stroke(); }
       // label
       ctx.font='bold '+Math.round(r*1.05)+'px Segoe UI, sans-serif';
       ctx.textAlign='center'; ctx.textBaseline='middle';
@@ -2034,7 +2022,7 @@ function openModal(html){ $('modalBox').innerHTML=html; $('modalRoot').classList
 function closeModal(){ $('modalRoot').classList.remove('on'); $('modalBox').innerHTML=''; }
 
 /* ---------- préparation des joueurs (écran partagé) ---------- */
-var COLORS=['#22d3ee','#f472b6','#fbbf24','#34d399'];
+var COLORS=['#0891b2','#be185d','#a8761a','#0d8a55'];
 var setup={active:[true,true,false,false], names:['Joueur 1','Joueur 2','Joueur 3','Joueur 4'], codes:['','','','']};
 function renderSetup(){
   var html='';
@@ -2042,7 +2030,7 @@ function renderSetup(){
     html+='<div class="plRow'+(setup.active[i]?'':' off')+'" data-i="'+i+'">'
       +'<span class="swatch" style="color:'+COLORS[i]+';background:'+COLORS[i]+'" data-i="'+i+'"></span>'
       +'<input type="text" maxlength="14" value="'+esc(setup.names[i])+'" data-i="'+i+'"'+(setup.active[i]?'':' disabled')+' />'
-      +'<input type="password" inputmode="numeric" maxlength="4" class="codeIn" value="'+esc(setup.codes[i]||'')+'" data-i="'+i+'" placeholder="code secret" title="Code secret à 4 chiffres : il protège l\'accès à votre bilan PDF en fin de partie"'+(setup.active[i]?'':' disabled')+' />'
+      +'<input type="password" inputmode="numeric" maxlength="4" class="codeIn" value="'+esc(setup.codes[i]||'')+'" data-i="'+i+'" placeholder="code secret (4 chiffres)" title="Code secret personnel : il protège l\'accès à votre bilan PDF en fin de partie"'+(setup.active[i]?'':' disabled')+' />'
       +'<span class="muted">'+(setup.active[i]?'✓ prêt':'— absent')+'</span></div>';
   }
   $('playersList').innerHTML=html;
@@ -2591,11 +2579,10 @@ var LEX_GROUPS=[
  ]}
 ];
 function lexHtml(){
-  var grps=DIJ_OFF?LEX_GROUPS.filter(function(g){return g.t.indexOf('Dijkstra')<0;}):LEX_GROUPS;
   var b='<div class="lexTop"><h3>📖 Lexique du Labyrinthe</h3><div class="lexNav">';
-  grps.forEach(function(gr,i){ b+='<button data-t="lex'+i+'">'+esc(gr.t)+'</button>'; });
+  LEX_GROUPS.forEach(function(gr,i){ b+='<button data-t="lex'+i+'">'+esc(gr.t)+'</button>'; });
   b+='</div></div>';
-  grps.forEach(function(gr,i){
+  LEX_GROUPS.forEach(function(gr,i){
     b+='<div class="lexGroup" id="lex'+i+'"><h4>'+esc(gr.t)+'</h4>';
     gr.e.forEach(function(en){
       b+='<div class="lexEntry"><h5>'+esc(en.n)+'</h5><p>'+esc(en.d)+'</p>'
@@ -2762,58 +2749,15 @@ function bilanCellsStr(cells,n){
   for(i=0;i<n;i++){ line=[]; for(j=0;j<n;j++) line.push(String(cells[i][j])); out.push(LGY.lbl(i)+': '+line.join(' ')); }
   return out.join(' ; ');
 }
-/* ---------- analyse pédagogique : maîtrises, méthodes, conseils ---------- */
-var BILAN_MASTERY={
- VOC:'vous savez lire un graphe : sommets, arêtes, chaînes et boucles.',
- DEG:'vous comptez les degrés avec justesse et contrôlez avec le lemme des poignées de main.',
- CON:'vous repérez les composantes connexes et jugez la connexité correctement.',
- COM:'vous reconnaissez un graphe complet et comptez ses arêtes.',
- EUL:'vous appliquez le critère d\'Euler (degrés impairs) avec rigueur.',
- MAT:'vous construisez et lisez la matrice d\'adjacence avec justesse.',
- COL:'vous savez colorier proprement un graphe et raisonner sur le nombre chromatique.'};
-var BILAN_ADVICE={
- VOC:'avant de répondre, nommez chaque sommet et suivez les arêtes du doigt ; relisez la question : l\'ordre compte les sommets, la longueur compte les arêtes traversées, un vortex relie un sommet à lui-même.',
- DEG:'comptez les arêtes une à une en pointant chaque voisin, un vortex (boucle) compte deux fois ; contrôlez-vous : la somme des degrés vaut toujours 2 fois le nombre d\'arêtes.',
- CON:'partez d\'un sommet et entourez tout ce qu\'il peut atteindre : chaque groupe est une composante connexe (un îlot) ; le graphe est connexe s\'il n\'y a qu\'un seul îlot.',
- COM:'un graphe complet possède toutes ses arêtes : chaque sommet touche tous les autres ; une seule arête manquante suffit pour répondre non.',
- EUL:'comptez les sommets de degré impair : 0 permet un cycle eulérien, 2 une chaîne eulérienne (sans cycle), plus de 2 interdit tout trajet eulérien ; un vortex conserve la parité.',
- MAT:'remplissez ligne par ligne : m(i,j) vaut 1 si et seulement si une arête relie i et j ; contrôlez la symétrie, la diagonale (1 sur les vortex) et la somme de chaque ligne (le degré du sommet).',
- COL:'deux sommets voisins n\'ont jamais la même couleur : coloriez d\'abord les sommets de plus grand degré ; le nombre chromatique est le plus petit nombre de couleurs qui suffit.'};
-var BILAN_TIPS=[
- {d:'VOC',k:['ordre'],t:'l\'ordre est le nombre de sommets (les sphères), pas le nombre d\'arêtes : comptez-les un par un.'},
- {d:'VOC',k:['vortex','boucle'],t:'repérez d\'abord les vortex (anneaux roses) : une boucle relie un sommet à lui-même, compte 2 dans le degré et met un 1 sur la diagonale de la matrice.'},
- {d:'VOC',k:['adjacent'],t:'deux sommets sont adjacents seulement s\'ils sont reliés par une arête directe : suivez les traits du doigt sans sauter de case.'},
- {d:'VOC',k:['longueur'],t:'la longueur d\'une chaîne compte les arêtes traversées, pas les sommets.'},
- {d:'DEG',k:['somme'],t:'la somme des degrés vaut 2 fois le nombre d\'arêtes : chaque arête est comptée à ses deux extrémités.'},
- {d:'EUL',k:['impair','eulérien'],t:'comptez uniquement les sommets de degré impair : leur nombre décide du trajet eulérien possible.'},
- {d:'MAT',k:['diagonal'],t:'un 1 sur la diagonale signifie que le sommet porte un vortex ; sinon la diagonale vaut 0.'},
- {d:'MAT',k:['ligne'],t:'vérifiez chaque ligne : sa somme vaut le degré du sommet.'},
- {d:'MAT',k:['total'],t:'le total des 1 vaut 2 fois le nombre d\'arêtes plus le nombre de vortex.'},
- {d:'MAT',k:['longueur 2','longueur 3'],t:'le coefficient (i,j) de la puissance k de M compte les chaînes de longueur k de i à j, vortex compris.'},
- {d:'COL',k:['chromatique'],t:'le nombre chromatique est le plus petit nombre de couleurs qui suffit : vérifiez qu\'on ne peut pas faire avec moins.'},
- {d:'CON',k:['composante','îlot'],t:'entourez chaque groupe de sommets reliés entre eux : le nombre de groupes est le nombre de composantes connexes.'}];
-function bilanAdviceFor(e){
-  if(e.k==='mrace'){
-    if(e.timeout) return 'le temps a manqué : entraînez-vous à remplir la matrice ligne par ligne depuis la liste des voisins, en remplissant m(i,j) et m(j,i) en même temps (symétrie).';
-    return 'relisez la matrice ligne par ligne (m(i,j) vaut 1 si une arête relie i et j) et contrôlez avec la somme de la ligne : elle vaut le degré du sommet.';
-  }
-  var q=(e.q||'')+' '+(e.sub||'');
-  for(var i=0;i<BILAN_TIPS.length;i++){
-    if(BILAN_TIPS[i].d===e.dom){ for(var j=0;j<BILAN_TIPS[i].k.length;j++){ if(q.indexOf(BILAN_TIPS[i].k[j])>=0) return BILAN_TIPS[i].t; } }
-  }
-  return BILAN_ADVICE[e.dom]||'relisez la solution rédigée ci-dessus, puis reprenez mentalement la même question pour ancrer la méthode.';
-}
 function bilanPdfMake(entries,meta){
-  meta=meta||{};
   var d=pdfDoc(); pdfNewPage(d);
   pdfAdd(d,'LE LABYRINTHE D\'EULER',{size:17,bold:true,color:'0.35 0.2 0.55'});
-  pdfAdd(d,'Compte rendu pédagogique individuel et confidentiel',{size:10.5,color:'0.35 0.35 0.42'});
-  pdfAdd(d,'Joueur : '+(meta.name||'Joueur'),{size:12,bold:true,before:6});
+  pdfAdd(d,'Bilan individuel et confidentiel',{size:10.5,color:'0.35 0.35 0.42'});
+  pdfAdd(d,'Joueur : '+meta.name,{size:12,bold:true,before:6});
   var rk=['1er','2e','3e','4e'][Math.max(0,(meta.rank||1)-1)]||String(meta.rank||1);
-  pdfAdd(d,'Partie du '+bilanDateStr()+' — score final : '+(meta.score||0)+' pts ('+rk+' de la partie, objectif '+(meta.goal||0)+') — manche '+(meta.rounds||0)+' sur '+LGY.MAXR+(meta.rounds>=LGY.MAXR?' (toutes les manches jouées)':' (partie terminée en avance)'),{size:10,color:'0.3 0.3 0.38'});
+  pdfAdd(d,'Partie du '+bilanDateStr()+' — score final : '+meta.score+' pts ('+rk+' de la partie, objectif '+meta.goal+') — manches jouées : '+meta.rounds,{size:10,color:'0.3 0.3 0.38'});
   pdfRule(d);
   pdfAdd(d,'Synthèse : '+entries.length+' épreuve(s) jouée(s) — '+(meta.okN||0)+' réussie(s), '+(meta.koN||0)+' échouée(s), '+(meta.toN||0)+' non terminée(s) à temps. Taux de réussite : '+(meta.taux||0)+' %.',{size:10.5,bold:true,after:2});
-  if(!entries.length) pdfAdd(d,'Aucune épreuve enregistrée pour ce joueur : la partie s\'est terminée très tôt ou ce joueur n\'a pas eu l\'occasion de jouer. Rejouez une partie complète pour bénéficier du détail des épreuves.',{size:9.5,indent:8,color:'0.42 0.42 0.5',after:2});
   var dp=[], i;
   for(i=0;i<LGY.DOMAINS.length;i++){
     var dm=LGY.DOMAINS[i];
@@ -2821,21 +2765,8 @@ function bilanPdfMake(entries,meta){
   }
   pdfAdd(d,'Points par domaine (défis, audits, course à la matrice) :',{size:10.5,bold:true,after:2});
   for(i=0;i<dp.length;i++) pdfAdd(d,dp[i],{size:9.5,indent:12,after:1});
-  pdfAdd(d,'Domaine(s) complet(s) : '+(meta.domBonusN||0)+' (bonus +5 pts chacun) · cartes Information détenues : '+(meta.cards||0)+'.',{size:9.5,indent:12,after:3});
-    pdfAdd(d,'Ce compte rendu détaille vos réussites, vos erreurs et la méthode pour ne plus les reproduire. Chaque question est rappelée avec sa liste de propositions (QCM), la réponse du joueur et une réponse rédigée (aussi pour les épreuves réussies). Ce bilan n\'appartient qu\'à son joueur : il ne contient aucune information sur les autres participants. Pour le télécharger, le code secret personnel du joueur a été exigé.',{size:9,color:'0.42 0.42 0.5',after:4});
-  // analyse pédagogique : réussites, points à travailler, conseils
-  var stats={};
-  LGY.DOMAINS.forEach(function(dm){ stats[dm]={try:0,ok:0,ko:0}; });
-  entries.forEach(function(e){ if(!stats[e.dom]) return; stats[e.dom].try++; if(e.ok) stats[e.dom].ok++; else stats[e.dom].ko++; });
-  pdfAdd(d,'Analyse pédagogique',{size:12.5,bold:true,color:'0.35 0.2 0.55',before:2,after:1});
-  pdfAdd(d,'Vos réussites',{size:10.5,bold:true,before:2,after:1});
-  var anyOk=false;
-  LGY.DOMAINS.forEach(function(dm){ var s=stats[dm]; if(s.ok>0){ anyOk=true; pdfAdd(d,'- '+LGY.DOM_NAME[dm]+' : '+s.ok+'/'+s.try+' réussite(s) : '+BILAN_MASTERY[dm],{size:9.5,indent:10,after:1}); } });
-  if(!anyOk) pdfAdd(d,'Aucune épreuve réussie cette fois : lisez chaque solution rédigée ci-dessous, puis rejouez une manche pour vérifier que la méthode est acquise.',{size:9.5,indent:10,after:1});
-  pdfAdd(d,'Vos points à travailler et comment éviter de les reproduire',{size:10.5,bold:true,before:3,after:1});
-  var anyKo=false;
-  LGY.DOMAINS.forEach(function(dm){ var s=stats[dm]; if(s.ko>0){ anyKo=true; pdfAdd(d,'- '+LGY.DOM_NAME[dm]+' : '+s.ko+' épreuve(s) à retravailler. Méthode : '+BILAN_ADVICE[dm],{size:9.5,indent:10,after:2}); } });
-  if(!anyKo) pdfAdd(d,'Aucune erreur à signaler : bravo ! Pour progresser encore, visez la rapidité (bonus avant 20 s) et complétez des domaines entiers de cartes Information.',{size:9.5,indent:10,after:1});
+  pdfAdd(d,'Domaine(s) complet(s) : '+meta.domBonusN+' (bonus +5 pts chacun) · cartes Information détenues : '+meta.cards+'.',{size:9.5,indent:12,after:3});
+  pdfAdd(d,'Chaque question est rappelée avec sa liste de propositions (QCM), la réponse du joueur et une réponse rédigée (aussi pour les épreuves réussies). Ce bilan n\'appartient qu\'à son joueur : il ne contient aucune information sur les autres participants. Pour le télécharger, le code secret personnel du joueur a été exigé.',{size:9,color:'0.42 0.42 0.5',after:4});
   entries.forEach(function(e,idx){
     pdfNeed(d,70);
     pdfRule(d);
@@ -2869,15 +2800,14 @@ function bilanPdfMake(entries,meta){
       pdfAdd(d,'Étape '+(si+1)+' — '+st2,{size:10,indent:16,after:2});
     });
     if(!e.ok&&e.opts&&e.k!=='mrace') pdfAdd(d,'Bonne réponse : '+e.opts[e.ci],{size:10,bold:true,indent:8,color:'0 0.35 0.15',after:2});
-    if(!e.ok) pdfAdd(d,'Pour éviter de reproduire cette erreur : '+bilanAdviceFor(e),{size:9.5,indent:12,color:'0.35 0.2 0.55',after:3});
   });
   pdfRule(d);
-  pdfAdd(d,'Fin du bilan — Le Labyrinthe d\'Euler, jeu de graphes 3D (ordre, degrés, connexité, complétude, eulérien, matrices, coloration).',{size:8.5,color:'0.45 0.45 0.52'});
+  pdfAdd(d,'Fin du bilan — Le Labyrinthe d\'Euler, jeu de graphes 3D (ordre, degrés, connexité, complétude, eulérien, matrices, Dijkstra, coloration).',{size:8.5,color:'0.45 0.45 0.52'});
   pdfAdd(d,'© 2026 Yann Merdy — tous droits réservés. Toute commercialisation, partielle ou complète, du code ou du contenu est strictement interdite sans autorisation écrite préalable. Contact : yann.merdy@gmail.com.',{size:8,color:'0.45 0.45 0.52'});
   return pdfBytes(d);
 }
 function bilanDownloadData(entries,meta,name){
-  if(!entries) entries=[];
+  if(!entries||!entries.length){ toastUI('bad','Aucune épreuve enregistrée pour ce joueur : bilan vide.'); return false; }
   var bytes=bilanPdfMake(entries,meta);
   pdfDownload('LabyrintheEuler_Bilan_'+bilanFileName(name)+'.pdf',bytes);
   return true;
@@ -2899,7 +2829,7 @@ function bilanRelayStep(){
   var st=APP.st;
   if(BILAN.idx>=st.players.length){
     var h='<div class="mhead"><div class="mtitle">Bilans PDF distribués</div></div>'
-      +'<p class="muted">Chaque joueur a pu télécharger SON bilan, à son tour, après avoir saisi son code secret : réussites, erreurs, solutions rédigées et conseils personnalisés. Les PDF téléchargés restent sur l\'appareil de chacun.</p>'
+      +'<p class="muted">Chaque joueur a pu télécharger SON bilan, à son tour, après avoir saisi son code secret : énoncés, réponses données et solutions détaillées. Les PDF téléchargés restent sur l\'appareil de chacun.</p>'
       +'<div style="text-align:center;margin-top:10px"><button class="btn" onclick="closeModal()">Fermer</button></div>';
     openModal(h); return;
   }
@@ -2907,8 +2837,8 @@ function bilanRelayStep(){
   var n=(st.bilan&&st.bilan[BILAN.idx])?st.bilan[BILAN.idx].length:0;
   var h='<div class="mhead"><div class="mtitle">Bilan privé — passez l\'appareil</div></div>'
     +'<h3 style="text-align:center;margin:.6rem 0"><span class="dot" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+p.color+'"></span> '+esc(p.name)+'</h3>'
-    +'<p class="muted" style="text-align:center">Le bilan de '+esc(p.name)+' ('+n+' épreuve(s)) est confidentiel : réussites, erreurs, solutions rédigées pas à pas et conseils personnalisés pour progresser. Passez l\'appareil à '+esc(p.name)+', puis laissez-lui saisir son code secret (4 chiffres).</p>'
-    +'<div style="text-align:center;margin-top:.8rem"><input type="password" inputmode="numeric" maxlength="4" id="bilanCode" placeholder="code secret" style="width:190px;text-align:center;letter-spacing:.12em;background:rgba(28,40,90,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:1.05rem;outline:none" /></div>'
+    +'<p class="muted" style="text-align:center">Le bilan de '+esc(p.name)+' ('+n+' épreuve(s)) est confidentiel : énoncés, réponses données et solutions détaillées. Passez l\'appareil à '+esc(p.name)+', puis laissez-lui saisir son code secret.</p>'
+    +'<div style="text-align:center;margin-top:.8rem"><input type="password" inputmode="numeric" maxlength="4" id="bilanCode" placeholder="code secret (4 chiffres)" style="width:170px;text-align:center;letter-spacing:.2em;background:#ffffff;border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:1.05rem;outline:none" /></div>'
     +'<div style="text-align:center;margin-top:.8rem">'
     +'<button class="btn primary" id="btnBilanDl">Je suis '+esc(p.name)+' — télécharger mon bilan PDF</button></div>'
     +'<div style="text-align:center;margin-top:.5rem"><button class="btn ghost small" id="btnBilanSkip">'+esc(p.name)+' ne souhaite pas son bilan</button></div>';
@@ -2934,9 +2864,10 @@ function bilanNetMine(){
     entries=NET.myBilan||[];
     meta=NET.myBilanMeta||{};
   }
+  if(!entries.length){ toastUI('bad','Aucune épreuve enregistrée : bilan vide.'); return; }
   var h='<div class="mhead"><div class="mtitle">Mon bilan PDF</div></div>'
     +'<p class="muted" style="text-align:center">Votre bilan est confidentiel. Saisissez votre code secret personnel (4 chiffres, défini au lancement de la partie) pour le télécharger.</p>'
-    +'<div style="text-align:center;margin-top:.8rem"><input type="password" inputmode="numeric" maxlength="4" id="bilanCode" placeholder="code secret" style="width:190px;text-align:center;letter-spacing:.12em;background:rgba(28,40,90,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:1.05rem;outline:none" /></div>'
+    +'<div style="text-align:center;margin-top:.8rem"><input type="password" inputmode="numeric" maxlength="4" id="bilanCode" placeholder="code secret (4 chiffres)" style="width:170px;text-align:center;letter-spacing:.2em;background:#ffffff;border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:1.05rem;outline:none" /></div>'
     +'<div style="text-align:center;margin-top:.8rem"><button class="btn primary" id="btnBilanDl">Télécharger mon bilan PDF</button> '
     +'<button class="btn ghost" onclick="closeModal()">Annuler</button></div>';
   openModal(h);
@@ -2973,8 +2904,8 @@ var RULES_HTML=
  '<h3>📜 Règles du Labyrinthe d\'Euler</h3><div class="rules">'
 +'<h4>1 · But du jeu</h4><p>De 2 à 4 explorateurs analysent des <b>graphes 3D</b> générés aléatoirement : un nouveau graphe à chaque manche, '
 +'sauf si <b>tous</b> les joueurs votent pour garder le même. '
-+'On gagne des <b>points</b> en résolvant des défis et en collectionnant des <b>cartes Information</b> (7 domaines : vocabulaire, degrés, '
-+'connexité, complétude, eulérien, matrices, coloration). <b>Premier à 30 points</b> — ou meilleur score après 16 manches.</p>'
++'On gagne des <b>points</b> en résolvant des défis et en collectionnant des <b>cartes Information</b> (8 domaines : vocabulaire, degrés, '
++'connexité, complétude, eulérien, matrices, Dijkstra, coloration). <b>Premier à 30 points</b> — ou meilleur score après 16 manches.</p>'
 +'<h4>2 · Tour de jeu</h4><ul><li>À chaque tour vous piochez automatiquement une <b>carte Action</b> (max 3 en main).</li>'
 +'<li>Vous choisissez <b>une seule</b> action : <b>Défi</b>, <b>Audit du réseau</b>, une carte Action, ou Passer.</li>'
 +'<li>Le graphe 3D est commun : tournez-le (glisser), zoomez (molette), ouvrez la <b>matrice d\'adjacence</b> (▦) quand vous voulez.</li>'
@@ -2985,7 +2916,7 @@ var RULES_HTML=
 +'À l\'écran partagé, le chrono personnel démarre au clic sur « C\'est parti ! » et <b>ne peut plus être remis à zéro</b>.</p>'
 +'<h4>4 · Défis (+3 pts et une carte Information)</h4><p>Un QCM sur le graphe courant : ordre, arêtes, adjacence, degrés, chaînes, '
 +'connexité, complétude, chaîne/cycle eulériens, matrice (coefficients, diagonale, nombre de chaînes de longueur donnée via les puissances de M), '
-+'coloration. Bonus rapidité : +2 si moins de 20 s, '
++'plus court chemin (Dijkstra), coloration. Bonus rapidité : +2 si moins de 20 s, '
 +'+1 si moins de 40 s. Chaque bonne réponse fait piocher une <b>carte Information</b> du domaine du défi (1 ou 2 pts, le savoir paie).</p>'
 +'<h4>5 · Audit du réseau (une fois par partie)</h4><p>Quatre questions d\'affilée : ordre, arêtes, connexité, eulérien. '
 +'+2 pts par bonne réponse, +2 en plus si sans faute.</p>'
@@ -2999,7 +2930,7 @@ var RULES_HTML=
 +'les autres le rejoignent depuis leur propre navigateur (le réseau nécessite la version en ligne).</p>'
 +'<h4>9 · Lexique</h4><p>Le bouton <b>📖 Lexique</b> (accueil, barre du haut, et même pendant un défi) rappelle '
 +'toutes les définitions : sommets, arêtes, adjacent, ordre, degré, boucle (vortex), chaîne et longueur, connexité, graphes complets, '
-+'eulérien, matrice d\'adjacence et ses puissances (chaînes de longueur donnée), coloration.</p>'
++'eulérien, matrice d\'adjacence et ses puissances (chaînes de longueur donnée), Dijkstra, coloration.</p>'
 +'</div>'
 +'<div style="text-align:center;margin-top:1rem;display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap">'
 +'<button class="btn small" onclick="showLexique(false)">📖 Ouvrir le lexique</button>'
@@ -3243,9 +3174,9 @@ function netShowSetupUI(){
   $('btnStart').classList.add('hidden');
   $('setupHint').classList.add('hidden');
   var b='<div class="sideSection" style="margin-top:.9rem"><h4>Votre nom</h4>'
-    +'<input type="text" id="netName" maxlength="14" placeholder="Votre nom" style="width:100%;background:rgba(28,40,90,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:.95rem;outline:none" /></div>'
+    +'<input type="text" id="netName" maxlength="14" placeholder="Votre nom" style="width:100%;background:#ffffff;border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:.95rem;outline:none" /></div>'
     +'<div class="sideSection" style="margin-top:.6rem"><h4>Votre code secret (4 chiffres)</h4>'
-    +'<input type="password" inputmode="numeric" maxlength="4" id="netCode" placeholder="code secret (4 chiffres)" title="Code secret personnel : il protège l\'accès à votre bilan PDF en fin de partie. Il ne quitte jamais votre appareil." style="width:100%;background:rgba(28,40,90,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:.95rem;letter-spacing:.18em;outline:none" />'
+    +'<input type="password" inputmode="numeric" maxlength="4" id="netCode" placeholder="code secret (4 chiffres)" title="Code secret personnel : il protège l\'accès à votre bilan PDF en fin de partie. Il ne quitte jamais votre appareil." style="width:100%;background:#ffffff;border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:.95rem;letter-spacing:.18em;outline:none" />'
     +'<p class="muted" style="margin:.4rem 0 0;font-size:.78rem">Ce code reste sur votre appareil : il vous sera demandé pour télécharger votre bilan PDF à la fin de la partie.</p></div>'
     +'<div id="netLobby"></div>';
   $('setupPlayers').insertAdjacentHTML('beforeend', b);
@@ -3310,40 +3241,15 @@ window.addEventListener('DOMContentLoaded',function(){
 });
 </script>
 <script>
-/* Suivi d'usage anonyme et invisible v4 (compteurs publics CountAPI, aucune donnee personnelle, aucune inscription).
+/* Suivi d'usage anonyme et invisible v2 (compteurs publics CountAPI, aucune donnee personnelle, aucune inscription).
    Incremente 15 compteurs d'usage : document, depot et global, chacun sur 5 periodes (total, annee, mois, semaine ISO, jour).
-   Ajoute 6 compteurs de dispersion : un identifiant aleatoire LOCAL (localStorage, jamais transmis) range anonymement
-   dans 1 panier parmi 64 (total, annee, mois, jour) et, par document, le cumul et le jour du panier,
-   pour estimer le nombre de postes distincts et dater leurs visites par document, sans donnee personnelle.
-   v4 : 2 compteurs supplementaires par document et par panier (cumul, jour) pour dater les visites de chaque poste.
-   v3 : exclusion du poste de l'auteur. Ouvrir une fois une page avec ?nocount (ou #nocount) installe un marqueur local
-   qui desactive le comptage pour ce navigateur ; ?recompte le reactive. Effet futur uniquement, par navigateur.
+   Ajoute 4 compteurs de dispersion : un identifiant aleatoire LOCAL (localStorage, jamais transmis) range anonymement
+   dans 1 panier parmi 64 (total, annee, mois, jour), pour estimer le nombre de postes distincts sans donnee personnelle.
    Page d'analyse : STATISTIQUES_GITHUB.html a la racine de SEPT2026-JUIN2027. Rien ne s'affiche sur la page. */
 (function(){
   try{
-    var B="ymc7k2x9";
-    var q=(location.search+"#"+location.hash).toLowerCase();
-    var msg="";
-    if(q.indexOf("nocount")>-1){
-      try{localStorage.setItem(B+"_off","1")}catch(e2){}
-      msg="Comptage d\xE9sactiv\xE9 sur ce navigateur : vos futures visites ne compteront plus. R\xE9activation : ?recompte.";
-    }else if(q.indexOf("recompte")>-1){
-      try{localStorage.removeItem(B+"_off")}catch(e2){}
-      msg="Comptage r\xE9activ\xE9 sur ce navigateur.";
-    }
-    if(msg){
-      try{
-        var nb=document.createElement("div");
-        nb.textContent=msg;
-        nb.setAttribute("style","position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483647;background:#101632;color:#fff;padding:10px 16px;border-radius:10px;font:13px/1.45 system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.35);max-width:90vw;text-align:center");
-        (document.body||document.documentElement).appendChild(nb);
-        setTimeout(function(){if(nb.parentNode)nb.parentNode.removeChild(nb)},9000);
-      }catch(e2){}
-    }
-    var off=false;
-    try{off=localStorage.getItem(B+"_off")==="1"}catch(e2){}
-    if(off)return;
     var IDS=["h450","r26","GLOBAL"];
+    var B="ymc7k2x9";
     var seen=B+"_v_"+IDS[0];
     if(sessionStorage.getItem(seen))return;
     sessionStorage.setItem(seen,"1");
@@ -3370,8 +3276,6 @@ window.addEventListener('DOMContentLoaded',function(){
       fetch(U+B+"_"+bk+"_"+y).catch(function(){});
       fetch(U+B+"_"+bk+"_"+y+"-"+m).catch(function(){});
       fetch(U+B+"_"+bk+"_"+y+"-"+m+"-"+j).catch(function(){});
-      fetch(U+B+"_"+IDS[0]+"_"+bk).catch(function(){});
-      fetch(U+B+"_"+IDS[0]+"_"+bk+"_"+y+"-"+m+"-"+j).catch(function(){});
     }catch(e){}
   }catch(e){}
 })();

@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PARCOURSUP — Console enseignant</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Console enseignant : modération, lecture des fiches chiffrées, initialisation des clés.">
+<style>
+:root{--bg:#eef2fb;--panel:#ffffff;--txt:#171c3d;--dim:#43506f;--line:#c9d3ec;
+--accent:#0e7490;--accent2:#155e75;--ok:#047857;--okbg:#e7f6ef;--warn:#b45309;--warnbg:#fdf3e3;
+--bad:#be123c;--badbg:#fdeaf0;--violet:#6d28d9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);
+font:15px/1.55 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:16px 14px 70px}
+header.top{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.logo{width:42px;height:42px;border-radius:12px;background:var(--violet);color:#fff;
+display:flex;align-items:center;justify-content:center;font-weight:800}
+h1{font-size:1.15rem;margin:0}
+.sub{color:var(--dim);font-size:.85rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+padding:18px;margin-bottom:14px;box-shadow:0 2px 10px rgba(30,45,110,.06)}
+.card h2{font-size:1.02rem;margin:0 0 10px;color:var(--accent2)}
+label{font-size:.8rem;color:var(--dim);display:block;margin:10px 0 4px;font-weight:600}
+input[type=text],input[type=password],select,textarea{width:100%;padding:10px 12px;
+border:1.5px solid var(--line);border-radius:9px;font:inherit;background:#fbfcff;color:var(--txt)}
+textarea{resize:vertical;min-height:90px}
+.btn{display:inline-block;border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:700;
+cursor:pointer;background:var(--accent);color:#fff;text-decoration:none}
+.btn:hover{background:var(--accent2)}
+.btn.ghost{background:#e8eefb;color:var(--accent2)}
+.btn.small{padding:5px 10px;font-size:.8rem}
+.btn.violet{background:var(--violet)}
+.btn:disabled{opacity:.5;cursor:default}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tab{border:1.5px solid var(--line);background:#fff;border-radius:999px;
+padding:7px 14px;cursor:pointer;font-weight:600;font-size:.85rem;color:var(--dim)}
+.tab.on{background:var(--violet);border-color:var(--violet);color:#fff}
+.msg{border-radius:10px;padding:10px 14px;margin:8px 0;font-size:.9rem}
+.msg.ok{background:var(--okbg);color:var(--ok)}
+.msg.bad{background:var(--badbg);color:var(--bad)}
+.msg.warn{background:var(--warnbg);color:var(--warn)}
+.pill{border-radius:999px;padding:2px 10px;font-size:.75rem;font-weight:700}
+.pill.ok{background:var(--okbg);color:var(--ok)}
+.pill.warn{background:var(--warnbg);color:var(--warn)}
+.pill.bad{background:var(--badbg);color:var(--bad)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.elv{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fbfcff}
+.elv b{color:var(--accent2)}
+.pbar{height:8px;border-radius:999px;background:#e2e8f8;overflow:hidden;margin:8px 0 4px}
+.pbar>div{height:100%;background:linear-gradient(90deg,var(--accent),#0ea5b7)}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:.78rem}
+.etapes li{margin-bottom:6px}
+.kv{display:grid;grid-template-columns:170px 1fr;gap:4px 10px;font-size:.88rem}
+.kv .k{color:var(--dim);font-weight:600}
+.detail{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+.reps span{background:#e2e8f8;border-radius:8px;padding:2px 8px;font-size:.78rem;margin:2px 4px 2px 0;display:inline-block}
+.statligne{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+details{margin:8px 0}
+footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
+@media print{.tabs,header.top,.noprint{display:none!important}body{background:#fff}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div class="logo">P+</div>
+  <div>
+    <h1>Console enseignant PARCOURSUP</h1>
+    <div class="sub">Modération, validation et lecture des fiches chiffrées — tout se passe dans votre navigateur</div>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab on" data-t="cles">🔑 Clés</button>
+  <button class="tab" data-t="bord">📊 Tableau de bord</button>
+  <button class="tab" data-t="manuel">✍️ Valider sans GitHub</button>
+  <button class="tab" data-t="guide">📖 Guide & sécurité</button>
+</div>
+
+<!-- ================= CLÉS ================= -->
+<div id="tab-cles">
+  <div class="card" id="cardInit">
+    <h2>Initialisation (une seule fois, au début de l'année)</h2>
+    <p class="sub">Votre clé <b>publique</b> sera publiée sur le site : elle sert aux élèves pour
+    chiffrer « pour vous ». Votre clé <b>privée</b> ne quitte jamais cet ordinateur : elle seule
+    permet de lire les fiches. Choisissez un mot de passe enseignant robuste pour protéger
+    l'export de la clé privée.</p>
+    <label>Mot de passe enseignant (protège le fichier de clé privée)</label>
+    <input type="password" id="initMdp" autocomplete="new-password">
+    <label>Confirmez</label>
+    <input type="password" id="initMdp2" autocomplete="new-password">
+    <label style="display:flex;gap:8px;align-items:center;color:var(--txt);font-size:.9rem;margin-top:12px">
+      <input type="checkbox" id="initMemo" checked> Mémoriser la clé privée (chiffrée) dans ce navigateur</label>
+    <div style="margin-top:12px">
+      <button class="btn violet" id="btnGenerer">🔑 Générer ma paire de clés (RSA 4096)</button>
+    </div>
+    <div id="initMsg"></div>
+  </div>
+
+  <div class="card" id="cardImp" hidden>
+    <h2>Ma clé est-elle déjà en place ?</h2>
+    <p class="sub">Si vous avez déjà généré vos clés (année en cours), importez votre fichier
+    de clé privée :</p>
+    <label>Fichier de clé privée (cle_privee_parcoursup.txt)</label>
+    <input type="file" id="impFichier" accept=".txt">
+    <label>Mot de passe enseignant</label>
+    <input type="password" id="impMdp">
+    <div style="margin-top:10px">
+      <button class="btn" id="btnImporter">Importer ma clé privée</button>
+      <button class="btn ghost" id="btnSession" hidden>Utiliser la clé mémorisée de ce navigateur</button>
+    </div>
+    <div id="impMsg"></div>
+  </div>
+
+  <div class="card" id="cardOkCles" hidden>
+    <h2>✅ Clé privée active dans cette session</h2>
+    <p class="sub" id="okClesInfo"></p>
+    <div class="msg warn" id="rappelUpload" hidden>
+      Dernière étape : téléversez <b>CLE_PUBLIQUE.txt</b> dans le dossier <b>PARCOURSUP/</b>
+      du dépôt GitHub (bouton « Add file → Upload files », glissez le fichier, « Commit changes »).
+      Sans cela, les inscriptions resteront bloquées.
+    </div>
+    <button class="btn ghost small" id="btnOublier">Oublier la clé de ce navigateur</button>
+    <div style="margin-top:10px">
+      <a class="btn" id="btnAllerBord">→ Aller au tableau de bord</a>
+    </div>
+  </div>
+</div>
+
+<!-- ================= TABLEAU DE BORD ================= -->
+<div id="tab-bord" hidden>
+  <div class="card">
+    <h2>📊 Classe <span id="bordClasse" class="pill ok" style="margin-left:6px"></span></h2>
+    <p class="sub">Chaque fiche est déchiffrée <b>localement</b> avec votre clé privée. Les mots de
+    passe élèves ne sont jamais nécessaires. Les fiches sont lues dans leur état publié.</p>
+    <button class="btn" id="btnCharger">Charger / actualiser la classe</button>
+    <span id="bordStats" class="sub"></span>
+    <div id="bordMsg"></div>
+  </div>
+  <div class="grid" id="bordGrid"></div>
+  <div id="bordDetail"></div>
+</div>
+
+<!-- ================= VALIDATION MANUELLE ================= -->
+<div id="tab-manuel" hidden>
+  <div class="card">
+    <h2>✍️ Valider une inscription sans GitHub</h2>
+    <p class="sub">Pour un élève qui vous a envoyé son bloc par la voie 2 (ENT, Pronote...) :
+    collez son message tel quel. Les fichiers à téléverser seront générés ici.
+    Pour les issues GitHub, inutile : le label <b>parcoursup-valide</b> fait tout automatiquement.</p>
+    <textarea id="manColler" class="mono" rows="7"
+      placeholder="Collez ici le message de l'élève (INSCRIPTION PARCOURSUP ... BLOC1: ... BLOC2: ...)"></textarea>
+    <div style="margin-top:10px">
+      <button class="btn" id="btnManuel">Vérifier et générer les fichiers</button>
+    </div>
+    <div id="manMsg"></div>
+    <div id="manZone" hidden>
+      <div class="msg ok" id="manRecap"></div>
+      <p class="sub"><b>Téléversement (une minute) :</b> sur GitHub, dans le dossier
+      <b>PARCOURSUP</b>, bouton « Add file → Upload files », glissez les fichiers générés
+      (ils se placent automatiquement dans les bons sous-dossiers), puis « Commit changes ».</p>
+      <div id="manBoutons"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= GUIDE ================= -->
+<div id="tab-guide" hidden>
+  <div class="card">
+    <h2>📖 Fonctionnement</h2>
+    <ol class="etapes">
+      <li><b>Initialisation (une fois)</b> : générez votre paire de clés ici, téléversez
+      CLE_PUBLIQUE.txt dans PARCOURSUP/.</li>
+      <li><b>L'élève s'inscrit seul</b> sur la page INSCRIPTION : pseudo + mot de passe, fiche vide
+      chiffrée dans son navigateur, issue GitHub pré-remplie (ou bloc envoyé par l'ENT).</li>
+      <li><b>Vous modérez</b> : sur l'issue, vérifiez le pseudo puis ajoutez le label
+      <b>parcoursup-valide</b>. Le workflow GitHub Actions vérifie les formats, crée la page
+      dédiée de l'élève et son fichier chiffré, met à jour le registre LISTE.txt, répond à l'élève
+      avec l'adresse de sa page et ferme l'issue. Un pseudo inapproprié ? Ne labelisez pas :
+      fermez l'issue, l'élève se réinscrit.</li>
+      <li><b>L'élève travaille</b> sur sa page (protocole en 7 jours : sujet, sources, journal,
+      plan en 5 parties, chiffres, répétitions). Pour publier ses modifications : issue
+      « MAJ PARCOURSUP » que vous validez du même label. Le workflow refuse toute mise à jour
+      venant d'un autre compte GitHub que celui de l'inscription.</li>
+      <li><b>Suppression (RGPD)</b> : issue « SUPPRIMER PARCOURSUP — ID » de l'élève (ou de vous),
+      label <b>parcoursup-supprime</b> : page et données supprimées du site.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>🔐 Modèle de sécurité — et ses limites, en toute honnêteté</h2>
+    <div class="kv">
+      <div class="k">Chiffrement</div><div>AES-256-GCM (PBKDF2 210 000 itérations) pour l'élève ;
+      RSA-OAEP 4096 + AES-256-GCM pour vous. Les blocs circulent et sont stockés chiffrés.</div>
+      <div class="k">Qui peut lire ?</div><div>L'élève avec son mot de passe ; vous avec votre clé
+      privée. Personne d'autre, même avec accès au dépôt complet.</div>
+      <div class="k">Dépôt public</div><div>Les blocs chiffrés sont publics (illisibles). Les pseudos
+      et identifiants sont publics ; aucun nom réel n'est demandé.</div>
+      <div class="k">Limites</div><div>(1) L'historique git conserve les anciens blocs chiffrés :
+      la suppression retire le site mais pas l'historique (purge possible sur demande, manuelle).
+      (2) Un mot de passe élève faible peut être attaqués par force brute hors ligne : l'interface
+      exige 10 caractères minimum, encouragez les phrases de passe longues. (3) Si vous perdez la
+      clé privée, les fiches deviennent illisibles : gardez l'export en lieu sûr (deux copies).</div>
+      <div class="k">Labels</div><div><span class="pill ok">parcoursup-valide</span> valide une
+      inscription ou une MAJ · <span class="pill bad">parcoursup-supprime</span> supprime une page.
+      Créez ces deux labels dans le dépôt (Settings → Labels) s'ils n'existent pas, et vérifiez
+      que les Issues sont activées.</div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>⚙️ pour mémoire</h2>
+    <p class="sub mono">Pages : PARCOURSUP/index.html (portail) · INSCRIPTION.html · TEMPLATE_ELEVE.html
+    (gabarit des pages élèves) · ELEVES/&lt;ID&gt;.html · DATA/&lt;ID&gt;.txt (2 lignes chiffrées) ·
+    LISTE.txt (registre public : id, pseudo, compte GitHub, dates) · CLE_PUBLIQUE.txt.<br>
+    Workflow : .github/workflows/parcoursup.yml + parcoursup.py (aucun secret).</p>
+  </div>
+</div>
+
+<footer>Console locale : aucune donnée ne quitte votre navigateur, sauf les fetchs vers votre
+propre site GitHub Pages.</footer>
+</div>
+
+<script>
+/* ============================================================
+   PARCOURSUP — noyau cryptographique commun (aucune dépendance)
+   Bloc élève  : PSUP1|b64(salt)|b64(iv)|b64(ct)   AES-256-GCM + PBKDF2 (mot de passe élève)
+   Bloc prof   : PSUP2|b64(iv)|b64(cek)|b64(ct)    AES-256-GCM (clé session) + RSA-OAEP (clé publique enseignant)
+   Clé privée  : PRIV1|b64(salt)|b64(iv)|b64(ct)   export chiffré sous mot de passe enseignant
+   Clé publique: PUBK1|b64(jwk)
+   ============================================================ */
+var PSUP = (function () {
+  'use strict';
+  var ITER = 210000;
+  var MAXLIGNE = 200000;      // taille max d'une ligne chiffrée (caractères)
+  var MAXJSON = 16000;        // taille max du contenu en clair (avant chiffrement)
+
+  function GC() { return (typeof window !== 'undefined' ? window : globalThis).crypto; }
+  function subtle() { return GC().subtle; }
+  function te(s) { return new TextEncoder().encode(s); }
+  function td(b) { return new TextDecoder().decode(b); }
+  function b64(b) {
+    var s = '', i;
+    for (i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+    return btoa(s);
+  }
+  function unb64(s) {
+    var bin = atob(s), b = new Uint8Array(bin.length), i;
+    for (i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+    return b;
+  }
+  function rnd(n) {
+    var b = new Uint8Array(n);
+    GC().getRandomValues(b);
+    return b;
+  }
+
+  /* ---------- Bloc élève (symétrique, mot de passe élève) ---------- */
+  function deriveKey(password, salt) {
+    return subtle().importKey('raw', te(password), { name: 'PBKDF2' }, false, ['deriveBits'])
+      .then(function (k) {
+        return subtle().deriveBits({ name: 'PBKDF2', salt: salt, iterations: ITER, hash: 'SHA-256' }, k, 256);
+      })
+      .then(function (bits) {
+        return subtle().importKey('raw', bits, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+      });
+  }
+  function chiffrerEleve(password, json) {
+    if (json.length > MAXJSON) return Promise.reject(new Error('Contenu trop long (' + json.length + ' > ' + MAXJSON + ' caractères) : raccourcis vos textes.'));
+    var salt = rnd(16), iv = rnd(12);
+    return deriveKey(password, salt)
+      .then(function (key) { return subtle().encrypt({ name: 'AES-GCM', iv: iv }, key, te(json)); })
+      .then(function (ct) {
+        return 'PSUP1|' + b64(salt) + '|' + b64(iv) + '|' + b64(new Uint8Array(ct));
+      });
+  }
+  function dechiffrerEleve(password, ligne) {
+    var p = ligne.split('|');
+    if (p.length !== 4 || p[0] !== 'PSUP1') return Promise.reject(new Error('Format de bloc élève invalide.'));
+    var salt = unb64(p[1]), iv = unb64(p[2]), ct = unb64(p[3]);
+    return deriveKey(password, salt)
+      .then(function (key) { return subtle().decrypt({ name: 'AES-GCM', iv: iv }, key, ct); })
+      .then(function (pt) { return td(pt); })
+      .catch(function () { throw new Error('Mot de passe incorrect ou données endommagées.'); });
+  }
+
+  /* ---------- Clés RSA de l\'enseignant ---------- */
+  function genererPaire() {
+    return subtle().generateKey({ name: 'RSA-OAEP', modulusLength: 4096, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['encrypt', 'decrypt']);
+  }
+  function exporterPublique(key) {
+    return subtle().exportKey('jwk', key.publicKey).then(function (jwk) {
+      return 'PUBK1|' + b64(te(JSON.stringify(jwk)));
+    });
+  }
+  function exporterPriveeChiffree(key, motDePasse) {
+    return subtle().exportKey('jwk', key.privateKey)
+      .then(function (jwk) { return chiffrerEleve(motDePasse, JSON.stringify(jwk)); })
+      .then(function (l) { return l.replace(/^PSUP1\|/, 'PRIV1|'); });
+  }
+  function importerPublique(ligne) {
+    if (ligne.indexOf('PUBK1|') !== 0) return Promise.reject(new Error('Format de clé publique invalide.'));
+    var jwk;
+    try { jwk = JSON.parse(td(unb64(ligne.slice(6)))); } catch (e) { return Promise.reject(new Error('Clé publique illisible.')); }
+    return subtle().importKey('jwk', jwk, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['encrypt']);
+  }
+  function importerPrivee(ligne, motDePasse) {
+    return dechiffrerEleve(motDePasse, ligne.replace(/^PRIV1\|/, 'PSUP1|'))
+      .then(function (j) {
+        var jwk = JSON.parse(j);
+        return subtle().importKey('jwk', jwk, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']);
+      });
+  }
+
+  /* ---------- Bloc prof (hybride RSA-OAEP + AES-GCM) ---------- */
+  function chiffrerProf(clePublique, json) {
+    if (json.length > MAXJSON) return Promise.reject(new Error('Contenu trop long.'));
+    var iv = rnd(12), cek = rnd(32);
+    var keyP = subtle().importKey('raw', cek, { name: 'AES-GCM' }, false, ['encrypt']);
+    return keyP
+      .then(function (k) { return subtle().encrypt({ name: 'AES-GCM', iv: iv }, k, te(json)); })
+      .then(function (ct) {
+        return subtle().encrypt({ name: 'RSA-OAEP' }, clePublique, cek)
+          .then(function (cekW) {
+            return 'PSUP2|' + b64(iv) + '|' + b64(new Uint8Array(cekW)) + '|' + b64(new Uint8Array(ct));
+          });
+      });
+  }
+  function dechiffrerProf(clePrivee, ligne) {
+    var p = ligne.split('|');
+    if (p.length !== 4 || p[0] !== 'PSUP2') return Promise.reject(new Error('Format de bloc prof invalide.'));
+    var iv = unb64(p[1]), cekW = unb64(p[2]), ct = unb64(p[3]);
+    return subtle().decrypt({ name: 'RSA-OAEP' }, clePrivee, cekW)
+      .then(function (cek) { return subtle().importKey('raw', new Uint8Array(cek), { name: 'AES-GCM' }, false, ['decrypt']); })
+      .then(function (k) { return subtle().decrypt({ name: 'AES-GCM', iv: iv }, k, ct); })
+      .then(function (pt) { return td(pt); });
+  }
+
+  /* ---------- Fichier DATA : deux lignes ---------- */
+  function validerLigne(l) {
+    return typeof l === 'string' && l.length <= MAXLIGNE &&
+      (/^PSUP1\|[A-Za-z0-9+/=]{16,30}\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]+$/.test(l));
+  }
+  function validerLigne2(l) {
+    return typeof l === 'string' && l.length <= MAXLIGNE &&
+      (/^PSUP2\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]{300,900}\|[A-Za-z0-9+/=]+$/.test(l));
+  }
+  function assemblerFichier(l1, l2) {
+    if (!validerLigne(l1)) throw new Error('Bloc élève invalide.');
+    if (!validerLigne2(l2)) throw new Error('Bloc prof invalide.');
+    return l1 + '\n' + l2 + '\n';
+  }
+  function lireFichier(txt) {
+    if (typeof txt !== 'string') return null;
+    var lignes = txt.split(/\r?\n/).filter(function (l) { return l.length > 0; });
+    if (lignes.length !== 2) return null;
+    if (!validerLigne(lignes[0]) || !validerLigne2(lignes[1])) return null;
+    return { l1: lignes[0], l2: lignes[1] };
+  }
+
+  /* ---------- Identifiant depuis le pseudo ---------- */
+  function normaliserId(pseudo) {
+    var s = (pseudo || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    s = s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (s.length < 2) return '';
+    return ('E' + s.slice(0, 13));
+  }
+  function validerPseudo(p) {
+    return typeof p === 'string' && p.length >= 2 && p.length <= 24 &&
+      /^[A-Za-zÀ-ÿ0-9 '’\-_.]+$/.test(p) && !/^\s|\s$/.test(p);
+  }
+
+  return {
+    ITER: ITER, MAXLIGNE: MAXLIGNE, MAXJSON: MAXJSON,
+    chiffrerEleve: chiffrerEleve, dechiffrerEleve: dechiffrerEleve,
+    genererPaire: genererPaire, exporterPublique: exporterPublique,
+    exporterPriveeChiffree: exporterPriveeChiffree, importerPublique: importerPublique,
+    importerPrivee: importerPrivee,
+    chiffrerProf: chiffrerProf, dechiffrerProf: dechiffrerProf,
+    validerLigne: validerLigne, validerLigne2: validerLigne2,
+    assemblerFichier: assemblerFichier, lireFichier: lireFichier,
+    normaliserId: normaliserId, validerPseudo: validerPseudo,
+    _internes: { b64: b64, unb64: unb64, te: te, td: td }
+  };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = PSUP;
+</script>
+<script>
+var CFG = {
+  liste: 'LISTE.txt',
+  cle: 'CLE_PUBLIQUE.txt',
+  template: 'TEMPLATE_ELEVE.html',
+  base: 'https://ldv78100ym-hub.github.io/SEPT2026-JUIN2027/PARCOURSUP/'
+};
+function $(x) { return document.getElementById(x); }
+function esc(s) { return String(s).replace(/[&<>"']/g, function (c) {
+  return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function fetchTexte(u) {
+  return fetch(u + '?t=' + Date.now()).then(function (r) {
+    if (!r.ok) throw new Error('Accès impossible à ' + u + ' (' + r.status + ')');
+    return r.text();
+  });
+}
+function telecharger(nom, contenu) {
+  var b = new Blob([contenu], { type: 'text/plain' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(b); a.download = nom;
+  document.body.appendChild(a); a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+/* ================= État ================= */
+var CLEPRIV = null;      // CryptoKey privée (session)
+var PUB_AFFICHE = '';    // ligne PUBK1 pour upload
+
+/* ================= Onglets ================= */
+function montrer(t) {
+  ['cles','bord','manuel','guide'].forEach(function (k) {
+    $('tab-' + k).hidden = (k !== t);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
+    b.classList.toggle('on', b.dataset.t === t);
+  });
+  if (t === 'bord' && !CLEPRIV) {
+    $('bordMsg').innerHTML = '<div class="msg warn">Importez d\'abord votre clé privée (onglet Clés).</div>';
+  }
+}
+Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
+  b.onclick = function () { montrer(b.dataset.t); };
+});
+
+/* ================= Clés ================= */
+$('btnGenerer').onclick = function () {
+  var m = $('initMdp').value, m2 = $('initMdp2').value;
+  var msg = $('initMsg');
+  if (m.length < 10) { msg.innerHTML = '<div class="msg bad">Mot de passe enseignant : 10 caractères minimum.</div>'; return; }
+  if (m !== m2) { msg.innerHTML = '<div class="msg bad">Les deux mots de passe ne correspondent pas.</div>'; return; }
+  msg.innerHTML = '<div class="msg warn">Génération RSA 4096 en cours (quelques secondes)...</div>';
+  $('btnGenerer').disabled = true;
+  PSUP.genererPaire().then(function (paire) {
+    return Promise.all([
+      PSUP.exporterPublique(paire),
+      PSUP.exporterPriveeChiffree(paire, m)
+    ]).then(function (r) {
+      return { pub: r[0], privLigne: r[1], paire: paire };
+    });
+  }).then(function (r) {
+    PUB_AFFICHE = r.pub;
+    CLEPRIV = r.paire.privateKey;
+    if ($('initMemo').checked) {
+      try { localStorage.setItem('psup_priv', r.privLigne); } catch (e) {}
+    }
+    try { localStorage.setItem('psup_pub', r.pub); } catch (e) {}
+    telecharger('CLE_PUBLIQUE.txt', r.pub + '\n');
+    telecharger('cle_privee_parcoursup.txt', r.privLigne + '\n');
+    msg.innerHTML = '<div class="msg ok">Deux fichiers téléchargés : <b>CLE_PUBLIQUE.txt</b> (à téléverser dans PARCOURSUP/) et <b>cle_privee_parcoursup.txt</b> (à conserver précieusement, jamais en ligne).</div>';
+    $('cardOkCles').hidden = false;
+    $('rappelUpload').hidden = false;
+    $('okClesInfo').textContent = 'Clé active pour cette session. Export privé : conservez le fichier téléchargé en lieu sûr.';
+    $('btnSession').hidden = !localStorage.getItem('psup_priv');
+  }).catch(function (e) {
+    msg.innerHTML = '<div class="msg bad">' + esc(e.message) + '</div>';
+    $('btnGenerer').disabled = false;
+  });
+};
+
+$('btnImporter').onclick = function () {
+  var f = $('impFichier').files[0];
+  var msg = $('impMsg');
+  if (!f) { msg.innerHTML = '<div class="msg bad">Choisissez le fichier de clé privée.</div>'; return; }
+  f.text().then(function (t) {
+    return PSUP.importerPrivee(t.trim(), $('impMdp').value);
+  }).then(function (k) {
+    CLEPRIV = k;
+    msg.innerHTML = '<div class="msg ok">Clé privée importée : session déverrouillée.</div>';
+    $('cardOkCles').hidden = false;
+    $('rappelUpload').hidden = true;
+    $('okClesInfo').textContent = 'Clé privée importée, active pour cette session (rien n\'a été mémorisé).';
+    montrer('bord');
+  }).catch(function (e) {
+    msg.innerHTML = '<div class="msg bad">Import impossible : ' + esc(e.message) + '</div>';
+  });
+};
+
+$('btnSession').onclick = function () {
+  var ligne = localStorage.getItem('psup_priv');
+  if (!ligne) return;
+  var mdp = prompt('Mot de passe enseignant ?');
+  if (!mdp) return;
+  PSUP.importerPrivee(ligne, mdp).then(function (k) {
+    CLEPRIV = k;
+    $('cardOkCles').hidden = false;
+    $('okClesInfo').textContent = 'Clé mémorisée de ce navigateur déverrouillée pour cette session.';
+    montrer('bord');
+  }).catch(function () { alert('Mot de passe incorrect.'); });
+};
+$('btnOublier').onclick = function () {
+  try { localStorage.removeItem('psup_priv'); } catch (e) {}
+  alert('Clé mémorisée effacée de ce navigateur (pensez à votre fichier de sauvegarde).');
+  $('btnSession').hidden = true;
+};
+(function () {
+  if (localStorage.getItem('psup_priv')) $('btnSession').hidden = false;
+  if (!localStorage.getItem('psup_priv')) $('cardImp').hidden = false;
+  if (localStorage.getItem('psup_priv')) { $('cardImp').hidden = false; }
+})();
+
+/* ================= Statut d'avancement (pure, partagée avec la page élève) ================= */
+var VIVANTES = { video: 1, interview: 1, jpo: 1 };
+function statutFiche(f) {
+  var s = [];
+  s.push(['Sujet validé', !!(f.sujet && f.sujet.type && f.sujet.titre && f.sujet.motivation)]);
+  var nsrc = (f.sources || []).filter(function (x) { return x && x.t && x.k; }).length;
+  var vivante = (f.sources || []).some(function (x) { return x && x.k && VIVANTES[x.k]; });
+  s.push(['4 sources', nsrc >= 4]);
+  s.push(['1 source vivante', vivante]);
+  s.push(['Journal 7 jours', ['j1','j2','j3','j4','j5','j6','j7'].every(function (j) { return (f.journal || {})[j]; })]);
+  s.push(['Plan en 5 parties', ['accroche','concret','chemin','surprise','avis'].every(function (p) { return (f.plan || {})[p]; })]);
+  s.push(['2 chiffres clés', (f.chiffres || []).filter(function (c) { return c; }).length >= 2]);
+  var iaOk = !f.ia || !f.ia.utilise || (f.ia.declare && f.ia.verifie);
+  s.push(['Intégrité', iaOk]);
+  s.push(['3 répétitions', (f.reps || []).length >= 3]);
+  var ok = s.filter(function (x) { return x[1]; }).length;
+  return { total: s.length, ok: ok, pct: Math.round(100 * ok / s.length), details: s };
+}
+function fmt(sec) {
+  var m = Math.floor(sec / 60), s = sec % 60;
+  return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+}
+function dateFr(iso) {
+  if (!iso) return '—';
+  return iso.slice(0, 10).split('-').reverse().join('/');
+}
+
+/* ================= Tableau de bord ================= */
+$('btnCharger').onclick = function () {
+  if (!CLEPRIV) {
+    $('bordMsg').innerHTML = '<div class="msg warn">Importez d\'abord votre clé privée (onglet Clés).</div>';
+    return;
+  }
+  $('bordMsg').innerHTML = '<div class="msg warn">Chargement et déchiffrement local...</div>';
+  fetchTexte(CFG.liste).then(function (t) {
+    var liste = JSON.parse(t);
+    var eleves = liste.eleves || [];
+    $('bordClasse').textContent = liste.classe || 'Classe';
+    return Promise.all(eleves.map(function (e) {
+      return fetchTexte('DATA/' + e.id + '.txt').then(function (dt) {
+        var d = PSUP.lireFichier(dt);
+        if (!d) throw new Error('fichier illisible');
+        return PSUP.dechiffrerProf(CLEPRIV, d.l2).then(function (j) {
+          return { e: e, fiche: JSON.parse(j) };
+        });
+      }).catch(function (err) {
+        return { e: e, fiche: null, err: err.message };
+      });
+    }));
+  }).then(function (res) {
+    var ok = res.filter(function (r) { return r.fiche; });
+    var ko = res.filter(function (r) { return !r.fiche; });
+    var complets = ok.filter(function (r) { return statutFiche(r.fiche).pct >= 85; }).length;
+    $('bordStats').innerHTML = ' ' + ok.length + ' fiche(s) lisible(s) · ' +
+      complets + ' au protocole complet · ' + ko.length + ' en échec.';
+    var g = $('bordGrid');
+    g.innerHTML = '';
+    ok.forEach(function (r, idx) {
+      var st = statutFiche(r.fiche);
+      var d = document.createElement('div');
+      d.className = 'elv';
+      d.innerHTML =
+        '<div class="statligne"><b style="flex:1">' + esc(r.e.pseudo) + '</b>' +
+        '<span class="pill ' + (st.pct >= 85 ? 'ok' : st.pct >= 40 ? 'warn' : 'bad') + '">' + st.pct + ' %</span></div>' +
+        '<div class="sub">ID ' + esc(r.e.id) + ' · maj ' + dateFr(r.fiche.maj) + '</div>' +
+        '<div class="pbar"><div style="width:' + st.pct + '%"></div></div>' +
+        '<div class="sub" style="font-size:.72rem">' + st.details.map(function (x) {
+          return (x[1] ? '✅' : '⬜') + x[0];
+        }).join(' ') + '</div>' +
+        '<div style="margin-top:8px" class="noprint">' +
+        '<button class="btn small" data-i="' + idx + '">Voir la fiche</button> ' +
+        '<a class="btn ghost small" target="_blank" rel="noopener" href="' + CFG.base + 'ELEVES/' +
+        encodeURIComponent(r.e.id) + '.html">Sa page</a></div>';
+      d.querySelector('button').onclick = function () { voirDetail(r); };
+      g.appendChild(d);
+    });
+    ko.forEach(function (r) {
+      var d = document.createElement('div');
+      d.className = 'elv';
+      d.innerHTML = '<b>' + esc(r.e.pseudo) + '</b><div class="sub">ID ' + esc(r.e.id) +
+        '</div><div class="msg bad" style="font-size:.75rem">' + esc(r.err || 'illisible') +
+        '</div><div class="sub" style="font-size:.72rem">Clé privée obsolète ou fichier endommagé ?</div>';
+      g.appendChild(d);
+    });
+    $('bordMsg').innerHTML = ok.length ? '<div class="msg ok">Lecture locale terminée.</div>' : '';
+  }).catch(function (e) {
+    $('bordMsg').innerHTML = '<div class="msg bad">' + esc(e.message) + '</div>';
+  });
+};
+
+function voirDetail(r) {
+  var f = r.fiche;
+  var st = statutFiche(f);
+  var reps = (f.reps || []).map(function (s) { return '<span>⏱ ' + fmt(s) + '</span>'; }).join('') || '—';
+  var srcs = (f.sources || []).map(function (s) {
+    return '<li>' + esc(s.t) + ' <span class="sub">(' + esc(s.k) + ')</span> — ' + esc(s.d || '') + '</li>';
+  }).join('') || '<li>—</li>';
+  $('bordDetail').innerHTML =
+    '<div class="card" id="detailCard">' +
+      '<h2>Fiche de ' + esc(f.pseudo || r.e.pseudo) + ' <span class="pill ' +
+      (st.pct >= 85 ? 'ok' : 'warn') + '" style="margin-left:6px">' + st.pct + ' %</span></h2>' +
+      '<div class="kv">' +
+        '<div class="k">Sujet</div><div>' + esc(f.sujet.type || '—') + ' : ' + esc(f.sujet.titre || '—') + '</div>' +
+        '<div class="k">Motivation</div><div>' + esc(f.sujet.motivation || '—') + '</div>' +
+        '<div class="k">Sources</div><div><ul style="margin:0;padding-left:18px">' + srcs + '</ul></div>' +
+        '<div class="k">Chiffres clés</div><div>' + esc(f.chiffres[0] || '—') + ' · ' + esc(f.chiffres[1] || '—') + '</div>' +
+        '<div class="k">IA</div><div>' + (f.ia.utilise ? 'utilisée · déclarée : ' + (f.ia.declare ? 'oui' : 'non') +
+          ' · vérifiée : ' + (f.ia.verifie ? 'oui' : 'non') : 'non utilisée') + '</div>' +
+        '<div class="k">Répétitions</div><div class="reps">' + reps + '</div>' +
+        '<div class="k">Dernière modif.</div><div>' + dateFr(f.maj) + '</div>' +
+      '</div>' +
+      '<div class="detail"><b>Journal</b><div class="kv">' +
+        ['j1','j2','j3','j4','j5','j6','j7'].map(function (j) {
+          return '<div class="k">' + j.toUpperCase() + '</div><div>' + esc(f.journal[j] || '—') + '</div>';
+        }).join('') + '</div></div>' +
+      '<div class="detail"><b>Plan imposé</b><div class="kv">' +
+        '<div class="k">1. Accroche</div><div>' + esc(f.plan.accroche || '—') + '</div>' +
+        '<div class="k">2. Le concret</div><div>' + esc(f.plan.concret || '—') + '</div>' +
+        '<div class="k">3. Le chemin</div><div>' + esc(f.plan.chemin || '—') + '</div>' +
+        '<div class="k">4. Fait surprenant</div><div>' + esc(f.plan.surprise || '—') + '</div>' +
+        '<div class="k">5. Mon avis</div><div>' + esc(f.plan.avis || '—') + '</div>' +
+      '</div></div>' +
+      '<p class="sub noprint">Impression : Ctrl+P (cette fiche seule sera imprimable proprement).</p>' +
+    '</div>';
+  $('bordDetail').scrollIntoView({ behavior: 'smooth' });
+}
+
+/* ================= Validation manuelle ================= */
+function extraireChamps(corps) {
+  var champs = { bloc1: '', bloc2: '', id: '', pseudo: '' };
+  var dans = false;
+  (corps || '').split('\n').forEach(function (l) {
+    l = l.trim();
+    if (l.indexOf('===INSCRIPTION') === 0 || l.indexOf('===MAJ') === 0) { dans = true; return; }
+    if (dans) {
+      if (l.indexOf('PSEUDO:') === 0) champs.pseudo = l.slice(7).trim();
+      else if (l.indexOf('ID:') === 0) champs.id = l.slice(3).trim();
+      else if (l.indexOf('BLOC1:') === 0) champs.bloc1 = l.slice(6).trim();
+      else if (l.indexOf('BLOC2:') === 0) champs.bloc2 = l.slice(6).trim();
+      else if (l === '===FIN===') dans = false;
+    }
+  });
+  return champs;
+}
+function pageEleve(template, id, pseudo, classe) {
+  return template
+    .replace(/__PSUP_ID__/g, id)
+    .replace(/__PSUP_PSEUDO_JSON__/g, JSON.stringify(pseudo))
+    .replace(/__PSUP_PSEUDO_HTML__/g, pseudo.replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }))
+    .replace(/__PSUP_CLASSE_JSON__/g, JSON.stringify(classe))
+    .replace(/__PSUP_CLASSE_HTML__/g, classe)
+    .replace(/__PSUP_DATA__/g, '../DATA/' + id + '.txt');
+}
+$('btnManuel').onclick = function () {
+  var msg = $('manMsg');
+  var champs = extraireChamps($('manColler').value);
+  if (!PSUP.validerPseudo(champs.pseudo)) {
+    msg.innerHTML = '<div class="msg bad">Pseudo introuvable ou invalide dans le message collé.</div>'; return;
+  }
+  var id = PSUP.normaliserId(champs.pseudo);
+  if (!id || id !== champs.id) {
+    msg.innerHTML = '<div class="msg bad">Identifiant incohérent (attendu : ' + esc(id || '?') + ').</div>'; return;
+  }
+  if (!PSUP.validerLigne(champs.bloc1) || !PSUP.validerLigne2(champs.bloc2)) {
+    msg.innerHTML = '<div class="msg bad">Blocs chiffrés absents ou invalides dans le message.</div>'; return;
+  }
+  Promise.all([fetchTexte(CFG.template), fetchTexte(CFG.liste)]).then(function (r) {
+    var liste = JSON.parse(r[1]);
+    if ((liste.eleves || []).some(function (e) { return e.id === id; })) {
+      msg.innerHTML = '<div class="msg bad">Cet identifiant figure déjà dans LISTE.txt (maj manuelle ? utilisez GitHub en direct).</div>';
+      return;
+    }
+    var page = pageEleve(r[0], id, champs.pseudo, liste.classe || 'Terminale');
+    liste.eleves.push({ id: id, pseudo: champs.pseudo, gh: '', inscrit: new Date().toISOString(), maj: '' });
+    var man = $('manZone');
+    man.hidden = false;
+    $('manRecap').innerHTML = 'Inscription de <b>' + esc(champs.pseudo) + '</b> (ID ' + esc(id) +
+      ') prête. 3 fichiers à téléverser dans PARCOURSUP/ :';
+    var bt = $('manBoutons');
+    bt.innerHTML = '';
+    [['ELEVES/' + id + '.html', page], ['DATA/' + id + '.txt', champs.bloc1 + '\n' + champs.bloc2 + '\n'],
+     ['LISTE.txt', JSON.stringify(liste, null, 1) + '\n']].forEach(function (fich) {
+      var b = document.createElement('button');
+      b.className = 'btn ghost small';
+      b.textContent = '⬇️ PARCOURSUP/' + fich[0];
+      b.onclick = function () { telecharger(fich[0].split('/').pop(), fich[1]); };
+      bt.appendChild(b);
+      bt.appendChild(document.createTextNode(' '));
+    });
+    msg.innerHTML = '';
+  }).catch(function (e) {
+    msg.innerHTML = '<div class="msg bad">' + esc(e.message) +
+      ' — cette console doit être ouverte sur le site publié (pas en local).</div>';
+  });
+};
+$('btnAllerBord').onclick = function () { montrer('bord'); };
+</script>
+<script>
+/* Suivi d'usage anonyme et invisible v4 (compteurs publics CountAPI, aucune donnee personnelle, aucune inscription).
+   Incremente 15 compteurs d'usage : document, depot et global, chacun sur 5 periodes (total, annee, mois, semaine ISO, jour).
+   Ajoute 6 compteurs de dispersion : un identifiant aleatoire LOCAL (localStorage, jamais transmis) range anonymement
+   dans 1 panier parmi 64 (total, annee, mois, jour) et, par document, le cumul et le jour du panier,
+   pour estimer le nombre de postes distincts et dater leurs visites par document, sans donnee personnelle.
+   v4 : 2 compteurs supplementaires par document et par panier (cumul, jour) pour dater les visites de chaque poste.
+   v3 : exclusion du poste de l'auteur. Ouvrir une fois une page avec ?nocount (ou #nocount) installe un marqueur local
+   qui desactive le comptage pour ce navigateur ; ?recompte le reactive. Effet futur uniquement, par navigateur.
+   Page d'analyse : STATISTIQUES_GITHUB.html a la racine de SEPT2026-JUIN2027. Rien ne s'affiche sur la page. */
+(function(){
+  try{
+    var B="ymc7k2x9";
+    var q=(location.search+"#"+location.hash).toLowerCase();
+    var msg="";
+    if(q.indexOf("nocount")>-1){
+      try{localStorage.setItem(B+"_off","1")}catch(e2){}
+      msg="Comptage d\xE9sactiv\xE9 sur ce navigateur : vos futures visites ne compteront plus. R\xE9activation : ?recompte.";
+    }else if(q.indexOf("recompte")>-1){
+      try{localStorage.removeItem(B+"_off")}catch(e2){}
+      msg="Comptage r\xE9activ\xE9 sur ce navigateur.";
+    }
+    if(msg){
+      try{
+        var nb=document.createElement("div");
+        nb.textContent=msg;
+        nb.setAttribute("style","position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483647;background:#101632;color:#fff;padding:10px 16px;border-radius:10px;font:13px/1.45 system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.35);max-width:90vw;text-align:center");
+        (document.body||document.documentElement).appendChild(nb);
+        setTimeout(function(){if(nb.parentNode)nb.parentNode.removeChild(nb)},9000);
+      }catch(e2){}
+    }
+    var off=false;
+    try{off=localStorage.getItem(B+"_off")==="1"}catch(e2){}
+    if(off)return;
+    var IDS=["h454","r26","GLOBAL"];
+    var seen=B+"_v_"+IDS[0];
+    if(sessionStorage.getItem(seen))return;
+    sessionStorage.setItem(seen,"1");
+    var d=new Date();
+    var y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),j=String(d.getDate()).padStart(2,"0");
+    var t=new Date(Date.UTC(y,d.getMonth(),d.getDate()));
+    t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));
+    var ys=new Date(Date.UTC(t.getUTCFullYear(),0,1));
+    var w=Math.ceil(((t-ys)/86400000+1)/7);
+    var P=["total",String(y),y+"-"+m,y+"-W"+String(w).padStart(2,"0"),y+"-"+m+"-"+j];
+    var U="https://countapi.mileshilliard.com/api/v1/hit/";
+    for(var a=0;a<3;a++)for(var b2=0;b2<5;b2++)
+      fetch(U+B+"_"+IDS[a]+"_"+P[b2]).catch(function(){});
+    try{
+      var L=window.localStorage;
+      var did=L.getItem(B+"_did");
+      if(!did){
+        var h=function(){try{var o=new Uint8Array(1);crypto.getRandomValues(o);return String("0"+o[0].toString(16)).slice(-2);}catch(e){return String("0"+Math.floor(Math.random()*256).toString(16)).slice(-2);}};
+        did=h()+h();
+        L.setItem(B+"_did",did);
+      }
+      var bk="D"+String(parseInt(did.slice(0,2),16)%64).padStart(2,"0");
+      fetch(U+B+"_"+bk).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y+"-"+m).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y+"-"+m+"-"+j).catch(function(){});
+      fetch(U+B+"_"+IDS[0]+"_"+bk).catch(function(){});
+      fetch(U+B+"_"+IDS[0]+"_"+bk+"_"+y+"-"+m+"-"+j).catch(function(){});
+    }catch(e){}
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

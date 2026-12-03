@@ -74,7 +74,7 @@
   Derniere mise a jour : <b id="ts">...</b> - actualisation automatique toutes les 10 minutes.</div>
 
   <div class="sub" id="optoutBox" style="margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(46,99,201,.08)">
-    <b>Exclusion du poste de l'auteur (suivi v3, mis en place le 03/12/2026) :</b> les 610 documents sont instrument&eacute;s en version v3.
+    <b>Exclusion du poste de l'auteur (suivi v3, mis en place le 03/12/2026) :</b> les 610 documents sont instrument&eacute;s en version v4 (v3 + datation des visites par poste et par document).
     Ouvrir une fois n'importe quelle page du site avec <code>?nocount</code> pour que ce navigateur cesse d'&ecirc;tre compt&eacute;
     (marqueur local, aucune donn&eacute;e envoy&eacute;e ; <code>?recompte</code> pour r&eacute;activer). Effet futur uniquement, par navigateur ;
     les compteurs ant&eacute;rieurs au 03/12/2026 incluent les visites de l'auteur.
@@ -128,6 +128,26 @@
   </div>
   <div class="sub" id="topSummary" style="margin-bottom:10px"></div>
   <div class="grid2" id="topList"></div>
+
+  <h2>Fr&eacute;quentations par poste et par date</h2>
+  <div class="sub" style="margin-bottom:10px">Pour chaque fichier : dates de visites d'un poste donn&eacute;. Les postes sont les 64 paniers anonymes du suivi de dispersion (plusieurs postes r&eacute;els peuvent partager un panier, aucune donn&eacute;e personnelle). Les visites par poste et par document sont enregistr&eacute;es depuis le passage en v4 (03/12/2026) ; avant cette date, seule l'activit&eacute; g&eacute;n&eacute;rale des postes &eacute;tait connue. Le mode &laquo; Tous &raquo; liste toutes les visites, poste par poste confondues, depuis l'origine du suivi. Cliquez sur un en-t&ecirc;te de colonne pour trier.</div>
+  <div class="filters">
+    <label class="live">Poste : <select id="pstPoste"><option value="" selected>Tous (toutes visites)</option></select></label>
+    <label class="live">Fen&ecirc;tre : <select id="pstWin">
+      <option value="7" selected>7 derniers jours</option>
+      <option value="14">14 derniers jours</option>
+      <option value="30">30 derniers jours</option>
+    </select></label>
+    <label class="live">Type : <select id="pstType"><option value="" selected>Tous</option><option value="HTML">HTML</option><option value="PDF">PDF</option></select></label>
+    <label class="live">Sujet : <select id="pstSujet"><option value="" selected>Tous</option></select></label>
+    <button id="pstBtn">Analyser les fr&eacute;quentations</button>
+    <div class="prog"><div id="pstProgBar"></div></div>
+    <span class="live" id="pstTxt"></span>
+  </div>
+  <div class="sub" id="pstSummary" style="margin-bottom:10px"></div>
+  <div class="chart"><h3>Visites d&eacute;taill&eacute;es (date &times; fichier)</h3><div style="overflow:auto;max-height:520px"><table id="pstTable"><thead><tr>
+    <th data-k="date">Date</th><th data-k="name">Fichier</th><th data-k="type">Type</th><th data-k="sujet">Sujet</th><th data-k="n">Ouvertures</th>
+  </tr></thead><tbody></tbody></table></div></div>
 
   <h2>Classement par depot</h2>
   <div class="repolist" id="repolist"></div>
@@ -425,6 +445,138 @@ function renderTop(){
 document.getElementById("topBtn").addEventListener("click",analyzeTop);
 document.getElementById("topN").addEventListener("change",function(){if(TOPV)renderTop()});
 document.getElementById("topWin").addEventListener("change",function(){if(TOPV)renderTop()});
+
+/* ---- frequentations par poste et par date (v4) ---- */
+var PSTV=false,PSTD=null,PSTSORT=["date",-1];
+var SUJETS=[
+  [/SECOND_DEGRE|SECOND-DEGRE|QUADRATIQUE|DEGRE2|ODYSSEE|ODYSS/,"Second degr\u00e9"],
+  [/EQUATION/,"\u00c9quations"],
+  [/INEQUATION|INEQUATION/,"In\u00e9quations"],
+  [/DEVELOPPEMENT|DEVELOPPER|FACTORIS/,"D\u00e9veloppement / Factorisation"],
+  [/FRACTION/,"Fractions"],
+  [/PUISSANCE/,"Puissances"],
+  [/ENTIERS_RELATIFS|RELATIF|TRESOR/,"Nombres relatifs"],
+  [/PROPORTION|POURCENTAGE|EVOLUTION|TAUX/,"Pourcentages / \u00c9volutions"],
+  [/SUITE/,"Suites"],
+  [/DERIV|DERIVEE|NOMBRE_DERIVE/,"D\u00e9rivation"],
+  [/PRIMITIVE|INTEGRAL/,"Primitives / Int\u00e9grales"],
+  [/LOGARITHME|LOG-DECIMAL|LOG_DECIMAL|EXPONENTIEL/,"Logarithmes / Exponentielles"],
+  [/TRIGONOMETRI|TRIGO/,"Trigonom\u00e9trie"],
+  [/COMPLEXE/,"Nombres complexes"],
+  [/MATRICE|MARKOV/,"Matrices"],
+  [/CONGRU|MODULO|ARITHMETIQUE|PGCD|PPCM|EUCLIDE|DIVISIBILITE|PREMIER|CRYPTE/,"Arithm\u00e9tique"],
+  [/GRAPHE|GRAPHES|VANDERMONDE|EULER|FERMAT|BERNOULLI/,"Graphes"],
+  [/PROBA|BINOMIALE|SONDAGE|FLUCTUATION|ELECTION/,"Probabilit\u00e9s"],
+  [/STATISTIQUE|ERREUR|INCERTITUDE|JUSTESSE|FIDELITE|MESURE|NELSON|ISO ?7870|ISO ?5725|MOYENNE|MEDIANE|ECARTTYPE|CONTROL/,"Statistiques"],
+  [/SCALAIRE/,"Produit scalaire"],
+  [/DROIT/,"Droites"],
+  [/FONCTION|VARIATION|MONOTONE|CARREE|INVERSE/,"Fonctions"],
+  [/FLASHCARD|CARTES_JOKER/,"Flashcards"],
+  [/PBL|PROJET|AVION|PLANEUR|MOTO_DRONE|LABYRINTHE|PATROUILLEUR|CRISTAU|OPERATION_ZERO|GOUFFRE|ARENE|PISTE_/,"PBL / Projets"],
+  [/BAC|EPREUVE|BTS|ANNALE|DEVOIR|SUJET|EVALUATION|BAREME|TEST_|QCM|QUIZ|QUIZZ|CONCOURS|DIAGNOSTIC|EXAMEN|SEMAINE/,"\u00c9valuations / Bac / BTS"],
+  [/SEANCE/,"S\u00e9ances"],
+  [/INDEX|SOMMAIRE|RECAPITULATIF|LECTEUR|SUMMARY/,"Sommaires / Index"],
+  [/JOKER|CHASSE|JEUX|TOUR_DES_MATHS|LA_TOUR/,"Jeux / Concours"],
+  [/CALCUL|IDENTITE|AUTOMATISME|ALGEBRIQUE|LITTERALE|LOGIQUE|DENOMBREMENT/,"Calcul num\u00e9rique / Alg\u00e8bre"],
+  [/CRISTAUX|SON\/|PBL\//,"PBL / Projets"]
+];
+function normUp(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase()}
+function sujetOf(d){
+  var p=normUp(d[3])+" "+normUp(REPOS[d[1]]);
+  for(var i=0;i<SUJETS.length;i++){if(SUJETS[i][0].test(p))return SUJETS[i][1]}
+  return "Divers";
+}
+function pstChunk(tasks,label,bar,txt){
+  var done=0,CH=36,vals=new Array(tasks.length);
+  function chunk(s){
+    var part=tasks.slice(s,s+CH);
+    if(!part.length)return Promise.resolve();
+    return Promise.all(part.map(function(t,i){return get(t.k).then(function(v){vals[s+i]=v;done++;bar.style.width=Math.round(done/tasks.length*100)+"%";txt.textContent=label+" : "+done+" / "+tasks.length})}))
+      .then(function(){return chunk(s+CH)});
+  }
+  return chunk(0).then(function(){return tasks.map(function(t,i){return{dd:t.dd,k:t.k,v:vals[i]||0}})});
+}
+function analyzePst(){
+  var btn=document.getElementById("pstBtn");btn.disabled=true;
+  var bar=document.getElementById("pstProgBar"),txt=document.getElementById("pstTxt");
+  var poste=document.getElementById("pstPoste").value;
+  var win=+document.getElementById("pstWin").value;
+  var d=now(),dates=[],i;
+  for(i=win-1;i>=0;i--){var t=new Date(d.getTime()-i*86400000);dates.push(dkey(t))}
+  var p;
+  if(poste){
+    var tot=DOCS.map(function(dd){return{dd:dd,k:key(dd[0],poste)}});
+    p=pstChunk(tot,"fichiers visit\u00e9s par le poste",bar,txt).then(function(res){
+      var visited=res.filter(function(r){return r.v>0}).map(function(r){return r.dd});
+      txt.textContent=visited.length+" fichier(s) visit\u00e9(s) par "+poste;
+      if(!visited.length)return[];
+      var tasks=[];
+      visited.forEach(function(dd){dates.forEach(function(dt){tasks.push({dd:dd,k:key(dd[0],poste+"_"+dt)})})});
+      return pstChunk(tasks,"dates de visites",bar,txt);
+    });
+  }else{
+    var tasks=[];
+    DOCS.forEach(function(dd){dates.forEach(function(dt){tasks.push({dd:dd,k:key(dd[0],dt)})})});
+    p=pstChunk(tasks,"visites par date",bar,txt);
+  }
+  p.then(function(res){
+    var rows=[];
+    res.forEach(function(r){
+      var m=r.k.match(/_(\d{4}-\d{2}-\d{2})$/);
+      if(!m||!r.v)return;
+      rows.push({date:m[1],id:r.dd[0],name:r.dd[3].split("/").pop(),type:r.dd[2]?"PDF":"HTML",sujet:sujetOf(r.dd),n:r.v});
+    });
+    PSTD=rows;PSTV=true;
+    renderPst();
+  }).then(function(){btn.disabled=false},function(){btn.disabled=false});
+}
+function renderPst(){
+  var tb=document.querySelector("#pstTable tbody");
+  var sumEl=document.getElementById("pstSummary");
+  if(!PSTD||!PSTD.length){
+    sumEl.innerHTML="Aucune visite enregistr\u00e9e pour ce poste sur cette fen\u00eatre (donn\u00e9es par poste collect\u00e9es depuis le passage en v4).";
+    tb.innerHTML="";return;
+  }
+  var tf=document.getElementById("pstType").value,sf=document.getElementById("pstSujet").value;
+  var rows=PSTD.filter(function(r){return(!tf||r.type===tf)&&(!sf||r.sujet===sf)});
+  var k=PSTSORT[0],dir=PSTSORT[1];
+  rows.sort(function(a,b){
+    var x=a[k],y=b[k];
+    var r=(typeof x==="number")?(x-y):(String(x)<String(y)?-1:String(x)>String(y)?1:0);
+    if(r)return r*dir;
+    return(b.n-a.n)||(a.date<b.date?1:a.date>b.date?-1:0);
+  });
+  var sum=0,nd={},nf={};
+  rows.forEach(function(r){sum+=r.n;nd[r.date]=1;nf[r.id]=1});
+  sumEl.innerHTML="<b>"+rows.length+"</b> visite(s) affich\u00e9e(s) : <b>"+Object.keys(nf).length+"</b> fichier(s), <b>"+Object.keys(nd).length+"</b> jour(s) actif(s), <b>"+sum+"</b> ouverture(s).";
+  var cap=1500,h="";
+  rows.slice(0,cap).forEach(function(r){
+    h+='<tr class="doc" data-id="'+r.id+'" title="'+r.name.replace(/"/g,"&quot;")+'"><td>'+r.date.split("-").reverse().join("/")+'</td><td>'+r.name+'</td><td>'+r.type+'</td><td>'+r.sujet+'</td><td class="num">'+r.n+'</td></tr>';
+  });
+  if(rows.length>cap)h+='<tr><td colspan="5" style="color:var(--mut)">+ '+(rows.length-cap)+' autres lignes (affinez les filtres)</td></tr>';
+  tb.innerHTML=h;
+  Array.prototype.forEach.call(tb.querySelectorAll("tr.doc"),function(el){
+    el.addEventListener("click",function(){showDoc(el.dataset.id)});
+  });
+}
+document.getElementById("pstBtn").addEventListener("click",analyzePst);
+document.getElementById("pstType").addEventListener("change",function(){if(PSTV)renderPst()});
+document.getElementById("pstSujet").addEventListener("change",function(){if(PSTV)renderPst()});
+Array.prototype.forEach.call(document.querySelectorAll("#pstTable th[data-k]"),function(th){
+  th.addEventListener("click",function(){
+    var k=th.dataset.k;
+    if(PSTSORT[0]===k)PSTSORT[1]=-PSTSORT[1];else PSTSORT=[k,(k==="date"||k==="n")?-1:1];
+    if(PSTV)renderPst();
+  });
+});
+(function(){
+  var sel=document.getElementById("pstPoste");
+  for(var i=0;i<64;i++){var o=document.createElement("option");o.value="D"+pad(i);o.textContent="Panier D"+pad(i);sel.appendChild(o)}
+  var ss=document.getElementById("pstSujet"),seen={},list=[];
+  DOCS.forEach(function(d){var s=sujetOf(d);if(!seen[s]){seen[s]=1;list.push(s)}});
+  list.sort();
+  list.forEach(function(s){var o=document.createElement("option");o.value=s;o.textContent=s;ss.appendChild(o)});
+})();
 
 /* ---- tri / filtres / rafraichissement ---- */
 Array.prototype.forEach.call(document.querySelectorAll("#docTable th[data-k]"),function(th){

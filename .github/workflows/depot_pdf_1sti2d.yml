@@ -1,0 +1,33 @@
+name: Depot PDF 1STI2D (decodage base64)
+on:
+  push:
+    branches: [main]
+    paths: ['pdf_b64/GO']
+  workflow_dispatch:
+concurrency:
+  group: depot-pdf-1sti2d
+  cancel-in-progress: true
+jobs:
+  decode:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decodage des payloads base64
+        run: |
+          set -e
+          [ -f pdf_b64/manifest.txt ] || { echo "Pas de manifest"; exit 0; }
+          while IFS=$'	' read -r src dst; do
+            [ -z "$src" ] && continue
+            echo "Decodage : $src -> $dst"
+            mkdir -p "$(dirname "$dst")"
+            base64 -d "pdf_b64/$src" > "$dst"
+          done < pdf_b64/manifest.txt
+      - name: Commit des PDF et nettoyage
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git rm -rf --quiet pdf_b64 || true
+          git diff --cached --quiet && echo "Rien a faire" || (git commit -m "1re STI2D : depot des PDF (decodage base64 des documents Pronote)" && git push)

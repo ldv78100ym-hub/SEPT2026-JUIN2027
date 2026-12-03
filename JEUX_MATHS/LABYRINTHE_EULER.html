@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Le Labyrinthe d'Euler — Jeu de graphes 3D (2 à 4 joueurs)</title>
 <!--
-  LE LABYRINTHE D'EULER — version 1.3.6 (02/12/2026)
+  LE LABYRINTHE D'EULER — version 1.3.7 (03/12/2026)
+  v1.3.7 : thème clair : l'interface passe des fonds nuit à des fonds clairs (demande du 03/12/2026).
   v1.3.6 : Dijkstra retiré du jeu jusqu'à nouvel ordre : plus aucun défi, carte information,
   graphe pondéré ni entrée de lexique Dijkstra pour les joueurs. Pour rétablir : DIJ_OFF=false
   et restaurer les textes listés au drapeau dans le code.
@@ -47,10 +48,10 @@
 -->
 <style>
 :root{
-  --bg:#050814; --bg2:#0a1024; --panel:rgba(13,20,44,.82); --panel2:rgba(20,30,62,.86);
-  --line:rgba(148,163,255,.16); --line2:rgba(148,163,255,.30);
-  --txt:#e8ecff; --dim:#9aa6cf; --dim2:#6b76a8;
-  --cyan:#22d3ee; --violet:#a78bfa; --gold:#fbbf24; --green:#34d399; --red:#fb7185; --pink:#f472b6;
+  --bg:#eef2fb; --bg2:#e4eaf7; --panel:rgba(255,255,255,.92); --panel2:rgba(248,250,255,.95);
+  --line:rgba(28,40,90,.14); --line2:rgba(28,40,90,.30);
+  --txt:#171c3d; --dim:#43506f; --dim2:#66708f;
+  --cyan:#0e7490; --violet:#6d28d9; --gold:#a16207; --green:#047857; --red:#be123c; --pink:#be185d;
   --r:16px; --r-sm:10px;
   font-size:16px;
 }
@@ -58,15 +59,15 @@
 html,body{height:100%}
 body{
   font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
-  background:radial-gradient(1200px 800px at 75% -10%, #101a3e 0%, transparent 60%),
-             radial-gradient(1000px 700px at -10% 110%, #131a40 0%, transparent 55%),
+  background:radial-gradient(1200px 800px at 75% -10%, #dbe4f8 0%, transparent 60%),
+             radial-gradient(1000px 700px at -10% 110%, #e2e8f9 0%, transparent 55%),
              var(--bg);
   color:var(--txt); overflow:hidden; line-height:1.5;
 }
 button{font-family:inherit}
 .hidden{display:none !important}
 ::-webkit-scrollbar{width:9px;height:9px}
-::-webkit-scrollbar-thumb{background:#2a3566;border-radius:9px}
+::-webkit-scrollbar-thumb{background:#b9c4de;border-radius:9px}
 ::-webkit-scrollbar-track{background:transparent}
 
 /* ---------- écran ---------- */
@@ -81,25 +82,25 @@ button{font-family:inherit}
 .badge{display:inline-block;border:1px solid var(--line2);border-radius:999px;
   padding:.35rem 1.1rem;font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
 h1.logo{font-size:clamp(2rem,6vw,3.6rem);font-weight:800;letter-spacing:-.02em;line-height:1.12;
-  background:linear-gradient(92deg,#7dd3fc 0%, var(--cyan) 30%, var(--violet) 65%, var(--pink) 100%);
+  background:linear-gradient(92deg,#0284c7 0%, var(--cyan) 30%, var(--violet) 65%, var(--pink) 100%);
   -webkit-background-clip:text;background-clip:text;color:transparent;
-  filter:drop-shadow(0 4px 30px rgba(90,120,255,.35))}
+  filter:drop-shadow(0 4px 22px rgba(80,100,200,.20))}
 .logo small{display:block;font-size:.55em;font-weight:600;letter-spacing:.35em;
   -webkit-text-fill-color:var(--dim);margin-top:.5rem;text-transform:uppercase}
 .sub{max-width:660px;color:var(--dim);font-size:1rem}
 .menu{display:flex;gap:.9rem;flex-wrap:wrap;justify-content:center;margin-top:.6rem}
 .btn{cursor:pointer;border:1px solid var(--line2);border-radius:var(--r-sm);
-  background:linear-gradient(180deg, rgba(60,80,160,.35), rgba(30,42,90,.35));
+  background:linear-gradient(180deg,#ffffff,#e9eefb);
   color:var(--txt);font-size:1rem;font-weight:600;padding:.75rem 1.5rem;
   transition:transform .18s, box-shadow .18s, border-color .18s;
-  box-shadow:0 6px 22px rgba(0,0,0,.35)}
+  box-shadow:0 6px 18px rgba(30,45,110,.16)}
 .btn:hover{transform:translateY(-2px);border-color:var(--cyan);box-shadow:0 10px 30px rgba(34,211,238,.18)}
 .btn:active{transform:translateY(0)}
-.btn.primary{background:linear-gradient(180deg, rgba(34,211,238,.30), rgba(122,120,255,.22));
-  border-color:rgba(34,211,238,.55)}
+.btn.primary{background:linear-gradient(180deg,#e3f5fd,#cfe8fb);
+  border-color:rgba(14,116,144,.55)}
 .btn.ghost{background:transparent;font-weight:500;color:var(--dim)}
 .btn.ghost:hover{color:var(--txt)}
-.btn.warn{border-color:rgba(251,113,133,.5);background:linear-gradient(180deg, rgba(251,113,133,.18), rgba(120,30,50,.22))}
+.btn.warn{border-color:rgba(190,18,60,.45);background:linear-gradient(180deg, rgba(251,113,133,.14), rgba(251,113,133,.05))}
 .btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
 .btn.small{padding:.4rem .85rem;font-size:.85rem;border-radius:8px}
 .menuNote{color:var(--dim2);font-size:.8rem;max-width:640px}
@@ -107,18 +108,18 @@ h1.logo{font-size:clamp(2rem,6vw,3.6rem);font-weight:800;letter-spacing:-.02em;l
 /* ---------- réglages joueurs ---------- */
 .setup{align-items:center;justify-content:center;padding:1.2rem}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
-  box-shadow:0 20px 60px rgba(0,0,0,.45);backdrop-filter:blur(14px)}
+  box-shadow:0 20px 60px rgba(30,45,110,.22);backdrop-filter:blur(14px)}
 .setupCard{width:min(680px,94vw);padding:1.6rem 1.8rem}
 .setupCard h2{font-size:1.3rem;margin-bottom:.9rem}
 .players{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin:.8rem 0 1.2rem}
-.plRow{display:flex;align-items:center;gap:.6rem;background:rgba(255,255,255,.04);
+.plRow{display:flex;align-items:center;gap:.6rem;background:rgba(28,40,90,.05);
   border:1px solid var(--line);border-radius:var(--r-sm);padding:.55rem .7rem;transition:opacity .3s, filter .3s}
 .plRow.off{opacity:.45;filter:grayscale(.6)}
 .swatch{width:26px;height:26px;border-radius:50%;flex-shrink:0;cursor:pointer;
-  border:2px solid rgba(255,255,255,.35);box-shadow:0 0 10px currentColor}
+  border:2px solid rgba(28,40,90,.25);box-shadow:0 0 10px currentColor}
 .plRow input[type=text]{flex:1;background:transparent;border:none;outline:none;color:var(--txt);
   font-size:.95rem;min-width:0}
-.plRow input.codeIn{width:118px;flex:none;background:rgba(255,255,255,.05);border:1px solid var(--line2);
+.plRow input.codeIn{width:118px;flex:none;background:rgba(28,40,90,.06);border:1px solid var(--line2);
   border-radius:8px;color:var(--txt);font-size:.85rem;padding:.35rem .55rem;letter-spacing:.18em;outline:none}
 .plRow input.codeIn:focus{border-color:var(--cyan)}
 .optRow{display:flex;align-items:center;gap:.6rem;margin:.45rem 0;color:var(--dim);font-size:.92rem}
@@ -126,7 +127,7 @@ h1.logo{font-size:clamp(2rem,6vw,3.6rem);font-weight:800;letter-spacing:-.02em;l
 
 /* ---------- écran de jeu ---------- */
 .gameTop{display:flex;align-items:center;gap:.8rem;padding:.55rem .9rem;
-  background:linear-gradient(180deg, rgba(10,16,40,.92), rgba(10,16,40,.55));
+  background:linear-gradient(180deg, rgba(255,255,255,.94), rgba(255,255,255,.70));
   border-bottom:1px solid var(--line);flex-wrap:wrap}
 .gameTop .title{font-weight:800;font-size:1.02rem;letter-spacing:.02em}
 .gameTop .title span{color:var(--cyan)}
@@ -134,23 +135,23 @@ h1.logo{font-size:clamp(2rem,6vw,3.6rem);font-weight:800;letter-spacing:-.02em;l
 .hudInfo b{color:var(--txt)}
 .chipTurn{display:inline-flex;align-items:center;gap:.45rem;border-radius:999px;
   padding:.28rem .9rem;font-weight:700;font-size:.9rem;border:1px solid var(--line2);
-  background:rgba(255,255,255,.05);box-shadow:0 0 18px rgba(120,140,255,.15)}
+  background:rgba(28,40,90,.06);box-shadow:0 0 18px rgba(120,140,255,.15)}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
 .gameMain{flex:1;display:grid;grid-template-columns:1fr 400px;min-height:0}
-#stageWrap{position:relative;min-width:0;background:radial-gradient(1000px 700px at 50% 45%, #0b1330 0%, #050814 70%)}
+#stageWrap{position:relative;min-width:0;background:radial-gradient(1000px 700px at 50% 45%, #ffffff 0%, #e8edf9 70%)}
 #stage{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
 #stage.drag{cursor:grabbing}
 .stageTools{position:absolute;top:.7rem;left:.7rem;display:flex;gap:.4rem;flex-wrap:wrap;z-index:3}
 .stageHint{position:absolute;bottom:2.1rem;left:.8rem;color:var(--dim2);font-size:.75rem;z-index:3;pointer-events:none}
 .graphName{position:absolute;top:.7rem;right:.8rem;z-index:3;text-align:right;color:var(--dim);
-  font-size:.78rem;background:rgba(5,8,20,.55);border:1px solid var(--line);
+  font-size:.78rem;background:rgba(255,255,255,.75);border:1px solid var(--line);
   padding:.35rem .8rem;border-radius:999px;backdrop-filter:blur(6px)}
 .graphName b{color:var(--cyan)}
 #fxLayer{position:absolute;inset:0;pointer-events:none;z-index:2}
 
 /* panneau latéral */
 .side{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line);
-  background:linear-gradient(180deg, rgba(12,18,42,.88), rgba(8,12,30,.88));backdrop-filter:blur(10px)}
+  background:linear-gradient(180deg, rgba(255,255,255,.94), rgba(247,250,255,.94));backdrop-filter:blur(10px)}
 .sideTabs{display:flex;border-bottom:1px solid var(--line)}
 .sideTabs button{flex:1;background:transparent;border:none;color:var(--dim);font-weight:700;
   padding:.7rem .2rem;font-size:.85rem;cursor:pointer;border-bottom:2px solid transparent;letter-spacing:.03em}
@@ -160,7 +161,7 @@ h1.logo{font-size:clamp(2rem,6vw,3.6rem);font-weight:800;letter-spacing:-.02em;l
 .sideSection h4{font-size:.78rem;text-transform:uppercase;letter-spacing:.12em;color:var(--dim2);margin-bottom:.5rem}
 
 /* scores */
-.scoreRow{display:flex;align-items:center;gap:.55rem;background:rgba(255,255,255,.035);
+.scoreRow{display:flex;align-items:center;gap:.55rem;background:rgba(28,40,90,.05);
   border:1px solid var(--line);border-radius:var(--r-sm);padding:.45rem .65rem;margin-bottom:.42rem;
   transition:box-shadow .3s, border-color .3s;position:relative;overflow:hidden}
 .scoreRow.current{border-color:var(--cyan);box-shadow:0 0 16px rgba(34,211,238,.25)}
@@ -174,14 +175,14 @@ h1.logo{font-size:clamp(2rem,6vw,3.6rem);font-weight:800;letter-spacing:-.02em;l
 .actionCard{position:relative;border-radius:12px;padding:.6rem .6rem .55rem;cursor:pointer;
   border:1px solid var(--line2);min-height:86px;display:flex;flex-direction:column;gap:.25rem;
   transition:transform .2s, box-shadow .2s;transform-style:preserve-3d;perspective:500px}
-.actionCard:hover{transform:translateY(-3px) rotateX(6deg);box-shadow:0 12px 26px rgba(0,0,0,.4)}
+.actionCard:hover{transform:translateY(-3px) rotateX(6deg);box-shadow:0 12px 26px rgba(30,45,110,.22)}
 .actionCard:disabled{opacity:.45;cursor:not-allowed;transform:none}
 .actionCard .ico{font-size:1.5rem;line-height:1}
 .actionCard .nm{font-weight:800;font-size:.85rem}
-.actionCard .ds{font-size:.7rem;color:rgba(255,255,255,.75);line-height:1.3}
-.a-ech{background:linear-gradient(160deg, rgba(52,211,153,.28), rgba(10,60,45,.35));border-color:rgba(52,211,153,.5)}
-.a-ogi{background:linear-gradient(160deg, rgba(251,113,133,.30), rgba(80,20,40,.35));border-color:rgba(251,113,133,.5)}
-.a-mir{background:linear-gradient(160deg, rgba(167,139,250,.30), rgba(50,35,110,.4));border-color:rgba(167,139,250,.55)}
+.actionCard .ds{font-size:.7rem;color:rgba(40,52,95,.8);line-height:1.3}
+.a-ech{background:linear-gradient(160deg, rgba(209,250,229,.75), rgba(52,211,153,.30));border-color:rgba(4,120,87,.5)}
+.a-ogi{background:linear-gradient(160deg, rgba(255,228,233,.75), rgba(251,113,133,.30));border-color:rgba(190,18,60,.5)}
+.a-mir{background:linear-gradient(160deg, rgba(237,233,254,.75), rgba(167,139,250,.32));border-color:rgba(109,40,217,.55)}
 
 /* base d'informations */
 .baseGrid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
@@ -190,31 +191,31 @@ h1.logo{font-size:clamp(2rem,6vw,3.6rem);font-weight:800;letter-spacing:-.02em;l
 .infoCard:hover{transform:translateY(-2px)}
 .infoCard .dom{font-size:.62rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;opacity:.85}
 .infoCard .tt{font-weight:700;font-size:.8rem;margin:.15rem 0}
-.infoCard .fx{font-size:.68rem;color:rgba(255,255,255,.72);line-height:1.35}
+.infoCard .fx{font-size:.68rem;color:rgba(40,52,95,.8);line-height:1.35}
 .infoCard .pv{position:absolute;top:.4rem;right:.5rem;font-size:.66rem;font-weight:800;opacity:.8}
 .infoCard.lent{opacity:.55;border-style:dashed}
 .infoCard .loanTag{font-size:.6rem;color:var(--gold)}
-.dom-VOC{background:linear-gradient(160deg, rgba(125,211,252,.22), rgba(10,50,70,.35));border-color:rgba(125,211,252,.45)}
-.dom-DEG{background:linear-gradient(160deg, rgba(52,211,153,.22), rgba(10,60,45,.35));border-color:rgba(52,211,153,.45)}
-.dom-CON{background:linear-gradient(160deg, rgba(96,165,250,.22), rgba(15,40,90,.35));border-color:rgba(96,165,250,.45)}
-.dom-COM{background:linear-gradient(160deg, rgba(251,191,36,.22), rgba(90,60,5,.35));border-color:rgba(251,191,36,.45)}
-.dom-EUL{background:linear-gradient(160deg, rgba(244,114,182,.22), rgba(90,25,60,.35));border-color:rgba(244,114,182,.45)}
-.dom-MAT{background:linear-gradient(160deg, rgba(167,139,250,.22), rgba(50,35,110,.35));border-color:rgba(167,139,250,.45)}
-.dom-DIJ{background:linear-gradient(160deg, rgba(34,211,238,.22), rgba(5,55,70,.35));border-color:rgba(34,211,238,.45)}
-.dom-COL{background:linear-gradient(160deg, rgba(248,113,113,.22), rgba(90,25,25,.35));border-color:rgba(248,113,113,.45)}
+.dom-VOC{background:linear-gradient(160deg, rgba(224,242,254,.85), rgba(125,211,252,.28));border-color:rgba(2,132,199,.5)}
+.dom-DEG{background:linear-gradient(160deg, rgba(209,250,229,.85), rgba(52,211,153,.28));border-color:rgba(4,120,87,.5)}
+.dom-CON{background:linear-gradient(160deg, rgba(219,234,254,.85), rgba(96,165,250,.28));border-color:rgba(29,78,216,.5)}
+.dom-COM{background:linear-gradient(160deg, rgba(254,249,231,.85), rgba(251,191,36,.30));border-color:rgba(161,98,7,.5)}
+.dom-EUL{background:linear-gradient(160deg, rgba(253,242,248,.85), rgba(244,114,182,.28));border-color:rgba(190,24,93,.5)}
+.dom-MAT{background:linear-gradient(160deg, rgba(237,233,254,.85), rgba(167,139,250,.28));border-color:rgba(109,40,217,.5)}
+.dom-DIJ{background:linear-gradient(160deg, rgba(207,250,254,.85), rgba(34,211,238,.28));border-color:rgba(14,116,144,.5)}
+.dom-COL{background:linear-gradient(160deg, rgba(254,242,242,.85), rgba(248,113,113,.28));border-color:rgba(185,28,28,.5)}
 
 /* journal */
 .logBox{font-size:.78rem;color:var(--dim);display:flex;flex-direction:column;gap:.3rem}
-.logBox div{padding:.35rem .5rem;border-left:2px solid var(--line2);background:rgba(255,255,255,.025);border-radius:0 8px 8px 0}
+.logBox div{padding:.35rem .5rem;border-left:2px solid var(--line2);background:rgba(28,40,90,.05);border-radius:0 8px 8px 0}
 .logBox b{color:var(--txt)}
 
 /* boutons d'action du tour */
 .turnActions{display:flex;flex-direction:column;gap:.55rem}
 .bigAction{display:flex;align-items:center;gap:.8rem;text-align:left;width:100%;
   border-radius:12px;padding:.7rem .9rem;cursor:pointer;font-size:.92rem;font-weight:700;color:var(--txt);
-  border:1px solid var(--line2);background:linear-gradient(180deg, rgba(60,80,160,.30), rgba(25,35,80,.30));
+  border:1px solid var(--line2);background:linear-gradient(180deg,#ffffff,#eef2fc);
   transition:transform .18s, box-shadow .18s, border-color .18s}
-.bigAction:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 10px 26px rgba(0,0,0,.35);border-color:var(--cyan)}
+.bigAction:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 10px 26px rgba(30,45,110,.20);border-color:var(--cyan)}
 .bigAction:disabled{opacity:.45;cursor:not-allowed}
 .bigAction .bic{font-size:1.4rem}
 .bigAction small{display:block;font-weight:400;color:var(--dim);font-size:.72rem;margin-top:.1rem}
@@ -239,8 +240,8 @@ table.matrix td.mrCell:hover{border-color:var(--cyan);background:rgba(34,211,238
   animation:slideIn .3s cubic-bezier(.34,1.2,.64,1);
   pointer-events:auto;backdrop-filter:blur(16px);
   border-radius:var(--r) 0 0 var(--r);
-  box-shadow:-18px 0 60px rgba(0,0,0,.55);
-  background:linear-gradient(180deg, rgba(13,20,44,.97), rgba(9,14,34,.97))}
+  box-shadow:-18px 0 60px rgba(30,45,110,.30);
+  background:linear-gradient(180deg, rgba(255,255,255,.98), rgba(250,251,255,.98))}
 @keyframes slideIn{from{transform:translateX(70px);opacity:0}to{transform:none;opacity:1}}
 .modal h3{padding-right:1.5rem}
 .modal h3{font-size:1.25rem;margin-bottom:.6rem;display:flex;align-items:center;gap:.5rem}
@@ -250,10 +251,10 @@ table.matrix td.mrCell:hover{border-color:var(--cyan);background:rgba(34,211,238
 .qText .qSub{color:var(--dim);font-size:.88rem;display:block;margin-top:.3rem}
 .qcm{display:flex;flex-direction:column;gap:.55rem}
 .qcm button{display:flex;align-items:center;gap:.7rem;text-align:left;padding:.7rem .9rem;
-  border-radius:11px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--txt);
+  border-radius:11px;border:1px solid var(--line2);background:rgba(28,40,90,.05);color:var(--txt);
   font-size:.95rem;font-weight:600;cursor:pointer;transition:transform .15s, border-color .15s, background .15s}
 .qcm button:hover:not(:disabled){transform:translateX(4px);border-color:var(--cyan);background:rgba(34,211,238,.08)}
-.qcm button .k{width:26px;height:26px;border-radius:7px;background:rgba(255,255,255,.09);
+.qcm button .k{width:26px;height:26px;border-radius:7px;background:rgba(28,40,90,.10);
   display:inline-flex;align-items:center;justify-content:center;font-size:.78rem;flex-shrink:0;font-weight:800}
 .qcm button.ok{border-color:var(--green);background:rgba(52,211,153,.14)}
 .qcm button.ko{border-color:var(--red);background:rgba(251,113,133,.12)}
@@ -264,27 +265,27 @@ table.matrix td.mrCell:hover{border-color:var(--cyan);background:rgba(34,211,238
 .verdict.bad{border-color:rgba(251,113,133,.5);background:rgba(251,113,133,.10)}
 .verdict b{display:block;margin-bottom:.2rem;font-size:1rem}
 .chrono{display:inline-flex;align-items:center;gap:.4rem;color:var(--dim);font-size:.85rem;font-weight:700}
-.chronoBar{width:110px;height:7px;background:rgba(255,255,255,.1);border-radius:99px;overflow:hidden}
+.chronoBar{width:110px;height:7px;background:rgba(28,40,90,.12);border-radius:99px;overflow:hidden}
 .chronoBar i{display:block;height:100%;background:linear-gradient(90deg,var(--green),var(--gold),var(--red));border-radius:99px}
 
 /* sélection de carte / joueur */
 .pickGrid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;max-height:46vh;overflow-y:auto;padding:.2rem}
 .pickTarget{display:flex;align-items:center;gap:.6rem;padding:.6rem .8rem;border-radius:11px;cursor:pointer;
-  border:1px solid var(--line2);background:rgba(255,255,255,.04);font-weight:700;transition:transform .15s,border-color .15s}
+  border:1px solid var(--line2);background:rgba(28,40,90,.05);font-weight:700;transition:transform .15s,border-color .15s}
 .pickTarget:hover{transform:translateY(-2px);border-color:var(--cyan)}
 .pickTarget small{color:var(--dim);font-weight:400}
 
 /* ---------- toasts ---------- */
 #toastRoot{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:80;
   display:flex;flex-direction:column;gap:.5rem;align-items:center;pointer-events:none}
-.toast{background:rgba(10,16,40,.94);border:1px solid var(--line2);border-radius:12px;
-  padding:.6rem 1.1rem;font-size:.88rem;font-weight:600;box-shadow:0 14px 40px rgba(0,0,0,.5);
+.toast{background:rgba(255,255,255,.97);border:1px solid var(--line2);border-radius:12px;
+  padding:.6rem 1.1rem;font-size:.88rem;font-weight:600;box-shadow:0 14px 40px rgba(30,45,110,.25);
   animation:tin .3s ease;max-width:min(560px,92vw);text-align:center}
 
 /* ---------- pied de page / droits d'auteur ---------- */
 #pageFooter{position:fixed;bottom:0;left:0;right:0;z-index:40;display:flex;align-items:center;justify-content:center;
   padding:.3rem .5rem;pointer-events:none}
-#btnCopyright{pointer-events:auto;background:rgba(10,16,40,.88);border:1px solid var(--line);color:var(--dim2);
+#btnCopyright{pointer-events:auto;background:rgba(255,255,255,.86);border:1px solid var(--line);color:var(--dim2);
   font-size:.72rem;font-weight:600;padding:.24rem .9rem;border-radius:999px;cursor:pointer;
   transition:color .15s,border-color .15s}
 #btnCopyright:hover{color:var(--txt);border-color:var(--cyan)}
@@ -310,7 +311,7 @@ table.matrix td.mrCell:hover{border-color:var(--cyan);background:rgba(34,211,238
 .endTitle{font-size:2rem;font-weight:800;text-align:center;margin-bottom:.2rem}
 .podium{display:flex;flex-direction:column;gap:.5rem;margin:1rem 0}
 .podRow{display:flex;align-items:center;gap:.8rem;padding:.7rem 1rem;border-radius:12px;
-  border:1px solid var(--line2);background:rgba(255,255,255,.04)}
+  border:1px solid var(--line2);background:rgba(28,40,90,.05)}
 .podRow.first{border-color:var(--gold);background:rgba(251,191,36,.10);box-shadow:0 0 26px rgba(251,191,36,.15)}
 .podRow .rank{font-size:1.3rem;font-weight:900;width:2rem;text-align:center}
 .podRow .pn{flex:1;font-weight:800}
@@ -320,16 +321,16 @@ table.matrix td.mrCell:hover{border-color:var(--cyan);background:rgba(34,211,238
 /* ---------- lexique ---------- */
 .lexNav{display:flex;flex-wrap:wrap;gap:.35rem;margin:.5rem 0 .9rem}
 .lexNav button{cursor:pointer;font-size:.72rem;font-weight:700;padding:.3rem .7rem;border-radius:999px;
-  border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--dim);transition:color .15s,border-color .15s}
+  border:1px solid var(--line2);background:rgba(28,40,90,.05);color:var(--dim);transition:color .15s,border-color .15s}
 .lexNav button:hover{color:var(--txt);border-color:var(--cyan)}
 .lexGroup h4{font-size:.8rem;text-transform:uppercase;letter-spacing:.1em;margin:1rem 0 .5rem;color:var(--cyan)}
 .lexEntry{border:1px solid var(--line);border-left:3px solid var(--cyan);border-radius:10px;
-  padding:.55rem .8rem;background:rgba(255,255,255,.03);margin-bottom:.45rem}
+  padding:.55rem .8rem;background:rgba(28,40,90,.04);margin-bottom:.45rem}
 .lexEntry h5{font-size:.92rem;margin-bottom:.15rem}
 .lexEntry p{font-size:.8rem;color:var(--dim);line-height:1.5}
 .lexEntry .ex{font-size:.77rem;color:var(--gold);margin-top:.25rem;display:block}
 .lexTop{position:sticky;top:-1.4rem;margin:-1.4rem -1.5rem .6rem;padding:.9rem 1.5rem .8rem;
-  background:linear-gradient(180deg, rgba(13,20,44,.99), rgba(13,20,44,.92));
+  background:linear-gradient(180deg, rgba(255,255,255,.99), rgba(255,255,255,.94));
   border-bottom:1px solid var(--line);z-index:2}
 .lexTop h3{margin-bottom:.4rem}
 .lexBackBar{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.8rem}
@@ -345,7 +346,7 @@ table.matrix td.mrCell:hover{border-color:var(--cyan);background:rgba(34,211,238
 .statLine{display:flex;justify-content:space-between;font-size:.85rem;color:var(--dim);padding:.15rem 0}
 .statLine b{color:var(--txt)}
 .connect{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}
-.connect input{background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:9px;
+.connect input{background:rgba(28,40,90,.06);border:1px solid var(--line2);border-radius:9px;
   color:var(--txt);padding:.6rem .8rem;font-size:1rem;width:150px;text-transform:uppercase;
   letter-spacing:.25em;font-weight:800;outline:none}
 .connect input:focus{border-color:var(--cyan)}
@@ -360,7 +361,7 @@ table.matrix td.mrCell:hover{border-color:var(--cyan);background:rgba(34,211,238
   .rules .cardLegend{grid-template-columns:1fr}
   #modalRoot{align-items:flex-end}
   .modal{width:100%;max-height:47vh;border-radius:var(--r) var(--r) 0 0;
-    box-shadow:0 -18px 60px rgba(0,0,0,.55)}
+    box-shadow:0 -18px 60px rgba(30,45,110,.30)}
 }
 </style>
 </head>
@@ -376,7 +377,7 @@ table.matrix td.mrCell:hover{border-color:var(--cyan);background:rgba(34,211,238
     <p class="sub">Explorez des <b>graphes en 3D</b>, relevez des <b>défis</b> (ordre, degrés, connexité,
       graphes complets, chaînes et cycles eulériens, matrices d'adjacence, coloration)
       et amassez des <b>informations</b>… que l'on peut s'<b>échanger</b>, se <b>voler</b> ou se <b>prêter</b>.</p>
-    <p class="sub" style="font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-top:-.2rem">Version 1.3.6</p>
+    <p class="sub" style="font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-top:-.2rem">Version 1.3.7</p>
     <div class="menu">
       <button class="btn primary" id="btnHot">👥 Écran partagé</button>
       <button class="btn" id="btnNet">🌐 Réseau (P2P)</button>
@@ -682,7 +683,7 @@ function makeNonConnexe(){
 var DIJ_OFF=true;
 var DOMAINS=DIJ_OFF?['VOC','DEG','CON','COM','EUL','MAT','COL']:['VOC','DEG','CON','COM','EUL','MAT','DIJ','COL'];
 var DOM_NAME={VOC:'Vocabulaire',DEG:'Degrés',CON:'Connexité',COM:'Complétude',EUL:'Eulérien',MAT:'Matrices',DIJ:'Dijkstra',COL:'Coloration'};
-var DOM_COLOR={VOC:'#7dd3fc',DEG:'#34d399',CON:'#60a5fa',COM:'#fbbf24',EUL:'#f472b6',MAT:'#a78bfa',DIJ:'#22d3ee',COL:'#f87171'};
+var DOM_COLOR={VOC:'#0369a1',DEG:'#047857',CON:'#1d4ed8',COM:'#b45309',EUL:'#be185d',MAT:'#6d28d9',DIJ:'#0e7490',COL:'#b91c1c'};
 var INFO_CARDS=[
  {id:0, dom:'VOC', pv:1, tt:'Ordre d\'un graphe', fx:'L\'ordre d\'un graphe est le nombre de ses sommets.'},
  {id:1, dom:'VOC', pv:1, tt:'Arête', fx:'Une arête relie deux sommets : ils sont alors dits adjacents.'},
@@ -1882,12 +1883,12 @@ function Renderer(canvas){
     // fond
     ctx.clearRect(0,0,W,H);
     var neb=ctx.createRadialGradient(W*.5,H*.42,0,W*.5,H*.42,Math.max(W,H)*.75);
-    neb.addColorStop(0,'rgba(46,64,140,.22)'); neb.addColorStop(1,'rgba(5,8,20,0)');
+    neb.addColorStop(0,'rgba(150,170,255,.20)'); neb.addColorStop(1,'rgba(255,255,255,0)');
     ctx.fillStyle=neb; ctx.fillRect(0,0,W,H);
     stars.forEach(function(s){
       var x=(s[0]*W + yaw*22)%W; if(x<0)x+=W;
       var a=s[2]*(.55+.45*Math.sin(t/900+s[0]*40));
-      ctx.fillStyle='rgba(190,205,255,'+a.toFixed(2)+')';
+      ctx.fillStyle='rgba(110,130,205,'+a.toFixed(2)+')';
       ctx.fillRect(x, s[1]*H, 1.4, 1.4);
     });
     var g=self.g; if(!g) return;
@@ -1907,11 +1908,11 @@ function Renderer(canvas){
       var lw=Math.max(1.2, 2.6*Math.min(E.a.s,E.b.s));
       ctx.lineWidth=lw;
       if(onPath){
-        ctx.strokeStyle='rgba(251,191,36,'+(0.85+0.15*Math.sin(t/150))+')';
+        ctx.strokeStyle='rgba(180,100,8,'+(0.85+0.15*Math.sin(t/150))+')';
         ctx.shadowColor='rgba(251,191,36,.9)'; ctx.shadowBlur=14;
       } else {
-        ctx.strokeStyle='rgba(126,160,255,.55)';
-        ctx.shadowColor='rgba(100,140,255,.5)'; ctx.shadowBlur=6;
+        ctx.strokeStyle='rgba(43,60,160,.72)';
+        ctx.shadowColor='rgba(80,100,220,.35)'; ctx.shadowBlur=5;
       }
       ctx.stroke(); ctx.shadowBlur=0;
     });
@@ -1921,13 +1922,13 @@ function Renderer(canvas){
       var txt=String(E.e[2]);
       ctx.font='bold 11px Segoe UI, sans-serif';
       var w=ctx.measureText(txt).width+10;
-      ctx.fillStyle='rgba(8,12,30,.85)';
+      ctx.fillStyle='rgba(255,255,255,.92)';
       ctx.beginPath();
       var rr=9;
       ctx.roundRect ? ctx.roundRect(mx-w/2,my-rr,w,2*rr,7) : ctx.rect(mx-w/2,my-rr,w,2*rr);
       ctx.fill();
-      ctx.strokeStyle='rgba(34,211,238,.4)'; ctx.lineWidth=1; ctx.stroke();
-      ctx.fillStyle='#7ee7f5'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.strokeStyle='rgba(14,116,144,.5)'; ctx.lineWidth=1; ctx.stroke();
+      ctx.fillStyle='#0e7490'; ctx.textAlign='center'; ctx.textBaseline='middle';
       ctx.fillText(txt,mx,my+.5);
     });
     // sommets triés
@@ -1940,7 +1941,7 @@ function Renderer(canvas){
         var ang=-0.95, R2=r*1.15; // rayon nettement agrandi : le cercle touche le sommet sans être masqué
         var cx2=V.p.x+Math.cos(ang)*(r+R2), cy2=V.p.y+Math.sin(ang)*(r+R2);
         ctx.beginPath(); ctx.arc(cx2,cy2,R2,0,7);
-        ctx.strokeStyle='rgba(244,114,182,.98)';
+        ctx.strokeStyle='rgba(219,39,119,.95)';
         ctx.lineWidth=Math.max(2.4,3.6*V.p.s);
         ctx.shadowColor='rgba(244,114,182,1)'; ctx.shadowBlur=16;
         ctx.stroke(); ctx.shadowBlur=0;
@@ -1957,7 +1958,7 @@ function Renderer(canvas){
       ctx.shadowColor= odd?'rgba(244,114,182,.9)':'rgba(90,130,255,.55)';
       ctx.shadowBlur= odd?16:10; ctx.fill(); ctx.shadowBlur=0;
       if(deg||odd){ ctx.beginPath(); ctx.arc(V.p.x,V.p.y,r+4,0,7);
-        ctx.strokeStyle= odd?'rgba(244,114,182,.85)':'rgba(34,211,238,.9)'; ctx.lineWidth=2; ctx.stroke(); }
+        ctx.strokeStyle= odd?'rgba(219,39,119,.9)':'rgba(14,116,144,.95)'; ctx.lineWidth=2; ctx.stroke(); }
       // label
       ctx.font='bold '+Math.round(r*1.05)+'px Segoe UI, sans-serif';
       ctx.textAlign='center'; ctx.textBaseline='middle';
@@ -2843,7 +2844,7 @@ function bilanRelayStep(){
   var h='<div class="mhead"><div class="mtitle">Bilan privé — passez l\'appareil</div></div>'
     +'<h3 style="text-align:center;margin:.6rem 0"><span class="dot" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+p.color+'"></span> '+esc(p.name)+'</h3>'
     +'<p class="muted" style="text-align:center">Le bilan de '+esc(p.name)+' ('+n+' épreuve(s)) est confidentiel : énoncés, réponses données et solutions détaillées. Passez l\'appareil à '+esc(p.name)+', puis laissez-lui saisir son code secret.</p>'
-    +'<div style="text-align:center;margin-top:.8rem"><input type="password" inputmode="numeric" maxlength="4" id="bilanCode" placeholder="code secret (4 chiffres)" style="width:170px;text-align:center;letter-spacing:.2em;background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:1.05rem;outline:none" /></div>'
+    +'<div style="text-align:center;margin-top:.8rem"><input type="password" inputmode="numeric" maxlength="4" id="bilanCode" placeholder="code secret (4 chiffres)" style="width:170px;text-align:center;letter-spacing:.2em;background:rgba(28,40,90,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:1.05rem;outline:none" /></div>'
     +'<div style="text-align:center;margin-top:.8rem">'
     +'<button class="btn primary" id="btnBilanDl">Je suis '+esc(p.name)+' — télécharger mon bilan PDF</button></div>'
     +'<div style="text-align:center;margin-top:.5rem"><button class="btn ghost small" id="btnBilanSkip">'+esc(p.name)+' ne souhaite pas son bilan</button></div>';
@@ -2872,7 +2873,7 @@ function bilanNetMine(){
   if(!entries.length){ toastUI('bad','Aucune épreuve enregistrée : bilan vide.'); return; }
   var h='<div class="mhead"><div class="mtitle">Mon bilan PDF</div></div>'
     +'<p class="muted" style="text-align:center">Votre bilan est confidentiel. Saisissez votre code secret personnel (4 chiffres, défini au lancement de la partie) pour le télécharger.</p>'
-    +'<div style="text-align:center;margin-top:.8rem"><input type="password" inputmode="numeric" maxlength="4" id="bilanCode" placeholder="code secret (4 chiffres)" style="width:170px;text-align:center;letter-spacing:.2em;background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:1.05rem;outline:none" /></div>'
+    +'<div style="text-align:center;margin-top:.8rem"><input type="password" inputmode="numeric" maxlength="4" id="bilanCode" placeholder="code secret (4 chiffres)" style="width:170px;text-align:center;letter-spacing:.2em;background:rgba(28,40,90,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:1.05rem;outline:none" /></div>'
     +'<div style="text-align:center;margin-top:.8rem"><button class="btn primary" id="btnBilanDl">Télécharger mon bilan PDF</button> '
     +'<button class="btn ghost" onclick="closeModal()">Annuler</button></div>';
   openModal(h);
@@ -3179,9 +3180,9 @@ function netShowSetupUI(){
   $('btnStart').classList.add('hidden');
   $('setupHint').classList.add('hidden');
   var b='<div class="sideSection" style="margin-top:.9rem"><h4>Votre nom</h4>'
-    +'<input type="text" id="netName" maxlength="14" placeholder="Votre nom" style="width:100%;background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:.95rem;outline:none" /></div>'
+    +'<input type="text" id="netName" maxlength="14" placeholder="Votre nom" style="width:100%;background:rgba(28,40,90,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:.95rem;outline:none" /></div>'
     +'<div class="sideSection" style="margin-top:.6rem"><h4>Votre code secret (4 chiffres)</h4>'
-    +'<input type="password" inputmode="numeric" maxlength="4" id="netCode" placeholder="code secret (4 chiffres)" title="Code secret personnel : il protège l\'accès à votre bilan PDF en fin de partie. Il ne quitte jamais votre appareil." style="width:100%;background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:.95rem;letter-spacing:.18em;outline:none" />'
+    +'<input type="password" inputmode="numeric" maxlength="4" id="netCode" placeholder="code secret (4 chiffres)" title="Code secret personnel : il protège l\'accès à votre bilan PDF en fin de partie. Il ne quitte jamais votre appareil." style="width:100%;background:rgba(28,40,90,.06);border:1px solid var(--line2);border-radius:9px;color:var(--txt);padding:.55rem .8rem;font-size:.95rem;letter-spacing:.18em;outline:none" />'
     +'<p class="muted" style="margin:.4rem 0 0;font-size:.78rem">Ce code reste sur votre appareil : il vous sera demandé pour télécharger votre bilan PDF à la fin de la partie.</p></div>'
     +'<div id="netLobby"></div>';
   $('setupPlayers').insertAdjacentHTML('beforeend', b);

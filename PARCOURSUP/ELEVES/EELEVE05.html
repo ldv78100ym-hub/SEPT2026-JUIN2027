@@ -93,9 +93,10 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
   <input type="password" id="inMdp" placeholder="Votre mot de passe" autocomplete="current-password">
   <div style="margin-top:10px"><button class="btn" id="btnOuvrir">Déverrouiller ma fiche</button></div>
   <div id="lockMsg"></div>
-  <p class="sub" style="margin-top:14px">Mot de passe oublié ? Demandez au professeur : lui seul
-  peut réinitialiser votre page (le contenu actuel serait perdu). Personne d'autre que vous et le
-  professeur ne peut lire cette fiche.</p>
+  <p class="sub" style="margin-top:14px">ℹ️ <b>Avertissement :</b> votre professeur peut lire votre
+  fiche et vous écrire des commentaires (onglet « 💬 Commentaires »). Personne d'autre que vous et
+  lui ne peut les lire : tout est chiffré. Mot de passe oublié ? Demandez au professeur : lui seul
+  peut réinitialiser votre page (le contenu actuel serait perdu).</p>
 </section>
 
 <!-- ============ APPLICATION ============ -->
@@ -103,6 +104,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
 
 <div class="tabs">
   <button class="tab on" data-t="fiche">📝 Ma fiche</button>
+  <button class="tab" data-t="coms" id="btnComs">💬 Commentaires</button>
   <button class="tab" data-t="repetition">⏱️ Mode répétition</button>
   <button class="tab" data-t="save">🔐 Enregistrer</button>
   <button class="tab" data-t="mdp">🔑 Mot de passe</button>
@@ -205,6 +207,20 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
   <div id="roVue"></div>
 </div>
 
+<!-- ---- ONGLET COMMENTAIRES ---- -->
+<div id="tab-coms" hidden>
+  <div class="card">
+    <h2>💬 Commentaires du professeur</h2>
+    <p class="hint">Votre professeur peut lire votre fiche et vous laisser ici des commentaires
+    chiffrés : personne d'autre ne peut les lire. Ils apparaissent dès qu'il les publie.</p>
+    <div class="statligne" style="margin:8px 0">
+      <button class="btn small" id="btnComsRafraichir">🔄 Actualiser</button>
+      <span class="sub" id="comsStatut"></span>
+    </div>
+    <div id="comsListe"></div>
+  </div>
+</div>
+
 <!-- ---- ONGLET ENREGISTRER ---- -->
 <div id="tab-save" hidden>
   <div class="card">
@@ -259,6 +275,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
 
 <footer>
   Fiche chiffrée AES-256-GCM dans votre navigateur · seuls vous et votre professeur pouvez la lire ·
+  votre professeur peut vous laisser des commentaires chiffrés (onglet 💬) ·
   une sauvegarde locale chiffrée protège votre travail en cas d'oubli d'enregistrement.
 </footer>
 </section>
@@ -447,7 +464,7 @@ var chrono = { t0: null, timer: null };
 
 function ficheVide() {
   return {
-    v: 1, pseudo: CFG.pseudo, classe: CFG.classe,
+    v: 1, pseudo: CFG.pseudo, classe: CFG.classe, cc: b64Alea(32),
     sujet: { type: "", titre: "", motivation: "" },
     sources: [],
     journal: { j1: "", j2: "", j3: "", j4: "", j5: "", j6: "", j7: "" },
@@ -627,13 +644,14 @@ function majStatut() {
 
 /* ================= Onglets ================= */
 function montrer(t) {
-  ['fiche','repetition','save','mdp'].forEach(function (k) {
+  ['fiche','coms','repetition','save','mdp'].forEach(function (k) {
     $('tab-' + k).hidden = (k !== t);
   });
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
     b.classList.toggle('on', b.dataset.t === t);
   });
   if (t === 'repetition') vueRepetition();
+  if (t === 'coms') chargerComs(true);
 }
 
 /* ================= Mode répétition ================= */
@@ -705,6 +723,7 @@ function corpsIssue(l1, l2, maj) {
 
 function chiffrerEtAfficher() {
   lireFiche();
+  if (!ET.cc) ET.cc = b64Alea(32);
   ET.maj = aujourdhui();
   var json = JSON.stringify(ET);
   Promise.all([
@@ -813,6 +832,7 @@ $('btnOuvrir').onclick = function () {
     $('bId').textContent = 'ID ' + CFG.id;
     $('bNom').innerHTML = '<span class="badge">' + esc(CFG.pseudo) + ' · ' + esc(CFG.classe) + '</span>';
     construireFiche();
+    chargerComs(false);
     try {
       var loc = localStorage.getItem(cleLocale());
       if (loc) proposerLocale(JSON.parse(loc));
@@ -823,6 +843,61 @@ $('btnOuvrir').onclick = function () {
   });
 };
 $('inMdp').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') $('btnOuvrir').onclick(); });
+
+/* ================= Commentaires chiffrés du professeur ================= */
+function b64Alea(n) {
+  var u = new Uint8Array(n);
+  (typeof window !== 'undefined' ? window.crypto : globalThis.crypto).getRandomValues(u);
+  return PSUP._internes.b64(u);
+}
+function cheminComs() { return CFG.data.replace(/DATA\/[^/]*$/, 'COMMENTAIRES/' + CFG.id + '.txt'); }
+function cleVus() { return 'psup_coms_vus_' + CFG.id; }
+
+function chargerComs(marquerVus) {
+  if (!ET) return;
+  $('comsStatut').textContent = 'chargement…';
+  var k = null;
+  try {
+    if (!ET.cc) throw new Error('nokey');
+    k = crypto.subtle.importKey('raw', PSUP._internes.unb64(ET.cc), { name: 'AES-GCM' }, false, ['decrypt']);
+  } catch (e) { k = null; }
+  fetchTexte(cheminComs()).then(function (t) {
+    var lignes = t.split(/\r?\n/).filter(function (l) { return l.indexOf('AVISC|') === 0; });
+    if (!k) return [];
+    return Promise.all(lignes.map(function (l) {
+      var p = l.split('|');
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: PSUP._internes.unb64(p[1]) }, k, PSUP._internes.unb64(p[2]))
+        .then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); })
+        .catch(function () { return null; });
+    }));
+  }).then(function (cs) {
+    var coms = (cs || []).filter(function (c) { return c && c.t; });
+    coms.sort(function (a, b) { return (a.d || '').localeCompare(b.d || ''); });
+    var vus = 0;
+    try { vus = parseInt(localStorage.getItem(cleVus()) || '0', 10) || 0; } catch (e) {}
+    var nouveaux = Math.max(0, coms.length - vus);
+    $('btnComs').innerHTML = '💬 Commentaires' +
+      (nouveaux > 0 ? ' <span class="pill bad" style="margin-left:6px">' + nouveaux +
+        ' nouveau' + (nouveaux > 1 ? 'x' : '') + '</span>' : '');
+    $('comsStatut').textContent = coms.length ? (coms.length + ' commentaire(s)') : '';
+    $('comsListe').innerHTML = coms.length ? coms.map(function (c) {
+      var d = (c.d || '').slice(0, 16).replace('T', ' à ');
+      return '<div class="card" style="border:2px dashed var(--line)"><b>Professeur</b>' +
+        '<span class="sub" style="float:right">' + esc(d) + '</span>' +
+        '<p style="margin:8px 0 0;white-space:pre-wrap">' + esc(c.t) + '</p></div>';
+    }).join('') : '<div class="msg warn">Aucun commentaire pour l\'instant. Publiez votre fiche pour que votre professeur puisse vous en laisser.</div>';
+    if (!ET.cc) $('comsListe').innerHTML = '<div class="msg warn">Cette fiche n\'a pas encore de clé de commentaires : enregistrez votre fiche (onglet 🔐 Enregistrer) pour l\'activer.</div>';
+    if (marquerVus) { try { localStorage.setItem(cleVus(), String(coms.length)); } catch (e) {} }
+  }).catch(function () {
+    $('comsListe').innerHTML = ET.cc ?
+      '<div class="msg warn">Aucun commentaire publié pour l\'instant.</div>' :
+      '<div class="msg warn">Enregistrez votre fiche (onglet 🔐 Enregistrer) pour pouvoir recevoir des commentaires.</div>';
+    $('comsStatut').textContent = '';
+    if (marquerVus) { try { localStorage.setItem(cleVus(), '0'); } catch (e) {} }
+    $('btnComs').innerHTML = '💬 Commentaires';
+  });
+}
+$('btnComsRafraichir').onclick = function () { chargerComs(true); };
 
 /* ================= Événements fiche ================= */
 $('btnAddSrc').onclick = function () { $('listeSrc').appendChild(ligneSource(null)); };

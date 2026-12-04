@@ -178,9 +178,13 @@ function commitUneFois(fichiers, message) {
   if (commit.code !== 200) return { ok: false, message: 'commit illisible (' + commit.code + ')' };
   var arbre = [];
   for (var i = 0; i < fichiers.length; i++) {
-    var b = api('git/blobs', 'post', { content: fichiers[i].contenu, encoding: 'utf-8' });
-    if (b.code !== 201) return { ok: false, message: 'blob refusé (' + b.code + ')' };
-    arbre.push({ path: fichiers[i].chemin, mode: '100644', type: 'blob', sha: b.json.sha });
+    if (fichiers[i].suppression) {
+      arbre.push({ path: fichiers[i].chemin, mode: '100644', type: 'blob', sha: null });
+    } else {
+      var b = api('git/blobs', 'post', { content: fichiers[i].contenu, encoding: 'utf-8' });
+      if (b.code !== 201) return { ok: false, message: 'blob refusé (' + b.code + ')' };
+      arbre.push({ path: fichiers[i].chemin, mode: '100644', type: 'blob', sha: b.json.sha });
+    }
   }
   var nArbre = api('git/trees', 'post', { base_tree: commit.json.tree.sha, tree: arbre });
   if (nArbre.code !== 201) return { ok: false, message: 'arbre refusé (' + nArbre.code + ')' };
@@ -212,6 +216,7 @@ function doPost(e) {
     var d = JSON.parse(corps);
     if (d && d.type === 'inscription') rep = recevoirInscription(d);
     else if (d && d.type === 'decision') rep = recevoirDecision(d);
+    else if (d && d.type === 'eleve') rep = recevoirEleve(d);
     else rep = { ok: false, message: 'Type de requête inconnu.' };
   } catch (err) {
     rep = { ok: false, message: 'Requête illisible.' };
@@ -249,13 +254,58 @@ function recevoirInscription(d) {
       : 'Inscription transmise au professeur : votre page sera créée après sa validation.' };
 }
 
-function recevoirDecision(d) {
-  var mdp = String(d.mdp || '');
+function verifierMdpProf(mdp) {
+  var m = String(mdp || '');
   var attendu = String(props().MDP_PROF || '');
-  if (!attendu || mdp.length !== attendu.length) return { ok: false, message: 'Mot de passe enseignant incorrect.' };
+  if (!attendu || m.length !== attendu.length) return false;
   var diff = 0;
-  for (var i = 0; i < mdp.length; i++) diff |= mdp.charCodeAt(i) ^ attendu.charCodeAt(i);
-  if (diff !== 0) return { ok: false, message: 'Mot de passe enseignant incorrect.' };
+  for (var i = 0; i < m.length; i++) diff |= m.charCodeAt(i) ^ attendu.charCodeAt(i);
+  return diff === 0;
+}
+
+/* Renommer / réinitialiser un élève implanté (console enseignant, via PROF.html). */
+function recevoirEleve(d) {
+  if (!verifierMdpProf(d.mdp)) return { ok: false, message: 'Mot de passe enseignant incorrect.' };
+  var id = normaliserId(d.pseudo);
+  var v = validerInscription({ pseudo: d.pseudo, id: id, bloc1: d.bloc1, bloc2: d.bloc2 });
+  if (!v.ok) return { ok: false, message: v.message };
+  var ancien = String(d.ancienId || '');
+  if (!RE_ID.test(ancien)) return { ok: false, message: 'Ancien identifiant invalide.' };
+  var listeTxt = lireDepot(CHEM.liste);
+  if (!listeTxt) return { ok: false, message: 'Registre LISTE.txt introuvable.' };
+  var liste = JSON.parse(listeTxt);
+  var entree = (liste.eleves || []).filter(function (x) { return x.id === ancien; })[0] || null;
+  if (!entree) return { ok: false, message: 'Élève inconnu au registre : ' + ancien + '.' };
+  if (id !== ancien) {
+    var collision = (liste.eleves || []).some(function (x) { return x.id === id; });
+    if (collision) return { ok: false, message: 'Ce pseudo est déjà utilisé par un autre élève.' };
+    if (lireDepot(CHEM.page + id + '.html') !== null) {
+      return { ok: false, message: 'Une page existe déjà pour ce pseudo.' };
+    }
+  }
+  var maintenant = new Date().toISOString();
+  entree.id = id;
+  entree.pseudo = d.pseudo;
+  entree.maj = maintenant;
+  var template = lireDepot(CHEM.template);
+  if (!template) return { ok: false, message: 'TEMPLATE_ELEVE.html introuvable dans le dépôt.' };
+  var fichiers = [
+    { chemin: CHEM.data + id + '.txt', contenu: d.bloc1 + '\n' + d.bloc2 + '\n' },
+    { chemin: CHEM.page + id + '.html', contenu: ecrirePageEleve(template, id, d.pseudo, liste.classe || 'Terminale') },
+    { chemin: CHEM.liste, contenu: JSON.stringify(liste, null, 1) + '\n' }
+  ];
+  if (id !== ancien) {
+    fichiers.push({ chemin: CHEM.page + ancien + '.html', suppression: true });
+    fichiers.push({ chemin: CHEM.data + ancien + '.txt', suppression: true });
+  }
+  var r = commitFichiers(fichiers, 'relais parcoursup : élève ' + ancien + (id !== ancien ? ' renommé en ' + id : ' réinitialisé'));
+  if (!r.ok) return { ok: false, message: 'Dépôt GitHub inaccessible (' + r.message + ').' };
+  return { ok: true, message: (id !== ancien ? 'Élève renommé (' + ancien + ' → ' + id + '). ' : 'Élève réinitialisé. ') +
+    'Page : ' + PAGES + '/ELEVES/' + id + '.html' };
+}
+
+function recevoirDecision(d) {
+  if (!verifierMdpProf(d.mdp)) return { ok: false, message: 'Mot de passe enseignant incorrect.' };
   if (d.decision !== 'oui' && d.decision !== 'non') return { ok: false, message: 'Décision inconnue.' };
   var att = lireJSON(CHEM.attente, { attente: [] });
   var entree = (att.attente || []).filter(function (x) { return x.id === d.id; })[0] || null;

@@ -76,6 +76,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
   <button class="tab on" data-t="cles">🔑 Clés</button>
   <button class="tab" data-t="bord">📊 Tableau de bord</button>
   <button class="tab" data-t="inscr">📥 Inscriptions</button>
+  <button class="tab" data-t="classe">🌿 Classe</button>
   <button class="tab" data-t="manuel">✍️ Valider sans GitHub</button>
   <button class="tab" data-t="guide">📖 Guide & sécurité</button>
 </div>
@@ -180,6 +181,47 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
   </div>
 </div>
 
+<!-- ================= CLASSE IMPLANTÉE ================= -->
+<div id="tab-classe" hidden>
+  <div class="card">
+    <h2>🌿 Classe implantée (16 élèves)</h2>
+    <p class="sub">Les 16 élèves ont été implantés d'office : chaque page existe déjà avec une fiche
+    vide chiffrée et un mot de passe initial (fiche de distribution fournie séparément).
+    <b>Les vrais noms ne figurent jamais en ligne</b> : notez-les uniquement sur la fiche de
+    distribution imprimée. Les pseudos « Élève 01 » à « Élève 16 » sont modifiables ci-dessous,
+    avant ou après la distribution des mots de passe.</p>
+    <div class="statligne" style="margin:8px 0">
+      <button class="btn small" id="btnClasseRafraichir">🔄 Actualiser</button>
+      <span class="sub" id="classeCompteur"></span>
+    </div>
+    <div id="classeListe"></div>
+  </div>
+  <div class="card">
+    <h2>✏️ Renommer ou réinitialiser un élève</h2>
+    <p class="sub">Choisissez un élève, modifiez son pseudo (laissez le pseudo affiché pour une
+    simple réinitialisation), gardez le mot de passe généré (ou tapez le vôtre) puis appliquez :
+    la page, le registre et les fichiers chiffrés sont mis à jour automatiquement, l'ancien
+    mot de passe est remplacé. Cochez « Conserver le travail » (clé privée déverrouillée
+    requise) pour ne pas perdre la fiche en cours de l'élève.</p>
+    <label>Élève concerné</label>
+    <select id="elvSelect"></select>
+    <label>Pseudo (modifiable : le laisser tel quel = simple réinitialisation)</label>
+    <input type="text" id="elvPseudo" maxlength="24" placeholder="Ex. : ZoeD, TheoB...">
+    <label style="display:flex;gap:8px;align-items:center;color:var(--txt);font-size:.9rem;margin-top:12px">
+      <input type="checkbox" id="elvGarder" checked> Conserver le travail déjà saisi par l'élève</label>
+    <label>Nouveau mot de passe de l'élève (à lui communiquer)</label>
+    <div class="statligne">
+      <input type="text" id="elvMdp" class="mono" style="flex:1" onclick="this.select()">
+      <button class="btn ghost small" id="btnElvMdp">🎲 Générer</button>
+    </div>
+    <div style="margin-top:12px">
+      <button class="btn violet" id="btnElvAppliquer">✏️ Renommer / réinitialiser</button>
+    </div>
+    <div id="elvMsg"></div>
+    <div id="elvCarte"></div>
+  </div>
+</div>
+
 <!-- ================= VALIDATION MANUELLE ================= -->
 <div id="tab-manuel" hidden>
   <div class="card">
@@ -210,6 +252,10 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
     <ol class="etapes">
       <li><b>Initialisation (une fois)</b> : générez votre paire de clés ici, téléversez
       CLE_PUBLIQUE.txt dans PARCOURSUP/.</li>
+      <li><b>Classe implantée (fait)</b> : les 16 élèves ont leur page et un mot de passe initial
+      (fiche de distribution fournie séparément). Renommez chaque pseudo dans l'onglet
+      <b>🌿 Classe</b> avant la distribution ; les vrais noms ne figurent jamais en ligne. Un élève
+      peut changer son mot de passe en se réinscrivant avec le même pseudo (onglet Inscriptions).</li>
       <li><b>Relais d'inscription (une fois)</b> : déployez <b>RELAIS_INSCRIPTION.gs</b> (Google
       Apps Script, mode d'emploi en tête du fichier) avec un jeton GitHub « fine-grained »
       <i>Contents: Read and write</i> limité à ce seul dépôt. Copiez l'URL /exec dans
@@ -459,13 +505,14 @@ var PUB_AFFICHE = '';    // ligne PUBK1 pour upload
 
 /* ================= Onglets ================= */
 function montrer(t) {
-  ['cles','bord','inscr','manuel','guide'].forEach(function (k) {
+  ['cles','bord','inscr','classe','manuel','guide'].forEach(function (k) {
     $('tab-' + k).hidden = (k !== t);
   });
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
     b.classList.toggle('on', b.dataset.t === t);
   });
   if (t === 'inscr') chargerAttente();
+  if (t === 'classe') chargerClasse();
   if (t === 'bord' && !CLEPRIV) {
     $('bordMsg').innerHTML = '<div class="msg warn">Importez d\'abord votre clé privée (onglet Clés).</div>';
   }
@@ -670,6 +717,161 @@ $('btnInscrValider').onclick = function () {
     }).join('');
     return new Promise(function (res) { setTimeout(res, 6000); });
   }).then(function () { chargerAttente(); });
+};
+
+/* ================= Classe implantée : renommer / réinitialiser ================= */
+var DERNIERE_LISTE = [];
+var CLEPUB_CACHE = null;
+
+function ficheVide(pseudo, classe) {
+  return {
+    v: 1, pseudo: pseudo, classe: classe,
+    sujet: { type: '', titre: '', motivation: '' },
+    sources: [], journal: { j1:'',j2:'',j3:'',j4:'',j5:'',j6:'',j7:'' },
+    plan: { accroche:'',concret:'',chemin:'',surprise:'',avis:'' },
+    chiffres: ['', ''], ia: { utilise: false, declare: false, verifie: false },
+    reps: [], maj: new Date().toISOString()
+  };
+}
+
+function clePublique() {
+  if (CLEPUB_CACHE) return Promise.resolve(CLEPUB_CACHE);
+  var ligne = '';
+  try { ligne = localStorage.getItem('psup_pub') || ''; } catch (e) {}
+  var p = ligne ? Promise.resolve(ligne) : fetchTexte(CFG.base + 'CLE_PUBLIQUE.txt');
+  return p.then(function (t) {
+    return PSUP.importerPublique(String(t).trim());
+  }).then(function (k) { CLEPUB_CACHE = k; return k; });
+}
+
+function chargerClasse() {
+  $('classeCompteur').textContent = 'chargement…';
+  fetchTexte(CFG.base + 'LISTE.txt').then(function (tt) {
+    var liste = JSON.parse(tt);
+    DERNIERE_LISTE = liste.eleves || [];
+    var n = DERNIERE_LISTE.length;
+    $('classeCompteur').textContent = n + (n > 1 ? ' élèves implantés' : ' élève implanté');
+    $('classeListe').innerHTML = '<div class="grid">' + DERNIERE_LISTE.map(function (e) {
+      return '<div class="elv"><b>' + esc(e.pseudo) + '</b>' +
+        '<div class="sub">ID : ' + esc(e.id) + '</div>' +
+        '<div class="sub">inscrit le ' + esc(String(e.inscrit || '').replace('T', ' ').slice(0, 16)) +
+        ' · maj le ' + esc(String(e.maj || '').replace('T', ' ').slice(0, 16)) + '</div>' +
+        '<a class="btn ghost small" style="margin-top:6px" target="_blank" rel="noopener" href="' +
+        CFG.base + 'ELEVES/' + esc(e.id) + '.html">↗ Sa page</a></div>';
+    }).join('') + '</div>';
+    var sel = $('elvSelect');
+    sel.innerHTML = DERNIERE_LISTE.map(function (e) {
+      return '<option value="' + esc(e.id) + '">' + esc(e.pseudo) + ' (' + esc(e.id) + ')</option>';
+    }).join('');
+    $('elvSelect').onchange();
+  }).catch(function () {
+    $('classeListe').innerHTML = '<div class="msg bad">LISTE.txt introuvable.</div>';
+    $('classeCompteur').textContent = '';
+  });
+}
+$('btnClasseRafraichir').onclick = chargerClasse;
+$('elvSelect').onchange = function () {
+  var e = DERNIERE_LISTE.filter(function (x) { return x.id === $('elvSelect').value; })[0];
+  if (e) { $('elvPseudo').value = e.pseudo; $('elvCarte').innerHTML = ''; }
+};
+
+var ALPHA_MDP = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+function mdpEleve() {
+  var u = new Uint32Array(15);
+  (typeof window !== 'undefined' ? window.crypto : globalThis.crypto).getRandomValues(u);
+  var g = [], k = 0;
+  for (var i = 0; i < 3; i++) {
+    var w = '';
+    for (var j = 0; j < 5; j++) w += ALPHA_MDP[u[k++] % ALPHA_MDP.length];
+    g.push(w);
+  }
+  return g.join('-');
+}
+$('btnElvMdp').onclick = function () { $('elvMdp').value = mdpEleve(); };
+$('elvMdp').value = mdpEleve();
+
+function carteDistribution(pseudo, id, mdp) {
+  return '<div class="card" style="border:2px dashed var(--line)">' +
+    '<h2>🎫 Fiche de distribution (à imprimer et remettre)</h2>' +
+    '<div class="kv">' +
+    '<div class="k">Pseudo</div><div><b>' + esc(pseudo) + '</b></div>' +
+    '<div class="k">Vrai nom (hors ligne)</div><div>______________________________</div>' +
+    '<div class="k">Page</div><div class="mono">' + esc(CFG.base + 'ELEVES/' + id + '.html') + '</div>' +
+    '<div class="k">Mot de passe initial</div><div class="mono"><b>' + esc(mdp) + '</b></div>' +
+    '</div>' +
+    '<p class="sub" style="margin-top:8px">Pour changer de mot de passe : page INSCRIPTION, même pseudo, nouveau mot de passe → validation du professeur.</p>' +
+    '<button class="btn ghost small noprint" onclick="window.print()">🖨 Imprimer</button></div>';
+}
+
+$('btnElvAppliquer').onclick = function () {
+  var msg = $('elvMsg'), carte = $('elvCarte');
+  var ancienId = $('elvSelect').value;
+  if (!ancienId) { msg.innerHTML = '<div class="msg bad">Choisissez un élève (actualisez si la liste est vide).</div>'; return; }
+  var entree = DERNIERE_LISTE.filter(function (x) { return x.id === ancienId; })[0];
+  var pseudo = $('elvPseudo').value.trim();
+  if (!pseudo && entree) pseudo = entree.pseudo;
+  if (!PSUP.validerPseudo(pseudo)) {
+    msg.innerHTML = '<div class="msg bad">Pseudo invalide : 2 à 24 caractères, lettres (accents admis), chiffres, espaces, apostrophes ou tirets.</div>'; return;
+  }
+  var mdp = $('elvMdp').value;
+  if (mdp.length < 10) { msg.innerHTML = '<div class="msg bad">Mot de passe trop court : 10 caractères minimum.</div>'; return; }
+  RELAIS_URL = $('relaisUrl').value.trim();
+  RELAIS_MDP = $('relaisMdp').value;
+  if (!RELAIS_URL || !RELAIS_MDP) {
+    msg.innerHTML = '<div class="msg bad">Configurez d\'abord le relais (onglet 📥 Inscriptions, en bas) puis réessayez.</div>'; return;
+  }
+  msg.innerHTML = '<div class="msg warn">Préparation (déchiffrement éventuel de la fiche)…</div>';
+  var etape;
+  if ($('elvGarder').checked) {
+    if (!CLEPRIV) {
+      msg.innerHTML = '<div class="msg bad">Déverrouillez d\'abord votre clé privée (onglet Clés) pour conserver le travail de l\'élève, ou décochez « Conserver ».</div>'; return;
+    }
+    etape = fetchTexte(CFG.base + 'DATA/' + ancienId + '.txt').then(function (t) {
+      var b = PSUP.lireFichier(t);
+      if (!b) throw new Error('Fichier de données de l\'élève illisible.');
+      return PSUP.dechiffrerProf(CLEPRIV, b.l2);
+    }).catch(function (e) { throw new Error('Fiche introuvable ou illisible : ' + e.message); });
+  } else {
+    etape = Promise.resolve(null);
+  }
+  etape.then(function (ancienne) {
+    var fiche = null;
+    if (ancienne) {
+      try { fiche = JSON.parse(ancienne); } catch (e) { fiche = null; }
+      if (fiche) { fiche.pseudo = pseudo; fiche.classe = fiche.classe || 'Terminale'; }
+    }
+    if (!fiche) fiche = ficheVide(pseudo, 'Terminale');
+    var json = JSON.stringify(fiche);
+    return Promise.all([
+      PSUP.chiffrerEleve(mdp, json),
+      clePublique().then(function (k) { return PSUP.chiffrerProf(k, json); })
+    ]);
+  }).then(function (blocs) {
+    var corps = JSON.stringify({ type: 'eleve', mdp: RELAIS_MDP, ancienId: ancienId,
+                                 pseudo: pseudo, bloc1: blocs[0], bloc2: blocs[1] });
+    var poster = function (aveugle) {
+      var o = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: corps };
+      if (aveugle) o.mode = 'no-cors';
+      return fetch(RELAIS_URL, o);
+    };
+    return poster(false).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.ok) { var e = new Error((j && j.message) || 'refusé par le relais'); e.refus = true; throw e; }
+      return j;
+    }).catch(function (e) {
+      if (e && e.refus) throw e;
+      return poster(true).then(function () { return { ok: true, aveugle: true }; });
+    });
+  }).then(function (j) {
+    var id = PSUP.normaliserId(pseudo);
+    msg.innerHTML = '<div class="msg ' + (j.aveugle ? 'warn' : 'ok') + '">' +
+      (j.aveugle ? 'Envoyé sans confirmation lisible : la liste se réactualise ci-dessus.' :
+        '✔ ' + esc(j.message)) + '</div>';
+    carte.innerHTML = carteDistribution(pseudo, id, mdp);
+    return new Promise(function (res) { setTimeout(res, j.aveugle ? 6000 : 1200); });
+  }).then(function () { chargerClasse(); })
+  .catch(function (e) {
+    msg.innerHTML = '<div class="msg bad">' + esc(e.message || 'Erreur inattendue.') + '</div>';
+  });
 };
 
 /* ================= Statut d'avancement (pure, partagée avec la page élève) ================= */

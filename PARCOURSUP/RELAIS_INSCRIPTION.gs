@@ -31,13 +31,16 @@ var CHEM = {
   refus: 'PARCOURSUP/REFUS.txt',
   template: 'PARCOURSUP/TEMPLATE_ELEVE.html',
   page: 'PARCOURSUP/ELEVES/',
-  data: 'PARCOURSUP/DATA/'
+  data: 'PARCOURSUP/DATA/',
+  coms: 'PARCOURSUP/COMMENTAIRES/'
 };
 var MAXLIGNE = 200000;
 var RE_LIGNE1 = /^PSUP1\|[A-Za-z0-9+/=]{16,30}\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]+$/;
 var RE_LIGNE2 = /^PSUP2\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]{300,900}\|[A-Za-z0-9+/=]+$/;
 var RE_PSEUDO = /^[A-Za-zÀ-ÿ0-9 '’\-_.]+$/;
 var RE_ID = /^E[A-Z0-9]{1,12}$/;
+var RE_AVISC = /^AVISC\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]+$/;
+var MAX_COMS = 100;
 
 /* ================= Cœur pur (testé hors ligne) ================= */
 
@@ -217,6 +220,7 @@ function doPost(e) {
     if (d && d.type === 'inscription') rep = recevoirInscription(d);
     else if (d && d.type === 'decision') rep = recevoirDecision(d);
     else if (d && d.type === 'eleve') rep = recevoirEleve(d);
+  else if (d && d.type === 'comment') rep = recevoirCommentaire(d);
     else rep = { ok: false, message: 'Type de requête inconnu.' };
   } catch (err) {
     rep = { ok: false, message: 'Requête illisible.' };
@@ -302,6 +306,35 @@ function recevoirEleve(d) {
   if (!r.ok) return { ok: false, message: 'Dépôt GitHub inaccessible (' + r.message + ').' };
   return { ok: true, message: (id !== ancien ? 'Élève renommé (' + ancien + ' → ' + id + '). ' : 'Élève réinitialisé. ') +
     'Page : ' + PAGES + '/ELEVES/' + id + '.html' };
+}
+
+/* Commentaire chiffré du professeur pour un élève (la clé de commentaire, dans la fiche
+   chiffrée, n'est jamais connue du relais : il ne voit qu'un bloc AVISC opaque). */
+function recevoirCommentaire(d) {
+  if (!verifierMdpProf(d.mdp)) return { ok: false, message: 'Mot de passe enseignant incorrect.' };
+  var id = String(d.id || '');
+  if (!RE_ID.test(id)) return { ok: false, message: 'Identifiant invalide.' };
+  var ligne = String(d.ligne || '');
+  if (!RE_AVISC.test(ligne) || ligne.length > MAXLIGNE) {
+    return { ok: false, message: 'Commentaire illisible (bloc AVISC invalide).' };
+  }
+  var listeTxt = lireDepot(CHEM.liste);
+  if (!listeTxt) return { ok: false, message: 'Registre LISTE.txt introuvable.' };
+  var liste = JSON.parse(listeTxt);
+  if (!(liste.eleves || []).some(function (x) { return x.id === id; })) {
+    return { ok: false, message: 'Élève inconnu au registre : ' + id + '.' };
+  }
+  var existant = lireDepot(CHEM.coms + id + '.txt') || '';
+  var lignes = existant.split(/\r?\n/).filter(function (l) { return l.length > 0; });
+  if (lignes.length >= MAX_COMS) {
+    return { ok: false, message: 'Trop de commentaires pour cet élève (' + MAX_COMS + ' max).' };
+  }
+  lignes.push(ligne);
+  var contenu = lignes.join('\n') + '\n';
+  var r = commitFichiers([{ chemin: CHEM.coms + id + '.txt', contenu: contenu }],
+    'relais parcoursup : commentaire pour ' + id);
+  if (!r.ok) return { ok: false, message: 'Dépôt GitHub inaccessible (' + r.message + ').' };
+  return { ok: true, message: 'Commentaire publié (' + lignes.length + ' au total pour ' + id + ').' };
 }
 
 function recevoirDecision(d) {

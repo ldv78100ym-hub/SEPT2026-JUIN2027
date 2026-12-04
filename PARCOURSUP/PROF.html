@@ -74,9 +74,9 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
 
 <div class="tabs">
   <button class="tab on" data-t="cles">🔑 Clés</button>
-  <button class="tab" data-t="bord">📊 Tableau de bord</button>
-  <button class="tab" data-t="inscr">📥 Inscriptions</button>
+  <button class="tab" data-t="bord">📊 Suivi & commentaires</button>
   <button class="tab" data-t="classe">🌿 Classe</button>
+  <button class="tab" data-t="inscr">📥 Inscriptions</button>
   <button class="tab" data-t="manuel">✍️ Valider sans GitHub</button>
   <button class="tab" data-t="guide">📖 Guide & sécurité</button>
 </div>
@@ -135,9 +135,11 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
 <div id="tab-bord" hidden>
   <div class="card">
     <h2>📊 Classe <span id="bordClasse" class="pill ok" style="margin-left:6px"></span></h2>
-    <p class="sub">Chaque fiche est déchiffrée <b>localement</b> avec votre clé privée. Les mots de
-    passe élèves ne sont jamais nécessaires. Les fiches sont lues dans leur état publié.</p>
-    <button class="btn" id="btnCharger">Charger / actualiser la classe</button>
+    <p class="sub">Avancement <b>immédiat</b> : chaque fiche est déchiffrée <b>localement</b> avec
+    votre clé privée (mots de passe élèves inutiles), l'onglet se charge à chaque ouverture.
+    « 👁 Lire & commenter » ouvre la fiche en lecture, vos <b>commentaires chiffrés</b> et l'aide IA.
+    Les élèves sont avertis sur leur page que vous pouvez lire et commenter leur fiche.</p>
+    <button class="btn" id="btnCharger">🔄 Actualiser maintenant</button>
     <span id="bordStats" class="sub"></span>
     <div id="bordMsg"></div>
   </div>
@@ -256,6 +258,12 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
       (fiche de distribution fournie séparément). Renommez chaque pseudo dans l'onglet
       <b>🌿 Classe</b> avant la distribution ; les vrais noms ne figurent jamais en ligne. Un élève
       peut changer son mot de passe en se réinscrivant avec le même pseudo (onglet Inscriptions).</li>
+      <li><b>Suivi, commentaires &amp; IA</b> : l'onglet <b>📊 Suivi &amp; commentaires</b> affiche
+      l'avancement de chaque élève à chaque ouverture (déverrouillage local de votre clé requis),
+      ses commentaires reçus (💬), et permet d'écrire à chaque élève des <b>commentaires chiffrés</b>
+      (relais requis, sinon voie manuelle affichée) et de faire analyser une fiche par une IA
+      (clé Mistral optionnelle, sinon prompt à copier). Les élèves sont avertis sur leur page que
+      vous pouvez lire et commenter leur fiche.</li>
       <li><b>Relais d'inscription (une fois)</b> : déployez <b>RELAIS_INSCRIPTION.gs</b> (Google
       Apps Script, mode d'emploi en tête du fichier) avec un jeton GitHub « fine-grained »
       <i>Contents: Read and write</i> limité à ce seul dépôt. Copiez l'URL /exec dans
@@ -513,8 +521,9 @@ function montrer(t) {
   });
   if (t === 'inscr') chargerAttente();
   if (t === 'classe') chargerClasse();
-  if (t === 'bord' && !CLEPRIV) {
-    $('bordMsg').innerHTML = '<div class="msg warn">Importez d\'abord votre clé privée (onglet Clés).</div>';
+  if (t === 'bord') {
+    if (CLEPRIV) { $('btnCharger').onclick(); }
+    else $('bordMsg').innerHTML = '<div class="msg warn">Déverrouillez d\'abord votre clé privée (onglet Clés) : l\'avancement de la classe s\'affichera automatiquement ici.</div>';
   }
 }
 Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
@@ -725,7 +734,7 @@ var CLEPUB_CACHE = null;
 
 function ficheVide(pseudo, classe) {
   return {
-    v: 1, pseudo: pseudo, classe: classe,
+    v: 1, pseudo: pseudo, classe: classe, cc: b64AleaP(32),
     sujet: { type: '', titre: '', motivation: '' },
     sources: [], journal: { j1:'',j2:'',j3:'',j4:'',j5:'',j6:'',j7:'' },
     plan: { accroche:'',concret:'',chemin:'',surprise:'',avis:'' },
@@ -913,11 +922,15 @@ $('btnCharger').onclick = function () {
     var eleves = liste.eleves || [];
     $('bordClasse').textContent = liste.classe || 'Classe';
     return Promise.all(eleves.map(function (e) {
-      return fetchTexte('DATA/' + e.id + '.txt').then(function (dt) {
+      return fetchTexte(CFG.base + 'DATA/' + e.id + '.txt').then(function (dt) {
         var d = PSUP.lireFichier(dt);
         if (!d) throw new Error('fichier illisible');
         return PSUP.dechiffrerProf(CLEPRIV, d.l2).then(function (j) {
-          return { e: e, fiche: JSON.parse(j) };
+          return fetchTexte(CFG.base + 'COMMENTAIRES/' + e.id + '.txt').catch(function () { return ''; })
+            .then(function (ct) {
+              COMS_CACHE[e.id] = ct;
+              return { e: e, fiche: JSON.parse(j) };
+            });
         });
       }).catch(function (err) {
         return { e: e, fiche: null, err: err.message };
@@ -935,8 +948,11 @@ $('btnCharger').onclick = function () {
       var st = statutFiche(r.fiche);
       var d = document.createElement('div');
       d.className = 'elv';
+      var nComs = (COMS_CACHE[r.e.id] || '').split(/\r?\n/)
+        .filter(function (l) { return l.indexOf('AVISC|') === 0; }).length;
       d.innerHTML =
         '<div class="statligne"><b style="flex:1">' + esc(r.e.pseudo) + '</b>' +
+        '<span class="pill" style="margin-right:6px">💬 ' + nComs + '</span>' +
         '<span class="pill ' + (st.pct >= 85 ? 'ok' : st.pct >= 40 ? 'warn' : 'bad') + '">' + st.pct + ' %</span></div>' +
         '<div class="sub">ID ' + esc(r.e.id) + ' · maj ' + dateFr(r.fiche.maj) + '</div>' +
         '<div class="pbar"><div style="width:' + st.pct + '%"></div></div>' +
@@ -944,7 +960,7 @@ $('btnCharger').onclick = function () {
           return (x[1] ? '✅' : '⬜') + x[0];
         }).join(' ') + '</div>' +
         '<div style="margin-top:8px" class="noprint">' +
-        '<button class="btn small" data-i="' + idx + '">Voir la fiche</button> ' +
+        '<button class="btn small" data-i="' + idx + '">👁 Lire & commenter</button> ' +
         '<a class="btn ghost small" target="_blank" rel="noopener" href="' + CFG.base + 'ELEVES/' +
         encodeURIComponent(r.e.id) + '.html">Sa page</a></div>';
       d.querySelector('button').onclick = function () { voirDetail(r); };
@@ -966,6 +982,7 @@ $('btnCharger').onclick = function () {
 
 function voirDetail(r) {
   var f = r.fiche;
+  var id = r.e.id;
   var st = statutFiche(f);
   var reps = (f.reps || []).map(function (s) { return '<span>⏱ ' + fmt(s) + '</span>'; }).join('') || '—';
   var srcs = (f.sources || []).map(function (s) {
@@ -997,8 +1014,249 @@ function voirDetail(r) {
         '<div class="k">5. Mon avis</div><div>' + esc(f.plan.avis || '—') + '</div>' +
       '</div></div>' +
       '<p class="sub noprint">Impression : Ctrl+P (cette fiche seule sera imprimable proprement).</p>' +
+    '</div>' +
+    '<div class="card" id="comCard">' +
+      '<h2>💬 Commentaires pour ' + esc(f.pseudo || r.e.pseudo) + '</h2>' +
+      '<p class="sub">Vos commentaires sont chiffrés avec la clé de commentaires de l\'élève (dans sa ' +
+      'fiche) : seuls lui et vous pouvez les lire. L\'élève les voit sur sa page (onglet 💬) et il est ' +
+      'averti que vous pouvez lire et commenter sa fiche.</p>' +
+      '<div id="comListe">Chargement des commentaires…</div>' +
+      '<label>Nouveau commentaire (600 caractères max)</label>' +
+      '<textarea id="comTexte" rows="3" maxlength="600" placeholder="Ex. : Ta motivation est trop courte : précise ce qui t&#x27;attire vraiment dans ce métier…"></textarea>' +
+      '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">' +
+        '<button class="btn violet" id="btnComPublier">✏️ Publier le commentaire</button>' +
+        '<button class="btn ghost" id="btnComManuel">🧲 Voie manuelle (sans relais)</button>' +
+      '</div>' +
+      '<div id="comMsg"></div>' +
+    '</div>' +
+    '<div class="card" id="iaCard">' +
+      '<h2>🤖 Aide de l\'IA — alertes erreurs &amp; compléments</h2>' +
+      '<p class="sub">L\'IA analyse la fiche de cet élève pour signaler des erreurs probables et des ' +
+      'compléments possibles. La clé API Mistral reste dans ce navigateur (jamais publiée) ; sans clé, ' +
+      'le bouton prépare un prompt à copier vers n\'importe quelle IA.</p>' +
+      '<div class="row">' +
+        '<div style="flex:2"><label>Clé API Mistral (optionnelle)</label>' +
+        '<input type="password" id="iaCle" autocomplete="off" placeholder="laisser vide pour le mode copier-coller"></div>' +
+        '<div><label>Modèle</label><select id="iaModele">' +
+          '<option value="mistral-small-latest">mistral-small-latest</option>' +
+          '<option value="mistral-medium-latest">mistral-medium-latest</option>' +
+        '</select></div>' +
+      '</div>' +
+      '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">' +
+        '<button class="btn" id="btnIAAnalyser">🤖 Analyser la fiche</button>' +
+        '<button class="btn ghost" id="btnIAPrompt">📋 Copier le prompt (repli sans clé)</button>' +
+      '</div>' +
+      '<div id="iaMsg"></div>' +
+      '<div id="iaResultat"></div>' +
     '</div>';
+  $('bordDetail').innerHTML = h;
+  renderComs(id, f);
+  $('btnComPublier').onclick = function () { publierCommentaire(id, f); };
+  $('btnComManuel').onclick = function () { voieManuelleCommentaire(id, f); };
+  var cleStockee = '';
+  try { cleStockee = localStorage.getItem('psup_ia_cle') || ''; } catch (e) {}
+  if (cleStockee) $('iaCle').value = cleStockee;
+  try { $('iaModele').value = localStorage.getItem('psup_ia_modele') || 'mistral-small-latest'; } catch (e) {}
+  $('btnIAAnalyser').onclick = function () { analyserIA(r); };
+  $('btnIAPrompt').onclick = function () { copierPromptIA(r); };
   $('bordDetail').scrollIntoView({ behavior: 'smooth' });
+}
+
+/* ================= Commentaires chiffrés prof → élève ================= */
+var COMS_CACHE = {};   // id -> texte brut COMMENTAIRES/<id>.txt
+
+function b64AleaP(n) {
+  var u = new Uint8Array(n);
+  (typeof window !== 'undefined' ? window.crypto : globalThis.crypto).getRandomValues(u);
+  return PSUP._internes.b64(u);
+}
+
+function chiffrerCommentaire(cc, texte) {
+  var iv = new Uint8Array(12);
+  (typeof window !== 'undefined' ? window.crypto : globalThis.crypto).getRandomValues(iv);
+  return crypto.subtle.importKey('raw', PSUP._internes.unb64(cc), { name: 'AES-GCM' }, false, ['encrypt'])
+    .then(function (k) {
+      var contenu = JSON.stringify({ d: new Date().toISOString(), t: texte });
+      return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, new TextEncoder().encode(contenu));
+    })
+    .then(function (ct) {
+      return 'AVISC|' + PSUP._internes.b64(iv) + '|' + PSUP._internes.b64(new Uint8Array(ct));
+    });
+}
+
+function renderComs(id, f) {
+  var cible = $('comListe');
+  if (!f || !f.cc) {
+    cible.innerHTML = '<div class="msg warn">Cette fiche n\'a pas encore de clé de commentaires : ' +
+      'l\'élève doit enregistrer sa page une fois (ou réinitialisez-le dans l\'onglet 🌿 Classe).</div>';
+    return;
+  }
+  var txt = COMS_CACHE[id] || '';
+  var lignes = txt.split(/\r?\n/).filter(function (l) { return l.indexOf('AVISC|') === 0; });
+  if (!lignes.length) {
+    cible.innerHTML = '<div class="msg warn">Aucun commentaire publié pour cet élève.</div>';
+    return;
+  }
+  crypto.subtle.importKey('raw', PSUP._internes.unb64(f.cc), { name: 'AES-GCM' }, false, ['decrypt'])
+    .then(function (k) {
+      return Promise.all(lignes.map(function (l) {
+        var p = l.split('|');
+        return crypto.subtle.decrypt({ name: 'AES-GCM', iv: PSUP._internes.unb64(p[1]) }, k, PSUP._internes.unb64(p[2]))
+          .then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); })
+          .catch(function () { return null; });
+      }));
+    }).then(function (cs) {
+      var coms = (cs || []).filter(function (c) { return c && c.t; });
+      coms.sort(function (a, b) { return (a.d || '').localeCompare(b.d || ''); });
+      cible.innerHTML = coms.length ? coms.map(function (c) {
+        var d = (c.d || '').slice(0, 16).replace('T', ' à ');
+        return '<div class="detail" style="border:2px dashed var(--line);border-radius:8px;padding:8px 12px">' +
+          '<b style="float:right" class="sub">' + esc(d) + '</b><p style="white-space:pre-wrap;margin:4px 0 0">' +
+          esc(c.t) + '</p></div>';
+      }).join('') : '<div class="msg warn">Aucun commentaire lisible.</div>';
+    }).catch(function () {
+      cible.innerHTML = '<div class="msg bad">Commentaires illisibles (clé obsolète ?).</div>';
+    });
+}
+
+function publierCommentaire(id, f) {
+  var msg = $('comMsg');
+  var texte = $('comTexte').value.trim();
+  if (!texte) { msg.innerHTML = '<div class="msg bad">Saisissez d\'abord un commentaire.</div>'; return; }
+  if (!f || !f.cc) { msg.innerHTML = '<div class="msg bad">Pas de clé de commentaires pour cet élève : il doit enregistrer sa page une fois.</div>'; return; }
+  RELAIS_URL = $('relaisUrl').value.trim();
+  RELAIS_MDP = $('relaisMdp').value;
+  if (!RELAIS_URL || !RELAIS_MDP) {
+    msg.innerHTML = '<div class="msg warn">Configurez le relais (onglet 📥 Inscriptions) ou utilisez la voie manuelle.</div>';
+    return;
+  }
+  msg.innerHTML = '<div class="msg warn">Chiffrement puis envoi au relais…</div>';
+  var LIGNE_PUBLIEE = '';
+  chiffrerCommentaire(f.cc, texte).then(function (ligne) {
+    LIGNE_PUBLIEE = ligne;
+    var corps = JSON.stringify({ type: 'comment', mdp: RELAIS_MDP, id: id, ligne: ligne });
+    var poster = function (aveugle) {
+      var o = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: corps };
+      if (aveugle) o.mode = 'no-cors';
+      return fetch(RELAIS_URL, o);
+    };
+    return poster(false).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.ok) { var e = new Error((j && j.message) || 'refusé par le relais'); e.refus = true; throw e; }
+      return j;
+    }).catch(function (e) {
+      if (e && e.refus) throw e;
+      return poster(true).then(function () { return { ok: true, aveugle: true }; });
+    });
+  }).then(function (j) {
+    msg.innerHTML = '<div class="msg ' + (j.aveugle ? 'warn' : 'ok') + '">' +
+      (j.aveugle ? 'Envoyé sans confirmation lisible : patientez puis actualisez la classe.' :
+        '✔ ' + esc(j.message)) + '</div>';
+    if (!j.aveugle) {
+      $('comTexte').value = '';
+      var ancien = COMS_CACHE[id] || '';
+      COMS_CACHE[id] = (ancien ? ancien.replace(/\n$/, '') + '\n' : '') + LIGNE_PUBLIEE + '\n';
+      renderComs(id, f);
+    }
+    return new Promise(function (res) { setTimeout(res, j.aveugle ? 6000 : 1200); });
+  }).then(function () { $('btnCharger').onclick(); })
+  .catch(function (e) {
+    msg.innerHTML = '<div class="msg bad">' + esc(e.message || 'Erreur inattendue.') + '</div>';
+  });
+}
+
+function voieManuelleCommentaire(id, f) {
+  var msg = $('comMsg');
+  var texte = $('comTexte').value.trim();
+  if (!texte) { msg.innerHTML = '<div class="msg bad">Saisissez d\'abord un commentaire.</div>'; return; }
+  if (!f || !f.cc) { msg.innerHTML = '<div class="msg bad">Pas de clé de commentaires pour cet élève.</div>'; return; }
+  chiffrerCommentaire(f.cc, texte).then(function (ligne) {
+    var chemin = 'PARCOURSUP/COMMENTAIRES/' + id + '.txt';
+    var urlEdit = 'https://github.com/ldv78100ym-hub/SEPT2026-JUIN2027/edit/main/' + chemin;
+    msg.innerHTML = '<div class="msg warn">Sans relais : ajoutez la ligne chiffrée ci-dessous à la fin du fichier<br>' +
+      '<b>' + esc(chemin) + '</b> (créez-le si besoin), une ligne par commentaire.<br>' +
+      '<a href="' + urlEdit + '" target="_blank" rel="noopener">↗ Ouvrir l\'édition GitHub du fichier</a></div>' +
+      '<textarea class="mono" rows="3" readonly style="margin-top:8px">' + esc(ligne) + '</textarea>';
+  });
+}
+
+/* ================= Aide IA (alertes erreurs / compléments) ================= */
+function promptIA(r) {
+  var f = r.fiche;
+  return "Tu es un assistant pédagogique pour un enseignant de Terminale. Chaque élève prépare une " +
+    "présentation orale de 3 à 4 minutes sur un métier ou une formation (démarche Parcoursup) en " +
+    "suivant un protocole en 7 jours : sujet validé, au moins 4 sources dont une source vivante, " +
+    "chiffres clés (salaire débutant, insertion, sélectivité), journal quotidien, plan imposé en " +
+    "5 parties (accroche, concret, chemin, fait surprenant, avis), déclaration de l'usage de l'IA " +
+    "et répétitions chronométrées (3 à 4 minutes).\n\n" +
+    "Voici la fiche de l'élève « " + (f.pseudo || r.e.pseudo) + " » au format JSON :\n" +
+    JSON.stringify(f, null, 1) + "\n\n" +
+    "Analyse-la en français, de façon concise et structurée :\n" +
+    "1. ALERTES : erreurs factuelles probables, incohérences, sources manquantes ou douteuses, " +
+    "attendus du protocole non respectés ;\n" +
+    "2. COMPLÉMENTS : idées, chiffres ou questions à faire creuser par l'élève ;\n" +
+    "3. Une phrase d'encouragement personnalisée que l'enseignant pourra reprendre en commentaire.\n" +
+    "Pour chaque champ vide, signale « à compléter ». N'invente aucune donnée : indique ce qu'il faut " +
+    "vérifier et où.";
+}
+
+function analyserIA(r) {
+  var msg = $('iaMsg');
+  var cle = $('iaCle').value.trim();
+  try {
+    if (cle) localStorage.setItem('psup_ia_cle', cle);
+    localStorage.setItem('psup_ia_modele', $('iaModele').value);
+  } catch (e) {}
+  if (!cle) {
+    msg.innerHTML = '<div class="msg warn">Sans clé API : utilisez « 📋 Copier le prompt » et collez-le dans une IA (Mistral, etc.).</div>';
+    return;
+  }
+  msg.innerHTML = '<div class="msg warn">Analyse en cours…</div>';
+  $('iaResultat').innerHTML = '';
+  fetch('https://api.mistral.ai/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cle },
+    body: JSON.stringify({
+      model: $('iaModele').value,
+      temperature: 0.3,
+      max_tokens: 900,
+      messages: [
+        { role: 'system', content: 'Tu es un relecteur pédagogique rigoureux, concret et bienveillant.' },
+        { role: 'user', content: promptIA(r) }
+      ]
+    })
+  }).then(function (rep) {
+    if (!rep.ok) throw new Error('HTTP ' + rep.status);
+    return rep.json();
+  }).then(function (j) {
+    var t = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+    if (!t) throw new Error('réponse vide');
+    msg.innerHTML = '<div class="msg ok">Analyse reçue.</div>';
+    $('iaResultat').innerHTML =
+      '<div style="border:2px dashed var(--line);border-radius:8px;padding:10px 14px;margin-top:8px">' +
+      '<pre style="white-space:pre-wrap;font-family:inherit;margin:0">' + esc(t) + '</pre>' +
+      '<button class="btn small" id="btnIAVersCom" style="margin-top:8px">➤ Reprendre en commentaire (600 premiers caractères)</button></div>';
+    $('btnIAVersCom').onclick = function () {
+      $('comTexte').value = t.slice(0, 600);
+      $('comTexte').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+  }).catch(function (e) {
+    msg.innerHTML = '<div class="msg bad">Appel impossible (' + esc(e.message) + ') : utilisez « 📋 Copier le prompt » (repli).</div>';
+  });
+}
+
+function copierPromptIA(r) {
+  var corps = promptIA(r);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(corps).then(function () {
+      $('iaMsg').innerHTML = '<div class="msg ok">Prompt copié : collez-le dans l\'IA de votre choix.</div>';
+    }, function () {
+      $('iaMsg').innerHTML = '<div class="msg warn">Copie impossible : copiez le prompt ci-dessous à la main.</div>' +
+        '<textarea class="mono" rows="8" readonly>' + esc(corps) + '</textarea>';
+    });
+  } else {
+    $('iaMsg').innerHTML = '<div class="msg warn">Copiez le prompt ci-dessous à la main.</div>' +
+      '<textarea class="mono" rows="8" readonly>' + esc(corps) + '</textarea>';
+  }
 }
 
 /* ================= Validation manuelle ================= */

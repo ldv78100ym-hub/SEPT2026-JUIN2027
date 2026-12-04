@@ -258,6 +258,9 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
       (fiche de distribution fournie séparément). Renommez chaque pseudo dans l'onglet
       <b>🌿 Classe</b> avant la distribution ; les vrais noms ne figurent jamais en ligne. Un élève
       peut changer son mot de passe en se réinscrivant avec le même pseudo (onglet Inscriptions).</li>
+      <li><b>Cahier de recherche</b> : chaque élève dispose d'un onglet <b>📓 Brouillon</b> sur sa page
+      (trouvailles, idées, questions, sources obligatoires). Le cahier voyage chiffré dans la fiche :
+      il apparaît intégralement dans « 👁 Lire &amp; commenter » (carte 📓), sans rien cacher.</li>
       <li><b>Suivi, commentaires &amp; IA</b> : l'onglet <b>📊 Suivi &amp; commentaires</b> affiche
       l'avancement de chaque élève à chaque ouverture (déverrouillage local de votre clé requis),
       ses commentaires reçus (💬), et permet d'écrire à chaque élève des <b>commentaires chiffrés</b>
@@ -331,7 +334,7 @@ var PSUP = (function () {
   'use strict';
   var ITER = 210000;
   var MAXLIGNE = 200000;      // taille max d'une ligne chiffrée (caractères)
-  var MAXJSON = 16000;        // taille max du contenu en clair (avant chiffrement)
+  var MAXJSON = 60000;        // taille max du contenu en clair (fiche + cahier de recherche)        // taille max du contenu en clair (avant chiffrement)
 
   function GC() { return (typeof window !== 'undefined' ? window : globalThis).crypto; }
   function subtle() { return GC().subtle; }
@@ -734,7 +737,7 @@ var CLEPUB_CACHE = null;
 
 function ficheVide(pseudo, classe) {
   return {
-    v: 1, pseudo: pseudo, classe: classe, cc: b64AleaP(32),
+    v: 1, pseudo: pseudo, classe: classe, cc: b64AleaP(32), notes: [],
     sujet: { type: '', titre: '', motivation: '' },
     sources: [], journal: { j1:'',j2:'',j3:'',j4:'',j5:'',j6:'',j7:'' },
     plan: { accroche:'',concret:'',chemin:'',surprise:'',avis:'' },
@@ -950,8 +953,10 @@ $('btnCharger').onclick = function () {
       d.className = 'elv';
       var nComs = (COMS_CACHE[r.e.id] || '').split(/\r?\n/)
         .filter(function (l) { return l.indexOf('AVISC|') === 0; }).length;
+      var nNotes = (r.fiche.notes || []).length;
       d.innerHTML =
         '<div class="statligne"><b style="flex:1">' + esc(r.e.pseudo) + '</b>' +
+        '<span class="pill" style="margin-right:6px">📓 ' + nNotes + '</span>' +
         '<span class="pill" style="margin-right:6px">💬 ' + nComs + '</span>' +
         '<span class="pill ' + (st.pct >= 85 ? 'ok' : st.pct >= 40 ? 'warn' : 'bad') + '">' + st.pct + ' %</span></div>' +
         '<div class="sub">ID ' + esc(r.e.id) + ' · maj ' + dateFr(r.fiche.maj) + '</div>' +
@@ -979,6 +984,27 @@ $('btnCharger').onclick = function () {
     $('bordMsg').innerHTML = '<div class="msg bad">' + esc(e.message) + '</div>';
   });
 };
+
+var ICONES_NOTES_P = { trouve: '🔍', idee: '💡', question: '❓' };
+function renderNotesHtml(f) {
+  var notes = f.notes || [];
+  if (!notes.length) return '<p class="sub">Aucune note dans le cahier pour l\'instant.</p>';
+  return notes.slice().sort(function (a, b) { return (a.d || '').localeCompare(b.d || ''); }).map(function (n) {
+    var ic = ICONES_NOTES_P[n.type] || '🔍';
+    var d = (n.d || '').slice(0, 16).replace('T', ' à ');
+    var srcs = (n.s || []).map(function (src) {
+      var lien = (src.l || '').indexOf('http') === 0
+        ? ' <a href="' + esc(src.l) + '" target="_blank" rel="noopener">↗ ouvrir</a>' : '';
+      return '<li>' + esc(src.t) + ' <span class="sub">(' + esc(src.k || '?') + ')</span>' +
+        (src.d ? ' — ' + esc(src.d) : '') + lien + '</li>';
+    }).join('') || '<li><i>aucune source citée</i></li>';
+    return '<div class="detail" style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0">' +
+      '<b style="float:right" class="sub">' + esc(d) + '</b>' +
+      '<b>' + ic + ' ' + esc(n.t || 'Sans titre') + '</b>' +
+      '<p style="white-space:pre-wrap;margin:6px 0">' + esc(n.x || '') + '</p>' +
+      '<ul class="sub" style="margin:2px 0 0;padding-left:18px">' + srcs + '</ul></div>';
+  }).join('');
+}
 
 function voirDetail(r) {
   var f = r.fiche;
@@ -1014,6 +1040,13 @@ function voirDetail(r) {
         '<div class="k">5. Mon avis</div><div>' + esc(f.plan.avis || '—') + '</div>' +
       '</div></div>' +
       '<p class="sub noprint">Impression : Ctrl+P (cette fiche seule sera imprimable proprement).</p>' +
+    '</div>' +
+    '<div class="card" id="notesCard">' +
+      '<h2>📓 Cahier de recherche de ' + esc(f.pseudo || r.e.pseudo) + ' <span class="pill" style="margin-left:6px">' +
+        (f.notes || []).length + ' note(s)</span></h2>' +
+      '<p class="sub">Brouillon complet de l\'élève : trouvailles, idées et questions, avec leurs sources. ' +
+      'Tout ce qui n\'est pas protégé par le RGPD vous est visible ici.</p>' +
+      renderNotesHtml(f) +
     '</div>' +
     '<div class="card" id="comCard">' +
       '<h2>💬 Commentaires pour ' + esc(f.pseudo || r.e.pseudo) + '</h2>' +

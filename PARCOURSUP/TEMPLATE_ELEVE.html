@@ -94,9 +94,9 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
   <div style="margin-top:10px"><button class="btn" id="btnOuvrir">Déverrouiller ma fiche</button></div>
   <div id="lockMsg"></div>
   <p class="sub" style="margin-top:14px">ℹ️ <b>Avertissement :</b> votre professeur peut lire votre
-  fiche et vous écrire des commentaires (onglet « 💬 Commentaires »). Personne d'autre que vous et
-  lui ne peut les lire : tout est chiffré. Mot de passe oublié ? Demandez au professeur : lui seul
-  peut réinitialiser votre page (le contenu actuel serait perdu).</p>
+  fiche, votre cahier de recherche et vous écrire des commentaires (onglet « 💬 Commentaires »).
+  Personne d'autre que vous et lui ne peut les lire : tout est chiffré. Mot de passe oublié ?
+  Demandez au professeur : lui seul peut réinitialiser votre page (le contenu actuel serait perdu).</p>
 </section>
 
 <!-- ============ APPLICATION ============ -->
@@ -104,6 +104,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
 
 <div class="tabs">
   <button class="tab on" data-t="fiche">📝 Ma fiche</button>
+  <button class="tab" data-t="notes" id="btnNotes">📓 Brouillon</button>
   <button class="tab" data-t="coms" id="btnComs">💬 Commentaires</button>
   <button class="tab" data-t="repetition">⏱️ Mode répétition</button>
   <button class="tab" data-t="save">🔐 Enregistrer</button>
@@ -207,6 +208,55 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
   <div id="roVue"></div>
 </div>
 
+<!-- ---- ONGLET BROUILLON / CAHIER DE RECHERCHE ---- -->
+<div id="tab-notes" hidden>
+  <div class="card">
+    <h2>📓 Mon cahier de recherche (brouillon)</h2>
+    <p class="hint">Notez <b>tout</b> ce que vous trouvez, vos idées, vos questions : ce brouillon
+    est chiffré et nourrit votre présentation. Votre professeur peut le lire et vous commenter.
+    <b>Chaque note doit citer au moins une source</b> (site, article, vidéo, interview, JPO...).
+    Enregistrez régulièrement (onglet 🔐) pour publier votre cahier.</p>
+    <div class="statligne" style="flex-wrap:wrap;gap:6px;margin:10px 0" id="notesStats">
+      <span class="pill">📝 <b id="stNNotes">0</b> note(s)</span>
+      <span class="pill">🔗 <b id="stNSources">0</b> source(s)</span>
+      <span class="pill">💡 <b id="stNIdees">0</b> idée(s)</span>
+      <span class="pill">❓ <b id="stNQuestions">0</b> question(s)</span>
+      <span class="pill warn">Protocole : <b id="stNProto">0 %</b></span>
+      <span class="pill">💾 <b id="stNTaille">0</b> / 60000 car.</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>➕ Ajouter une note au cahier</h2>
+    <label>Type de note</label>
+    <select id="noteType">
+      <option value="trouve">🔍 J'ai trouvé (information, chiffre, fait, témoignage)</option>
+      <option value="idee">💡 Idée (pour l'accroche, le plan, la présentation)</option>
+      <option value="question">❓ Question à creuser</option>
+    </select>
+    <label>Titre court (obligatoire)</label>
+    <input type="text" id="noteTitre" maxlength="120" placeholder="Ex. : salaire débutant, journée type, chiffre étonnant...">
+    <label>Contenu de la note (4000 caractères max)</label>
+    <textarea id="noteTexte" rows="5" maxlength="4000" placeholder="Ce que j'ai trouvé, ce que j'en pense, pourquoi c'est utile pour ma présentation..."></textarea>
+    <label style="margin-top:10px">Sources de cette note — <b>au moins une obligatoire</b></label>
+    <div id="noteSrcs"></div>
+    <div style="margin-top:6px"><button class="btn ghost small" id="btnNoteSrc">➕ Ajouter une source</button></div>
+    <div style="margin-top:12px"><button class="btn violet" id="btnNoteAjouter">📓 Ajouter au cahier</button></div>
+    <div id="noteMsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>🗂 Mon cahier complet</h2>
+    <div class="statligne" style="flex-wrap:wrap;gap:6px;margin:8px 0">
+      <button class="btn small violet" data-f="tout" id="fNotes-tout">Tout</button>
+      <button class="btn small" data-f="trouve" id="fNotes-trouve">🔍 Trouvé</button>
+      <button class="btn small" data-f="idee" id="fNotes-idee">💡 Idées</button>
+      <button class="btn small" data-f="question" id="fNotes-question">❓ Questions</button>
+    </div>
+    <div id="notesListe"></div>
+  </div>
+</div>
+
 <!-- ---- ONGLET COMMENTAIRES ---- -->
 <div id="tab-coms" hidden>
   <div class="card">
@@ -293,7 +343,7 @@ var PSUP = (function () {
   'use strict';
   var ITER = 210000;
   var MAXLIGNE = 200000;      // taille max d'une ligne chiffrée (caractères)
-  var MAXJSON = 16000;        // taille max du contenu en clair (avant chiffrement)
+  var MAXJSON = 60000;        // taille max du contenu en clair (fiche + cahier de recherche)
 
   function GC() { return (typeof window !== 'undefined' ? window : globalThis).crypto; }
   function subtle() { return GC().subtle; }
@@ -464,7 +514,7 @@ var chrono = { t0: null, timer: null };
 
 function ficheVide() {
   return {
-    v: 1, pseudo: CFG.pseudo, classe: CFG.classe, cc: b64Alea(32),
+    v: 1, pseudo: CFG.pseudo, classe: CFG.classe, cc: b64Alea(32), notes: [],
     sujet: { type: "", titre: "", motivation: "" },
     sources: [],
     journal: { j1: "", j2: "", j3: "", j4: "", j5: "", j6: "", j7: "" },
@@ -595,6 +645,9 @@ function construireFiche() {
   $('iaDecl').checked = !!ET.ia.declare;
   $('iaVer').checked = !!ET.ia.verifie;
   $('iaZone').hidden = !ET.ia.utilise;
+  ET.notes = ET.notes || [];
+  renderNotes();
+  majNotesStats();
   majStatut();
 }
 
@@ -644,7 +697,7 @@ function majStatut() {
 
 /* ================= Onglets ================= */
 function montrer(t) {
-  ['fiche','coms','repetition','save','mdp'].forEach(function (k) {
+  ['fiche','notes','coms','repetition','save','mdp'].forEach(function (k) {
     $('tab-' + k).hidden = (k !== t);
   });
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
@@ -652,6 +705,7 @@ function montrer(t) {
   });
   if (t === 'repetition') vueRepetition();
   if (t === 'coms') chargerComs(true);
+  if (t === 'notes') { renderNotes(); majNotesStats(); }
 }
 
 /* ================= Mode répétition ================= */
@@ -843,6 +897,137 @@ $('btnOuvrir').onclick = function () {
   });
 };
 $('inMdp').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') $('btnOuvrir').onclick(); });
+
+/* ================= Cahier de recherche (brouillon chiffré) ================= */
+var NOTES_FILTRE = 'tout';
+var MAX_NOTES = 60;
+var ICONES_NOTES = { trouve: '🔍', idee: '💡', question: '❓' };
+
+function noteLigneSrc(src) {
+  src = src || {};
+  var div = document.createElement('div');
+  div.className = 'jour';
+  var opts = Object.keys(TYPES_SRC).map(function (k) {
+    return '<option value="' + k + '"' + (src.k === k ? ' selected' : '') + '>' + TYPES_SRC[k] + '</option>';
+  }).join('');
+  div.innerHTML =
+    '<div class="row">' +
+      '<div style="flex:2"><label>Source (titre ou nom)</label>' +
+        '<input type="text" class="ns-titre" maxlength="120" placeholder="Ex. : Onisep, fiche métier" value="' + esc(src.t || '') + '"></div>' +
+      '<div><label>Type</label><select class="ns-type">' + opts + '</select></div>' +
+    '</div>' +
+    '<div class="row" style="margin-top:6px">' +
+      '<div style="flex:2"><label>Lien (URL, si disponible)</label>' +
+        '<input type="text" class="ns-lien" maxlength="300" placeholder="https://..." value="' + esc(src.l || '') + '"></div>' +
+      '<div><label>Ce que vous en avez tiré</label>' +
+        '<input type="text" class="ns-detail" maxlength="200" value="' + esc(src.d || '') + '"></div>' +
+    '</div>' +
+    '<button class="btn ghost small" style="margin-top:6px">Retirer cette source</button>';
+  div.querySelector('button').onclick = function () { div.remove(); };
+  return div;
+}
+$('btnNoteSrc').onclick = function () { $('noteSrcs').appendChild(noteLigneSrc(null)); };
+
+function lireNotesSrcs() {
+  var srcs = [];
+  Array.prototype.forEach.call(document.querySelectorAll('#noteSrcs .jour'), function (d) {
+    var t = d.querySelector('.ns-titre').value.trim();
+    if (t) {
+      srcs.push({
+        t: t.slice(0, 120),
+        k: d.querySelector('.ns-type').value,
+        l: d.querySelector('.ns-lien').value.trim().slice(0, 300),
+        d: d.querySelector('.ns-detail').value.trim().slice(0, 200)
+      });
+    }
+  });
+  return srcs;
+}
+
+$('btnNoteAjouter').onclick = function () {
+  var msg = $('noteMsg');
+  var type = $('noteType').value;
+  var titre = $('noteTitre').value.trim();
+  var texte = $('noteTexte').value.trim();
+  var srcs = lireNotesSrcs();
+  if (!titre) { msg.innerHTML = '<div class="msg bad">Donnez un titre court à votre note.</div>'; return; }
+  if (!texte) { msg.innerHTML = '<div class="msg bad">Écrivez le contenu de votre note (ou une idée à garder).</div>'; return; }
+  if (!srcs.length) { msg.innerHTML = '<div class="msg bad">Source obligatoire : ajoutez au moins une source (titre + type), même sans lien.</div>'; return; }
+  if ((ET.notes || []).length >= MAX_NOTES) {
+    msg.innerHTML = '<div class="msg bad">Cahier plein (' + MAX_NOTES + ' notes max) : supprimez ou fusionnez des notes.</div>';
+    return;
+  }
+  ET.notes = ET.notes || [];
+  ET.notes.push({ d: aujourdhui(), type: type, t: titre, x: texte.slice(0, 4000), s: srcs });
+  $('noteTitre').value = ''; $('noteTexte').value = '';
+  $('noteSrcs').innerHTML = ''; $('noteSrcs').appendChild(noteLigneSrc(null));
+  msg.innerHTML = '<div class="msg ok">Note ajoutée au cahier' + (ICONES_NOTES[type] || '') +
+    ' — pensez à enregistrer (onglet 🔐) pour la publier.</div>';
+  renderNotes();
+  majNotesStats();
+  sauvegardeLocale();
+};
+
+function majNotesStats() {
+  var notes = ET.notes || [];
+  var nsrc = 0, nidee = 0, nq = 0;
+  notes.forEach(function (n) {
+    nsrc += (n.s || []).length;
+    if (n.type === 'idee') nidee++;
+    if (n.type === 'question') nq++;
+  });
+  $('stNNotes').textContent = notes.length;
+  $('stNSources').textContent = nsrc;
+  $('stNIdees').textContent = nidee;
+  $('stNQuestions').textContent = nq;
+  $('stNProto').textContent = statutFiche(ET).pct + ' %';
+  $('stNTaille').textContent = JSON.stringify(ET).length;
+}
+
+function noteCarte(n, idx) {
+  var ic = ICONES_NOTES[n.type] || '🔍';
+  var d = (n.d || '').slice(0, 16).replace('T', ' à ');
+  var srcs = (n.s || []).map(function (src) {
+    var lien = (src.l || '').indexOf('http') === 0
+      ? ' <a href="' + esc(src.l) + '" target="_blank" rel="noopener">↗ ouvrir</a>' : '';
+    return '<li>' + esc(src.t) + ' <span class="sub">(' + esc(TYPES_SRC[src.k] || src.k || '?') + ')</span>' +
+      (src.d ? ' — ' + esc(src.d) : '') + lien + '</li>';
+  }).join('') || '<li><i>aucune source citée</i></li>';
+  return '<div class="card" style="border-left:4px solid var(--line)">' +
+    '<div class="statligne"><b style="flex:1">' + ic + ' ' + esc(n.t) + '</b>' +
+    '<span class="sub">' + esc(d) + '</span></div>' +
+    '<p style="white-space:pre-wrap;margin:8px 0">' + esc(n.x || '') + '</p>' +
+    '<div class="lab" style="font-size:.75rem">Sources citées</div>' +
+    '<ul class="sub" style="margin:2px 0 8px;padding-left:18px">' + srcs + '</ul>' +
+    '<button class="btn ghost small" data-sup="' + idx + '">🗑 Supprimer cette note</button></div>';
+}
+
+function renderNotes() {
+  var cible = $('notesListe');
+  if (!ET) return;
+  var notes = ET.notes || [];
+  ['tout','trouve','idee','question'].forEach(function (f) {
+    if ($('fNotes-' + f)) $('fNotes-' + f).className = 'btn small' + (NOTES_FILTRE === f ? ' violet' : '');
+  });
+  var visibles = notes.map(function (n, i) { return { n: n, i: i }; })
+    .filter(function (e) { return NOTES_FILTRE === 'tout' || (e.n.type === NOTES_FILTRE); })
+    .sort(function (a, b) { return (b.n.d || '').localeCompare(a.n.d || ''); });
+  cible.innerHTML = visibles.length ? visibles.map(function (e) { return noteCarte(e.n, e.i); }).join('') :
+    '<div class="msg warn">Aucune note' + (NOTES_FILTRE === 'tout' ? ' pour l\'instant : ajoutez votre première trouvaille ci-dessus.' : ' dans ce filtre.') + '</div>';
+  Array.prototype.forEach.call(cible.querySelectorAll('button[data-sup]'), function (b) {
+    b.onclick = function () {
+      var i = parseInt(b.dataset.sup, 10);
+      if (!window.confirm('Supprimer cette note du cahier ?')) return;
+      ET.notes.splice(i, 1);
+      renderNotes();
+      majNotesStats();
+      sauvegardeLocale();
+    };
+  });
+}
+['tout','trouve','idee','question'].forEach(function (f) {
+  $('fNotes-' + f).onclick = function () { NOTES_FILTRE = f; renderNotes(); };
+});
 
 /* ================= Commentaires chiffrés du professeur ================= */
 function b64Alea(n) {

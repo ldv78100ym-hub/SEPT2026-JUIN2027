@@ -78,6 +78,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
   <button class="tab" data-t="classe">🌿 Classe</button>
   <button class="tab" data-t="inscr">📥 Inscriptions</button>
   <button class="tab" data-t="manuel">✍️ Valider sans GitHub</button>
+  <button class="tab" data-t="secours">🛟 Restaurer</button>
   <button class="tab" data-t="guide">📖 Guide & sécurité</button>
 </div>
 
@@ -247,6 +248,44 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
   </div>
 </div>
 
+<!-- ================= RESTAURATION (secours .json) ================= -->
+<div id="tab-secours" hidden>
+  <div class="card">
+    <h2>🛟 Restaurer le travail d'un élève (mot de passe perdu)</h2>
+    <p class="sub">Chaque page élève télécharge <b>automatiquement</b>, dans le dossier
+    Téléchargements de l'élève, une sauvegarde <b>PSUP_secours_ELEVExx.json</b> : sa fiche
+    complète, chiffrée avec <b>votre clé publique</b> (vous seul pouvez la lire, l'élève non plus).
+    Si un élève perd son mot de passe, il vous envoie ce fichier avec sa demande : suivez les
+    étapes ci-dessous. L'identifiant, le pseudo et la clé de commentaires (💬) sont conservés :
+    les commentaires déjà publiés restent lisibles par l'élève.</p>
+    <p class="sub"><b>Prérequis :</b> votre clé privée doit être déverrouillée (onglet 🔑 Clés).</p>
+    <label>Fichier de secours envoyé par l'élève (PSUP_secours_....json)</label>
+    <input type="file" id="secFichier" accept=".json,application/json">
+    <div id="secMsg"></div>
+  </div>
+  <div class="card" id="secFiche" hidden></div>
+  <div class="card" id="secActions" hidden>
+    <h2>🔑 Nouveau mot de passe de l'élève</h2>
+    <p class="sub">Générez-en un (ou saisissez le vôtre, 10 caractères minimum), puis produisez le
+    nouveau fichier de données : il remplace l'ancien dans <b>PARCOURSUP/DATA/</b> sur GitHub, et
+    le contenu de l'élève est restauré à la date de la sauvegarde.</p>
+    <div class="row">
+      <div style="flex:2"><label>Nouveau mot de passe</label>
+        <input type="text" id="secMdp" autocomplete="off"></div>
+      <div><label>&nbsp;</label><button class="btn ghost" id="btnSecMdp" type="button">🎲 Générer</button></div>
+    </div>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn violet" id="btnSecRestaurer" type="button">♻️ Produire le nouveau fichier de données</button>
+      <button class="btn ghost" id="btnSecBon" type="button">🖨️ Bon élève (nouveau mot de passe)</button>
+    </div>
+    <p class="sub" style="margin-top:10px"><b>Téléversement (une minute) :</b> sur GitHub, dossier
+    <b>PARCOURSUP/DATA</b>, bouton « Add file → Upload files », glissez le fichier produit
+    (il remplace l'ancien fichier du même nom), puis « Commit changes ». L'élève déverrouille
+    ensuite sa page avec le nouveau mot de passe : tout son travail est là.</p>
+    <div id="secResultat"></div>
+  </div>
+</div>
+
 <!-- ================= GUIDE ================= -->
 <div id="tab-guide" hidden>
   <div class="card">
@@ -272,6 +311,14 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
       vérifiée ; blocs chiffrés à ne jamais retoucher). Chaque page élève y pointe (lien ❓ de
       l'en-tête, écran de verrouillage, onglets 🔐 et 🔑), ainsi que la page d'inscription.
       Vous pouvez la projeter en classe lors du lancement du protocole.</li>
+      <li><b>Sauvegarde de secours &amp; restauration</b> : chaque page élève télécharge
+      <b>automatiquement</b>, dans les Téléchargements de l'élève, un fichier
+      <b>PSUP_secours_ELEVExx.json</b> (sa fiche complète chiffrée avec <b>votre clé publique</b> :
+      vous seul pouvez le lire). L'élève qui perd son mot de passe vous envoie ce fichier avec sa
+      demande de réinitialisation : l'onglet <b>🛟 Restaurer</b> le déchiffre, affiche le contenu,
+      génère un nouveau mot de passe et produit le fichier DATA à téléverser — le travail est
+      restauré, pseudo, identifiant et commentaires conservés. Sans ce fichier, seul le travail
+      déjà publié reste récupérable.</li>
       <li><b>Cahier de recherche</b> : chaque élève dispose d'un onglet <b>📓 Brouillon</b> sur sa page
       (trouvailles, idées, questions, sources obligatoires). Le cahier voyage chiffré dans la fiche :
       il apparaît intégralement dans « 👁 Lire &amp; commenter » (carte 📓), sans rien cacher.</li>
@@ -530,7 +577,7 @@ var PUB_AFFICHE = '';    // ligne PUBK1 pour upload
 
 /* ================= Onglets ================= */
 function montrer(t) {
-  ['cles','bord','inscr','classe','manuel','guide'].forEach(function (k) {
+  ['cles','bord','inscr','classe','manuel','secours','guide'].forEach(function (k) {
     $('tab-' + k).hidden = (k !== t);
   });
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
@@ -993,7 +1040,7 @@ $('btnCharger').onclick = function () {
       d.className = 'elv';
       d.innerHTML = '<b>' + esc(r.e.pseudo) + '</b><div class="sub">ID ' + esc(r.e.id) +
         '</div><div class="msg bad" style="font-size:.75rem">' + esc(r.err || 'illisible') +
-        '</div><div class="sub" style="font-size:.72rem">Clé privée obsolète ou fichier endommagé ?</div>';
+        '</div><div class="sub" style="font-size:.72rem">Clé privée obsolète ou fichier endommagé ? Mot de passe perdu ? Demandez son fichier PSUP_secours_ELEVExx.json à l\'élève (onglet 🛟 Restaurer).</div>';
       g.appendChild(d);
     });
     $('bordMsg').innerHTML = ok.length ? '<div class="msg ok">Lecture locale terminée.</div>' : '';
@@ -1076,6 +1123,97 @@ function renderGuidageHtml(f) {
     return '<div class="k">' + l[0] + '</div><div>' + l[1] + '</div>';
   }).join('') + '</div>';
 }
+
+/* ================= Restauration d'un élève (fichier de secours .json) ================= */
+var SEC_FICHE = null;   // { meta: fichier secours, fiche: fiche déchiffrée }
+function mdpAlea() {
+  var alpha = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  var u = new Uint8Array(15);
+  (typeof window !== 'undefined' ? window.crypto : globalThis.crypto).getRandomValues(u);
+  function g(debut) {
+    var s = '';
+    for (var i = 0; i < 5; i++) s += alpha[u[debut + i] % alpha.length];
+    return s;
+  }
+  return g(0) + '-' + g(5) + '-' + g(10);
+}
+function afficherSecours() {
+  var m = SEC_FICHE.meta, f = SEC_FICHE.fiche;
+  if (!f || f.v !== 1) { $('secMsg').innerHTML = '<div class="msg bad">Fiche illisible dans cette sauvegarde.</div>'; return; }
+  var st = statutFiche(f);
+  var sg = statutGuidageP(f);
+  $('secMsg').innerHTML = '<div class="msg ok">Sauvegarde déchiffrée : <b>' + esc(f.pseudo || m.pseudo) +
+    '</b> (ID ' + esc(m.id) + ') · datée du ' + dateFr(m.date) + '.</div>';
+  $('secFiche').hidden = false;
+  $('secFiche').innerHTML =
+    '<h2>📄 Contenu de la sauvegarde — ' + esc(f.pseudo || m.pseudo) + '</h2>' +
+    '<p class="sub">Tout ce que l\'élève avait fait à la date de la sauvegarde : cela remplacera sa fiche actuelle.</p>' +
+    '<div class="kv">' +
+      '<div class="k">Protocole</div><div>' + st.pct + ' %</div>' +
+      '<div class="k">Guidage</div><div>' + sg.ok + ' / 6 étape(s)</div>' +
+      '<div class="k">Sujet</div><div>' + esc(f.sujet.type || '—') + ' : ' + esc(f.sujet.titre || '—') + '</div>' +
+      '<div class="k">Cahier</div><div>' + (f.notes || []).length + ' note(s)</div>' +
+      '<div class="k">Sources</div><div>' + (f.sources || []).length + '</div>' +
+      '<div class="k">Répétitions</div><div>' + (f.reps || []).length + '</div>' +
+      '<div class="k">Dernière modif. élève</div><div>' + dateFr(f.maj) + '</div>' +
+    '</div>' +
+    renderGuidageHtml(f) + renderNotesHtml(f);
+  $('secActions').hidden = false;
+  $('secMdp').value = mdpAlea();
+}
+$('secFichier').addEventListener('change', function () {
+  var f = $('secFichier').files[0];
+  if (!f) return;
+  $('secMsg').innerHTML = '<div class="msg warn">Lecture et déchiffrement de la sauvegarde en cours...</div>';
+  $('secFiche').hidden = true;
+  $('secActions').hidden = true;
+  if (!CLEPRIV) {
+    $('secMsg').innerHTML = '<div class="msg bad">Déverrouillez d\'abord votre clé privée (onglet 🔑 Clés), puis rechargez le fichier.</div>';
+    return;
+  }
+  f.text().then(function (t) {
+    var j;
+    try { j = JSON.parse(t); } catch (e) { throw new Error('Fichier .json illisible.'); }
+    if (j.type !== 'PARCOURSUP-SECOURS' || !j.bloc || !j.id) {
+      throw new Error('Ce fichier n\'est pas une sauvegarde de secours PARCOURSUP.');
+    }
+    return PSUP.dechiffrerProf(CLEPRIV, j.bloc).then(function (json) {
+      SEC_FICHE = { meta: j, fiche: JSON.parse(json) };
+      afficherSecours();
+    });
+  }).catch(function (e) {
+    $('secMsg').innerHTML = '<div class="msg bad">' + esc(e.message) + '</div>';
+  });
+});
+$('btnSecMdp').onclick = function () { $('secMdp').value = mdpAlea(); };
+$('btnSecRestaurer').onclick = function () {
+  if (!SEC_FICHE) return;
+  var mdp = $('secMdp').value.trim();
+  var msg = $('secResultat');
+  if (mdp.length < 10) { msg.innerHTML = '<div class="msg bad">Mot de passe : 10 caractères minimum.</div>'; return; }
+  msg.innerHTML = '<div class="msg warn">Chiffrement de la fiche restaurée en cours...</div>';
+  var json = JSON.stringify(SEC_FICHE.fiche);
+  Promise.all([
+    PSUP.chiffrerEleve(mdp, json),
+    clePublique().then(function (pub) { return PSUP.chiffrerProf(pub, json); })
+  ]).then(function (r) {
+    telecharger(SEC_FICHE.meta.id + '.txt', PSUP.assemblerFichier(r[0], r[1]));
+    msg.innerHTML = '<div class="msg ok">Fichier <b>' + esc(SEC_FICHE.meta.id) + '.txt</b> produit et téléchargé : téléversez-le dans <b>PARCOURSUP/DATA/</b> (il remplace l\'ancien du même nom). L\'élève ouvre ensuite sa page avec le nouveau mot de passe : tout son travail est restauré à la date de la sauvegarde.</div>';
+  }).catch(function (e) {
+    msg.innerHTML = '<div class="msg bad">' + esc(e.message) + '</div>';
+  });
+};
+$('btnSecBon').onclick = function () {
+  if (!SEC_FICHE) return;
+  var mdp = $('secMdp').value.trim();
+  if (!mdp) { $('secResultat').innerHTML = '<div class="msg bad">Saisissez ou générez d\'abord le nouveau mot de passe.</div>'; return; }
+  telecharger('bon_' + SEC_FICHE.meta.id + '.txt',
+    'PARCOURSUP — ' + SEC_FICHE.fiche.pseudo + ' (ID ' + SEC_FICHE.meta.id + ')\n' +
+    'Nouveau mot de passe : ' + mdp + '\n' +
+    'Page : ' + CFG.base + 'ELEVES/' + SEC_FICHE.meta.id + '.html\n' +
+    'Travail restaure a la date de la sauvegarde envoyee.\n');
+  $('secResultat').innerHTML = '<div class="msg ok">Bon élève téléchargé (bon_' + esc(SEC_FICHE.meta.id) + '.txt) : transmettez le nouveau mot de passe en main propre, jamais par message en clair.</div>';
+};
 
 function voirDetail(r) {
   var f = r.fiche;

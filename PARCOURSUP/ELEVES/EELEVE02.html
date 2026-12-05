@@ -66,6 +66,12 @@ padding:7px 14px;cursor:pointer;font-weight:600;font-size:.85rem;color:var(--dim
 font-variant-numeric:tabular-nums;margin:8px 0}
 .repliste{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .repliste span{background:#e2e8f8;border-radius:8px;padding:3px 9px;font-size:.8rem}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
+.chip{border:1.5px solid var(--line);background:#fbfcff;border-radius:999px;
+padding:5px 12px;cursor:pointer;font-size:.82rem;color:var(--dim);font-weight:600}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip.perso{border-style:dashed}
+.card label.lab,.card div.lab{font-weight:700;color:var(--accent2);font-size:.85rem;margin:6px 0 2px}
 .ficheRO{background:#fbfcff;border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
 .ficheRO h3{margin:0 0 6px;font-size:.85rem;color:var(--accent2)}
 kbd{background:#e2e8f8;border-radius:5px;padding:1px 6px;font-size:.8rem}
@@ -94,7 +100,8 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
   <div style="margin-top:10px"><button class="btn" id="btnOuvrir">Déverrouiller ma fiche</button></div>
   <div id="lockMsg"></div>
   <p class="sub" style="margin-top:14px">ℹ️ <b>Avertissement :</b> votre professeur peut lire votre
-  fiche, votre cahier de recherche et vous écrire des commentaires (onglet « 💬 Commentaires »).
+  fiche, votre cahier de recherche, votre auto-portrait (onglet « 🧭 Me guider ») et vous écrire
+  des commentaires (onglet « 💬 Commentaires »).
   Personne d'autre que vous et lui ne peut les lire : tout est chiffré. Mot de passe oublié ?
   Demandez au professeur : lui seul peut réinitialiser votre page (le contenu actuel serait perdu).</p>
 </section>
@@ -103,7 +110,8 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
 <section id="app" hidden>
 
 <div class="tabs">
-  <button class="tab on" data-t="fiche">📝 Ma fiche</button>
+  <button class="tab on" data-t="guide">🧭 Me guider</button>
+  <button class="tab" data-t="fiche">📝 Ma fiche</button>
   <button class="tab" data-t="notes" id="btnNotes">📓 Brouillon</button>
   <button class="tab" data-t="coms" id="btnComs">💬 Commentaires</button>
   <button class="tab" data-t="repetition">⏱️ Mode répétition</button>
@@ -113,16 +121,122 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
 
 <div id="banLocal" class="msg warn" hidden></div>
 
+<!-- ---- ONGLET GUIDAGE (feuille de route pas à pas) ---- -->
+<div id="tab-guide">
+
+  <div class="card">
+    <h2>🧭 Ma feuille de route <span id="gStepsPill" class="pill bad">0 / 6 étape(s)</span></h2>
+    <p class="hint">Pas d'idée ? Pas grave : c'est exactement pour ça que cette page existe.
+    Chaque étape prend <b>5 à 10 minutes</b>, et le gros bouton ci-dessous t'emmène toujours
+    à ce qu'il faut faire <b>maintenant</b>. Personne d'autre que toi et ton professeur ne voit tes réponses.</p>
+    <div class="chips" id="feuilleSteps"></div>
+    <div id="prochaineAction"></div>
+  </div>
+
+  <div class="card" id="cardG0">
+    <h2><span class="num">1</span>Je fais mon auto-portrait <span id="stG0" class="pill bad">à faire</span></h2>
+    <p class="hint">Clique sur les mots qui te ressemblent : <b>au moins 3 qualités et 2 défauts</b>
+    (tout le monde en a, c'est normal et personne n'est jugé). Rien à écrire : juste des clics.</p>
+    <div class="lab">Mes qualités (celles que les autres voient en moi)</div>
+    <div class="chips" id="chipsQualites"></div>
+    <div class="row" style="margin-top:2px">
+      <div style="flex:2"><input type="text" id="qualitePerso" maxlength="40" placeholder="Un mot qui me correspond et qui n'est pas dans la liste"></div>
+      <div><button class="btn ghost small" id="btnQualitePerso" type="button">+ Ajouter</button></div>
+    </div>
+    <div class="lab" style="margin-top:12px">Mes défauts (les vrais, pas ceux pour faire joli)</div>
+    <div class="chips" id="chipsDefauts"></div>
+    <div class="row" style="margin-top:2px">
+      <div style="flex:2"><input type="text" id="defautPerso" maxlength="40" placeholder="Un défaut qui me coûte parfois..."></div>
+      <div><button class="btn ghost small" id="btnDefautPerso" type="button">+ Ajouter</button></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div><label>Un moment où j'ai été fier(ère) de moi (école, sport, famille, bricolage...)</label>
+        <textarea id="gFier" maxlength="280" rows="2" placeholder="Ex. : le jour où mon premier programme a marché du premier coup..."></textarea></div>
+      <div><label>Une situation où un défaut m'a coûté quelque chose</label>
+        <textarea id="gCoute" maxlength="280" rows="2" placeholder="Ex. : un devoir rendu en retard parce que je m'y suis pris trop tard..."></textarea></div>
+    </div>
+    <details><summary class="hint">💡 Aucune idée de mes qualités ? Fais ce mini-exercice (3 minutes)</summary>
+      <p class="hint">Demande à deux personnes qui te connaissent bien (parent, ami, professeur) :
+      <b>« Cite-moi 3 qualités et 2 défauts que tu me vois. »</b> Note leurs mots en cliquant ci-dessus.
+      C'est une vraie enquête, exactement comme pour un métier : ici, ta source vivante, c'est ton entourage.
+      Tu peux aussi noter dans ton cahier 📓 ce que cet exercice t'apprends.</p></details>
+  </div>
+
+  <div class="card" id="cardG1">
+    <h2><span class="num">2</span>Ce que j'aime / ce que je fuis <span id="stG1" class="pill bad">à faire</span></h2>
+    <p class="hint">Clique sur ce qui est vrai pour toi (<b>au moins 3 « j'aime »</b>). Sois honnête :
+    il n'y a pas de bonne réponse, et une « mauvaise » réponse honnête sert plus qu'une belle réponse inventée.</p>
+    <div class="lab">J'aime...</div>
+    <div class="chips" id="chipsAime"></div>
+    <div class="lab" style="margin-top:12px">Je n'aime pas / je fuis...</div>
+    <div class="chips" id="chipsAimePas"></div>
+  </div>
+
+  <div class="card" id="cardG2">
+    <h2><span class="num">3</span>J'imagine ma vie après le bac <span id="stG2" class="pill bad">à faire</span></h2>
+    <p class="hint">Réponds avec ton ressenti du moment, « je n'en sais rien » est une vraie réponse :
+    elle débloque des pistes pour t'aider. Cinq petites questions, aucune à rédiger.</p>
+    <div id="aspQuestions"></div>
+    <div id="aspPistes" hidden>
+      <div class="lab" style="margin-top:12px">🧩 Des pistes concrètes à explorer (des suggestions, pas des conseils)</div>
+      <p class="hint">« Vérifier » ouvre une recherche pour contrôler la piste (fais-le toujours : c'est le réflexe
+      n°1 d'une bonne enquête), et « Ajouter au cahier » la note dans ton cahier 📓 pour la creuser plus tard.</p>
+      <div id="pistesListe"></div>
+    </div>
+  </div>
+
+  <div class="card" id="cardG3">
+    <h2><span class="num">4</span>Je choisis un sujet et je le fais valider <span id="stG3" class="pill bad">à faire</span></h2>
+    <p class="hint">Ton sujet peut être un métier, une formation ou un parcours complet.
+    Règle d'or : commence par ce qui te rend <b>un peu curieux</b> — même un petit
+    « ça a l'air bizarre, je veux comprendre » suffit largement. Un sujet « prestige » qui t'ennuie
+    est un mauvais sujet ; un sujet modeste qui te intrigue est un excellent sujet.</p>
+    <details><summary class="hint">👀 Trois exemples de sujets qui marchent bien</summary>
+      <p class="hint">« Technicien en robotique : ce que fait vraiment ce métier » ·
+      « Devenir pilote de drone professionnel après un BTS » ·
+      « Ingénieur(e) test en aéronautique : 5 ans après le bac ».
+      Un bon sujet est précis, vérifiable, et un peu surprenant.</p></details>
+    <button class="btn" id="btnAllerSujet" type="button">📝 Remplir mon sujet dans Ma fiche →</button>
+  </div>
+
+  <div class="card" id="cardG4">
+    <h2><span class="num">5</span>Je cherche comme un professionnel <span id="stG4" class="pill bad">à faire</span></h2>
+    <p class="hint">La méthode : <b>30 à 45 minutes par jour, 7 jours</b>. Chaque jour a sa mission
+    (« Mon journal » dans Ma fiche) avec un mode d'emploi concret. Note <b>tout</b> dans le cahier 📓
+    avec sa source : c'est obligatoire, et c'est exactement ce que ton professeur regarde.</p>
+    <details><summary class="hint">🧰 Boîte à sources sûres pour démarrer</summary>
+      <p class="hint">
+      <b>Onisep</b> — fiches métiers et formations officielles : <a href="https://www.onisep.fr/" target="_blank" rel="noopener">onisep.fr ↗</a><br>
+      <b>Parcoursup</b> — toutes les formations, avec leurs chiffres de sélection : <a href="https://www.parcoursup.gouv.fr/" target="_blank" rel="noopener">parcoursup.gouv.fr ↗</a><br>
+      <b>France Travail</b> — salaires réels et recrutement par métier : <a href="https://www.francetravail.org/" target="_blank" rel="noopener">francetravail.org ↗</a><br>
+      <b>Vidéos « journée type »</b> — tape « journée type + nom du métier » sur une plateforme vidéo et
+      regarde deux professionnels différents : ça compte comme source vivante.<br>
+      <b>Une vraie personne</b> — un professionnel de ton entourage (parent, voisin, ancien élève) vaut
+      dix sites web : prépare 5 questions, note mot pour mot, et tu as ta source vivante.</p></details>
+    <button class="btn" id="btnAllerNotes" type="button">📓 Ouvrir mon cahier de recherche →</button>
+  </div>
+
+  <div class="card" id="cardG5">
+    <h2><span class="num">6</span>Je prépare mon oral (3-4 minutes, sans note) <span id="stG5" class="pill bad">à faire</span></h2>
+    <p class="hint">Dès que ton plan est rédigé, passe en mode répétition : debout, à voix haute,
+    chronomètre en main. Trois passages chronométrés valident l'étape — et c'est le meilleur
+    moyen de découvrir que tu sais déjà plus de choses que tu ne crois.</p>
+    <button class="btn" id="btnAllerRepet" type="button">⏱️ Passer en mode répétition →</button>
+  </div>
+</div>
+
 <!-- ---- ONGLET FICHE ---- -->
-<div id="tab-fiche">
+<div id="tab-fiche" hidden>
 
   <div class="card">
     <h2>Avancement du protocole <span id="avancement" class="pill warn">0 %</span></h2>
     <div class="pbar"><div id="pbar"></div></div>
     <div id="avDetails" class="hint"></div>
+    <p class="hint" style="margin-top:6px">Perdu(e) ? L'onglet <b>🧭 Me guider</b> (à côté) vous dit toujours
+    quoi faire maintenant, étape par étape.</p>
   </div>
 
-  <div class="card">
+  <div class="card" id="cardSujet">
     <h2><span class="num">1</span>Mon sujet <span id="stSujet" class="pill bad">à faire</span></h2>
     <p class="hint">À valider auprès du professeur au Jour 1. Un seul élève par sujet.</p>
     <div class="row">
@@ -143,6 +257,10 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
     <div style="margin-top:8px">
       <label>Une phrase : pourquoi ce sujet m'intéresse</label>
       <textarea id="sujetMotiv" maxlength="350" rows="2"></textarea>
+      <details style="margin-top:6px"><summary class="hint">💡 Je ne sais pas quoi écrire ? Des amorces de phrases</summary>
+        <p class="hint">« Ce métier m'attire parce que j'aime... » · « Depuis [un moment précis], je me demande
+        ce que fait vraiment un(e)... » · « On en parle peu, mais ce métier sert à... » —
+        <b>2 phrases honnêtes suffisent</b>, elles pourront changer plus tard.</p></details>
     </div>
   </div>
 
@@ -325,7 +443,8 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
 
 <footer>
   Fiche chiffrée AES-256-GCM dans votre navigateur · seuls vous et votre professeur pouvez la lire ·
-  votre professeur peut vous laisser des commentaires chiffrés (onglet 💬) ·
+  il peut aussi lire votre cahier de recherche et votre auto-portrait, et vous laisser des
+  commentaires chiffrés (onglet 💬) ·
   une sauvegarde locale chiffrée protège votre travail en cas d'oubli d'enregistrement.
 </footer>
 </section>
@@ -515,6 +634,7 @@ var chrono = { t0: null, timer: null };
 function ficheVide() {
   return {
     v: 1, pseudo: CFG.pseudo, classe: CFG.classe, cc: b64Alea(32), notes: [],
+    guidage: guidageVide(),
     sujet: { type: "", titre: "", motivation: "" },
     sources: [],
     journal: { j1: "", j2: "", j3: "", j4: "", j5: "", j6: "", j7: "" },
@@ -554,6 +674,22 @@ var MISSIONS = {
   j5: "Jour 5 — Rédiger le plan imposé en 5 parties.",
   j6: "Jour 6 — Mémoriser le squelette, répéter à voix haute debout, chronomètre en main.",
   j7: "Jour 7 — Deux répétitions finales : 3 à 4 minutes, sans fiche."
+};
+var MISSIONS_AIDE = {
+  j1: "Ouvre un moteur de recherche, tape ton sujet + « métier » ou « formation ». Ouvre 3 résultats : note dans le cahier 📓 les 2 qui semblent sérieux (site officiel, journal, établissement) et dis en une ligne pourquoi tu gardes ou élimines chacun.",
+  j2: "Pour ta source vivante : tape « journée type + ton métier » sur une plateforme vidéo (regarde 2 pros différents), ou prépare 5 questions pour un professionnel de ton entourage. Note mot pour mot ce que tu apprends, dans le cahier 📓.",
+  j3: "Cherche : salaire débutant, taux d'insertion, nombre de places en première année, effectifs du métier. Note chaque chiffre AVEC sa source dans le cahier, puis garde les 2 meilleurs pour « Mes deux chiffres clés ».",
+  j4: "Relis tes notes : barre ce que tu ne peux pas vérifier (rumeurs, « on dit que... »). Garde ce qui revient dans au moins deux sources différentes. Note ici ce que tu as éliminé, et pourquoi.",
+  j5: "Rédige le plan partie par partie (2 à 4 phrases par partie) avec les amorces de phrases de « Mon plan imposé ». Ne vise pas la perfection : un plan simple que tu comprends vaut mieux qu'un plan compliqué.",
+  j6: "Lis ton plan 3 fois, puis cache-le et résume-le à voix haute, debout. Chaque passage chronométré compte (mode répétition ⏱️), sans notes, comme le jour J.",
+  j7: "Deux passages complets chronométrés, devant une autre personne si possible. Note ce qui a coincé, relis juste ces points, puis arrête : c'est prêt."
+};
+var PLAN_AIDE = {
+  accroche: "« Le/la [métier], c'est la personne qui... » · « Vous saviez que... ? » · « Moi, ce qui m'a attiré dans ce métier, c'est... »",
+  concret: "« Sa journée commence par... » · « Il/elle utilise [outil, machine, logiciel] pour... » · « La compétence n°1 de ce métier, c'est... »",
+  chemin: "« Après le bac, on passe par... » · « La formation dure X ans, et il faut un dossier solide parce que... » · « Il existe aussi une autre voie :... »",
+  surprise: "« Ce qui m'a le plus étonné, c'est que... » · « Contre toute attente, ... » · « Personne ne le devine, mais... »",
+  avis: "« Après cette enquête, je me vois (bien / mal) dans ce métier parce que... » · « Ce qui me tente : ... Ce qui me retient : ... » · « En tout cas, j'ai appris que... »"
 };
 var PLAN_DEFS = [
   ['accroche', '1. L\'accroche (1-2 phrases : qu\'est-ce que c\'est, pourquoi ça m\'intéresse)'],
@@ -623,6 +759,8 @@ function construireFiche() {
     var d = document.createElement('div');
     d.className = 'jour';
     d.innerHTML = '<div class="lab">' + MISSIONS[k] + '</div>' +
+      '<details style="margin:2px 0 6px"><summary class="hint">Comment faire concrètement ?</summary>' +
+      '<p class="hint">' + MISSIONS_AIDE[k] + '</p></details>' +
       '<textarea id="jour-' + k + '" maxlength="280" rows="2">' + esc(ET.journal[k] || '') + '</textarea>';
     j.appendChild(d);
   });
@@ -632,6 +770,8 @@ function construireFiche() {
     var d = document.createElement('div');
     d.style.marginBottom = '10px';
     d.innerHTML = '<label>' + esc(pd[1]) + '</label>' +
+      '<details style="margin:2px 0 6px"><summary class="hint">💡 Un coup de main pour démarrer (amorces de phrases)</summary>' +
+      '<p class="hint">' + PLAN_AIDE[pd[0]] + '</p></details>' +
       '<textarea id="plan-' + pd[0] + '" maxlength="1200" rows="3">' + esc(ET.plan[pd[0]] || '') + '</textarea>';
     p.appendChild(d);
   });
@@ -646,12 +786,14 @@ function construireFiche() {
   $('iaVer').checked = !!ET.ia.verifie;
   $('iaZone').hidden = !ET.ia.utilise;
   ET.notes = ET.notes || [];
+  construireGuidage();
   renderNotes();
   majNotesStats();
   majStatut();
 }
 
 function lireFiche() {
+  lireGuidage();
   ET.sujet.type = $('sujetType').value;
   ET.sujet.titre = txt('sujetTitre');
   ET.sujet.motivation = txt('sujetMotiv');
@@ -697,7 +839,7 @@ function majStatut() {
 
 /* ================= Onglets ================= */
 function montrer(t) {
-  ['fiche','notes','coms','repetition','save','mdp'].forEach(function (k) {
+  ['guide','fiche','notes','coms','repetition','save','mdp'].forEach(function (k) {
     $('tab-' + k).hidden = (k !== t);
   });
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
@@ -706,6 +848,7 @@ function montrer(t) {
   if (t === 'repetition') vueRepetition();
   if (t === 'coms') chargerComs(true);
   if (t === 'notes') { renderNotes(); majNotesStats(); }
+  if (t === 'guide') majGuidage();
 }
 
 /* ================= Mode répétition ================= */
@@ -898,275 +1041,177 @@ $('btnOuvrir').onclick = function () {
 };
 $('inMdp').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') $('btnOuvrir').onclick(); });
 
-/* ================= Cahier de recherche (brouillon chiffré) ================= */
-var NOTES_FILTRE = 'tout';
-var MAX_NOTES = 60;
-var ICONES_NOTES = { trouve: '🔍', idee: '💡', question: '❓' };
-
-function noteLigneSrc(src) {
-  src = src || {};
-  var div = document.createElement('div');
-  div.className = 'jour';
-  var opts = Object.keys(TYPES_SRC).map(function (k) {
-    return '<option value="' + k + '"' + (src.k === k ? ' selected' : '') + '>' + TYPES_SRC[k] + '</option>';
-  }).join('');
-  div.innerHTML =
-    '<div class="row">' +
-      '<div style="flex:2"><label>Source (titre ou nom)</label>' +
-        '<input type="text" class="ns-titre" maxlength="120" placeholder="Ex. : Onisep, fiche métier" value="' + esc(src.t || '') + '"></div>' +
-      '<div><label>Type</label><select class="ns-type">' + opts + '</select></div>' +
-    '</div>' +
-    '<div class="row" style="margin-top:6px">' +
-      '<div style="flex:2"><label>Lien (URL, si disponible)</label>' +
-        '<input type="text" class="ns-lien" maxlength="300" placeholder="https://..." value="' + esc(src.l || '') + '"></div>' +
-      '<div><label>Ce que vous en avez tiré</label>' +
-        '<input type="text" class="ns-detail" maxlength="200" value="' + esc(src.d || '') + '"></div>' +
-    '</div>' +
-    '<button class="btn ghost small" style="margin-top:6px">Retirer cette source</button>';
-  div.querySelector('button').onclick = function () { div.remove(); };
-  return div;
+/* ================= Guidage pas à pas (feuille de route) ================= */
+function guidageVide() {
+  return {
+    qualites: [], defauts: [], fier: '', coute: '',
+    aime: [], aimePas: [],
+    asp: { etudes: '', travail: '', equipe: '', lieu: '', priorite: '' },
+    pistes: []
+  };
 }
-$('btnNoteSrc').onclick = function () { $('noteSrcs').appendChild(noteLigneSrc(null)); };
 
-function lireNotesSrcs() {
-  var srcs = [];
-  Array.prototype.forEach.call(document.querySelectorAll('#noteSrcs .jour'), function (d) {
-    var t = d.querySelector('.ns-titre').value.trim();
-    if (t) {
-      srcs.push({
-        t: t.slice(0, 120),
-        k: d.querySelector('.ns-type').value,
-        l: d.querySelector('.ns-lien').value.trim().slice(0, 300),
-        d: d.querySelector('.ns-detail').value.trim().slice(0, 200)
-      });
-    }
+var QUALITES = ['Créatif/Créative', 'Curieux/Curieuse', 'Manuel/Manuelle', 'Logique', 'Organisé(e)',
+  'À l\'écoute', 'Persévérant(e)', 'Meneur/Meneuse', 'Ponctuel(le)', 'Rigoureux(se)',
+  'Entraideur(se)', 'Bon(ne) en équipe', 'Calme', 'Imaginatif/Imaginative'];
+var DEFAUTS = ['Distrait(e)', 'Désorganisé(e)', 'Impatient(e)', 'Réservé(e)', 'Manque de confiance',
+  'Procrastinateur(trice)', 'Têtu(e)', 'S\'énerve vite', 'Brouillon(nne)', 'Trop dans ma bulle',
+  'Parle trop', 'Écoute peu'];
+var AIME = ['Bricoler / réparer', 'Coder / informatique', 'Dessiner / modéliser', 'Calculer',
+  'Travailler en équipe', 'Aider les autres', 'Expliquer des choses', 'Le sport',
+  'Les jeux vidéo', 'Les voitures / mécanique', 'La nature / les animaux', 'Voyager',
+  'Créer des vidéos', 'Monter / démonter', 'Résoudre des énigmes', 'Piloter des drones'];
+var AIME_PAS = ['Rédiger longtemps', 'Le français', 'Les maths', 'Attendre / ne rien faire',
+  'Le bricolage', 'Rester assis(e)', 'Parler devant la classe', 'Se lever tôt', 'La routine'];
+
+var ASP_QUESTIONS = [
+  ['etudes', 'Après le bac, des études...', {
+    longues: 'Longues (5 ans ou plus)', courtes: 'Courtes (2-3 ans : BTS, BUT)',
+    tot: 'Le plus court possible : je veux travailler', bof: 'Vraiment aucune idée'}],
+  ['travail', 'Ce qui me tente le plus dans un travail...', {
+    creer: 'Créer, imaginer, concevoir', reparer: 'Réparer, manipuler, mettre au point',
+    organiser: 'Organiser, diriger, gérer', aider: 'Aider, accompagner, soigner',
+    vendre: 'Vendre, convaincre, négocier', analyser: 'Analyser, mesurer, contrôler'}],
+  ['equipe', 'Plutôt...', {
+    equipe: 'En équipe tout le temps', mixte: 'Un mix équipe / seul(e)', seul: 'Seul(e) la plupart du temps'}],
+  ['lieu', 'Mon poste idéal...', {
+    terrain: 'Sur le terrain : atelier, extérieur, chantier', bureau: 'Au bureau ou en laboratoire',
+    mixte: 'Un peu des deux, ça bouge'}],
+  ['priorite', 'Ce qui compte le plus pour moi...', {
+    salaire: 'Le salaire', stabilite: 'La stabilité de l\'emploi', passion: 'La passion pour ce que je fais',
+    proche: 'Rester près de chez moi', utile: 'Être utile aux autres'}]
+];
+
+var PISTES = {
+  creer: [
+    ['Développeur / développeuse d\'applications', 'BUT Informatique ou BTS Systèmes Numériques, débouchés solides partout.', 'court'],
+    ['Designer industriel / modélisateur 3D', 'BUT Génie Mécanique et Productique ; écoles de design (portfolio exigé).', 'court'],
+    ['Ingénieur(e) en conception (robotique, aéronautique...)', 'Prépa scientifique (CPGE) ou écoles d\'ingénieurs post-bac (INSA, UT...).', 'longues']
+  ],
+  reparer: [
+    ['Technicien(ne) de maintenance industrielle', 'BUT GMP ou BTS : on ne trouve pas assez de candidats, l\'insertion est excellente.', 'court'],
+    ['Électrotechnicien(ne) / automaticien(ne)', 'BUT GEII : usines, robots, énergies renouvelables.', 'court'],
+    ['Ingénieur(e) mécatronique', 'Systèmes robotisés : prépa ou BUT puis école d\'ingénieurs.', 'longues']
+  ],
+  organiser: [
+    ['Chef / cheffe de chantier (bâtiment)', 'BTS Bâtiment ou BUT GC : recruter, planifier, diriger sur le terrain.', 'court'],
+    ['Responsable logistique / production', 'BUT GMP ou QLIO : organiser des flux, des équipes, des délais.', 'court'],
+    ['Ingénieur(e) chef de projet technique', 'Bac+5 par école d\'ingénieurs : on garde la technique en pilotant.', 'longues']
+  ],
+  aider: [
+    ['Technicien(ne) biomédical', 'BTS ou BUT : réparer les machines des hôpitaux, au contact du soin.', 'court'],
+    ['Technicien(ne) en sécurité / prévention (SSIAP, incendie)', 'Formations courtes, beaucoup de recrutement, rôle utile et concret.', 'court'],
+    ['Ingénieur(e) en santé / environnement', 'Écoles spécialisées (eau, air, prévention) après prépa ou BUT.', 'longues']
+  ],
+  vendre: [
+    ['Technico-commercial(e)', 'BTS NDRC ou BUT TC : vendre du matériel technique, véhicule de société fréquent.', 'court'],
+    ['Chargé(e) de clientèle industrie / énergie', 'On associe relation humaine et technique : idéal STI2D.', 'court'],
+    ['Ingénieur(e) d\'affaires', 'Bac+5 : négocier de gros contrats techniques, côté relation et stratégie.', 'longues']
+  ],
+  analyser: [
+    ['Technicien(ne) qualité / contrôle (métrologie)', 'BUT QLIO ou BTS : mesurer, vérifier, certifier.', 'court'],
+    ['Technicien(ne) d\'essais / laboratoire (énergies, matériaux)', 'BUT GEII/GMP : tester des prototypes, rédiger des comptes rendus.', 'court'],
+    ['Ingénieur(e) data / statistique industrielle', 'BUT puis école : l\'industrie manque de gens qui savent analyser des chiffres.', 'longues']
+  ]
+};
+
+function statutGuidage(f) {
+  var g = f && f.guidage ? f.guidage : guidageVide();
+  var st = [];
+  st.push(['Auto-portrait', (g.qualites || []).length >= 3 && (g.defauts || []).length >= 2]);
+  st.push(['Goûts', (g.aime || []).length >= 3]);
+  st.push(['Aspirations', !!(g.asp && g.asp.etudes && g.asp.travail && g.asp.equipe && g.asp.lieu && g.asp.priorite)]);
+  st.push(['Sujet validé', !!(f && f.sujet && f.sujet.type && f.sujet.titre && f.sujet.motivation)]);
+  st.push(['Recherche', (f && f.sources || []).filter(function (x) { return x && x.t && x.k; }).length >= 4]);
+  st.push(['Oral répété', (f && f.reps || []).length >= 3]);
+  return { steps: st, ok: st.filter(function (x) { return x[1]; }).length };
+}
+
+function rendChips(id, liste, arr) {
+  var c = $(id);
+  if (!c) return;
+  c.innerHTML = '';
+  liste.concat((arr || []).filter(function (v) { return liste.indexOf(v) < 0; })).forEach(function (v) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip' + (liste.indexOf(v) < 0 ? ' perso' : '') + ((arr || []).indexOf(v) >= 0 ? ' on' : '');
+    b.textContent = v;
+    b.onclick = function () {
+      var i = arr.indexOf(v);
+      if (i >= 0) arr.splice(i, 1); else arr.push(v);
+      b.classList.toggle('on');
+      majGuidage();
+      sauvegardeLocale();
+    };
+    c.appendChild(b);
   });
-  return srcs;
 }
 
-$('btnNoteAjouter').onclick = function () {
-  var msg = $('noteMsg');
-  var type = $('noteType').value;
-  var titre = $('noteTitre').value.trim();
-  var texte = $('noteTexte').value.trim();
-  var srcs = lireNotesSrcs();
-  if (!titre) { msg.innerHTML = '<div class="msg bad">Donnez un titre court à votre note.</div>'; return; }
-  if (!texte) { msg.innerHTML = '<div class="msg bad">Écrivez le contenu de votre note (ou une idée à garder).</div>'; return; }
-  if (!srcs.length) { msg.innerHTML = '<div class="msg bad">Source obligatoire : ajoutez au moins une source (titre + type), même sans lien.</div>'; return; }
+function rendAsp() {
+  var c = $('aspQuestions');
+  c.innerHTML = '';
+  ASP_QUESTIONS.forEach(function (q) {
+    var d = document.createElement('div');
+    d.className = 'jour';
+    var h = '<div class="lab">' + esc(q[1]) + '</div><div class="chips">';
+    Object.keys(q[2]).forEach(function (k) {
+      h += '<button type="button" class="chip' + (ET.guidage.asp[q[0]] === k ? ' on' : '') +
+        '" data-q="' + q[0] + '" data-k="' + k + '">' + esc(q[2][k]) + '</button>';
+    });
+    h += '</div>';
+    d.innerHTML = h;
+    Array.prototype.forEach.call(d.querySelectorAll('button'), function (b) {
+      b.onclick = function () {
+        ET.guidage.asp[b.dataset.q] = (ET.guidage.asp[b.dataset.q] === b.dataset.k ? '' : b.dataset.k);
+        rendAsp();
+        rendPistes();
+        majGuidage();
+        sauvegardeLocale();
+      };
+    });
+    c.appendChild(d);
+  });
+}
+
+function pistesPour(asp) {
+  var base = PISTES[asp.travail] || [];
+  var ordre = asp.etudes === 'longues' ? ['longues', 'court'] : ['court', 'longues'];
+  return base.slice().sort(function (a, b) {
+    return ordre.indexOf(a[2]) - ordre.indexOf(b[2]);
+  });
+}
+
+function rendPistes() {
+  var ok = statutGuidage(ET).steps[2][1];
+  $('aspPistes').hidden = !ok;
+  if (!ok) { ET.guidage.pistes = []; return; }
+  var ps = pistesPour(ET.guidage.asp);
+  ET.guidage.pistes = ps.map(function (p) { return p[0]; });
+  var l = $('pistesListe');
+  l.innerHTML = '';
+  ps.forEach(function (p) {
+    var d = document.createElement('div');
+    d.className = 'jour';
+    d.style.borderLeft = '3px solid var(--line)';
+    d.style.paddingLeft = '10px';
+    d.innerHTML =
+      '<div class="statligne" style="flex-wrap:wrap;gap:6px"><b style="flex:1">' + esc(p[0]) + '</b>' +
+      '<a class="btn ghost small" target="_blank" rel="noopener" href="https://www.google.com/search?q=' +
+        encodeURIComponent('onisep métier ' + p[0]) + '">↗ Vérifier</a> ' +
+      '<button type="button" class="btn violet small">➕ Ajouter au cahier</button></div>' +
+      '<div class="hint">' + esc(p[1]) + '</div>';
+    d.querySelector('button').onclick = function () { ajouterPisteCahier(p); };
+    l.appendChild(d);
+  });
+}
+
+function ajouterPisteCahier(p) {
   if ((ET.notes || []).length >= MAX_NOTES) {
-    msg.innerHTML = '<div class="msg bad">Cahier plein (' + MAX_NOTES + ' notes max) : supprimez ou fusionnez des notes.</div>';
+    alert('Cahier plein (' + MAX_NOTES + ' notes) : supprimez une note d\'abord.');
     return;
   }
   ET.notes = ET.notes || [];
-  ET.notes.push({ d: aujourdhui(), type: type, t: titre, x: texte.slice(0, 4000), s: srcs });
-  $('noteTitre').value = ''; $('noteTexte').value = '';
-  $('noteSrcs').innerHTML = ''; $('noteSrcs').appendChild(noteLigneSrc(null));
-  msg.innerHTML = '<div class="msg ok">Note ajoutée au cahier' + (ICONES_NOTES[type] || '') +
-    ' — pensez à enregistrer (onglet 🔐) pour la publier.</div>';
-  renderNotes();
-  majNotesStats();
-  sauvegardeLocale();
-};
-
-function majNotesStats() {
-  var notes = ET.notes || [];
-  var nsrc = 0, nidee = 0, nq = 0;
-  notes.forEach(function (n) {
-    nsrc += (n.s || []).length;
-    if (n.type === 'idee') nidee++;
-    if (n.type === 'question') nq++;
-  });
-  $('stNNotes').textContent = notes.length;
-  $('stNSources').textContent = nsrc;
-  $('stNIdees').textContent = nidee;
-  $('stNQuestions').textContent = nq;
-  $('stNProto').textContent = statutFiche(ET).pct + ' %';
-  $('stNTaille').textContent = JSON.stringify(ET).length;
-}
-
-function noteCarte(n, idx) {
-  var ic = ICONES_NOTES[n.type] || '🔍';
-  var d = (n.d || '').slice(0, 16).replace('T', ' à ');
-  var srcs = (n.s || []).map(function (src) {
-    var lien = (src.l || '').indexOf('http') === 0
-      ? ' <a href="' + esc(src.l) + '" target="_blank" rel="noopener">↗ ouvrir</a>' : '';
-    return '<li>' + esc(src.t) + ' <span class="sub">(' + esc(TYPES_SRC[src.k] || src.k || '?') + ')</span>' +
-      (src.d ? ' — ' + esc(src.d) : '') + lien + '</li>';
-  }).join('') || '<li><i>aucune source citée</i></li>';
-  return '<div class="card" style="border-left:4px solid var(--line)">' +
-    '<div class="statligne"><b style="flex:1">' + ic + ' ' + esc(n.t) + '</b>' +
-    '<span class="sub">' + esc(d) + '</span></div>' +
-    '<p style="white-space:pre-wrap;margin:8px 0">' + esc(n.x || '') + '</p>' +
-    '<div class="lab" style="font-size:.75rem">Sources citées</div>' +
-    '<ul class="sub" style="margin:2px 0 8px;padding-left:18px">' + srcs + '</ul>' +
-    '<button class="btn ghost small" data-sup="' + idx + '">🗑 Supprimer cette note</button></div>';
-}
-
-function renderNotes() {
-  var cible = $('notesListe');
-  if (!ET) return;
-  var notes = ET.notes || [];
-  ['tout','trouve','idee','question'].forEach(function (f) {
-    if ($('fNotes-' + f)) $('fNotes-' + f).className = 'btn small' + (NOTES_FILTRE === f ? ' violet' : '');
-  });
-  var visibles = notes.map(function (n, i) { return { n: n, i: i }; })
-    .filter(function (e) { return NOTES_FILTRE === 'tout' || (e.n.type === NOTES_FILTRE); })
-    .sort(function (a, b) { return (b.n.d || '').localeCompare(a.n.d || ''); });
-  cible.innerHTML = visibles.length ? visibles.map(function (e) { return noteCarte(e.n, e.i); }).join('') :
-    '<div class="msg warn">Aucune note' + (NOTES_FILTRE === 'tout' ? ' pour l\'instant : ajoutez votre première trouvaille ci-dessus.' : ' dans ce filtre.') + '</div>';
-  Array.prototype.forEach.call(cible.querySelectorAll('button[data-sup]'), function (b) {
-    b.onclick = function () {
-      var i = parseInt(b.dataset.sup, 10);
-      if (!window.confirm('Supprimer cette note du cahier ?')) return;
-      ET.notes.splice(i, 1);
-      renderNotes();
-      majNotesStats();
-      sauvegardeLocale();
-    };
-  });
-}
-['tout','trouve','idee','question'].forEach(function (f) {
-  $('fNotes-' + f).onclick = function () { NOTES_FILTRE = f; renderNotes(); };
-});
-
-/* ================= Commentaires chiffrés du professeur ================= */
-function b64Alea(n) {
-  var u = new Uint8Array(n);
-  (typeof window !== 'undefined' ? window.crypto : globalThis.crypto).getRandomValues(u);
-  return PSUP._internes.b64(u);
-}
-function cheminComs() { return CFG.data.replace(/DATA\/[^/]*$/, 'COMMENTAIRES/' + CFG.id + '.txt'); }
-function cleVus() { return 'psup_coms_vus_' + CFG.id; }
-
-function chargerComs(marquerVus) {
-  if (!ET) return;
-  $('comsStatut').textContent = 'chargement…';
-  var k = null;
-  try {
-    if (!ET.cc) throw new Error('nokey');
-    k = crypto.subtle.importKey('raw', PSUP._internes.unb64(ET.cc), { name: 'AES-GCM' }, false, ['decrypt']);
-  } catch (e) { k = null; }
-  fetchTexte(cheminComs()).then(function (t) {
-    var lignes = t.split(/\r?\n/).filter(function (l) { return l.indexOf('AVISC|') === 0; });
-    if (!k) return [];
-    return Promise.all(lignes.map(function (l) {
-      var p = l.split('|');
-      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: PSUP._internes.unb64(p[1]) }, k, PSUP._internes.unb64(p[2]))
-        .then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); })
-        .catch(function () { return null; });
-    }));
-  }).then(function (cs) {
-    var coms = (cs || []).filter(function (c) { return c && c.t; });
-    coms.sort(function (a, b) { return (a.d || '').localeCompare(b.d || ''); });
-    var vus = 0;
-    try { vus = parseInt(localStorage.getItem(cleVus()) || '0', 10) || 0; } catch (e) {}
-    var nouveaux = Math.max(0, coms.length - vus);
-    $('btnComs').innerHTML = '💬 Commentaires' +
-      (nouveaux > 0 ? ' <span class="pill bad" style="margin-left:6px">' + nouveaux +
-        ' nouveau' + (nouveaux > 1 ? 'x' : '') + '</span>' : '');
-    $('comsStatut').textContent = coms.length ? (coms.length + ' commentaire(s)') : '';
-    $('comsListe').innerHTML = coms.length ? coms.map(function (c) {
-      var d = (c.d || '').slice(0, 16).replace('T', ' à ');
-      return '<div class="card" style="border:2px dashed var(--line)"><b>Professeur</b>' +
-        '<span class="sub" style="float:right">' + esc(d) + '</span>' +
-        '<p style="margin:8px 0 0;white-space:pre-wrap">' + esc(c.t) + '</p></div>';
-    }).join('') : '<div class="msg warn">Aucun commentaire pour l\'instant. Publiez votre fiche pour que votre professeur puisse vous en laisser.</div>';
-    if (!ET.cc) $('comsListe').innerHTML = '<div class="msg warn">Cette fiche n\'a pas encore de clé de commentaires : enregistrez votre fiche (onglet 🔐 Enregistrer) pour l\'activer.</div>';
-    if (marquerVus) { try { localStorage.setItem(cleVus(), String(coms.length)); } catch (e) {} }
-  }).catch(function () {
-    $('comsListe').innerHTML = ET.cc ?
-      '<div class="msg warn">Aucun commentaire publié pour l\'instant.</div>' :
-      '<div class="msg warn">Enregistrez votre fiche (onglet 🔐 Enregistrer) pour pouvoir recevoir des commentaires.</div>';
-    $('comsStatut').textContent = '';
-    if (marquerVus) { try { localStorage.setItem(cleVus(), '0'); } catch (e) {} }
-    $('btnComs').innerHTML = '💬 Commentaires';
-  });
-}
-$('btnComsRafraichir').onclick = function () { chargerComs(true); };
-
-/* ================= Événements fiche ================= */
-$('btnAddSrc').onclick = function () { $('listeSrc').appendChild(ligneSource(null)); };
-$('sujetType').addEventListener('change', majStatut);
-['sujetTitre','sujetMotiv','chiffre1','chiffre2'].forEach(function (id) {
-  $(id).addEventListener('input', majStatut);
-});
-$('iaUse').addEventListener('change', function () {
-  $('iaZone').hidden = !$('iaUse').checked; majStatut();
-});
-['iaDecl','iaVer'].forEach(function (id) { $(id).addEventListener('change', majStatut); });
-Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
-  b.onclick = function () { montrer(b.dataset.t); };
-});
-window.addEventListener('beforeunload', function () {
-  if (ET) { try { lireFiche(); sauvegardeLocale(); } catch (e) {} }
-});
-</script>
-<script>
-/* Suivi d'usage anonyme et invisible v4 (compteurs publics CountAPI, aucune donnee personnelle, aucune inscription).
-   Incremente 15 compteurs d'usage : document, depot et global, chacun sur 5 periodes (total, annee, mois, semaine ISO, jour).
-   Ajoute 6 compteurs de dispersion : un identifiant aleatoire LOCAL (localStorage, jamais transmis) range anonymement
-   dans 1 panier parmi 64 (total, annee, mois, jour) et, par document, le cumul et le jour du panier,
-   pour estimer le nombre de postes distincts et dater leurs visites par document, sans donnee personnelle.
-   v4 : 2 compteurs supplementaires par document et par panier (cumul, jour) pour dater les visites de chaque poste.
-   v3 : exclusion du poste de l'auteur. Ouvrir une fois une page avec ?nocount (ou #nocount) installe un marqueur local
-   qui desactive le comptage pour ce navigateur ; ?recompte le reactive. Effet futur uniquement, par navigateur.
-   Page d'analyse : STATISTIQUES_GITHUB.html a la racine de SEPT2026-JUIN2027. Rien ne s'affiche sur la page. */
-(function(){
-  try{
-    var B="ymc7k2x9";
-    var q=(location.search+"#"+location.hash).toLowerCase();
-    var msg="";
-    if(q.indexOf("nocount")>-1){
-      try{localStorage.setItem(B+"_off","1")}catch(e2){}
-      msg="Comptage d\xE9sactiv\xE9 sur ce navigateur : vos futures visites ne compteront plus. R\xE9activation : ?recompte.";
-    }else if(q.indexOf("recompte")>-1){
-      try{localStorage.removeItem(B+"_off")}catch(e2){}
-      msg="Comptage r\xE9activ\xE9 sur ce navigateur.";
-    }
-    if(msg){
-      try{
-        var nb=document.createElement("div");
-        nb.textContent=msg;
-        nb.setAttribute("style","position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483647;background:#101632;color:#fff;padding:10px 16px;border-radius:10px;font:13px/1.45 system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.35);max-width:90vw;text-align:center");
-        (document.body||document.documentElement).appendChild(nb);
-        setTimeout(function(){if(nb.parentNode)nb.parentNode.removeChild(nb)},9000);
-      }catch(e2){}
-    }
-    var off=false;
-    try{off=localStorage.getItem(B+"_off")==="1"}catch(e2){}
-    if(off)return;
-    var IDS=["h455","r26","GLOBAL"];
-    var seen=B+"_v_"+IDS[0];
-    if(sessionStorage.getItem(seen))return;
-    sessionStorage.setItem(seen,"1");
-    var d=new Date();
-    var y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),j=String(d.getDate()).padStart(2,"0");
-    var t=new Date(Date.UTC(y,d.getMonth(),d.getDate()));
-    t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));
-    var ys=new Date(Date.UTC(t.getUTCFullYear(),0,1));
-    var w=Math.ceil(((t-ys)/86400000+1)/7);
-    var P=["total",String(y),y+"-"+m,y+"-W"+String(w).padStart(2,"0"),y+"-"+m+"-"+j];
-    var U="https://countapi.mileshilliard.com/api/v1/hit/";
-    for(var a=0;a<3;a++)for(var b2=0;b2<5;b2++)
-      fetch(U+B+"_"+IDS[a]+"_"+P[b2]).catch(function(){});
-    try{
-      var L=window.localStorage;
-      var did=L.getItem(B+"_did");
-      if(!did){
-        var h=function(){try{var o=new Uint8Array(1);crypto.getRandomValues(o);return String("0"+o[0].toString(16)).slice(-2);}catch(e){return String("0"+Math.floor(Math.random()*256).toString(16)).slice(-2);}};
-        did=h()+h();
-        L.setItem(B+"_did",did);
-      }
-      var bk="D"+String(parseInt(did.slice(0,2),16)%64).padStart(2,"0");
-      fetch(U+B+"_"+bk).catch(function(){});
-      fetch(U+B+"_"+bk+"_"+y).catch(function(){});
-      fetch(U+B+"_"+bk+"_"+y+"-"+m).catch(function(){});
-      fetch(U+B+"_"+bk+"_"+y+"-"+m+"-"+j).catch(function(){});
-      fetch(U+B+"_"+IDS[0]+"_"+bk).catch(function(){});
-      fetch(U+B+"_"+IDS[0]+"_"+bk+"_"+y+"-"+m+"-"+j).catch(function(){});
-    }catch(e){}
-  }catch(e){}
-})();
-</script>
-</body>
-</html>
+  ET.notes.push({
+    d: aujourdhui(), type: 'idee',
+    t: ('Piste à explorer : ' + p[0]).slice(0, 120),
+    x: p[1] + '\nPourquoi cette piste m\'intéresse : (à compléter en 2 phrases)',

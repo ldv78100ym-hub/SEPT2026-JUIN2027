@@ -99,6 +99,13 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
       <button class="btn violet" id="btnOuvrir">🔓 Déverrouiller</button>
     </div>
     <div id="colMsg"></div>
+    <details style="margin-top:12px">
+      <summary class="sub" style="cursor:pointer;font-weight:700">🔑 Mot de passe oublié ?</summary>
+      <label>Votre code de secours (remis avec votre console)</label>
+      <input type="text" id="inSecEq" autocomplete="off" placeholder="15 caractères" style="font-family:ui-monospace,Consolas,monospace">
+      <div style="margin-top:8px"><button class="btn small" id="btnSecEq">🔓 Retrouver mon mot de passe</button></div>
+      <div id="secEqMsg"></div>
+    </details>
   </div>
 </div>
 
@@ -151,12 +158,16 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
       vous donne une ligne chiffrée à transmettre au professeur.</li>
       <li><b>Revenir plus tard :</b> à chaque nouvelle ouverture du fichier, ressaisissez votre mot de passe.
       La session ne dure pas, c'est une sécurité voulue.</li>
+      <li><b>Code de secours :</b> remis avec votre console, il retrouve votre mot de passe seul
+      (onglet 🔓 Accès, « Mot de passe oublié ? »). Notez-le sur papier, à l'abri de votre téléphone.</li>
     </ol>
     <details>
       <summary style="font-weight:700">Dépannage courant</summary>
       <ul style="margin:8px 0 0;padding-left:20px;font-size:.88rem">
         <li><b>« Mot de passe incorrect » :</b> vérifiez la saisie, puis contactez le professeur si le refus persiste.</li>
-        <li><b>Mot de passe perdu :</b> le professeur regénère votre console en une minute.</li>
+        <li><b>Mot de passe perdu :</b> ouvrez l'onglet 🔓 Accès, « Mot de passe oublié ? », saisissez votre
+        code de secours : votre mot de passe est retrouvé automatiquement. Code perdu aussi : le professeur
+        regénère votre console en une minute.</li>
         <li><b>Fiche « non partagée » :</b> le professeur n'a pas encore publié la vue équipe de cet élève.</li>
         <li><b>Pastille « vue à actualiser » :</b> l'élève a retravaillé sa fiche depuis la publication ;
         demandez au professeur de republier la vue.</li>
@@ -653,6 +664,27 @@ $('btnOuvrir').onclick = function () {
   }).catch(function () {
     CLEQ = null;
     msg.innerHTML = '<div class="msg bad">Mot de passe incorrect ou clé endommagée.</div>';
+  });
+};
+
+/* ---------- Mot de passe oublié : récupération par code de secours ---------- */
+$('btnSecEq').onclick = function () {
+  var msg = $('secEqMsg');
+  var code = ($('inSecEq').value || '').trim();
+  if (!(typeof EQUIPE_SEC1 !== 'undefined' && EQUIPE_SEC1)) {
+    msg.innerHTML = '<div class="msg warn">Cette console n\'embarque pas de code de secours : demandez au professeur une console récente (avec code de secours), ou votre mot de passe initial.</div>';
+    return;
+  }
+  if (!code) { msg.innerHTML = '<div class="msg bad">Saisissez votre code de secours.</div>'; return; }
+  msg.innerHTML = '<div class="msg warn">Vérification du code (dérivation de la clé)…</div>';
+  PSUP.dechiffrerEleve(code, EQUIPE_SEC1).then(function (j) {
+    var o = JSON.parse(j);
+    var pw = String(o.pw || '');
+    if (!pw) throw new Error('vide');
+    $('colMdp').value = pw;
+    msg.innerHTML = '<div class="msg ok">✔ Mot de passe retrouvé et pré-rempli ci-dessus : cliquez sur « 🔓 Déverrouiller ».</div>';
+  }).catch(function () {
+    msg.innerHTML = '<div class="msg bad">Code de secours incorrect.</div>';
   });
 };
 

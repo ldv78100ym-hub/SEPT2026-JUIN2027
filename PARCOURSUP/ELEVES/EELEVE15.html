@@ -106,9 +106,24 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
   <div id="lockMsg"></div>
   <p class="sub" style="margin-top:14px">ℹ️ <b>Avertissement :</b> votre professeur peut lire votre
   fiche, votre cahier de recherche, votre auto-portrait (onglet « 🧭 Me guider ») et vous écrire
-  des commentaires (onglet « 💬 Commentaires »).
-  Personne d'autre que vous et lui ne peut les lire : tout est chiffré. Mot de passe oublié ?
-  Demandez au professeur : lui seul peut réinitialiser votre page (le contenu actuel serait perdu).</p>
+  des commentaires (onglet « 💬 Commentaires »). Personne d'autre que vous et lui ne peut les
+  lire : tout est chiffré. Mot de passe oublié ? Voir la procédure de secours ci-dessous :
+  votre travail peut être restauré.</p>
+  <details style="text-align:left;margin-top:10px">
+    <summary class="hint">🔑 Mot de passe perdu ? La procédure de secours (3 étapes)</summary>
+    <p class="hint">
+    Pendant que vous travaillez, votre page télécharge <b>automatiquement</b>, dans le dossier
+    <b>Téléchargements</b> de l'ordinateur, un fichier de secours :
+    <b>PSUP_secours_EELEVE15.json</b> (votre fiche complète, chiffrée <b>uniquement pour
+    votre professeur</b> : personne d'autre ne peut le lire).<br>
+    <b>1.</b> Trouvez ce fichier dans vos Téléchargements (s'il y en a plusieurs, prenez le plus
+    récent) et ne le supprimez pas ;<br>
+    <b>2.</b> Envoyez-le à votre professeur (ENT, mail ou clé USB) avec la demande :
+    « Je demande la réinitialisation de mon mot de passe » ;<br>
+    <b>3.</b> Le professeur restaure tout votre travail à la date de cette sauvegarde et vous
+    remet un nouveau mot de passe : votre page repart comme avant.<br>
+    ⚠️ Sans ce fichier, le travail non publié est perdu.</p>
+  </details>
 </section>
 
 <!-- ============ APPLICATION ============ -->
@@ -423,6 +438,14 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
       <p class="hint" style="margin-top:14px"><b>Voie 2 — sans GitHub :</b> téléchargez le fichier
       et envoyez-le au professeur.</p>
       <button class="btn ghost" id="btnTelecharger">⬇️ Télécharger mon fichier chiffré</button>
+      <p class="hint" style="margin-top:14px">🛟 <b>Sauvegarde de secours automatique :</b> pendant
+      que vous travaillez, votre page télécharge <b>toute seule</b>, dans le dossier
+      <b>Téléchargements</b> de l'ordinateur, un fichier
+      <b>PSUP_secours_EELEVE15.json</b> : votre fiche complète, chiffrée <b>uniquement pour
+      votre professeur</b>. Si vous perdez votre mot de passe, envoyez ce fichier au professeur
+      avec votre demande de réinitialisation : il restaurera tout votre travail.</p>
+      <button class="btn ghost small" id="btnSecoursManuel">⬇️ Télécharger ma sauvegarde .json maintenant</button>
+      <div id="secoursMsg"></div>
       <details><summary class="hint">Voir mes deux blocs chiffrés (avancé)</summary>
         <textarea id="blocsVue" class="mono" rows="5" readonly></textarea>
       </details>
@@ -435,8 +458,10 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
 <div id="tab-mdp" hidden>
   <div class="card">
     <h2>🔑 Changer mon mot de passe</h2>
-    <p class="hint">Votre mot de passe n'est stocké nulle part : si vous le perdez, le contenu
-    de la fiche est définitivement perdu (sauf pour le professeur). Notez-le avant de changer.</p>
+    <p class="hint">Votre mot de passe n'est stocké nulle part : si vous le perdez, votre professeur
+    peut réinitialiser votre page et votre travail sera restauré grâce à la sauvegarde de secours
+    <b>PSUP_secours_EELEVE15.json</b> téléchargée automatiquement dans vos Téléchargements.
+    Notez-le avant de changer.</p>
     <p class="hint">Un mot de passe solide et unique, noté sur papier : c'est la règle n°2 du
     <a href="../MODE_EMPLOI_ELEVE.html" target="_blank" rel="noopener">mode d'emploi élève</a>.</p>
     <label>Mot de passe actuel</label>
@@ -980,7 +1005,42 @@ function sauvegardeLocale() {
       localStorage.setItem(cleLocale(), JSON.stringify({ maj: ET.maj, l1: l1 }));
     }).catch(function () {});
   } catch (e) {}
+  sauvegardeSecours(false);
 }
+
+/* ================= Sauvegarde de secours automatique (.json chiffré pour le professeur) =================
+   Télécharge, sans aucune intervention, un fichier PSUP_secours_<id>.json dans les
+   Téléchargements de l'élève : sa fiche complète chiffrée avec la clé publique du professeur.
+   En cas de perte de mot de passe, l'élève envoie ce fichier au professeur, qui restaure tout. */
+var SECOURS_INT = 30 * 60 * 1000;   // minimum 30 minutes entre deux téléchargements
+var SECOURS_MAX_SESSION = 3;        // et au plus 3 par session de travail
+var secoursSession = { n: 0, dernier: 0 };
+function sauvegardeSecours(forcer) {
+  if (!ET || !CLEPUB) return;
+  var maintenant = Date.now();
+  var dernier = secoursSession.dernier;
+  try {
+    dernier = Math.max(dernier, parseInt(localStorage.getItem('psup_secours_' + CFG.id) || '0', 10) || 0);
+  } catch (e) {}
+  if (!forcer) {
+    if (maintenant - dernier < SECOURS_INT) return;
+    if (secoursSession.n >= SECOURS_MAX_SESSION) return;
+  }
+  secoursSession.dernier = maintenant;
+  secoursSession.n++;
+  try { localStorage.setItem('psup_secours_' + CFG.id, String(maintenant)); } catch (e) {}
+  lireFiche();
+  PSUP.chiffrerProf(CLEPUB, JSON.stringify(ET)).then(function (bloc) {
+    var contenu = JSON.stringify({
+      type: 'PARCOURSUP-SECOURS', version: 1,
+      id: CFG.id, pseudo: CFG.pseudo, date: aujourdhui(), bloc: bloc
+    }, null, 2);
+    telecharger('PSUP_secours_' + CFG.id + '.json', contenu);
+    var m = $('secoursMsg');
+    if (m) m.innerHTML = '<div class="msg ok">🛟 Sauvegarde de secours téléchargée dans votre dossier Téléchargements : <b>PSUP_secours_' + esc(CFG.id) + '.json</b>. Gardez-la : elle permet de restaurer votre travail si vous perdez votre mot de passe.</div>';
+  }).catch(function () {});
+}
+$('btnSecoursManuel').onclick = function () { sauvegardeSecours(true); };
 function proposerLocale(donnees) {
   PSUP.dechiffrerEleve(MDP, donnees.l1).then(function (j) {
     var locale = JSON.parse(j);

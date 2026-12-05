@@ -42,6 +42,7 @@ var RE_PSEUDO = /^[A-Za-zÀ-ÿ0-9 '’\-_.]+$/;
 var RE_ID = /^E[A-Z0-9]{1,12}$/;
 var RE_AVISC = /^AVISC\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]+$/;
 var MAX_COMS = 100;
+var VERSION = '2026-12-05-b';   // marqueur : visible dans la réponse du ping /exec
 
 /* ================= Cœur pur (testé hors ligne) ================= */
 
@@ -231,7 +232,7 @@ function doPost(e) {
 }
 
 function doGet() {
-  return sortie({ ok: true, service: 'parcoursup-relais', maintenant: new Date().toISOString() });
+  return sortie({ ok: true, service: 'parcoursup-relais', version: VERSION, maintenant: new Date().toISOString() });
 }
 
 function recevoirInscription(d) {

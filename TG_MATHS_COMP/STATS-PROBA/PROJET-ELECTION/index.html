@@ -1,3 +1,125 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Du hasard à la loi binomiale : cours animé</title>
+<style>
+  :root{
+    --bg:#f4f6fb; --card:#ffffff; --ink:#1e293b; --muted:#64748b;
+    --accent:#4f46e5; --accent2:#7c3aed; --soft:#eef2ff;
+    --green:#16a34a; --green-bg:#ecfdf5; --red:#dc2626; --red-bg:#fef2f2;
+    --gold:#d97706; --border:#e2e8f0;
+    --serif:"Cambria","Latin Modern Math",Georgia,serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.55}
+  header{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--border);padding:10px 16px 8px}
+  .hd-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;max-width:1000px;margin:0 auto}
+  .hd-title{font-size:1.05rem;font-weight:700;color:var(--accent)}
+  .hd-title small{display:block;font-weight:400;color:var(--muted);font-size:.75rem}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;max-width:1000px;margin:8px auto 0}
+  .chip{border:1px solid var(--border);background:#fff;border-radius:999px;padding:4px 11px;font-size:.78rem;cursor:pointer;color:var(--muted);transition:all .25s}
+  .chip:hover{border-color:var(--accent);color:var(--accent)}
+  .chip.active{background:var(--accent);border-color:var(--accent);color:#fff}
+  .chip.done{color:var(--green);border-color:var(--green)}
+  .chip.done.active{background:var(--accent);color:#fff}
+  .progress{height:4px;background:var(--soft);border-radius:4px;overflow:hidden;max-width:1000px;margin:8px auto 0}
+  .progress > div{height:100%;width:12.5%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .5s cubic-bezier(.4,0,.2,1)}
+  main{max-width:1000px;margin:0 auto;padding:18px 16px 80px}
+  .sec{display:none}
+  .sec.active{display:block;animation:secIn .5s ease}
+  @keyframes secIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+  .sec-head{display:flex;gap:14px;align-items:flex-start;margin:10px 0 6px}
+  .sec-num{flex:0 0 auto;width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-weight:800;font-size:1.3rem;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(79,70,229,.35)}
+  .sec-head h2{margin:0;font-size:1.45rem}
+  .sec-sub{margin:2px 0 0;color:var(--muted)}
+  .steps{margin-top:14px}
+  .step{display:none;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px 22px;margin-bottom:16px;box-shadow:0 2px 10px rgba(30,41,59,.05)}
+  .step.on{display:block;animation:fadeUp .55s ease both}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+  .step h3{margin:0 0 10px;font-size:1.08rem;color:var(--accent)}
+  .step p{margin:.5em 0}
+  .def{border-left:4px solid var(--accent);background:var(--soft);border-radius:0 12px 12px 0;padding:12px 16px;margin:12px 0}
+  .def b{color:var(--accent)}
+  .note{border-left:4px solid var(--gold);background:#fffbeb;border-radius:0 12px 12px 0;padding:10px 14px;margin:12px 0;font-size:.95rem}
+  .formula{background:linear-gradient(135deg,#eef2ff,#f5f3ff);border:1px solid #e0e7ff;border-radius:14px;padding:16px;text-align:center;margin:14px 0;font-size:1.12rem}
+  .formula .tex{font-size:1.15em}
+  ul.pts{margin:.4em 0;padding-left:1.3em}
+  ul.pts li{margin:.28em 0}
+  .canv-wrap{position:relative;background:#fff;border:1px solid var(--border);border-radius:14px;padding:10px;margin:12px 0}
+  canvas{width:100%;height:auto;display:block;border-radius:10px}
+  .controls{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  .ctrl{display:flex;align-items:center;gap:8px;font-size:.9rem;color:var(--muted)}
+  input[type=range]{accent-color:var(--accent);width:130px}
+  .btn{border:none;border-radius:10px;padding:9px 16px;font-size:.9rem;font-weight:600;cursor:pointer;background:var(--accent);color:#fff;transition:all .2s;box-shadow:0 3px 10px rgba(79,70,229,.3)}
+  .btn:hover{filter:brightness(1.1);transform:translateY(-1px)}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  .btn.ghost{background:#fff;color:var(--accent);border:1px solid var(--accent);box-shadow:none}
+  .btn.warn{background:var(--red)}
+  .step-btn-row{display:flex;gap:12px;align-items:center;margin:4px 0 10px;flex-wrap:wrap}
+  .step-count{font-size:.82rem;color:var(--muted)}
+  .sec-nav{display:flex;justify-content:space-between;margin-top:18px}
+  .tag{display:inline-flex;align-items:center;gap:4px;border-radius:8px;padding:2px 9px;font-weight:700;font-size:.85rem;margin:2px}
+  .tag.S{background:var(--green-bg);color:var(--green);border:1px solid #bbf7d0;animation:pop .35s ease}
+  .tag.E{background:var(--red-bg);color:var(--red);border:1px solid #fecaca;animation:pop .35s ease}
+  @keyframes pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+  .readout{font-variant-numeric:tabular-nums}
+  /* ---------- Math (fallback + MathJax) ---------- */
+  .tex{font-family:var(--serif)}
+  .tex i{font-style:italic;font-family:var(--serif)}
+  .grp{display:inline-block}
+  .frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .18em}
+  .frac .frn{padding:0 .25em;border-bottom:1.5px solid currentColor;display:block}
+  .frac .frd{padding:0 .25em;display:block}
+  .binom{display:inline-flex;align-items:center;vertical-align:middle}
+  .binom .bpar{font-size:1.9em;font-weight:300;line-height:1}
+  .binom .bstack{display:inline-flex;flex-direction:column;text-align:center;line-height:1.15}
+  sup,sub{font-size:.68em}
+  .supwrap{display:inline-block}
+  .bb{font-family:var(--serif);font-weight:600}
+  .cal{font-family:var(--serif);font-style:italic}
+  .tx{font-family:system-ui,sans-serif;font-style:normal}
+  .sqrt .radd{border-top:1.5px solid currentColor;padding:0 .15em}
+  .op{margin:0 .12em}
+  /* ---------- Module DOM ---------- */
+  .factors{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0}
+  .fcard{background:var(--soft);border:1.5px solid var(--accent);color:var(--accent);border-radius:10px;min-width:44px;text-align:center;padding:8px 10px;font-weight:800;font-size:1.15rem;animation:pop .4s ease}
+  .fcard.d{background:var(--red-bg);border-color:var(--red);color:var(--red)}
+  .fcard.res{background:linear-gradient(135deg,#4f46e5,#7c3aed);border-color:var(--accent2);color:#fff;font-size:1.25rem}
+  .fcard.dim{opacity:.35}
+  .runline{font-size:1.05rem;text-align:center;color:var(--muted);margin-top:6px;font-weight:600}
+  .divider{display:flex;align-items:center;gap:10px;justify-content:center;color:var(--muted);font-weight:700;margin:6px 0}
+  .divider .bar{height:2px;background:var(--border);flex:1;max-width:180px}
+  .pathlist{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;min-height:30px}
+  .pchip{border:1px solid var(--border);border-radius:8px;padding:3px 8px;font-size:.82rem;background:#fff;animation:pop .35s ease;font-weight:600}
+  .count-big{font-size:1.6rem;font-weight:800;color:var(--accent);text-align:center;margin:6px 0}
+  .count-big .cnt{display:inline-block;min-width:60px}
+  .tip{position:absolute;pointer-events:none;background:#1e293b;color:#fff;padding:6px 10px;border-radius:8px;font-size:.8rem;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:5}
+  .flow{display:flex;flex-direction:column;gap:10px;margin:12px 0}
+  .flowrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .flowbox{background:#fff;border:1.5px solid var(--accent);border-radius:12px;padding:8px 14px;font-size:.9rem;box-shadow:0 3px 10px rgba(79,70,229,.12)}
+  .flowarrow{color:var(--accent);font-size:1.2rem;font-weight:800;animation:pulseArrow 1.6s infinite}
+  @keyframes pulseArrow{0%,100%{transform:translateX(0)}50%{transform:translateX(5px)}}
+  footer{max-width:1000px;margin:0 auto;padding:20px 16px;color:var(--muted);font-size:.85rem;text-align:center}
+  .hint{font-size:.83rem;color:var(--muted)}
+  .ok{color:var(--green);font-weight:700}
+  .kbd{background:#f1f5f9;border:1px solid var(--border);border-radius:6px;padding:1px 7px;font-size:.85em}
+  .hist{margin:12px 0;border-left:3px solid var(--accent);padding:2px 0 2px 22px}
+  .hist-item{position:relative;margin:9px 0;opacity:0;font-size:.95rem}
+  .step.on .hist-item{animation:fadeUp .6s ease both}
+  .step.on .hist-item:nth-child(1){animation-delay:.1s}
+  .step.on .hist-item:nth-child(2){animation-delay:.25s}
+  .step.on .hist-item:nth-child(3){animation-delay:.4s}
+  .step.on .hist-item:nth-child(4){animation-delay:.55s}
+  .step.on .hist-item:nth-child(5){animation-delay:.7s}
+  .step.on .hist-item:nth-child(6){animation-delay:.85s}
+  .step.on .hist-item:nth-child(7){animation-delay:1s}
+  .hist-item::before{content:'';position:absolute;left:-28px;top:5px;width:11px;height:11px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--soft)}
+  .hist-year{font-weight:800;color:var(--accent);margin-right:6px}
+  .exbox{background:#fff;border:1.5px dashed #c7d2fe;border-radius:12px;padding:12px 16px;margin:10px 0;min-height:52px}
+</style>
 
 <script>
 /* Suivi d'usage anonyme et invisible v4 (compteurs publics CountAPI, aucune donnee personnelle, aucune inscription).
@@ -66,3 +188,1516 @@
   }catch(e){}
 })();
 </script>
+</head>
+<body>
+
+<header>
+  <div class="hd-row">
+    <div class="hd-title">Du hasard à la loi binomiale
+      <small>Expérience aléatoire · Bernoulli · Schéma · Loi binomiale · Factorielle · Nombre binomial · Pascal</small>
+    </div>
+    <div style="flex:1"></div>
+    <button class="btn ghost" id="restartTop">↻ Recommencer le parcours</button>
+  </div>
+  <nav class="chips" id="chips"></nav>
+  <div class="progress"><div id="pbar"></div></div>
+</header>
+
+<main id="course">
+
+<!-- ══════════════ PARTIE 1 ══════════════ -->
+<section class="sec" id="s0">
+  <div class="sec-head"><div class="sec-num">1</div>
+    <div><h2>L'expérience aléatoire</h2><p class="sec-sub">Le hasard entre en jeu : issus, univers, probabilités.</p></div>
+  </div>
+  <div class="steps">
+    <div class="step">
+      <h3>Étape 1 : qu'est-ce que le hasard ?</h3>
+      <div class="def"><b>Le hasard.</b> Le hasard caractérise un phénomène dont le résultat ne peut être ni prévu avec certitude, ni reproduit à l'identique à volonté : il échappe à notre contrôle, et même à une connaissance complète des conditions de départ.</div>
+      <p class="hint">On distingue souvent le hasard « de l'ignorance » (un lancer de dé est en réalité déterministe, mais nous ne contrôlons pas assez finement les conditions initiales pour prédire son issue) et un hasard « fondamental » (désintégration radioactive, physique quantique) : là, même une connaissance parfaite des conditions ne permettrait pas de prédire le résultat.</p>
+      <div class="def"><b>Expérience aléatoire (définition complète).</b> Une expérience est dite <b>aléatoire</b> lorsqu'elle vérifie trois conditions :
+        <ul class="pts">
+          <li>on connaît par avance <b>toutes les issues possibles</b> ;</li>
+          <li>il est <b>impossible de prédire avec certitude</b> laquelle va se produire ;</li>
+          <li>le résultat <b>dépend du hasard</b>, et non d'un choix délibéré ni d'une erreur de manipulation.</li>
+        </ul>
+      </div>
+      <h3 style="margin-top:16px">Une brève histoire du hasard 🕰️</h3>
+      <div class="hist">
+        <div class="hist-item"><span class="hist-year">Vers 3000 av. J.-C.</span> Mésopotamie et Égypte : on joue déjà avec des dés d'argile et des osselets (astragales). Le hasard intrigue, mais personne ne le calcule.</div>
+        <div class="hist-item"><span class="hist-year">Antiquité, Rome</span> Les dés sont omniprésents et Cicéron parle déjà de « chance » ; pourtant aucune théorie : le hasard reste perçu comme la volonté des dieux.</div>
+        <div class="hist-item"><span class="hist-year">1654</span> Blaise Pascal et Pierre de Fermat échangent des lettres sur un problème de jeu de hasard posé par le chevalier de Méré : le calcul des probabilités naît de cette correspondance.</div>
+        <div class="hist-item"><span class="hist-year">1657</span> Christiaan Huygens publie le premier traité du calcul des hasards : <i>De Ratiociniis in Ludo Aleae</i> (« Du raisonnement dans les jeux de hasard »).</div>
+        <div class="hist-item"><span class="hist-year">1713</span> Jacob Bernoulli fait paraître à titre posthume <i>Ars Conjectandi</i> et démontre la <b>loi des grands nombres</b> : les fréquences se stabilisent autour des probabilités.</div>
+        <div class="hist-item"><span class="hist-year">1812</span> Pierre-Simon de Laplace publie sa <i>Théorie analytique des probabilités</i> et fait du calcul des chances une science de premier plan.</div>
+        <div class="hist-item"><span class="hist-year">1933</span> Andreï Kolmogorov fonde la théorie moderne sur trois <b>axiomes</b> : les probabilités deviennent une branche des mathématiques à part entière.</div>
+      </div>
+      <p>Quelques expériences aléatoires, classiques ou originales, tirées au hasard (équiprobables… ou non) :</p>
+      <div class="exbox" id="ex1box"></div>
+      <div class="controls">
+        <button class="btn ghost" id="b1ex">🎲 Autre exemple</button>
+        <span class="hint">Un même principe pour toutes : des issues connues à l'avance, un résultat imprévisible.</span>
+      </div>
+      <p class="hint">Dans ce cours, nous allons progressivement restreindre le hasard pour aboutir à un modèle très puissant : la <b>loi binomiale</b>.</p>
+    </div>
+    <div class="step">
+      <h3>Étape 2 : issues et univers</h3>
+      <div class="def"><b>Issue (éventualité).</b> Chaque résultat possible d'une expérience aléatoire s'appelle une <b>issue</b>.
+      <b>Univers.</b> L'ensemble de toutes les issues s'appelle l'<b>univers</b> de l'expérience, noté <span class="tex">\(\Omega\)</span>.</div>
+      <p>Quelques univers, tirés au hasard, avec leurs probabilités (équiprobables… ou non) :</p>
+      <div class="exbox" id="ex2box"></div>
+      <div class="controls">
+        <button class="btn ghost" id="b2ex">🎲 Autre univers</button>
+      </div>
+      <div class="note">La probabilité d'une issue est un nombre entre 0 et 1, et la somme des probabilités de toutes les issues vaut toujours 1. Quand toutes les issues ont la même probabilité, on parle d'<b>équiprobabilité</b> ; sinon les probabilités diffèrent. Dans tous les cas, plus on répète l'expérience, plus la <b>fréquence observée</b> d'une issue se rapproche de sa probabilité : c'est la loi des grands nombres.</div>
+    </div>
+    <div class="step">
+      <h3>Étape 3 : à vous de jouer 🎲</h3>
+      <p>Une expérience aléatoire est tirée au hasard : dé, pièce truquée, roue de loterie, urne, météo, bus… Lancez-la et observez la fréquence de chaque issue se stabiliser autour de sa probabilité théorique (pointillés).</p>
+      <div class="canv-wrap">
+        <canvas id="c1" width="900" height="340"></canvas>
+      </div>
+      <div class="controls">
+        <button class="btn" id="b1roll">🎡 Lancer l'expérience</button>
+        <button class="btn ghost" id="b1serie">⚡ Série de 100 tirages</button>
+        <button class="btn warn" id="b1newexp">🎲 Nouvelle expérience aléatoire</button>
+      </div>
+      <p class="readout" id="s1exp" style="font-weight:700;margin:.4em 0 .1em"></p>
+      <p class="readout" id="s1stat" style="margin:.1em 0"></p>
+      <p class="hint">Équiprobable ou non, la fréquence observée converge toujours vers la probabilité de l'issue. À chaque nouvelle expérience, les tirages repartent de zéro : retomber exactement sur la même situation est pratiquement impossible (par exemple une chance sur <span class="tex">\(6^{100}\)</span> pour une série de 100 lancers de dé).</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ PARTIE 2 ══════════════ -->
+<section class="sec" id="s1">
+  <div class="sec-head"><div class="sec-num">2</div>
+    <div><h2>L'expérience de Bernoulli</h2><p class="sec-sub">Réduire le hasard à une question : succès ou échec ?</p></div>
+  </div>
+  <div class="steps">
+    <div class="step">
+      <h3>Étape 1 : une seule question, deux réponses</h3>
+      <p>Parmi les issues d'une expérience aléatoire, on peut s'intéresser à la réalisation d'un événement précis. Par exemple avec un dé : <i>« obtenir un 6 »</i>. Il n'y a alors que deux possibilités :</p>
+      <ul class="pts">
+        <li>l'événement se produit : c'est le <b style="color:var(--green)">SUCCÈS</b> ;</li>
+        <li>il ne se produit pas : c'est l'<b style="color:var(--red)">ÉCHEC</b>.</li>
+      </ul>
+      <div class="def"><b>Expérience de Bernoulli.</b> C'est une expérience aléatoire qui n'admet que <b>deux issues</b> : un succès <span class="tex">\(S\)</span> de probabilité <span class="tex">\(p\)</span> et un échec <span class="tex">\(E\)</span> de probabilité <span class="tex">\(1-p\)</span>, avec <span class="tex">\(0\le p\le 1\)</span>.</div>
+      <div class="formula"><span class="tex">\(\mathbb{P}(S)=p \qquad \text{et} \qquad \mathbb{P}(E)=1-p\)</span></div>
+    </div>
+    <div class="step">
+      <h3>Étape 2 : la pièce truquée 🪙</h3>
+      <p>Exemple aléatoire : <span class="readout" id="s2ex"></span></p>
+      <div class="canv-wrap">
+        <canvas id="c2" width="900" height="300"></canvas>
+      </div>
+      <div class="controls">
+        <div class="ctrl">p = <span class="tex" id="s2p">\(p=0{,}50\)</span>
+          <input type="range" id="r2p" min="1" max="99" value="50" /><span id="s2pct" class="readout"></span>
+        </div>
+        <button class="btn" id="b2flip">🪙 Lancer</button>
+        <button class="btn ghost" id="b2flip20">⚡ 20 lancers</button>
+        <button class="btn warn" id="b2replay">↻ Nouvel exemple</button>
+        <span class="readout" id="s2stat"></span>
+      </div>
+      <p class="hint">Déplacez le curseur : le paramètre <span class="tex">\(p\)</span> peut prendre n'importe quelle valeur entre 0 et 1, pas seulement <span class="tex">\(\tfrac{1}{2}\)</span> !</p>
+    </div>
+    <div class="step">
+      <h3>Étape 3 : la fréquence converge</h3>
+      <p>En répétant l'expérience de Bernoulli, la fréquence des succès se stabilise autour de <span class="tex">\(p\)</span>, et celle des échecs autour de <span class="tex">\(1-p\)</span>. Le tableau se met à jour ci-dessus à chaque lancement.</p>
+      <div class="note">Retenir : une expérience de Bernoulli = <b>deux issues</b> + <b>un paramètre</b> <span class="tex">\(p\)</span>. C'est la brique élémentaire de tout ce qui suit.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ PARTIE 3 ══════════════ -->
+<section class="sec" id="s2">
+  <div class="sec-head"><div class="sec-num">3</div>
+    <div><h2>Le schéma de Bernoulli</h2><p class="sec-sub">Répéter n fois la même expérience, sans influence mutuelle.</p></div>
+  </div>
+  <div class="steps">
+    <div class="step">
+      <h3>Étape 1 : répétons l'expérience</h3>
+      <p>On lance maintenant la pièce <b>plusieurs fois de suite</b>, ou on répète n fois la même expérience de Bernoulli. On obtient une suite de résultats, par exemple :</p>
+      <p style="text-align:center;font-size:1.05rem"><span class="tag S">S</span> <span class="tag E">E</span> <span class="tag S">S</span> <span class="tag S">S</span> <span class="tag E">E</span></p>
+      <div class="def"><b>Schéma de Bernoulli.</b> C'est la répétition de <span class="tex">\(n\)</span> expériences de Bernoulli <b>identiques</b> (même probabilité <span class="tex">\(p\)</span> de succès) et <b>indépendantes</b> (le résultat d'une répétition n'influence pas les suivantes).</div>
+      <div class="note">Les deux conditions sont essentielles : même pièce, même manière de lancer (identiques) ; le dé ne se souvient pas du lancer précédent (indépendance).</div>
+    </div>
+    <div class="step">
+      <h3>Étape 2 : l'arbre des possibles 🌳</h3>
+      <p>Un schéma de Bernoulli se représente par un <b>arbre</b> : à chaque répétition, deux branches (S en vert vers le haut, E en rouge vers le bas).</p>
+      <div class="canv-wrap">
+        <canvas id="c3" width="900" height="420"></canvas>
+      </div>
+      <div class="controls">
+        <div class="ctrl">n = <span class="readout" id="s3n">3</span>
+          <input type="range" id="r3n" min="1" max="5" value="3" /></div>
+        <div class="ctrl">p = <span class="readout" id="s3p">0,50</span>
+          <input type="range" id="r3p" min="5" max="95" value="50" /></div>
+        <button class="btn" id="b3auto">▶ Construction animée</button>
+        <button class="btn ghost" id="b3step">👆 Ajouter un niveau</button>
+        <button class="btn warn" id="b3zero">↻ Repartir de zéro</button>
+        <span class="readout" id="s3lvl"></span>
+      </div>
+      <p class="hint">Deux façons de construire l'arbre : <b>construction animée</b> (chaque niveau apparaît progressivement, environ 1,2 s par niveau) ou <b>ajouter un niveau</b> à chaque clic pour avancer à votre rythme. Chaque <b>chemin</b> de la racine vers une feuille correspond à un résultat possible du schéma : il y a <span class="tex">\(2^n\)</span> chemins possibles.</p>
+    </div>
+    <div class="step">
+      <h3>Étape 3 : simuler un chemin 🎯</h3>
+      <p>Le hasard choisit un chemin au hasard, répétition après répétition :</p>
+      <div class="canv-wrap">
+        <canvas id="c3b" width="900" height="420"></canvas>
+      </div>
+      <div class="controls">
+        <button class="btn" id="b3sim">🎲 Simuler une répétition complète</button>
+        <span id="s3seq" class="pathlist"></span>
+      </div>
+      <div class="formula" id="s3tex"></div>
+      <div class="note">Tous les chemins comportant le <b>même nombre</b> <span class="tex">\(k\)</span> de succès ont la <b>même probabilité</b> ! Pourquoi ? Et combien y en a-t-il ? Réponse dans les parties 4 à 7…</div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ PARTIE 4 ══════════════ -->
+<section class="sec" id="s3">
+  <div class="sec-head"><div class="sec-num">4</div>
+    <div><h2>La loi binomiale</h2><p class="sec-sub">Compter les succès : la loi du nombre de succès.</p></div>
+  </div>
+  <div class="steps">
+    <div class="step">
+      <h3>Étape 1 : compter les succès</h3>
+      <p>Dans un schéma de Bernoulli à <span class="tex">\(n\)</span> répétitions, on définit la variable aléatoire <span class="tex">\(X\)</span> :</p>
+      <div class="formula"><span class="tex">\(X=\) nombre de succès au cours des \(n\) répétitions</span></div>
+      <p>Les valeurs possibles de <span class="tex">\(X\)</span> sont les entiers <span class="tex">\(0,1,\dots,n\)</span>. Quelle est la loi de probabilité de <span class="tex">\(X\)</span> ? C'est la question centrale du cours.</p>
+    </div>
+    <div class="step">
+      <h3>Étape 2 : la définition</h3>
+      <div class="def"><b>Loi binomiale.</b> Si <span class="tex">\(X\)</span> compte le nombre de succès dans un schéma de Bernoulli <span class="tex">\((n,p)\)</span>, on dit que <span class="tex">\(X\)</span> suit la <b>loi binomiale</b> de paramètres <span class="tex">\(n\)</span> et <span class="tex">\(p\)</span>, notée <span class="tex">\(X\sim\mathcal{B}(n,p)\)</span>, et pour tout entier <span class="tex">\(k\)</span> :</div>
+      <div class="formula"><span class="tex">\(\mathbb{P}(X=k)=\binom{n}{k}\,p^{k}\,(1-p)^{\,n-k}\)</span></div>
+      <p>où <span class="tex">\(\binom{n}{k}\)</span> est le <b>nombre binomial</b> (ou coefficient binomial) qui compte les <b>chemins</b> menant à exactement <span class="tex">\(k\)</span> succès (on le calculera aux parties 5 à 7). On a aussi :</p>
+      <div class="formula"><span class="tex">\(E(X)=np \qquad V(X)=np(1-p) \qquad \sigma(X)=\sqrt{np(1-p)}\)</span></div>
+    </div>
+    <div class="step">
+      <h3>Étape 3 : l'histogramme en action 📊</h3>
+      <div class="canv-wrap">
+        <canvas id="c4" width="900" height="360"></canvas>
+        <div class="tip" id="tip4"></div>
+      </div>
+      <div class="controls">
+        <div class="ctrl">n = <span class="readout" id="s4n">8</span>
+          <input type="range" id="r4n" min="1" max="15" value="8" /></div>
+        <div class="ctrl">p = <span class="readout" id="s4p">0,50</span>
+          <input type="range" id="r4p" min="5" max="95" value="50" /></div>
+        <button class="btn ghost" id="b4s50">⚡ Simuler 50 schémas</button>
+        <button class="btn ghost" id="b4s500">🔥 Simuler 500 schémas</button>
+        <button class="btn warn" id="b4rst">↻ Réinitialiser les tirages</button>
+      </div>
+      <p class="hint">Barres pleines : probabilités théoriques <span class="tex">\(\mathbb{P}(X=k)\)</span>. Barres en pointillés : fréquences observées par simulation. Survolez une barre pour les détails. La ligne pointillée verticale marque l'espérance <span class="tex">\(E(X)=np\)</span>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ PARTIE 5 ══════════════ -->
+<section class="sec" id="s4">
+  <div class="sec-head"><div class="sec-num">5</div>
+    <div><h2>La factorielle</h2><p class="sec-sub">Un outil pour compter : combien d'ordres possibles ?</p></div>
+  </div>
+  <div class="steps">
+    <div class="step">
+      <h3>Étape 1 : pourquoi compter des ordres ?</h3>
+      <p>Pour dénombrer les chemins à <span class="tex">\(k\)</span> succès, nous aurons besoin de compter des arrangements. Commençons par la question la plus simple :</p>
+      <div class="def">De combien de façons peut-on <b>ordonner</b> <span class="tex">\(n\)</span> objets tous différents ?</div>
+      <p>Observez : tous les ordres possibles de <span class="tex">\(n\)</span> jetons défilent un par un. Chaque ordre est différent, et le compteur les énumère tous.</p>
+    </div>
+    <div class="step">
+      <h3>Étape 2 : le défilé des ordres 🔄</h3>
+      <div class="canv-wrap">
+        <canvas id="c5" width="900" height="250"></canvas>
+      </div>
+      <div class="controls">
+        <div class="ctrl">n = <span class="readout" id="s5n">3</span>
+          <input type="range" id="r5n" min="2" max="4" value="3" /></div>
+        <button class="btn" id="b5go">▶ Lancer le défilé</button>
+        <button class="btn warn" id="b5replay">↻ Nouveaux jetons</button>
+        <span class="readout" id="s5stat"></span>
+      </div>
+      <p class="hint">Avec 3 jetons : 6 ordres. Avec 4 jetons : 24 ordres. Ces nombres sont précisément les <b>factorielles</b>.</p>
+    </div>
+    <div class="step">
+      <h3>Étape 3 : la formule animée</h3>
+      <div class="def"><b>Factorielle.</b> Pour tout entier <span class="tex">\(n\ge1\)</span> : <span class="tex">\(n! = n\times(n-1)\times(n-2)\times\dots\times 2\times 1\)</span>, et par convention <span class="tex">\(0!=1\)</span>.</div>
+      <p>Choisissez <span class="tex">\(n\)</span> et regardez le produit se construire, facteur par facteur :</p>
+      <div class="canv-wrap" style="text-align:center">
+        <div class="factors" id="f5cards"></div>
+        <div class="runline" id="f5run">Prêt ?</div>
+        <div class="formula" id="f5tex"></div>
+      </div>
+      <div class="controls" style="justify-content:center">
+        <div class="ctrl">n = <span class="readout" id="s5fn">5</span>
+          <input type="range" id="r5fn" min="1" max="10" value="5" /></div>
+        <button class="btn" id="b5calc">🧮 Calculer n !</button>
+        <button class="btn warn" id="b5replay2">↻ Autre n aléatoire</button>
+      </div>
+      <div class="note">Intuition : on remplit les <span class="tex">\(n\)</span> places : <span class="tex">\(n\)</span> choix pour la 1ère place, <span class="tex">\(n-1\)</span> pour la 2ème… d'où le produit.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ PARTIE 6 ══════════════ -->
+<section class="sec" id="s5">
+  <div class="sec-head"><div class="sec-num">6</div>
+    <div><h2>Le nombre binomial</h2><p class="sec-sub">Choisir k objets parmi n, sans tenir compte de l'ordre.</p></div>
+  </div>
+  <div class="steps">
+    <div class="step">
+      <h3>Étape 1 : l'ordre ne compte pas</h3>
+      <p>Dans un chemin du schéma de Bernoulli, ce qui compte est le <b>nombre</b> de succès, pas leur ordre : obtenir S puis E, ou E puis S, donne le même nombre de succès. Il nous faut donc compter les <b>choix de <span class="tex">\(k\)</span> positions parmi <span class="tex">\(n\)</span></b>, sans ordre.</p>
+      <p>Avec 3 lettres {A, B, C}, il y a 3! = 6 ordres du même groupe… mais <b>un seul</b> groupe de 3 lettres :</p>
+      <div class="pathlist" id="f6orders" style="justify-content:center"></div>
+      <div class="divider" id="f6div"><span class="bar"></span> l'ordre ne compte pas : 6 ordres = 1 seul choix <span class="bar"></span></div>
+      <div class="pathlist" style="justify-content:center"><span class="pchip" id="f6one" style="display:none">{A, B, C}</span></div>
+      <button class="btn" id="b6demo" style="display:block;margin:8px auto">▶ Fusionner les ordres</button>
+    </div>
+    <div class="step">
+      <h3>Étape 2 : la formule du nombre binomial</h3>
+      <p>Comptons en deux temps : d'abord les choix <b>avec ordre</b> (arrangements), puis on divise par le nombre d'ordres de chaque groupe.</p>
+      <div class="formula">
+        <span class="tex">\(n\times(n-1)\times\dots\times(n-k+1)=\dfrac{n!}{(n-k)!}\)</span> choix avec ordre<br/>
+        chaque groupe de <span class="tex">\(k\)</span> objets est compté <span class="tex">\(k!\)</span> fois<br/>
+        <span class="tex">\(\binom{n}{k}=\dfrac{n!}{k!\,(n-k)!}\)</span>
+      </div>
+      <div class="def"><b>Nombre binomial.</b> Pour <span class="tex">\(0\le k\le n\)</span> : <span class="tex">\(\binom{n}{k}=\dfrac{n!}{k!\,(n-k)!}\)</span>, qui se lit « k parmi n » : c'est le nombre de façons de choisir <span class="tex">\(k\)</span> objets parmi <span class="tex">\(n\)</span> sans ordre.</div>
+      <div class="note">Cas particuliers : <span class="tex">\(\binom{n}{0}=\binom{n}{n}=1\)</span> (une seule façon de ne rien choisir, ou de tout choisir) et symétrie : <span class="tex">\(\binom{n}{k}=\binom{n}{n-k}\)</span> (choisir les k places retenues ou les n−k rejetées).</div>
+    </div>
+    <div class="step">
+      <h3>Étape 3 : le calcul pas à pas 🧮</h3>
+      <div class="canv-wrap" style="text-align:center">
+        <div class="formula" id="f6tex"></div>
+        <div class="factors" id="f6cards"></div>
+        <div class="runline" id="f6run">Prêt ?</div>
+        <div class="count-big"><span class="tex" id="f6res"></span> = <span class="cnt" id="f6cnt">0</span></div>
+      </div>
+      <div class="controls" style="justify-content:center">
+        <div class="ctrl">n = <span class="readout" id="s6n">7</span>
+          <input type="range" id="r6n" min="2" max="12" value="7" /></div>
+        <div class="ctrl">k = <span class="readout" id="s6k">3</span>
+          <input type="range" id="r6k" min="0" max="7" value="3" /></div>
+        <button class="btn" id="b6calc">▶ Calculer pas à pas</button>
+        <button class="btn warn" id="b6replay">↻ Autre exemple</button>
+      </div>
+      <p class="hint">Le calcul utilise <span class="tex">\(\binom{n}{k}=\binom{n-1}{k}\times\dots\)</span> pas exactement : observez bien, chaque étape <span class="tex">\(i\)</span> multiplie par <span class="tex">\(\dfrac{n-k+i}{i}\)</span>, et chaque résultat intermédiaire est entier (ce sont les <span class="tex">\(\binom{n}{i}\)</span> successifs, ligne du triangle de Pascal de la partie 8 !).</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ PARTIE 7 ══════════════ -->
+<section class="sec" id="s6">
+  <div class="sec-head"><div class="sec-num">7</div>
+    <div><h2>Interprétation dans le schéma de Bernoulli</h2><p class="sec-sub">Le nombre binomial compte les chemins à k succès.</p></div>
+  </div>
+  <div class="steps">
+    <div class="step">
+      <h3>Étape 1 : compter les chemins 🌳</h3>
+      <p>Voici le moment de vérité : dans l'arbre d'un schéma de Bernoulli, les chemins qui mènent à exactement <span class="tex">\(k\)</span> succès sont en nombre <span class="tex">\(\binom{n}{k}\)</span>. Vérifions-le en les comptant un par un !</p>
+      <div class="canv-wrap">
+        <canvas id="c7" width="900" height="430"></canvas>
+      </div>
+      <div class="controls">
+        <div class="ctrl">n = <span class="readout" id="s7n">4</span>
+          <input type="range" id="r7n" min="2" max="5" value="4" /></div>
+        <div class="ctrl">k = <span class="readout" id="s7k">2</span>
+          <input type="range" id="r7k" min="0" max="4" value="2" /></div>
+        <div class="ctrl">p = <span class="readout" id="s7p">0,50</span>
+          <input type="range" id="r7p" min="5" max="95" value="50" /></div>
+        <button class="btn" id="b7count">🔍 Compter les chemins à k succès</button>
+        <button class="btn warn" id="b7replay">↻ Autre situation</button>
+      </div>
+      <div class="count-big">Chemins trouvés : <span class="cnt" id="s7cnt">0</span></div>
+      <div class="pathlist" id="s7list"></div>
+    </div>
+    <div class="step">
+      <h3>Étape 2 : tous les chemins ont la même probabilité</h3>
+      <p>Un chemin comportant <span class="tex">\(k\)</span> succès et <span class="tex">\(n-k\)</span> échecs a pour probabilité (indépendance !) :</p>
+      <div class="formula"><span class="tex">\(p\times p\times\dots\times p\times(1-p)\times\dots\times(1-p)=p^{k}\,(1-p)^{\,n-k}\)</span></div>
+      <p>Elle est <b>identique pour tous les chemins à <span class="tex">\(k\)</span> succès</b>. Les événements « obtenir tel chemin » et « obtenir tel autre chemin » étant incompatibles, on additionne <span class="tex">\(\binom{n}{k}\)</span> fois la même probabilité :</p>
+      <div class="formula"><span class="tex">\(\mathbb{P}(X=k)=\underbrace{\binom{n}{k}}_{\text{nombre de chemins}}\times\underbrace{p^{k}(1-p)^{n-k}}_{\text{probabilité de chaque chemin}}\)</span></div>
+      <p>Nous retrouvons exactement la formule de la loi binomiale de la partie 4 !</p>
+    </div>
+    <div class="step">
+      <h3>Étape 3 : interprétation complète du nombre binomial</h3>
+      <div class="def"><b>Interprétation.</b> Dans un schéma de Bernoulli à <span class="tex">\(n\)</span> répétitions, <span class="tex">\(\binom{n}{k}\)</span> est le <b>nombre de chemins</b> contenant exactement <span class="tex">\(k\)</span> succès : c'est aussi le nombre de façons de <b>placer</b> les <span class="tex">\(k\)</span> succès dans la liste des <span class="tex">\(n\)</span> répétitions.</div>
+      <div class="note">Vérification : cliquez « Compter les chemins » dans l'étape 1 avec n = 4 et k = 2 : on trouve 6 = <span class="tex">\(\binom{4}{2}=\dfrac{4!}{2!\,2!}\)</span> chemins. Essayez d'autres valeurs : le compteur confirme toujours le nombre binomial.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ PARTIE 8 ══════════════ -->
+<section class="sec" id="s7">
+  <div class="sec-head"><div class="sec-num">8</div>
+    <div><h2>Le triangle de Pascal</h2><p class="sec-sub">Tous les nombres binomiaux dans un seul tableau.</p></div>
+  </div>
+  <div class="steps">
+    <div class="step">
+      <h3>Étape 1 : la règle de construction 🏗️</h3>
+      <p>Disposez les nombres binomiaux <span class="tex">\(\binom{n}{k}\)</span> en triangle : ligne <span class="tex">\(n\)</span>, position <span class="tex">\(k\)</span>. La règle de construction est étonnamment simple :</p>
+      <div class="def"><b>Règle.</b> Les bords sont des 1 (<span class="tex">\(\binom{n}{0}=\binom{n}{n}=1\)</span>) et chaque nombre est la <b>somme des deux nombres situés juste au-dessus</b> :</div>
+      <div class="formula"><span class="tex">\(\binom{n}{k}=\binom{n-1}{k-1}+\binom{n-1}{k}\)</span></div>
+      <div class="canv-wrap">
+        <canvas id="c8" width="900" height="480"></canvas>
+        <div class="tip" id="tip8"></div>
+      </div>
+      <div class="controls">
+        <button class="btn" id="b8build">▶ Construire le triangle</button>
+        <button class="btn warn" id="b8replay">↻ Reconstruire (autre vitesse)</button>
+      </div>
+      <p class="hint">Survolez une case pour voir ses deux « parents » et l'addition correspondante.</p>
+    </div>
+    <div class="step">
+      <h3>Étape 2 : une ligne = tous les chemins 📏</h3>
+      <p>Sélectionnez une ligne : elle donne tous les <span class="tex">\(\binom{n}{k}\)</span> pour k de 0 à n, c'est-à-dire le <b>nombre de chemins à k succès</b> pour chaque k (partie 7) et les coefficients de la loi binomiale (partie 4).</p>
+      <div class="controls" style="justify-content:center">
+        <div class="ctrl">ligne n = <span class="readout" id="s8n">5</span>
+          <input type="range" id="r8n" min="0" max="12" value="5" /></div>
+      </div>
+      <div class="pathlist" id="s8row" style="justify-content:center"></div>
+      <div class="formula" id="s8tex"></div>
+      <div class="note">La somme d'une ligne vaut toujours <span class="tex">\(2^{n}\)</span> : c'est le nombre total de chemins d'un arbre à n répétitions ! La symétrie des lignes traduit <span class="tex">\(\binom{n}{k}=\binom{n}{n-k}\)</span>.</div>
+    </div>
+    <div class="step">
+      <h3>Étape 3 : le fil rouge du cours 🧵</h3>
+      <div class="flow">
+        <div class="flowrow"><span class="flowbox">Expérience aléatoire<br/><span class="hint">issues, univers Ω</span></span><span class="flowarrow">→</span>
+        <span class="flowbox">Expérience de Bernoulli<br/><span class="hint">2 issues, paramètre p</span></span><span class="flowarrow">→</span>
+        <span class="flowbox">Schéma de Bernoulli<br/><span class="hint">n répétitions identiques et indépendantes</span></span></div>
+        <div class="flowrow"><span class="flowbox">X = nombre de succès<br/><span class="hint">X suit la loi binomiale B(n, p)</span></span><span class="flowarrow">→</span>
+        <span class="flowbox">Factorielle n!<br/><span class="hint">compter les ordres</span></span><span class="flowarrow">→</span>
+        <span class="flowbox">Nombre binomial<br/><span class="hint">choisir k parmi n / chemins à k succès</span></span><span class="flowarrow">→</span>
+        <span class="flowbox">Triangle de Pascal<br/><span class="hint">tous les coefficients en un regard</span></span></div>
+      </div>
+      <div class="formula"><span class="tex">\(\mathbb{P}(X=k)=\binom{n}{k}\,p^{k}\,(1-p)^{\,n-k}=\dfrac{n!}{k!\,(n-k)!}\;p^{k}\,(1-p)^{\,n-k}\)</span></div>
+      <p style="text-align:center"><button class="btn" id="restartBottom">↻ Recommencer le parcours (nouvelles situations aléatoires)</button></p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <p>Cours animé : du hasard à la loi binomiale. Chaque réinitialisation relance des tirages indépendants : la probabilité de retomber exactement sur la même situation est infime.</p>
+</footer>
+
+<script>
+window.MathJax = { tex:{ inlineMath: [['\\(','\\)']] }, chtml:{ scale:1.05 }, startup:{ typeset:false } };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+<script>
+'use strict';
+// ═══════════════════ OUTILS ═══════════════════
+var $=function(id){return document.getElementById(id);};
+var R=Math.random;
+function ri(a,b){return a+Math.floor(R()*(b-a+1));}
+function choice(a){return a[Math.floor(R()*a.length)];}
+function clamp(x,a,b){return Math.min(b,Math.max(a,x));}
+function ease(t){return t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2;}
+function easeOut(t){return 1-Math.pow(1-t,3);}
+function fr(x,d){d=d||3;return x.toFixed(d).replace('.',',');}
+function tx(x,d){return fr(x,d).replace(',','{,}');}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+function Cnk(n,k){k=Math.round(k);if(k<0||k>n)return 0;var r=1;for(var i=0;i<k;i++){r=r*(n-i)/(i+1);}return Math.round(r);}
+function fact(n){var r=1;for(var i=2;i<=n;i++)r*=i;return r;}
+function binomPk(n,k,p){return Cnk(n,k)*Math.pow(p,k)*Math.pow(1-p,n-k);}
+var TICKS=[];
+function loop(t){for(var i=0;i<TICKS.length;i++){try{TICKS[i](t);}catch(e){}}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+
+// ═══════════════════ LaTeX : rendu de secours (sans MathJax) ═══════════════════
+var BB={P:'ℙ',E:'𝔼',N:'ℕ',Z:'ℤ',R:'ℝ',C:'ℂ',Q:'ℚ'};
+var SYM={'times':'×','cdot':'·','le':'⩽','ge':'⩾','ne':'≠','approx':'≈','to':'→','Rightarrow':'⇒','dots':'…','ldots':'…','cdots':'⋯','sim':'∼','in':'∈','sigma':'σ','mu':'μ','pi':'π','Omega':'Ω','quad':' ','qquad':'  ',',':' ',';':' ','!':'','left':'','right':'','prime':'′','sigma':'σ','log':'log','ln':'ln','max':'max','min':'min','text':'','sqrt':'','frac':'','dfrac':'','binom':'','mathbb':'','mathcal':'','overline':'','underbrace':''};
+function texToHtml(src){
+  var s=String(src),pos=0;
+  function isA(c){return (c>='a'&&c<='z')||(c>='A'&&c<='Z');}
+  function rawGroup(){pos++;var d=1,out='';while(pos<s.length){var c=s[pos];if(c==='\\'){pos+=2;out+=s[pos-1];continue;}if(c==='}'){pos++;return out;}out+=c;pos++;}return out;}
+  function grp2(){if(s[pos]==='{'){pos++;return seq('}');}var c=s[pos]||'';pos++;return hch(c);}
+  function hch(c){if(isA(c))return '<i>'+c+'</i>';return esc(c);}
+  function seq(stop){
+    var out='',atomStart=0;
+    function atom(h){atomStart=out.length;out+=h;}
+    while(pos<s.length){
+      var c=s[pos];
+      if(stop&&c===stop){pos++;return out;}
+      if(c==='{'){pos++;var g=seq('}');atom('<span class="grp">'+g+'</span>');continue;}
+      if(c==='^'||c==='_'){
+        pos++;var arg='';
+        if(s[pos]==='{'){pos++;arg=seq('}');}
+        else if(s[pos]==='\\'){pos++;var m2=/^[a-zA-Z]+/.exec(s.slice(pos));if(m2){pos+=m2[0].length;arg=(SYM[m2[0]]!==undefined&&SYM[m2[0]]!=='')?SYM[m2[0]]:'<i>'+m2[0]+'</i>';}else{arg=hch(s[pos]||'');pos++;}}
+        else{arg=hch(s[pos]||'');pos++;}
+        var pre=out.slice(0,atomStart),base=out.slice(atomStart);
+        out=pre+'<span class="supwrap">'+base+(c==='^'?'<sup>':'<sub>')+arg+(c==='^'?'</sup>':'</sub>')+'</span>';
+        atomStart=pre.length;continue;
+      }
+      if(c==='\\'){
+        pos++;var m=/^[a-zA-Z]+/.exec(s.slice(pos));
+        if(m){
+          var name=m[0];pos+=name.length;
+          if(name==='frac'||name==='dfrac'||name==='tfrac'){var a1=grp2(),b1=grp2();atom('<span class="frac"><span class="frn">'+a1+'</span><span class="frd">'+b1+'</span></span>');continue;}
+          if(name==='binom'){var a2=grp2(),b2=grp2();atom('<span class="binom"><span class="bpar">(</span><span class="bstack"><span>'+a2+'</span><span>'+b2+'</span></span><span class="bpar">)</span></span>');continue;}
+          if(name==='text'){var t=rawGroup();atom('<span class="tx">'+esc(t)+'</span>');continue;}
+          if(name==='mathbb'){var b=rawGroup().trim();atom('<span class="bb">'+(BB[b]||esc(b))+'</span>');continue;}
+          if(name==='mathcal'){var b3=rawGroup().trim();atom('<span class="cal">'+esc(b3)+'</span>');continue;}
+          if(name==='sqrt'){var a3=grp2();atom('<span class="sqrt">√<span class="radd">'+a3+'</span></span>');continue;}
+          if(name==='underbrace'||name==='overline'){var a4=grp2();atom(a4);continue;}
+          if(SYM[name]!==undefined){out+=SYM[name];continue;}
+          atom('<i>'+esc(name)+'</i>');continue;
+        }else{
+          var ch=s[pos];pos++;
+          if(ch==='{'){atom('{');continue;}
+          if(ch==='}'){atom('}');continue;}
+          atom(esc(ch));continue;
+        }
+      }
+      pos++;
+      if(c===' '){continue;}
+      if(c==='-'){atom('<span class="op">−</span>');continue;}
+      if(isA(c)){atom('<i>'+c+'</i>');continue;}
+      atom(esc(c));
+    }
+    return out;
+  }
+  return seq('');
+}
+function stripDelims(t){return String(t).replace(/^\\\(/,'').replace(/\\\)$/,'').trim();}
+
+// ═══════════════════ MathJax (ou secours) ═══════════════════
+var MJ=null,MJMODE=false;
+function setTex(el,latex){
+  if(!el)return;
+  if(MJMODE&&MJ&&MJ.typesetPromise){
+    el.innerHTML='\\('+latex+'\\)';
+    var p=MJ.typesetPromise([el]);
+    if(p&&p.catch)p.catch(function(){try{el.innerHTML=texToHtml(latex);}catch(e){}});
+  }else{
+    el.innerHTML=texToHtml(latex);
+  }
+}
+function mathReady(){
+  return new Promise(function(res){
+    var t0=Date.now();
+    (function chk(){
+      if(window.MathJax&&window.MathJax.startup&&window.MathJax.startup.promise){
+        window.MathJax.startup.promise.then(function(){MJ=window.MathJax;MJMODE=true;res();},function(){res();});
+        return;
+      }
+      if(Date.now()-t0>1800){res();return;}
+      setTimeout(chk,150);
+    })();
+  });
+}
+function renderAllStatic(){
+  var els=document.querySelectorAll('.tex');
+  if(MJMODE&&MJ&&MJ.typesetPromise){
+    MJ.typesetPromise().catch(function(){fallbackAll(els);});
+  }else{fallbackAll(els);}
+  function fallbackAll(list){
+    for(var i=0;i<list.length;i++){var el=list[i];try{el.innerHTML=texToHtml(stripDelims(el.textContent));}catch(e){}}
+  }
+}
+
+// ═══════════════════ NAVIGATION / ÉTAPES ═══════════════════
+var SECS=[{id:'s0',t:'1. Aléatoire'},{id:'s1',t:'2. Bernoulli'},{id:'s2',t:'3. Schéma'},{id:'s3',t:'4. Loi binomiale'},{id:'s4',t:'5. Factorielle'},{id:'s5',t:'6. Nombre binomial'},{id:'s6',t:'7. Interprétation'},{id:'s7',t:'8. Pascal'}];
+var cur=0,visited=[false,false,false,false,false,false,false,false];
+(function buildChips(){
+  var nav=$('chips');
+  SECS.forEach(function(sec,i){
+    var b=document.createElement('button');
+    b.className='chip';b.textContent=(i+1)+'. '+sec.t.split('. ')[1];
+    b.onclick=function(){showSec(i);};
+    nav.appendChild(b);
+  });
+})();
+function refreshChips(){
+  var cs=document.querySelectorAll('.chip');
+  for(var i=0;i<cs.length;i++){
+    cs[i].className='chip'+(i===cur?' active':'')+(visited[i]&&i!==cur?' done':'');
+  }
+  $('pbar').style.width=((cur+1)/SECS.length*100)+'%';
+}
+function showSec(i){
+  cur=clamp(i,0,SECS.length-1);
+  visited[cur]=true;
+  var secs=document.querySelectorAll('.sec');
+  for(var j=0;j<secs.length;j++)secs[j].className=(j===cur?'sec active':'sec');
+  refreshChips();
+  window.scrollTo({top:0,behavior:'smooth'});
+  updateStepBtn();
+}
+function stepsOf(secEl){return secEl.querySelectorAll('.step');}
+function revealed(secEl){var n=0;var st=stepsOf(secEl);for(var i=0;i<st.length;i++){if(st[i].classList.contains('on'))n++;}return n;}
+function updateStepBtn(){
+  var secs=document.querySelectorAll('.sec');
+  SECS.forEach(function(s,i){
+    var secEl=$(s.id),btn=secEl.querySelector('.step-btn'),cnt=secEl.querySelector('.step-count');
+    var st=stepsOf(secEl),rv=revealed(secEl);
+    if(cnt)cnt.textContent='Étape affichée : '+rv+' / '+st.length;
+    if(btn){
+      if(rv<st.length){btn.textContent='Étape suivante ▾';}
+      else{btn.textContent=(i===SECS.length-1)?'Recommencer le parcours ↻':'Partie suivante →';}
+    }
+    var pv=secEl.querySelector('.bprev'),nx=secEl.querySelector('.bnext');
+    if(pv){pv.disabled=(i===0);pv.textContent=i===0?'Début':'← '+SECS[i-1].t;}
+    if(nx){nx.textContent=(i===SECS.length-1)?'Fin du parcours':'Suivant : '+SECS[i+1].t+' →';}
+  });
+}
+SECS.forEach(function(s,i){
+  var sec=$(s.id);
+  var row=document.createElement('div');row.className='step-btn-row';
+  var b=document.createElement('button');b.className='btn step-btn';
+  b.onclick=function(){
+    var st=stepsOf(sec);
+    if(revealed(sec)<st.length){st[revealed(sec)].classList.add('on');updateStepBtn();}
+    else if(i<SECS.length-1){showSec(i+1);}
+    else{fullRestart();}
+  };
+  var c=document.createElement('span');c.className='step-count';
+  row.appendChild(b);row.appendChild(c);
+  var steps=sec.querySelector('.steps');
+  steps.parentNode.insertBefore(row,steps.nextSibling);
+  steps.firstElementChild.classList.add('on');
+  var nav=document.createElement('div');nav.className='sec-nav';
+  var pb=document.createElement('button');pb.className='btn ghost bprev';
+  pb.onclick=function(){showSec(i-1);};
+  var nb=document.createElement('button');nb.className='btn ghost bnext';
+  nb.onclick=function(){if(i===SECS.length-1){fullRestart();}else{showSec(i+1);}};
+  nav.appendChild(pb);nav.appendChild(nb);
+  sec.appendChild(nav);
+});
+function fullRestart(){
+  SECS.forEach(function(s){var st=stepsOf($(s.id));for(var i=0;i<st.length;i++)st[i].classList.remove('on');st[0].classList.add('on');});
+  for(var i=0;i<visited.length;i++)visited[i]=false;
+  REPLAYS.forEach(function(f){try{f();}catch(e){}});
+  showSec(0);
+}
+$('restartTop').onclick=fullRestart;
+$('restartBottom').onclick=fullRestart;
+
+// ═══════════════════ MODULE 1 : EXPÉRIENCES ALÉATOIRES (roue + fréquences) ═══════════════════
+var PAL=['#4f46e5','#16a34a','#dc2626','#d97706','#0ea5e9','#9333ea'];
+var EXPOOL=[
+ {n:'Dé équilibré',i:[['1',1/6],['2',1/6],['3',1/6],['4',1/6],['5',1/6],['6',1/6]]},
+ {n:'Dé truqué (dé pipé)',i:[['1',0.05],['2',0.10],['3',0.10],['4',0.20],['5',0.25],['6',0.30]]},
+ {n:'Pièce équilibrée',i:[['Pile',0.5],['Face',0.5]]},
+ {n:'Pièce truquée',i:[['Pile',0.7],['Face',0.3]]},
+ {n:'Roulette de casino',i:[['Rouge',18/37],['Noir',18/37],['Vert',1/37]]},
+ {n:'Urne : 3 rouges, 2 bleues, 5 vertes',i:[['Rouge',0.3],['Bleue',0.2],['Verte',0.5]]},
+ {n:'Météo de demain',i:[['Soleil',0.5],['Nuages',0.3],['Pluie',0.2]]},
+ {n:'Buts du prochain match',i:[['0',0.25],['1',0.35],['2',0.25],['3 ou +',0.15]]},
+ {n:'Punaise lancée en l\'air',i:[['Pointe en haut',0.35],['Pointe en travers',0.65]]},
+ {n:'Retard du prochain bus',i:[['0 min',0.4],['5 min',0.3],['10 min',0.2],['15 min',0.1]]},
+ {n:'Sac de jetons : 1 A, 1 B, 2 C',i:[['A',0.25],['B',0.25],['C',0.5]]},
+ {n:'Œufs pondus par une poule aujourd\'hui',i:[['0',0.2],['1',0.6],['2',0.2]]}
+];
+var M1={c:$('c1'),ctx:null,exp:EXPOOL[0],counts:[],total:0,rolling:false,th0:R()*6.28,thStart:0,thf:0,t0:0,res:-1,lastExp:-1};
+M1.ctx=M1.c.getContext('2d');
+function m1pick(){
+  var idx;
+  do{idx=Math.floor(R()*EXPOOL.length);}while(EXPOOL.length>1&&idx===M1.lastExp);
+  M1.lastExp=idx;M1.exp=EXPOOL[idx];
+  M1.counts=[];for(var j=0;j<M1.exp.i.length;j++)M1.counts.push(0);
+  M1.total=0;M1.rolling=false;M1.res=-1;M1.th0=R()*Math.PI*2;
+  $('s1exp').textContent='Expérience tirée au hasard : '+M1.exp.n;
+  upd1();
+}
+function m1draw(){
+  var u=R(),acc=0;
+  for(var i=0;i<M1.exp.i.length;i++){acc+=M1.exp.i[i][1];if(u<acc)return i;}
+  return M1.exp.i.length-1;
+}
+$('b1roll').onclick=function(){
+  if(M1.rolling)return;
+  M1.res=m1draw();
+  var cum=0;
+  for(var i2=0;i2<M1.res;i2++)cum+=M1.exp.i[i2][1];
+  var p=M1.exp.i[M1.res][1];
+  var off=(0.15+0.7*R())*p*2*Math.PI;
+  var Ltarget=-Math.PI/2+cum*2*Math.PI+off;
+  var base=(-Math.PI/2-Ltarget)%(2*Math.PI);if(base<0)base+=2*Math.PI;
+  var cur=M1.th0%(2*Math.PI);if(cur<0)cur+=2*Math.PI;
+  var d=(base-cur+2*Math.PI)%(2*Math.PI);
+  M1.thStart=M1.th0;M1.thf=M1.th0+Math.PI*2*(4+R()*2)+d;
+  M1.t0=performance.now();M1.rolling=true;
+};
+$('b1serie').onclick=function(){
+  if(M1.rolling)return;
+  for(var z=0;z<100;z++){var r=m1draw();M1.counts[r]++;}
+  M1.total+=100;upd1();
+};
+$('b1newexp').onclick=m1pick;
+function upd1(){
+  if(M1.total===0){$('s1stat').textContent='Aucun tirage pour l\'instant.';}
+  else{
+    var mx=-1,mi=0;
+    for(var i=0;i<M1.counts.length;i++){if(M1.counts[i]>mx){mx=M1.counts[i];mi=i;}}
+    $('s1stat').textContent='n = '+M1.total+' tirages. Issue la plus fréquente : « '+M1.exp.i[mi][0]+' » ('+fr(100*mx/M1.total,1)+' % observés, '+fr(100*M1.exp.i[mi][1],1)+' % théoriques).';
+  }
+}
+TICKS.push(function(t){
+  var cv=M1.c,ctx=M1.ctx,W=cv.width,H=cv.height,E=M1.exp;
+  if(M1.rolling){
+    var pr=clamp((t-M1.t0)/2600,0,1);
+    M1.th0=M1.thStart+(M1.thf-M1.thStart)*easeOut(pr);
+    if(pr>=1){M1.rolling=false;M1.th0=M1.thf;M1.counts[M1.res]++;M1.total++;upd1();}
+  }
+  // ---- dessin ----
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+  var cx=150,cy=172,r=108,cum=0;
+  for(var s=0;s<E.i.length;s++){
+    var a0=-Math.PI/2+cum*2*Math.PI+M1.th0,a1=a0+E.i[s][1]*2*Math.PI;
+    ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r,a0,a1);ctx.closePath();
+    ctx.fillStyle=PAL[s%PAL.length];ctx.fill();
+    ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.stroke();
+    if(E.i[s][1]>0.045){
+      var mid=(a0+a1)/2,lr=r*0.63;
+      ctx.fillStyle='#fff';ctx.font='bold 12.5px system-ui';ctx.textAlign='center';
+      ctx.fillText(String(E.i[s][0]).slice(0,14),cx+lr*Math.cos(mid),cy+lr*Math.sin(mid)+4);
+    }
+    cum+=E.i[s][1];
+  }
+  ctx.textAlign='left';
+  ctx.beginPath();ctx.arc(cx,cy,24,0,7);ctx.fillStyle='#fff';ctx.fill();
+  ctx.strokeStyle='#e2e8f0';ctx.lineWidth=3;ctx.stroke();
+  ctx.beginPath();ctx.arc(cx,cy,5,0,7);ctx.fillStyle='#4f46e5';ctx.fill();
+  ctx.beginPath();ctx.moveTo(cx-11,cy-r-15);ctx.lineTo(cx+11,cy-r-15);ctx.lineTo(cx,cy-r+7);ctx.closePath();
+  ctx.fillStyle='#1e293b';ctx.fill();
+  if(!M1.rolling&&M1.res>=0&&M1.total>0){
+    ctx.fillStyle='#16a34a';ctx.font='bold 13.5px system-ui';ctx.textAlign='center';
+    ctx.fillText('Résultat : '+String(E.i[M1.res][0]).slice(0,16),cx,cy+r+28);ctx.textAlign='left';
+  }
+  // tableau des fréquences
+  var x0=330,xw=W-x0-30;
+  var pmax=0,fmax=0;
+  for(var q=0;q<E.i.length;q++){pmax=Math.max(pmax,E.i[q][1]);fmax=Math.max(fmax,M1.total?M1.counts[q]/M1.total:0);}
+  var scale=Math.max(pmax,fmax)*1.15||0.5;
+  var rowH=Math.min(46,(H-70)/E.i.length);
+  var y0=Math.max(16,(H-E.i.length*rowH)/2-4);
+  for(var k=0;k<E.i.length;k++){
+    var y=y0+k*rowH;
+    ctx.fillStyle=PAL[k%PAL.length];rrect(ctx,x0,y+2,18,18,5);ctx.fill();
+    if(!M1.rolling&&M1.res===k&&M1.total>0){ctx.strokeStyle='#4f46e5';ctx.lineWidth=2.5;rrect(ctx,x0-3,y-1,24,24,7);ctx.stroke();}
+    ctx.fillStyle='#334155';ctx.font='bold 12.5px system-ui';
+    ctx.fillText(String(E.i[k][0]).slice(0,15),x0+26,y+15);
+    if(rowH>=38){ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';
+      ctx.fillText('p='+fr(E.i[k][1],3),x0+26,y+rowH-6);}
+    var bx=x0+170,bw=xw-170-100,f=M1.total?M1.counts[k]/M1.total:0;
+    ctx.fillStyle='#eef1f6';rrect(ctx,bx,y+2,bw,rowH-18,6);ctx.fill();
+    var wv=(f/scale)*bw;
+    ctx.fillStyle=PAL[k%PAL.length];
+    if(wv>0)rrect(ctx,bx,y+2,Math.max(wv,3),rowH-18,6),ctx.fill();
+    var px=bx+(E.i[k][1]/scale)*bw;
+    ctx.strokeStyle='#334155';ctx.setLineDash([4,3]);ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(px,y);ctx.lineTo(px,y+rowH-14);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#64748b';ctx.font='11.5px system-ui';
+    ctx.fillText(M1.counts[k]+' ('+(M1.total?fr(100*f,1):'0,0')+' %)',bx+bw+8,y+rowH/2+3);
+  }
+  ctx.fillStyle='#94a3b8';ctx.font='11.5px system-ui';
+  ctx.fillText('barre = fréquence observée ; pointillés = probabilité théorique',x0,H-12);
+});
+// ---- Exemples aléatoires (étapes 1 et 2) ----
+var POOL1=[
+ {t:'Lancer un dé à six faces équilibré',eq:1,d:'Six issues, chacune de probabilité 1/6.'},
+ {t:'Lancer une pièce de monnaie',eq:1,d:'Pile et Face : une chance sur 2 chacun.'},
+ {t:'Piocher une carte dans un jeu de 52 cartes',eq:1,d:'52 issues équiprobables, chacune de probabilité 1/52.'},
+ {t:'Demander son mois de naissance à un élève pris au hasard',eq:1,d:'12 issues a priori équiréparties.'},
+ {t:'Faire tourner une roue de loterie équilibrée à 8 secteurs identiques',eq:1,d:'Chaque secteur : probabilité 1/8.'},
+ {t:'Additionner les faces de deux dés',eq:0,d:'La somme 7 sort six fois plus souvent que la somme 2.'},
+ {t:'Lancer une punaise et observer sa pointe',eq:0,d:'« Pointe en haut » et « pointe en travers » n\'ont pas la même probabilité.'},
+ {t:'Demander la météo de demain à la station locale',eq:0,d:'Certaines issues sont bien plus probables que d\'autres.'},
+ {t:'Compter les buts du prochain match de Ligue 1',eq:0,d:'2 buts sont fréquents, 7 buts très rares.'},
+ {t:'Mesurer le retard du prochain bus',eq:0,d:'0 minute arrive bien plus souvent que 15 minutes.'},
+ {t:'Ouvrir un dictionnaire au hasard et lire la première lettre du premier mot de la page',eq:0,d:'E et A sont bien plus fréquents que K ou W.'},
+ {t:'Cliquer 5 fois sur « Article au hasard » de Wikipédia et regarder la page atteinte',eq:0,d:'Des millions d\'issues possibles, toutes différentes.'},
+ {t:'Lancer un dé truqué (dé pipé)',eq:0,d:'La face 6 est nettement la plus probable.'},
+ {t:'Tirer une boule d\'une urne contenant 3 rouges, 2 bleues et 5 vertes',eq:0,d:'P(verte) = 0,5, mais P(bleue) = 0,2.'},
+ {t:'Compter les œufs pondus par une poule dans la journée',eq:0,d:'1 œuf est bien plus fréquent que 0 ou 2.'},
+ {t:'Lancer deux fléchettes et compter le nombre de touches dans la cible',eq:0,d:'0, 1 ou 2 touches, avec des probabilités très inégales.'}
+];
+var POOL2=[
+ {t:'Dé équilibré',w:'\\Omega=\\{1,2,3,4,5,6\\}',p:'\\mathbb{P}(\\{i\\})=\\dfrac{1}{6}',eq:1,d:''},
+ {t:'Pièce de monnaie',w:'\\Omega=\\{\\text{Pile},\\text{Face}\\}',p:'\\mathbb{P}=\\dfrac{1}{2}',eq:1,d:''},
+ {t:'Couleur d\'une carte piochée dans un jeu de 52 cartes',w:'\\Omega=\\{\\text{rouge},\\text{noir}\\}',p:'\\mathbb{P}=\\dfrac{26}{52}=\\dfrac{1}{2}',eq:1,d:''},
+ {t:'Mois de naissance d\'un élève interrogé au hasard',w:'\\Omega=\\{\\text{janvier},\\dots,\\text{décembre}\\}',p:'\\mathbb{P}=\\dfrac{1}{12}\\text{ (en première approximation)}',eq:1,d:''},
+ {t:'Somme des faces de deux dés',w:'\\Omega=\\{2,3,\\dots,12\\}',p:'\\mathbb{P}(\\{7\\})=\\dfrac{6}{36}\\ ;\\ \\mathbb{P}(\\{2\\})=\\dfrac{1}{36}',eq:0,d:'11 issues très inégalement probables : la somme 7 est la plus fréquente.'},
+ {t:'Urne : 3 boules rouges, 2 bleues, 5 vertes',w:'\\Omega=\\{R,B,V\\}',p:'\\mathbb{P}(\\{R\\})=0{,}3\\ ;\\ \\mathbb{P}(\\{B\\})=0{,}2\\ ;\\ \\mathbb{P}(\\{V\\})=0{,}5',eq:0,d:''},
+ {t:'Météo de demain',w:'\\Omega=\\{\\text{soleil},\\text{nuages},\\text{pluie}\\}',p:'0{,}5\\ ;\\ 0{,}3\\ ;\\ 0{,}2',eq:0,d:''},
+ {t:'Punaise lancée en l\'air',w:'\\Omega=\\{\\text{pointe en haut},\\text{pointe en travers}\\}',p:'\\approx 0{,}35\\ ;\\ \\approx 0{,}65',eq:0,d:''},
+ {t:'Retard du prochain bus (en minutes)',w:'\\Omega=\\{0,5,10,15\\}',p:'0{,}4\\ ;\\ 0{,}3\\ ;\\ 0{,}2\\ ;\\ 0{,}1',eq:0,d:''},
+ {t:'Roulette de casino',w:'\\Omega=\\{\\text{rouge},\\text{noir},\\text{vert}\\}',p:'\\dfrac{18}{37}\\ ;\\ \\dfrac{18}{37}\\ ;\\ \\dfrac{1}{37}',eq:0,d:''},
+ {t:'Buts d\'un match de football',w:'\\Omega=\\{0,1,2,\\text{3 et plus}\\}',p:'0{,}25\\ ;\\ 0{,}35\\ ;\\ 0{,}25\\ ;\\ 0{,}15',eq:0,d:''},
+ {t:'Première lettre d\'un mot du dictionnaire',w:'\\Omega=\\{A,B,\\dots,Z\\}',p:'\\text{environ }0{,}2\\ \\% \\text{ pour K, jusqu\'à }17\\ \\% \\text{ pour E}',eq:0,d:''},
+ {t:'Œufs pondus par une poule aujourd\'hui',w:'\\Omega=\\{0,1,2\\}',p:'0{,}2\\ ;\\ 0{,}6\\ ;\\ 0{,}2',eq:0,d:''}
+];
+var EXSTATE={i1:-1,i2:-1};
+function pickIdx(pool,cur){var i;do{i=Math.floor(R()*pool.length);}while(pool.length>1&&i===cur);return i;}
+function renderEx1(){
+  EXSTATE.i1=pickIdx(POOL1,EXSTATE.i1);
+  var e=POOL1[EXSTATE.i1];
+  var badge=e.eq?'<span class="tag S">équiprobable</span>':'<span class="tag E">probabilités inégales</span>';
+  $('ex1box').innerHTML='<p style="margin:.2em 0">'+badge+' <b>'+esc(e.t)+'</b></p><p class="hint" style="margin:.2em 0">'+esc(e.d)+'</p>';
+}
+function renderEx2(){
+  EXSTATE.i2=pickIdx(POOL2,EXSTATE.i2);
+  var e=POOL2[EXSTATE.i2];
+  var badge=e.eq?'<span class="tag S">équiprobable</span>':'<span class="tag E">probabilités inégales</span>';
+  $('ex2box').innerHTML='<p style="margin:.2em 0">'+badge+' <b>'+esc(e.t)+'</b></p>'+
+    '<p class="tex" style="margin:.35em 0;font-size:1.08em"><span id="ex2w"></span></p>'+
+    '<p class="tex" style="margin:.35em 0"><span id="ex2p"></span></p>'+
+    (e.d?'<p class="hint" style="margin:.2em 0">'+esc(e.d)+'</p>':'');
+  setTex($('ex2w'),e.w);setTex($('ex2p'),e.p);
+}
+$('b1ex').onclick=renderEx1;
+$('b2ex').onclick=renderEx2;
+function rrect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  r=Math.min(r,w/2,h/2);
+  ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
+}
+
+// ═══════════════════ MODULE 2 : PIÈCE DE BERNOULLI ═══════════════════
+var EX2=[
+  {t:'Obtenir un 6 avec un dé équilibré',p:1/6,lp:'\\frac{1}{6}'},
+  {t:'Obtenir un nombre pair avec un dé',p:0.5,lp:'0{,}5'},
+  {t:'Piocher un as dans un jeu de 52 cartes',p:1/13,lp:'\\frac{1}{13}'},
+  {t:'Piocher une carte rouge',p:0.5,lp:'\\frac{1}{2}'},
+  {t:'Un bonbon tiré au hasard est à la fraise (3 sur 10)',p:0.3,lp:'0{,}3'},
+  {t:'Il pleuvra demain (prévision météo)',p:0.25,lp:'0{,}25'},
+  {t:'Réussir un examen où un candidant sur 4 est reçu',p:0.25,lp:'\\frac{1}{4}'},
+  {t:'Une pièce équilibrée tombe sur pile',p:0.5,lp:'\\frac{1}{2}'}
+];
+var M2={c:$('c2'),p:0.5,ex:EX2[0],n:0,ns:0,flipping:false,t0:0,outcome:null,spin:0,seq:[],curOut:null,series:false};
+M2.ctx=M2.c.getContext('2d');
+function m2setExample(){
+  M2.ex=choice(EX2);
+  M2.p=M2.ex.p;
+  $('r2p').value=Math.round(clamp(M2.p,0.01,0.99)*100);
+  $('s2ex').innerHTML='<b>'+esc(M2.ex.t)+'</b>. Ici <span class="tex"></span> : la probabilité de succès vaut p = '+fr(M2.p)+'.';
+  setTex($('s2ex').querySelector('.tex'),'p='+M2.ex.lp);
+  m2updP();m2resetTally();
+}
+function m2updP(){
+  M2.p=$('r2p').value/100;
+  $('s2pct').textContent='('+fr(100*M2.p,0)+' %)';
+  setTex($('s2p'),'p='+tx(M2.p,2));
+}
+function m2resetTally(){M2.n=0;M2.ns=0;M2.seq=[];M2.curOut=null;m2stat();}
+function m2stat(){
+  $('s2stat').textContent=M2.n===0?'':('n = '+M2.n+' lancers, succès : '+M2.ns+' ('+(M2.n?fr(100*M2.ns/M2.n,1):'0')+' %), échecs : '+(M2.n-M2.ns)+'.');
+}
+$('r2p').addEventListener('input',function(){m2updP();m2resetTally();});
+$('b2flip').onclick=function(){if(M2.flipping)return;M2.flipping=true;M2.t0=performance.now();M2.curOut=(R()<M2.p)?'S':'E';};
+$('b2flip20').onclick=function(){if(M2.flipping)return;M2.flipping=true;M2.series=true;M2.t0=performance.now();M2.curOut=null;};
+$('b2replay').onclick=function(){m2setExample();};
+TICKS.push(function(t){
+  var cv=M2.c,ctx=M2.ctx,W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+  var dur=M2.series?110:1000;
+  if(M2.flipping){
+    var el=t-M2.t0;
+    M2.spin=el/dur*Math.PI*(M2.series?18:9);
+    if(!M2.series&&el>dur*0.75){M2.curOut=(R()<M2.p)?'S':'E';}
+    if(el>=dur){
+      M2.flipping=false;var wasSeries=M2.series;M2.series=false;
+      if(wasSeries){for(var z=0;z<20;z++){var o=(R()<M2.p)?'S':'E';M2.n++;if(o==='S')M2.ns++;M2.seq.push(o);}M2.curOut=M2.seq[M2.seq.length-1];}
+      else{var o2=M2.curOut;M2.n++;if(o2==='S')M2.ns++;M2.seq.push(o2);}
+      if(M2.seq.length>14)M2.seq=M2.seq.slice(-14);
+      m2stat();
+    }
+  }
+  // pièce
+  var cx=170,cy=150,rr=78;
+  var ang=M2.flipping?M2.spin:M2.curOut==='S'?0:Math.PI;
+  var sx=Math.cos(ang);
+  ctx.save();ctx.translate(cx,cy);ctx.scale(Math.max(Math.abs(sx),0.08),1);
+  var face=(sx>=0)?'S':'E';
+  if(!M2.flipping&&M2.curOut)face=M2.curOut;
+  ctx.beginPath();ctx.arc(0,0,rr,0,7);
+  var gg=face==='S'?ctx.createLinearGradient(-rr,-rr,rr,rr):ctx.createLinearGradient(rr,-rr,-rr,rr);
+  gg.addColorStop(0,face==='S'?'#dcfce7':'#fee2e2');gg.addColorStop(1,face==='S'?'#bbf7d0':'#fecaca');
+  ctx.fillStyle=gg;ctx.fill();
+  ctx.lineWidth=3;ctx.strokeStyle=face==='S'?'#16a34a':'#dc2626';ctx.stroke();
+  ctx.fillStyle=face==='S'?'#16a34a':'#dc2626';
+  ctx.font='bold 46px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(face,0,4);
+  ctx.font='bold 14px system-ui';
+  ctx.fillText(face==='S'?'SUCCÈS':'ÉCHEC',0,44);
+  ctx.restore();
+  ctx.textAlign='left';ctx.textBaseline='alphabetic';
+  // jauge p
+  var gx=320,gw=W-gx-60,gy=110,gh=90;
+  ctx.fillStyle='#fee2e2';rrect(ctx,gx,gy,gw,gh,12);ctx.fill();
+  var wS=clamp(M2.p,0,1)*gw;
+  ctx.fillStyle='#bbf7d0';rrect(ctx,gx,gy,wS,gh,12);ctx.fill();
+  ctx.fillStyle='#bbf7d0';rrect(ctx,gx,gy,wS,gh,12);ctx.fill();
+  ctx.strokeStyle='#e2e8f0';ctx.lineWidth=1.5;rrect(ctx,gx,gy,gw,gh,12);ctx.stroke();
+  ctx.fillStyle='#166534';ctx.font='bold 14px system-ui';
+  ctx.fillText('Succès : '+fr(100*M2.p,0)+' %',gx+12,gy+24);
+  ctx.fillStyle='#991b1b';ctx.fillText('Échec : '+fr(100*(1-M2.p),0)+' %',gx+gw-150,gy+24);
+  // dernières issues
+  ctx.fillStyle='#475569';ctx.font='bold 13px system-ui';
+  ctx.fillText('Dernières issues :',gx+2,gy-14);
+  var st=M2.flipping?'…':M2.seq.join(' ');
+  ctx.fillStyle='#1e293b';ctx.font='bold 15px system-ui';
+  ctx.fillText(M2.seq.length?st.slice(-60):'−',gx+2,gy-34+8);
+  // fréquence vs p
+  if(M2.n>0){
+    ctx.fillStyle='#475569';ctx.font='13px system-ui';
+    ctx.fillText('Fréquence observée des succès : '+fr(100*M2.ns/M2.n,1)+' %  (à comparer à p = '+fr(100*M2.p,0)+' %)',gx+2,gy+gh+28);
+  }
+});
+
+// ═══════════════════ MODULE 3 : ARBRE DU SCHÉMA ═══════════════════
+function TreeGeom(n,W,H,padX,padY){
+  this.n=n;this.levels=[];
+  var m=Math.pow(2,n),availH=H-2*padY;
+  var lvl=[];
+  for(var j=0;j<m;j++)lvl.push({x:padX+n*((W-2*padX)/n),y:padY+(j+0.5)*availH/m});
+  this.levels[n]=lvl;
+  for(var i=n-1;i>=0;i--){
+    var cur=[];
+    for(var j2=0;j2<Math.pow(2,i);j2++){
+      var a=this.levels[i+1][2*j2],b=this.levels[i+1][2*j2+1];
+      cur.push({x:padX+i*((W-2*padX)/n),y:(a.y+b.y)/2});
+    }
+    this.levels[i]=cur;
+  }
+}
+function drawTree(ctx,G,W,H,opts){
+  opts=opts||{};
+  var n=G.n,vis=opts.vis===undefined?n+1:opts.vis,p=opts.p||0.5;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+  var hi=opts.highlight||null;
+  // edges
+  for(var i=0;i<n;i++){
+    var lvlVis=clamp(vis-i,0,1);
+    if(lvlVis<=0)continue;
+    for(var j=0;j<Math.pow(2,i);j++){
+      var a=G.levels[i][j];
+      ['S','E'].forEach(function(ch){
+        var jj=ch==='S'?2*j:2*j+1,b=G.levels[i+1][jj];
+        var onHi=hi&&hi.level===i&&hi.idx===j&&hi.ch===ch;
+        ctx.strokeStyle=onHi?(ch==='S'?'#16a34a':'#dc2626'):(ch==='S'?'#a7f3d0':'#fecaca');
+        ctx.lineWidth=onHi?4.5:1.6;
+        ctx.globalAlpha=lvlVis<1?lvlVis:1;
+        ctx.beginPath();
+        if(onHi&&hi.t!==undefined){
+          var mx=a.x+(b.x-a.x)*ease(clamp(hi.t,0,1)),my=a.y+(b.y-a.y)*ease(clamp(hi.t,0,1));
+          ctx.moveTo(a.x,a.y);ctx.lineTo(mx,my);
+        }else{
+          ctx.moveTo(a.x,a.y);
+          ctx.lineTo(a.x+(b.x-a.x)*lvlVis,a.y+(b.y-a.y)*lvlVis);
+        }
+        ctx.stroke();ctx.globalAlpha=1;
+        if(lvlVis>=1){
+          var tx=a.x+(b.x-a.x)*0.45,ty=a.y+(b.y-a.y)*0.45;
+          ctx.fillStyle=ch==='S'?'#16a34a':'#dc2626';
+          ctx.font='bold 13px system-ui';
+          ctx.fillText(ch,tx-4,ty+(ch==='S'?-8:15));
+        }
+      });
+    }
+  }
+  // proba sur 1er niveau
+  if(vis>1){
+    var root=G.levels[0][0],s1=G.levels[1][0],e1=G.levels[1][1];
+    ctx.fillStyle='#166534';ctx.font='12.5px system-ui';
+    ctx.fillText('p',root.x+18,(root.y+s1.y)/2-10);
+    ctx.fillStyle='#991b1b';
+    ctx.fillText('1−p',root.x+14,(root.y+e1.y)/2+22);
+  }
+  // nodes
+  for(var i2=0;i2<=n;i2++){
+    if(vis<i2)break;
+    for(var j2=0;j2<Math.pow(2,i2);j2++){
+      var nd=G.levels[i2][j2];
+      ctx.beginPath();ctx.arc(nd.x,nd.y,i2===0?5:3.2,0,7);
+      ctx.fillStyle='#6366f1';ctx.fill();
+    }
+  }
+  // token
+  if(opts.token){
+    var tk=opts.token;
+    ctx.beginPath();ctx.arc(tk.x,tk.y,9,0,7);
+    ctx.fillStyle='rgba(79,70,229,.25)';ctx.fill();
+    ctx.beginPath();ctx.arc(tk.x,tk.y,6,0,7);
+    ctx.fillStyle='#4f46e5';ctx.fill();
+    ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
+  }
+  if(opts.leafMark){
+    var lm=opts.leafMark;
+    ctx.beginPath();ctx.arc(lm.x,lm.y,8,0,7);
+    ctx.strokeStyle='#d97706';ctx.lineWidth=3.5;ctx.stroke();
+  }
+}
+var M3={c:$('c3'),n:3,p:0.5,vis:0,animT0:0,growing:false,animFrom:0,animTo:4,per:1200,lastLvl:-1};
+M3.ctx=M3.c.getContext('2d');
+function m3animate(from,to,per){M3.animFrom=from;M3.animTo=to;M3.per=per;M3.animT0=performance.now();M3.growing=true;}
+function m3rebuild(){M3.n=+$('r3n').value;M3.p=+$('r3p').value/100;M3.G=new TreeGeom(M3.n,900,420,70,26);M3.vis=0;m3animate(0,M3.n+1,1200);
+  $('s3n').textContent=M3.n;$('s3p').textContent=fr(M3.p,2);}
+function m3auto(){if(M3.vis>=M3.n+1-0.001)M3.vis=0;m3animate(M3.vis,M3.n+1,1200);}
+function m3step(){
+  if(M3.growing){var f=M3.vis,tt=Math.min(Math.ceil(f-0.0001),M3.n+1);if(tt<=f+0.001)tt=Math.min(f+1,M3.n+1);m3animate(f,tt,650);return;}
+  if(M3.vis>=M3.n+1-0.001){m3animate(0,1,650);return;}
+  var f2=Math.floor(M3.vis+0.0001);m3animate(f2,Math.min(f2+1,M3.n+1),650);
+}
+$('r3n').addEventListener('input',m3rebuild);
+$('r3p').addEventListener('input',m3rebuild);
+$('b3auto').onclick=m3auto;
+$('b3step').onclick=m3step;
+$('b3zero').onclick=function(){M3.vis=0;M3.growing=false;};
+TICKS.push(function(t){
+  if(M3.growing){
+    var pr=clamp((t-M3.animT0)/Math.max(1,(M3.animTo-M3.animFrom)*M3.per),0,1);
+    var e=(M3.animTo-M3.animFrom)<=1?easeOut(pr):pr;
+    M3.vis=M3.animFrom+(M3.animTo-M3.animFrom)*e;
+    if(pr>=1){M3.vis=M3.animTo;M3.growing=false;}
+  }
+  var lvl=Math.min(Math.floor(M3.vis+0.0001),M3.n);
+  if(lvl!==M3.lastLvl){M3.lastLvl=lvl;var s=$('s3lvl');if(s)s.textContent='niveaux construits : '+lvl+' / '+M3.n;}
+  drawTree(M3.ctx,M3.G,900,420,{vis:M3.vis,p:M3.p});
+});
+
+var M3b={c:$('c3b'),n:3,p:0.5,G:null,seq:null,step:-1,t0:0,busy:false};
+M3b.ctx=M3b.c.getContext('2d');
+function m3bsync(){M3b.n=+$('r3n').value;M3b.p=+$('r3p').value/100;M3b.G=new TreeGeom(M3b.n,900,420,70,26);M3b.seq=null;M3b.step=-1;
+  $('s3seq').innerHTML='';$('s3tex').innerHTML='';}
+$('r3n').addEventListener('input',m3bsync);
+$('r3p').addEventListener('input',m3bsync);
+$('b3sim').onclick=async function(){
+  if(M3b.busy)return;M3b.busy=true;$('b3sim').disabled=true;
+  m3bsync();
+  var n=M3b.n,p=M3b.p,seq=[];
+  for(var i=0;i<n;i++)seq.push(R()<p?'S':'E');
+  M3b.seq=seq;M3b.step=-1;
+  $('s3seq').innerHTML='';
+  for(i=0;i<n;i++){
+    var o=document.createElement('span');o.className='tag '+seq[i];o.textContent=seq[i]+' ';
+    $('s3seq').appendChild(o);
+  }
+  for(i=0;i<n;i++){
+    M3b.step=i;M3b.t0=performance.now();
+    await sleep(430);
+  }
+  M3b.step=n;
+  var k=0;for(i=0;i<n;i++)if(seq[i]==='S')k++;
+  var val=Math.pow(p,k)*Math.pow(1-p,n-k);
+  setTex($('s3tex'),'\\mathbb{P}(\\text{ce chemin})=p^{'+k+'}\\times(1-p)^{'+(n-k)+'}\\approx '+tx(val,4));
+  $('b3sim').disabled=false;M3b.busy=false;
+};
+TICKS.push(function(t){
+  if(!M3b.G)return;
+  var opts={vis:M3b.n+1,p:M3b.p,token:null,highlight:null};
+  if(M3b.seq&&M3b.step>=0&&M3b.step<M3b.n){
+    var idx=0,i;
+    for(i=0;i<M3b.step;i++)idx=2*idx+(M3b.seq[i]==='E'?1:0);
+    var a=M3b.G.levels[M3b.step][idx],ch=M3b.seq[M3b.step];
+    var cidx=2*idx+(ch==='E'?1:0),b=M3b.G.levels[M3b.step+1][cidx];
+    var pr=clamp((t-M3b.t0)/430,0,1);
+    opts.highlight={level:M3b.step,idx:idx,ch:ch,t:pr};
+    opts.token={x:a.x+(b.x-a.x)*ease(pr),y:a.y+(b.y-a.y)*ease(pr)};
+  }
+  if(M3b.seq&&M3b.step>=M3b.n){
+    var leaf=0;
+    for(var q=0;q<M3b.n;q++)leaf=2*leaf+(M3b.seq[q]==='E'?1:0);
+    var ln=M3b.G.levels[M3b.n][leaf];
+    opts.leafMark={x:ln.x,y:ln.y};
+    opts.highlightPath=M3b.seq;
+  }
+  if(opts.highlightPath)drawTreeHi(M3b.ctx,M3b.G,900,420,M3b.p,opts);
+  else drawTree(M3b.ctx,M3b.G,900,420,opts);
+});
+function drawTreeHi(ctx,G,W,H,p,opts){
+  var seq=opts.highlightPath,n=G.n;
+  // arrière-plan complet grisé
+  drawTree(ctx,G,W,H,{vis:n+1,p:p});
+  // retrace le chemin en épais
+  var idx=0;
+  ctx.lineCap='round';
+  for(var i=0;i<n;i++){
+    var ch=seq[i],cidx=2*idx+(ch==='E'?1:0);
+    var a=G.levels[i][idx],b=G.levels[i+1][cidx];
+    ctx.strokeStyle=ch==='S'?'#16a34a':'#dc2626';
+    ctx.lineWidth=5;
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+    idx=cidx;
+  }
+}
+
+// ═══════════════════ MODULE 4 : HISTOGRAMME ═══════════════════
+var M4={c:$('c4'),n:8,p:0.5,probs:[],disp:[],counts:[],simN:0,dots:[],dirty:true,hover:-1};
+M4.ctx=M4.c.getContext('2d');
+function m4calc(){
+  M4.n=+$('r4n').value;M4.p=+$('r4p').value/100;
+  M4.probs=[];for(var k=0;k<=M4.n;k++)M4.probs.push(binomPk(M4.n,k,M4.p));
+  if(M4.disp.length!==M4.n+1){M4.disp=M4.probs.slice(0);M4.counts=new Array(M4.n+1).fill(0);M4.simN=0;M4.dots=[];}
+  $('s4n').textContent=M4.n;$('s4p').textContent=fr(M4.p,2);
+  M4.dirty=true;
+}
+$('r4n').addEventListener('input',m4calc);
+$('r4p').addEventListener('input',m4calc);
+function m4add(nb,animated){
+  for(var i=0;i<nb;i++){
+    var k=0,acc=R(),c=0;for(k=0;k<=M4.n;k++){c+=M4.probs[k];if(acc<c)break;}
+    if(k>M4.n)k=M4.n;
+    M4.counts[k]++;M4.simN++;
+    if(animated&&i<40&&M4.dots.length<40)M4.dots.push({k:k,t0:performance.now()+i*35});
+  }
+  M4.dirty=true;
+}
+$('b4s50').onclick=function(){m4add(50,true);};
+$('b4s500').onclick=function(){m4add(500,false);};
+$('b4rst').onclick=function(){M4.counts=new Array(M4.n+1).fill(0);M4.simN=0;M4.dots=[];M4.dirty=true;};
+$('c4').addEventListener('mousemove',function(e){
+  var r=this.getBoundingClientRect();
+  var x=(e.clientX-r.left)*(this.width/r.width);
+  var k=Math.floor((x-40)/( (this.width-70)/(M4.n+1) ));
+  if(k>=0&&k<=M4.n)M4.hover=k;else M4.hover=-1;
+  var tip=$('tip4');
+  if(M4.hover>=0){
+    tip.style.opacity=1;
+    tip.textContent='P(X='+M4.hover+') = '+fr(M4.probs[M4.hover],4)+
+      (M4.simN>0?' ; observé : '+M4.counts[M4.hover]+'/'+M4.simN+' = '+fr(M4.counts[M4.hover]/M4.simN,3):'');
+    var px=(e.clientX-r.left)+14;
+    tip.style.left=px+'px';tip.style.top=Math.max(4,(e.clientY-r.top)-34)+'px';
+  }else tip.style.opacity=0;
+});
+$('c4').addEventListener('mouseleave',function(){$('tip4').style.opacity=0;M4.hover=-1;});
+TICKS.push(function(t){
+  var cv=M4.c,ctx=M4.ctx,W=cv.width,H=cv.height;
+  var anim=false;
+  for(var i=0;i<M4.disp.length;i++){var d=M4.probs[i]-M4.disp[i];if(Math.abs(d)>0.0004){M4.disp[i]+=d*0.14;anim=true;}else M4.disp[i]=M4.probs[i];}
+  if(M4.dots.length)anim=true;
+  if(!anim&&!M4.dirty)return;
+  M4.dirty=false;
+  ctx.clearRect(0,0,W,H);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+  var n=M4.n,pmax=Math.max.apply(null,M4.probs.concat([0.12]));
+  var L=40,Rm=30,T=26,B=52,pw=(W-L-Rm)/(n+1),plotH=H-T-B;
+  function yx(pr){return T+plotH*(1-pr/pmax);}
+  function kx(k){return L+pw*k+pw/2;}
+  // grille
+  ctx.strokeStyle='#f1f5f9';ctx.lineWidth=1;
+  for(var g=0;g<=4;g++){var yy=T+plotH*g/4;ctx.beginPath();ctx.moveTo(L,yy);ctx.lineTo(W-Rm,yy);ctx.stroke();
+    ctx.fillStyle='#94a3b8';ctx.font='11px system-ui';ctx.fillText(fr(pmax*(1-g/4),2),4,yy+4);}
+  // empirique
+  if(M4.simN>0){
+    for(var k=0;k<=n;k++){
+      var f=M4.counts[k]/M4.simN;
+      if(f<=0)continue;
+      var bw=pw*0.62,x=L+pw*k+pw*0.19;
+      ctx.fillStyle='rgba(217,119,6,.18)';ctx.fillRect(x,yx(f),bw,T+plotH-yx(f));
+      ctx.strokeStyle='#d97706';ctx.setLineDash([5,4]);ctx.lineWidth=1.8;
+      ctx.strokeRect(x,yx(f),bw,T+plotH-yx(f));ctx.setLineDash([]);
+    }
+  }
+  // théorique
+  for(var k2=0;k2<=n;k2++){
+    var bw2=pw*0.62,x2=L+pw*k2+pw*0.19;
+    var grd=ctx.createLinearGradient(0,yx(M4.disp[k2]),0,T+plotH);
+    grd.addColorStop(0,'#818cf8');grd.addColorStop(1,'#4f46e5');
+    ctx.fillStyle=grd;
+    ctx.fillRect(x2,yx(M4.disp[k2]),bw2,T+plotH-yx(M4.disp[k2]));
+    if(M4.disp[k2]>0.028*pmax/0.12*0.12){ctx.fillStyle='#312e81';ctx.font='11px system-ui';ctx.fillText(fr(M4.disp[k2],M4.disp[k2]<0.01?3:2),x2-4,yx(M4.disp[k2])-5);}
+    ctx.fillStyle='#475569';ctx.font='bold 12px system-ui';ctx.textAlign='center';
+    ctx.fillText(String(k2),kx(k2),H-30);ctx.textAlign='left';
+  }
+  ctx.fillStyle='#64748b';ctx.font='12px system-ui';
+  ctx.fillText('k = nombre de succès',W-200,H-10);
+  // espérance
+  var ex=n*M4.p;
+  ctx.strokeStyle='#0ea5e9';ctx.setLineDash([7,5]);ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(kx(ex),T-4);ctx.lineTo(kx(ex),T+plotH);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='#0369a1';ctx.font='bold 12px system-ui';
+  ctx.fillText('E(X)=np='+fr(ex,2),kx(ex)+6,T+12);
+  // dots
+  M4.dots=M4.dots.filter(function(d){return t-d.t0<600;});
+  M4.dots.forEach(function(d){
+    var pr=(t-d.t0)/600;if(pr<0)return;
+    var x=kx(d.k)+Math.sin(d.t0)*pw*0.2,y=T+plotH*(1-easeOut(clamp(pr,0,1)));
+    ctx.beginPath();ctx.arc(x,y,4,0,7);ctx.fillStyle='rgba(217,119,6,.8)';ctx.fill();
+  });
+});
+
+// ═══════════════════ MODULE 5a : PERMUTATIONS ═══════════════════
+var M5={c:$('c5'),n:3,cols:[],perm:[],idx:0,cur:null,run:false,t0:0,fr:0};
+M5.ctx=M5.c.getContext('2d');
+var LETT='ABCDEFGH';
+function m5newTokens(){
+  M5.n=+$('r5n').value;
+  M5.tokens=[];
+  var used=[];
+  var pool='ABCDEFGH'.split('');
+  for(var i=0;i<M5.n;i++){
+    var li=ri(0,pool.length-1);var lt=pool.splice(li,1)[0];
+    M5.tokens.push({l:lt,col:'hsl('+Math.floor(R()*360)+',72%,62%)'});
+  }
+  m5perms();
+  $('s5n').textContent=M5.n;
+}
+function m5perms(){
+  function gen(arr,l){
+    if(l===1){M5.perms.push(arr.slice());return;}
+    for(var i=0;i<l;i++){gen(arr,l-1);if(l%2===0){var tmp=arr[l-1];arr[l-1]=arr[i];arr[i]=tmp;}else{var t2=arr[0];arr[0]=arr[l-1];arr[l-1]=t2;}}
+  }
+  M5.perms=[];var a=[];for(var i=0;i<M5.n;i++)a.push(i);
+  gen(a,M5.n);
+  M5.idx=0;M5.cur=M5.perms[0].slice();M5.fr=fact(M5.n);
+  M5.from=M5.cur.slice();M5.to=M5.cur.slice();M5.animT0=performance.now();M5.wrapped=false;
+  $('s5stat').textContent='';
+}
+$('r5n').addEventListener('input',function(){m5newTokens();});
+$('b5go').onclick=function(){
+  if(M5.run){M5.run=false;$('b5go').textContent='▶ Lancer le défilé';return;}
+  M5.run=true;M5.wrapped=false;M5.cnt=0;M5.t0=performance.now();$('b5go').textContent='⏸ Pause';
+};
+$('b5replay').onclick=function(){m5newTokens();M5.run=false;M5.cnt=0;$('b5go').textContent='▶ Lancer le défilé';};
+TICKS.push(function(t){
+  if(M5.run){
+    var per=850,steps=Math.floor((t-M5.t0)/per);
+    if(steps!==M5.cnt){M5.cnt=steps;M5.from=(M5.to||M5.cur).slice();M5.idx=(M5.idx+1)%M5.fr;
+      if(M5.idx===0){M5.run=false;M5.wrapped=true;$('b5go').textContent='▶ Lancer le défilé';}
+      M5.to=M5.perms[M5.idx];M5.animT0=performance.now();
+    }
+  }
+  var cv=M5.c,ctx=M5.ctx,W=cv.width,H=cv.height;
+  if(!M5.cur)return;
+  ctx.clearRect(0,0,W,H);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+  var n=M5.n,slot=110,x0=W/2-(n-1)*slot/2;
+  var from=M5.from||M5.cur,to=M5.to||M5.cur,pr=clamp((performance.now()-M5.animT0)/420,0,1),e=easeOut(pr);
+  // slots
+  for(var i=0;i<n;i++){
+    ctx.strokeStyle='#e2e8f0';ctx.lineWidth=2;ctx.setLineDash([6,5]);
+    rrect(ctx,x0+i*slot-40,H/2-40,80,80,14);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#94a3b8';ctx.font='12px system-ui';ctx.textAlign='center';
+    ctx.fillText('place '+(i+1),x0+i*slot,H/2+62);ctx.textAlign='left';
+  }
+  // jetons
+  for(var j=0;j<n;j++){
+    var tokIdx=M5.tokens.map(function(tk,ii){return ii;}).filter(function(ii){return true;});
+    var posFrom=from.indexOf(j),posTo=to.indexOf(j);
+    var xx=x0+(posFrom+(posTo-posFrom)*e)*slot,yy=H/2-6;
+    ctx.beginPath();ctx.arc(xx,yy,34,0,7);
+    ctx.fillStyle=M5.tokens[j].col;ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=3;ctx.stroke();
+    ctx.fillStyle='#fff';ctx.font='bold 26px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(M5.tokens[j].l,xx,yy+1);ctx.textAlign='left';ctx.textBaseline='alphabetic';
+  }
+  // compteur
+  var cnt=(M5.run?M5.idx+1:(M5.idx||0)+1);
+  ctx.fillStyle='#4f46e5';ctx.font='bold 16px system-ui';
+  ctx.fillText('Ordre n° '+cnt+' sur '+M5.fr+'  (= '+M5.n+'! = '+M5.fr+')',20,26);
+  var seq='';for(var q=0;q<n;q++){var who=M5.cur[q];seq+=(q?' ':'')+M5.tokens[who].l;}
+  if(M5.wrapped){ctx.fillStyle='#16a34a';ctx.font='bold 14px system-ui';
+    ctx.fillText('Défilé terminé : les '+M5.fr+' ordres ont été visités.',20,H-14);}
+});
+
+// ═══════════════════ MODULE 5b : CALCUL FACTORIELLE ═══════════════════
+var F5={n:5,busy:false};
+function f5setN(){F5.n=+$('r5fn').value;$('s5fn').textContent=F5.n;$('f5cards').innerHTML='';$('f5run').textContent='Prêt à calculer '+F5.n+'!';$('f5tex').innerHTML='';}
+$('r5fn').addEventListener('input',f5setN);
+$('b5calc').onclick=async function(){
+  if(F5.busy)return;F5.busy=true;
+  var n=F5.n;
+  $('f5cards').innerHTML='';$('f5tex').innerHTML='';
+  var wrap=document.createElement('div');wrap.className='factors';
+  $('f5cards').appendChild(wrap);
+  var prod=1;
+  for(var i=n;i>=1;i--){
+    var c=document.createElement('span');c.className='fcard';c.textContent=i;
+    wrap.appendChild(c);prod*=i;
+    $('f5run').textContent='Produit en cours : '+prod;
+    await sleep(330);
+  }
+  var c2=document.createElement('span');c2.className='fcard res';c2.textContent='= '+prod;
+  wrap.appendChild(c2);
+  var tex=''+n+'!';
+  var chain='';for(var j=n;j>=1;j--){chain+=(j===n?'':'\\times')+j;}
+  setTex($('f5tex'),n+'! = '+chain+' = '+prod);
+  $('f5run').textContent='';
+  F5.busy=false;
+};
+$('b5replay2').onclick=function(){
+  $('r5fn').value=ri(1,10);f5setN();
+};
+
+// ═══════════════════ MODULE 6 : NOMBRE BINOMIAL ═══════════════════
+var F6={n:7,k:3,busy:false};
+function f6setN(){F6.n=+$('r6n').value;$('s6n').textContent=F6.n;$('r6k').max=F6.n;if(+$('r6k').value>F6.n){$('r6k').value=Math.min(F6.k,F6.n);}f6setK();f6InitDemo();}
+function f6setK(){F6.k=+$('r6k').value;$('s6k').textContent=F6.k;
+  setTex($('f6tex'),'\\binom{'+F6.n+'}{'+F6.k+'}=\\dfrac{'+F6.n+'!}{'+F6.k+'!\\,'+(F6.n-F6.k)+'!}');
+  $('f6cards').innerHTML='';$('f6run').textContent='Prêt : cliquez « Calculer pas à pas ».';$('f6cnt').textContent='?';
+  setTex($('f6res'),'\\binom{'+F6.n+'}{'+F6.k+'}');
+}
+$('r6n').addEventListener('input',f6setN);
+$('r6k').addEventListener('input',f6setK);
+$('b6calc').onclick=async function(){
+  if(F6.busy)return;F6.busy=true;
+  var n=F6.n,k=F6.k;
+  $('f6cards').innerHTML='';
+  $('f6run').textContent='';
+  if(k===0){
+    var w0=document.createElement('span');w0.className='factors';w0.innerHTML='<span class="fcard">aucun succès à placer : un seul chemin</span>';
+    $('f6cards').appendChild(w0);
+    $('f6cnt').textContent='1';
+    setTex($('f6tex'),'\\binom{'+n+'}{0}=\\dfrac{'+n+'!}{0!\\,'+n+'!}=1');
+    F6.busy=false;return;
+  }
+  // ∏ (n-k+i)/i, valeurs intermédiaires = C(n,i)
+  var run=1;
+  var row=document.createElement('div');row.className='factors';$('f6cards').appendChild(row);
+  var lbl=document.createElement('div');lbl.className='runline';lbl.textContent='Démarrons avec 1, puis :';$('f6cards').appendChild(lbl);
+  for(var i=1;i<=k;i++){
+    var num=n-k+i,den=i;
+    run=run*num/den;
+    var grp=document.createElement('div');grp.className='factors';
+    grp.innerHTML='<span class="fcard">× '+num+'</span><span class="fcard d">÷ '+den+'</span><span class="fcard res">'+run+'</span>';
+    $('f6cards').appendChild(grp);
+    var l2=document.createElement('div');l2.className='runline';
+    l2.innerHTML='Étape '+i+' : on multiplie par '+num+' et on divise par '+i+' → <b>'+run+'</b>';
+    l2.style.opacity=0;$('f6cards').appendChild(l2);
+    await sleep(80);
+    l2.style.transition='opacity .4s';l2.style.opacity=1;
+    await sleep(720);
+  }
+  var fin=document.createElement('div');fin.className='count-big';fin.textContent='= '+Cnk(n,k);
+  $('f6cards').appendChild(fin);
+  $('f6cnt').textContent=String(Cnk(n,k));
+  setTex($('f6tex'),'\\binom{'+n+'}{'+k+'}=\\dfrac{'+n+'!}{'+k+'!\\,'+(n-k)+'!}='+Cnk(n,k));
+  F6.busy=false;
+};
+$('b6replay').onclick=function(){
+  var nn=ri(2,12);$('r6n').value=nn;f6setN();
+  $('r6k').value=ri(0,nn);f6setK();
+};
+// démo fusion des ordres
+function f6InitDemo(){
+  var orders=['ABC','ACB','BAC','BCA','CAB','CBA'];
+  $('f6orders').innerHTML='';
+  orders.forEach(function(o){
+    var s=document.createElement('span');s.className='pchip';s.textContent=o.split('').join(' ');
+    $('f6orders').appendChild(s);
+  });
+  $('f6one').style.display='none';
+  var chips=$('f6orders').children;
+  for(var i=0;i<chips.length;i++){chips[i].classList.remove('dim');}
+}
+$('b6demo').onclick=async function(){
+  var chips=$('f6orders').children;
+  for(var i=0;i<chips.length;i++){
+    chips[i].classList.add('dim');await sleep(300);
+  }
+  $('f6one').style.display='inline-block';
+};
+
+// ═══════════════════ MODULE 7 : CHEMINS À k SUCCÈS ═══════════════════
+var M7={c:$('c7'),n:4,k:2,p:0.5,G:null,found:[],busy:false,cur:null,counter:0};
+M7.ctx=M7.c.getContext('2d');
+function m7sync(){
+  M7.n=+$('r7n').value;
+  var km=+$('r7k').max;if(+$('r7k').value>M7.n)$('r7k').value=M7.n;
+  $('r7k').max=M7.n;
+  M7.k=+$('r7k').value;M7.p=+$('r7p').value/100;
+  M7.G=new TreeGeom(M7.n,900,430,70,26);
+  M7.found=[];M7.counter=0;$('s7cnt').textContent='0';$('s7list').innerHTML='';
+  $('s7n').textContent=M7.n;$('s7k').textContent=M7.k;$('s7p').textContent=fr(M7.p,2);
+}
+$('r7n').addEventListener('input',m7sync);
+$('r7k').addEventListener('input',m7sync);
+$('r7p').addEventListener('input',m7sync);
+$('b7count').onclick=async function(){
+  if(M7.busy)return;M7.busy=true;$('b7count').disabled=true;
+  m7sync();
+  var n=M7.n,k=M7.k,p=M7.p,m=Math.pow(2,n);
+  // phase 1 : compter
+  for(var j=0;j<m;j++){
+    var bits=[];for(var q=0;q<n;q++)bits.push((j>>(n-1-q))&1);
+    var ks=0;for(var q2=0;q2<n;q2++)if(bits[q2]===0)ks++;
+    if(ks!==k)continue;
+    var seq=bits.map(function(b){return b===0?'S':'E';});
+    M7.cur={seq:seq,t0:performance.now(),done:false};
+    var pr='';for(var w=0;w<n;w++){pr+=seq[w];}
+    var chip=document.createElement('span');chip.className='pchip';chip.textContent=pr;
+    $('s7list').appendChild(chip);
+    M7.counter++;$('s7cnt').textContent=M7.counter;
+    await sleep(620);
+  }
+  M7.cur=null;
+  // phase 2 : interprétation
+  var val=Math.pow(p,k)*Math.pow(1-p,n-k);
+  var tot=M7.counter;
+  var info=document.createElement('div');info.className='runline';
+  $('s7list').appendChild(info);
+  setTex(info,'\\binom{'+n+'}{'+k+'}='+tot+'\\text{ chemins, chacun de probabilité }p^{'+k+'}(1-p)^{'+(n-k)+'}='+tx(val,4));
+  $('b7count').disabled=false;M7.busy=false;
+};
+$('b7replay').onclick=function(){
+  var nn=ri(2,5);$('r7n').value=nn;$('r7k').max=nn;$('r7k').value=ri(0,nn);$('r7p').value=ri(10,90);
+  m7sync();
+  $('b7count').click();
+};
+TICKS.push(function(){
+  if(!M7.G)return;
+  drawTree(M7.ctx,M7.G,900,430,{vis:M7.n+1,p:M7.p});
+  // chemins déjà trouvés : dessin léger
+  M7.found.forEach(function(f){});
+  // chemin courant animé
+  if(M7.cur){
+    var t=performance.now()-M7.cur.t0,per=560,n=M7.n;
+    var prog=clamp(t/per,0,1)*n;
+    var idx=0;
+    var ctx=M7.ctx;
+    ctx.lineCap='round';
+    for(var i=0;i<n;i++){
+      var ch=M7.cur.seq[i],cidx=2*idx+(ch==='E'?1:0);
+      var a=M7.G.levels[i][idx],b=M7.G.levels[i+1][cidx];
+      var seg=clamp(prog-i,0,1);
+      if(seg>0){
+        ctx.strokeStyle=ch==='S'?'#16a34a':'#dc2626';
+        ctx.lineWidth=5;
+        ctx.beginPath();ctx.moveTo(a.x,a.y);
+        ctx.lineTo(a.x+(b.x-a.x)*ease(seg),a.y+(b.y-a.y)*ease(seg));
+        ctx.stroke();
+      }
+      if(seg>=1)idx=cidx;
+    }
+    if(prog>=n){
+      var ln=M7.G.levels[n][idx];
+      ctx.beginPath();ctx.arc(ln.x,ln.y,8,0,7);
+      ctx.strokeStyle='#d97706';ctx.lineWidth=3.5;ctx.stroke();
+    }
+  }
+});
+
+// ═══════════════════ MODULE 8 : TRIANGLE DE PASCAL ═══════════════════
+var P8={c:$('c8'),built:0,building:false,t0:0,speed:70,sel:5,hover:null,parentFlash:null,dragging:false};
+P8.ctx=P8.c.getContext('2d');
+P8.total=function(){var s=0;for(var r=0;r<13;r++)s+=r+1;return s;}();
+P8.order=[];(function(){for(var r=0;r<13;r++)for(var cc=0;cc<=r;cc++)P8.order.push([r,cc]);})();
+function cellXY(r,c){return {x:450+(c-r/2)*54,y:22+r*35};}
+function p8build(){
+  P8.built=0;P8.building=true;P8.t0=performance.now();
+  P8.speed=ri(28,95);
+}
+$('b8build').onclick=p8build;
+$('b8replay').onclick=function(){p8build();$('r8n').value=ri(0,12);p8row();};
+function p8row(){
+  P8.sel=+$('r8n').value;$('s8n').textContent=P8.sel;
+  var chips=$('s8row');chips.innerHTML='';
+  for(var k=0;k<=P8.sel;k++){
+    var s=document.createElement('span');s.className='pchip';
+    s.textContent='C('+P8.sel+','+k+') = '+Cnk(P8.sel,k);
+    chips.appendChild(s);
+  }
+  var sum=Math.pow(2,P8.sel);
+  setTex($('s8tex'),'\\binom{'+P8.sel+'}{0}+\\binom{'+P8.sel+'}{1}+\\dots+\\binom{'+P8.sel+'}{'+P8.sel+'}=2^{'+P8.sel+'}='+sum);
+}
+$('r8n').addEventListener('input',p8row);
+$('c8').addEventListener('mousemove',function(e){
+  var r=this.getBoundingClientRect();
+  var x=(e.clientX-r.left)*(this.width/r.width),y=(e.clientY-r.top)*(this.height/r.height);
+  var rr=Math.floor((y-22)/35);
+  P8.hover=null;
+  if(rr>=0&&rr<=12){
+    var cc=Math.round((x-450)/54+rr/2);
+    if(cc>=0&&cc<=rr){var xy=cellXY(rr,cc);
+      if(Math.abs(xy.x-x)<27&&Math.abs(xy.y-y)<17){P8.hover={r:rr,c:cc,x:e.clientX-r.left,y:e.clientY-r.top};}}
+  }
+  var tip=$('tip8');
+  if(P8.hover){
+    var h=P8.hover;
+    tip.style.opacity=1;
+    if(h.r===0||h.c===0||h.c===h.r)tip.textContent='C('+h.r+','+h.c+') = 1 (bord du triangle)';
+    else tip.textContent='C('+h.r+','+h.c+') = '+Cnk(h.r-1,h.c-1)+' + '+Cnk(h.r-1,h.c)+' = '+Cnk(h.r,h.c);
+    tip.style.left=(h.x+14)+'px';tip.style.top=Math.max(4,h.y-36)+'px';
+  }else tip.style.opacity=0;
+});
+$('c8').addEventListener('mouseleave',function(){P8.hover=null;$('tip8').style.opacity=0;});
+TICKS.push(function(t){
+  if(P8.building){
+    var nBuilt=Math.floor((t-P8.t0)/P8.speed);
+    if(nBuilt>=P8.order.length){nBuilt=P8.order.length;P8.building=false;}
+    // flash des parents du dernier construit
+    if(nBuilt>P8.built&&nBuilt<P8.order.length){
+      var cell=P8.order[nBuilt-1];
+      if(cell[0]>0&&cell[1]>0&&cell[1]<cell[0])P8.parentFlash={r:cell[0],c:cell[1],t:performance.now()};
+    }
+    P8.built=nBuilt;
+  }
+  var cv=P8.c,ctx=P8.ctx,W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+  // ligne sélectionnée
+  if(P8.sel>=0){
+    ctx.fillStyle='rgba(79,70,229,.07)';
+    ctx.fillRect(0,cellXY(P8.sel,0).y-16,W,35);
+    ctx.fillStyle='#4f46e5';ctx.font='bold 12px system-ui';
+    ctx.fillText('ligne n = '+P8.sel+' : les C('+P8.sel+',k)',8,cellXY(P8.sel,0).y+5);
+  }
+  var builtSet={};
+  for(var i=0;i<P8.built;i++){var cell=P8.order[i];builtSet[cell[0]+'_'+cell[1]]=true;}
+  // parents flashés
+  if(P8.parentFlash&&t-P8.parentFlash.t<420){
+    var pf=P8.parentFlash,al=1-(t-P8.parentFlash.t)/420;
+    [[pf.r-1,pf.c-1],[pf.r-1,pf.c]].forEach(function(pp){
+      if(pp[0]<0||pp[1]<0||pp[1]>pp[0]||!builtSet[pp[0]+'_'+pp[1]])return;
+      var xy=cellXY(pp[0],pp[1]);
+      ctx.beginPath();ctx.arc(xy.x,xy.y,19+4*(1-al),0,7);
+      ctx.strokeStyle='rgba(217,119,6,'+al+')';ctx.lineWidth=3;ctx.stroke();
+    });
+  }
+  // cellules
+  for(var r=0;r<13;r++)for(var c=0;c<=r;c++){
+    if(!builtSet[r+'_'+c])continue;
+    var xy=cellXY(r,c),v=Cnk(r,c);
+    var isHi=P8.hover&&P8.hover.r===r&&P8.hover.c===c;
+    var isPar=P8.hover&&P8.hover.r-1===r&&(P8.hover.c===c||P8.hover.c-1===c);
+    var isSel=(r===P8.sel);
+    ctx.beginPath();
+    rrect(ctx,xy.x-25,xy.y-15,50,29,8);
+    if(isHi){ctx.fillStyle='#4f46e5';ctx.fill();}
+    else if(isPar){ctx.fillStyle='#fed7aa';ctx.fill();}
+    else if(isSel){ctx.fillStyle='#e0e7ff';ctx.fill();}
+    else{ctx.fillStyle='#f8fafc';ctx.fill();}
+    ctx.strokeStyle=isHi?'#4f46e5':(isPar?'#d97706':'#e2e8f0');ctx.lineWidth=isHi||isPar?2:1;
+    ctx.stroke();
+    ctx.fillStyle=isHi?'#fff':'#1e293b';
+    ctx.font=(v>99?'bold 11px':'bold 12.5px')+' system-ui';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(String(v),xy.x,xy.y+1);
+  }
+  ctx.textAlign='left';ctx.textBaseline='alphabetic';
+  // lignes de parenté au survol
+  if(P8.hover&&P8.hover.r>0&&P8.hover.c>0&&P8.hover.c<P8.hover.r){
+    var hh=P8.hover,a=cellXY(hh.r-1,hh.c-1),b=cellXY(hh.r-1,hh.c),d=cellXY(hh.r,hh.c);
+    ctx.strokeStyle='#d97706';ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(d.x,d.y);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(b.x,b.y);ctx.lineTo(d.x,d.y);ctx.stroke();
+  }
+});
+
+// ═══════════════════ INITIALISATION ═══════════════════
+var REPLAYS=[function(){m1pick();renderEx1();renderEx2();},
+             function(){m2setExample();},
+             function(){m3rebuild();m3bsync();},
+             function(){m4calc();$('b4rst').onclick();},
+             function(){m5newTokens();$('r5fn').value=ri(2,9);f5setN();},
+             function(){$('r6n').value=ri(3,12);f6setN();$('r6k').value=ri(0,+$('r6n').value);f6setK();f6InitDemo();},
+             function(){var nn=ri(2,5);$('r7n').value=nn;$('r7k').max=nn;$('r7k').value=ri(0,nn);$('r7p').value=ri(10,90);m7sync();},
+             function(){p8build();$('r8n').value=ri(1,12);p8row();}];
+mathReady().then(function(){
+  renderAllStatic();
+  m3rebuild();m3bsync();m4calc();m5newTokens();m5perms();f5setN();f6setN();f6setK();f6InitDemo();m7sync();p8build();p8row();
+  m2setExample();
+  m1pick();renderEx1();renderEx2();
+  showSec(0);
+});
+</script>
+</body>
+</html>

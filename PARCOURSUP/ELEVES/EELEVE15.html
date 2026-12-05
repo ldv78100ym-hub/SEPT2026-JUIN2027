@@ -416,44 +416,30 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
 <!-- ---- ONGLET ENREGISTRER ---- -->
 <div id="tab-save" hidden>
   <div class="card">
-    <h2>🔐 Chiffrer et envoyer ma fiche</h2>
-    <p class="hint">Votre fiche part en deux blocs chiffrés : un pour vous (votre mot de passe),
-    un pour le professeur (sa clé). Personne d'autre ne peut les lire.</p>
+    <h2>☁️ Sauvegarder ma fiche</h2>
+    <p class="hint">Un seul clic enregistre tout : votre fiche part <b>sur le Cloud</b>, en deux
+    blocs chiffrés (un avec votre mot de passe pour vous, un pour votre professeur : personne
+    d'autre ne peut les lire), et une <b>copie de secours chiffrée</b> est déposée dans votre
+    dossier <b>Téléchargements</b>. Gardez-la : elle permet de restaurer tout votre travail en
+    cas de pépin. Le professeur valide chaque mise à jour avant publication.</p>
     <p class="hint">📐 Avant d'envoyer : les règles et gestes de sécurité à respecter
     <b>impérativement</b> sont rassemblés dans le
     <a href="../MODE_EMPLOI_ELEVE.html" target="_blank" rel="noopener"><b>mode d'emploi élève</b></a>
     (aussi accessible par le lien ❓ en haut de votre page).</p>
-    <button class="btn" id="btnChiffrer">Chiffrer ma fiche maintenant</button>
+    <button class="btn" id="btnSauvegarder">☁️ Sauvegarder en ligne et en local</button>
     <div id="saveZone" hidden>
       <div id="saveMsg"></div>
-      <div class="msg ok" id="saveOk" hidden>
-        ✅ Fiche chiffrée. Il reste à la publier : créez une issue de mise à jour
-        (le professeur la valide), ou envoyez le bloc au professeur.
-      </div>
-      <p class="hint" style="margin-top:10px"><b>Voie 1 — issue GitHub (recommandée) :</b></p>
-      <ol style="margin:6px 0;padding-left:22px;font-size:.9rem">
-        <li>Cliquez sur <b>Préparer l'issue</b> : le corps est copié dans le presse-papiers ;</li>
-        <li>Cliquez sur <b>Ouvrir GitHub</b> ;</li>
-        <li>Collez le contenu copié dans le corps de l'issue (<kbd>Ctrl</kbd>+<kbd>V</kbd>) ;</li>
-        <li>Soumettez l'issue, puis attendez la validation du professeur.</li>
-      </ol>
-      <button class="btn" id="btnPreparerIssue">📋 Préparer l'issue (copier le corps)</button>
-      <a class="btn ghost" id="lienIssue" target="_blank" rel="noopener" style="text-decoration:none">↗ Ouvrir GitHub (nouvelle issue)</a>
-      <p class="hint" style="margin-top:14px"><b>Voie 2 — sans GitHub :</b> téléchargez le fichier
-      et envoyez-le au professeur.</p>
-      <button class="btn ghost" id="btnTelecharger">⬇️ Télécharger mon fichier chiffré</button>
-      <p class="hint" style="margin-top:14px">🛟 <b>Sauvegarde de secours automatique :</b> pendant
-      que vous travaillez, votre page télécharge <b>toute seule</b>, dans le dossier
-      <b>Téléchargements</b> de l'ordinateur, un fichier
-      <b>PSUP_secours_EELEVE15.json</b> : votre fiche complète, chiffrée <b>uniquement pour
-      votre professeur</b>. Si vous perdez votre mot de passe, envoyez ce fichier au professeur
-      avec votre demande de réinitialisation : il restaurera tout votre travail.</p>
-      <button class="btn ghost small" id="btnSecoursManuel">⬇️ Télécharger ma sauvegarde .json maintenant</button>
-      <div id="secoursMsg"></div>
-      <details><summary class="hint">Voir mes deux blocs chiffrés (avancé)</summary>
-        <textarea id="blocsVue" class="mono" rows="5" readonly></textarea>
-      </details>
       <div class="hint" id="saveTaille"></div>
+      <details style="margin-top:8px"><summary class="hint">Gestes avancés (uniquement si le professeur vous le demande)</summary>
+        <div style="margin-top:8px">
+          <button class="btn ghost small" id="btnSecoursManuel">🛟 Retélécharger ma sauvegarde .json</button>
+          <button class="btn ghost small" id="btnTelecharger">⬇️ Télécharger mon fichier chiffré</button>
+          <div id="secoursMsg"></div>
+          <details><summary class="hint">Voir mes deux blocs chiffrés (avancé)</summary>
+            <textarea id="blocsVue" class="mono" rows="5" readonly></textarea>
+          </details>
+        </div>
+      </details>
     </div>
   </div>
 </div>
@@ -663,7 +649,7 @@ var CFG = {
   classe: "Terminale",
   data: "../DATA/EELEVE15.txt",
   cle: "../CLE_PUBLIQUE.txt",
-  repoIssues: "https://github.com/ldv78100ym-hub/SEPT2026-JUIN2027/issues/new"
+  relais: "../CONFIG_INSCRIPTION.txt"
 };
 
 /* ================= État ================= */
@@ -951,15 +937,21 @@ $('btnReinit').onclick = function () {
   $('chronoFace').textContent = '00:00';
 };
 
-/* ================= Chiffrement / envoi ================= */
-function corpsIssue(l1, l2, maj) {
-  return maj
-    ? '===MAJ PARCOURSUP===\nID: ' + CFG.id + '\nBLOC1: ' + l1 + '\nBLOC2: ' + l2 + '\n===FIN==='
-    : '===INSCRIPTION PARCOURSUP===\nPSEUDO: ' + CFG.pseudo + '\nID: ' + CFG.id +
-      '\nBLOC1: ' + l1 + '\nBLOC2: ' + l2 + '\n===FIN===';
+/* ================= Sauvegarde en ligne et en local ================= */
+var RELAIS_URL = '';      // adresse du service Cloud (lue dans la configuration de la classe)
+function chargerRelais() {
+  if (RELAIS_URL) return Promise.resolve(RELAIS_URL);
+  return fetch(CFG.relais + '?t=' + Date.now()).then(function (r) {
+    return r.ok ? r.text() : '';
+  }).then(function (t) {
+    var m = (t || '').match(/^RELAIS_URL=(\S+)$/m);
+    RELAIS_URL = m ? m[1] : '';
+    return RELAIS_URL;
+  }).catch(function () { return ''; });
 }
 
-function chiffrerEtAfficher() {
+var DERNIER_BLOCS = null;
+function chiffrerEtSauvegarder() {
   lireFiche();
   if (!ET.cc) ET.cc = b64Alea(32);
   ET.maj = aujourdhui();
@@ -968,39 +960,59 @@ function chiffrerEtAfficher() {
     PSUP.chiffrerEleve(MDP, json),
     CLEPUB ? PSUP.chiffrerProf(CLEPUB, json) : Promise.reject(new Error('Clé publique du professeur introuvable.'))
   ]).then(function (r) {
-    sauvegardeLocale();
     var l1 = r[0], l2 = r[1];
+    DERNIER_BLOCS = { l1: l1, l2: l2 };
+    sauvegardeLocale();
+    sauvegardeSecours(true);   // copie de secours .json chiffrée, dans les Téléchargements
     $('blocsVue').value = l1 + '\n' + l2;
     $('saveZone').hidden = false;
-    $('saveOk').hidden = false;
-    $('saveMsg').innerHTML = '';
     $('saveTaille').textContent = 'Taille chiffrée : ' +
       Math.round((l1.length + l2.length) / 1024) + ' Ko — fiche : ' +
       Math.round(json.length / 1024) + ' Ko en clair.';
-    $('btnPreparerIssue').onclick = function () {
-      var corps = corpsIssue(l1, l2, true);
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(corps).then(function () {
-          $('saveMsg').innerHTML = '<div class="msg ok">Corps de l\'issue copié : il ne reste plus qu\'à le coller sur GitHub.</div>';
-        }, function () { $('saveMsg').innerHTML = '<div class="msg warn">Copie automatique impossible : sélectionnez le corps ci-dessous et copiez-le à la main.</div><textarea class="mono" rows="5">' + esc(corps) + '</textarea>'; });
-      } else {
-        $('saveMsg').innerHTML = '<div class="msg warn">Copiez le corps ci-dessous à la main.</div><textarea class="mono" rows="5">' + esc(corps) + '</textarea>';
-      }
-    };
-    $('lienIssue').href = CFG.repoIssues + '?title=' +
-      encodeURIComponent('MAJ PARCOURSUP — ' + CFG.id);
-    $('btnTelecharger').onclick = function () {
-      telecharger(CFG.id + '.txt', l1 + '\n' + l2 + '\n');
-    };
     majStatut();
+    var localOk = '💾 Sauvegarde locale déposée dans vos Téléchargements : <b>PSUP_secours_' +
+      esc(CFG.id) + '.json</b> (gardez-la précieusement).';
+    var enLigneOk = function (message) {
+      $('saveMsg').innerHTML = '<div class="msg ok">✅ Fiche sauvegardée en ligne' +
+        (message ? ' : ' + esc(message) : '') + '. ' + localOk + '</div>';
+    };
+    var enLigneKo = function (raison) {
+      $('saveMsg').innerHTML = '<div class="msg warn">' + localOk +
+        ' ⚠️ L\'envoi en ligne n\'a pas abouti (' + esc(raison) +
+        '). Vérifiez la connexion puis cliquez à nouveau sur le bouton.</div>';
+    };
+    chargerRelais().then(function (url) {
+      if (!url) { enLigneKo('service indisponible'); return; }
+      $('saveMsg').innerHTML = '<div class="msg warn">☁️ Enregistrement en cours…</div>';
+      var corps = JSON.stringify({ type: 'inscription', id: CFG.id, pseudo: CFG.pseudo,
+                                   bloc1: l1, bloc2: l2 });
+      var poster = function (aveugle) {
+        var o = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: corps };
+        if (aveugle) o.mode = 'no-cors';
+        return fetch(url, o);
+      };
+      poster(false).then(function (r) { return r.json(); }).then(function (j) {
+        if (j && j.ok) enLigneOk(j.message || '');
+        else enLigneKo((j && j.message) || 'demande refusée');
+      }).catch(function () {
+        /* réponse illisible depuis le navigateur : envoi en aveugle */
+        poster(true).then(function () { enLigneOk(''); }, function () { enLigneKo('service injoignable'); });
+      });
+    });
   }).catch(function (e) {
     $('saveZone').hidden = false;
-    $('saveOk').hidden = true;
     $('saveMsg').innerHTML = '<div class="msg bad">' + esc(e.message) + '</div>';
   });
 }
 
-$('btnChiffrer').onclick = function () { chiffrerEtAfficher(); };
+$('btnSauvegarder').onclick = function () { chiffrerEtSauvegarder(); };
+$('btnTelecharger').onclick = function () {
+  if (!DERNIER_BLOCS) {
+    $('saveMsg').innerHTML = '<div class="msg warn">Cliquez d\'abord sur ☁️ Sauvegarder en ligne et en local.</div>';
+    return;
+  }
+  telecharger(CFG.id + '.txt', DERNIER_BLOCS.l1 + '\n' + DERNIER_BLOCS.l2 + '\n');
+};
 
 /* Sauvegarde locale chiffrée (protection contre l'oubli d'envoi) */
 function cleLocale() { return 'psup_local_' + CFG.id; }
@@ -1074,9 +1086,9 @@ $('btnMdp').onclick = function () {
   if (n.length < 10) { m.innerHTML = '<div class="msg bad">Le nouveau mot de passe doit faire au moins 10 caractères.</div>'; return; }
   if (n !== n2) { m.innerHTML = '<div class="msg bad">La confirmation ne correspond pas.</div>'; return; }
   MDP = n;
-  m.innerHTML = '<div class="msg ok">Nouveau mot de passe actif : votre fiche va être rechiffrée. Publiez-la (issue ou fichier) pour que le changement prenne effet.</div>';
+  m.innerHTML = '<div class="msg ok">Nouveau mot de passe actif : votre fiche va être rechiffrée et sauvegardée.</div>';
   montrer('save');
-  chiffrerEtAfficher();
+  chiffrerEtSauvegarder();
 };
 
 /* ================= Déverrouillage ================= */

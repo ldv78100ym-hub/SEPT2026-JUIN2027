@@ -32,7 +32,8 @@ var CHEM = {
   template: 'PARCOURSUP/TEMPLATE_ELEVE.html',
   page: 'PARCOURSUP/ELEVES/',
   data: 'PARCOURSUP/DATA/',
-  coms: 'PARCOURSUP/COMMENTAIRES/'
+  coms: 'PARCOURSUP/COMMENTAIRES/',
+  equipe: 'PARCOURSUP/EQUIPE/'
 };
 var MAXLIGNE = 200000;
 var RE_LIGNE1 = /^PSUP1\|[A-Za-z0-9+/=]{16,30}\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]+$/;
@@ -220,6 +221,7 @@ function doPost(e) {
     if (d && d.type === 'inscription') rep = recevoirInscription(d);
     else if (d && d.type === 'decision') rep = recevoirDecision(d);
     else if (d && d.type === 'eleve') rep = recevoirEleve(d);
+    else if (d && d.type === 'equipe') rep = recevoirEquipe(d);
   else if (d && d.type === 'comment') rep = recevoirCommentaire(d);
     else rep = { ok: false, message: 'Type de requête inconnu.' };
   } catch (err) {
@@ -259,12 +261,56 @@ function recevoirInscription(d) {
 }
 
 function verifierMdpProf(mdp) {
+  return comparerMdp(mdp, props().MDP_PROF);
+}
+
+/* Mot de passe d'équipe (console des collègues : uniquement les commentaires).
+   Propriété Apps Script MDP_EQUIPE, optionnelle : si absente, seuls les
+   commentaires du professeur fonctionnent (les collègues utilisent la voie
+   manuelle). */
+function verifierMdpEquipe(mdp) {
+  return comparerMdp(mdp, props().MDP_EQUIPE);
+}
+
+function comparerMdp(mdp, attendu) {
   var m = String(mdp || '');
-  var attendu = String(props().MDP_PROF || '');
-  if (!attendu || m.length !== attendu.length) return false;
+  var a = String(attendu || '');
+  if (!a) return false;
+  if (m.length !== a.length) return false;
   var diff = 0;
-  for (var i = 0; i < m.length; i++) diff |= m.charCodeAt(i) ^ attendu.charCodeAt(i);
+  for (var i = 0; i < m.length; i++) diff |= m.charCodeAt(i) ^ a.charCodeAt(i);
   return diff === 0;
+}
+
+/* Vue équipe : le professeur publie / retire la fiche chiffrée d'un élève pour
+   l'équipe pédagogique (bloc PSUP2 chiffré avec la clé publique d'équipe).
+   Le relais ne voit jamais le contenu. */
+function recevoirEquipe(d) {
+  if (!verifierMdpProf(d.mdp)) return { ok: false, message: 'Mot de passe enseignant incorrect.' };
+  var id = String(d.id || '');
+  if (!RE_ID.test(id)) return { ok: false, message: 'Identifiant invalide.' };
+  var listeTxt = lireDepot(CHEM.liste);
+  if (!listeTxt) return { ok: false, message: 'Registre LISTE.txt introuvable.' };
+  var liste = JSON.parse(listeTxt);
+  if (!(liste.eleves || []).some(function (x) { return x.id === id; })) {
+    return { ok: false, message: 'Élève inconnu au registre : ' + id + '.' };
+  }
+  var chemin = CHEM.equipe + id + '.txt';
+  if (d.supprimer) {
+    if (lireDepot(chemin) === null) return { ok: false, message: 'Aucune vue équipe publiée pour cet élève.' };
+    var rs = commitFichiers([{ chemin: chemin, suppression: true }],
+      'relais parcoursup : vue équipe retirée pour ' + id);
+    if (!rs.ok) return { ok: false, message: 'Dépôt GitHub inaccessible (' + rs.message + ').' };
+    return { ok: true, message: 'Vue équipe retirée pour ' + id + '.' };
+  }
+  var bloc = String(d.bloc || '');
+  if (!RE_LIGNE2.test(bloc) || bloc.length > MAXLIGNE) {
+    return { ok: false, message: 'Vue équipe illisible (bloc PSUP2 invalide).' };
+  }
+  var r = commitFichiers([{ chemin: chemin, contenu: bloc + '\n' }],
+    'relais parcoursup : vue équipe publiée pour ' + id);
+  if (!r.ok) return { ok: false, message: 'Dépôt GitHub inaccessible (' + r.message + ').' };
+  return { ok: true, message: 'Vue équipe publiée pour ' + id + '.' };
 }
 
 /* Renommer / réinitialiser un élève implanté (console enseignant, via PROF.html). */
@@ -311,7 +357,7 @@ function recevoirEleve(d) {
 /* Commentaire chiffré du professeur pour un élève (la clé de commentaire, dans la fiche
    chiffrée, n'est jamais connue du relais : il ne voit qu'un bloc AVISC opaque). */
 function recevoirCommentaire(d) {
-  if (!verifierMdpProf(d.mdp)) return { ok: false, message: 'Mot de passe enseignant incorrect.' };
+  if (!verifierMdpProf(d.mdp) && !verifierMdpEquipe(d.mdp)) return { ok: false, message: 'Mot de passe incorrect (professeur ou équipe requis).' };
   var id = String(d.id || '');
   if (!RE_ID.test(id)) return { ok: false, message: 'Identifiant invalide.' };
   var ligne = String(d.ligne || '');

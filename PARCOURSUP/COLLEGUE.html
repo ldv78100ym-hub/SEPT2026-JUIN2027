@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PARCOURSUP — Console équipe pédagogique</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Console de l'équipe pédagogique PARCOURSUP : lecture des fiches chiffrées publiées par le professeur, co-évaluation du guidage, commentaires signés aux élèves.">
+<style>
+:root{--bg:#eef2fb;--panel:#ffffff;--txt:#171c3d;--dim:#43506f;--line:#c9d3ec;
+--accent:#0e7490;--accent2:#155e75;--ok:#047857;--okbg:#e7f6ef;--warn:#b45309;--warnbg:#fdf3e3;
+--bad:#be123c;--badbg:#fdeaf0;--violet:#6d28d9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);
+font:15px/1.55 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:16px 14px 70px}
+header.top{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.logo{width:42px;height:42px;border-radius:12px;background:var(--violet);color:#fff;
+display:flex;align-items:center;justify-content:center;font-weight:800}
+h1{font-size:1.15rem;margin:0}
+.sub{color:var(--dim);font-size:.85rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+padding:18px;margin-bottom:14px;box-shadow:0 2px 10px rgba(30,45,110,.06)}
+.card h2{font-size:1.02rem;margin:0 0 10px;color:var(--accent2)}
+label{font-size:.8rem;color:var(--dim);display:block;margin:10px 0 4px;font-weight:600}
+input[type=text],input[type=password],select,textarea{width:100%;padding:10px 12px;
+border:1.5px solid var(--line);border-radius:9px;font:inherit;background:#fbfcff;color:var(--txt)}
+textarea{resize:vertical;min-height:90px}
+.btn{display:inline-block;border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:700;
+cursor:pointer;background:var(--accent);color:#fff;text-decoration:none}
+.btn:hover{background:var(--accent2)}
+.btn.ghost{background:#e8eefb;color:var(--accent2)}
+.btn.small{padding:5px 10px;font-size:.8rem}
+.btn.violet{background:var(--violet)}
+.btn:disabled{opacity:.5;cursor:default}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tab{border:1.5px solid var(--line);background:#fff;border-radius:999px;
+padding:7px 14px;cursor:pointer;font-weight:600;font-size:.85rem;color:var(--dim)}
+.tab.on{background:var(--violet);border-color:var(--violet);color:#fff}
+.msg{border-radius:10px;padding:10px 14px;margin:8px 0;font-size:.9rem}
+.msg.ok{background:var(--okbg);color:var(--ok)}
+.msg.bad{background:var(--badbg);color:var(--bad)}
+.msg.warn{background:var(--warnbg);color:var(--warn)}
+.pill{border-radius:999px;padding:2px 10px;font-size:.75rem;font-weight:700}
+.pill.ok{background:var(--okbg);color:var(--ok)}
+.pill.warn{background:var(--warnbg);color:var(--warn)}
+.pill.bad{background:var(--badbg);color:var(--bad)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.elv{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fbfcff}
+.elv b{color:var(--accent2)}
+.pbar{height:8px;border-radius:999px;background:#e2e8f8;overflow:hidden;margin:8px 0 4px}
+.pbar>div{height:100%;background:linear-gradient(90deg,var(--accent),#0ea5b7)}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:.78rem}
+.etapes li{margin-bottom:6px}
+.kv{display:grid;grid-template-columns:170px 1fr;gap:4px 10px;font-size:.88rem}
+.kv .k{color:var(--dim);font-weight:600}
+.detail{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+.reps span{background:#e2e8f8;border-radius:8px;padding:2px 8px;font-size:.78rem;margin:2px 4px 2px 0;display:inline-block}
+.statligne{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+details{margin:8px 0}
+footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
+@media print{.tabs,header.top,.noprint{display:none!important}body{background:#fff}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div class="logo" style="background:var(--accent)">🤝</div>
+  <div>
+    <h1>Console équipe PARCOURSUP <span class="pill warn" style="vertical-align:middle;margin-left:6px">accompagnement</span></h1>
+    <div class="sub">Lecture des fiches que le professeur vous a partagées, co-évaluation du guidage et commentaires
+    signés aux élèves — tout se déchiffre dans votre navigateur, rien ne circule en clair.<br>
+    Vous ne pouvez pas modifier les fiches : elles restent chiffrées pour l'élève et le professeur.</div>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab on" data-t="acces">🔓 Accès</button>
+  <button class="tab" data-t="bord" hidden id="tabBtnBord">📊 Suivi &amp; commentaires</button>
+  <button class="tab" data-t="reglages">⚙️ Réglages</button>
+  <button class="tab" data-t="aide">📖 Aide</button>
+</div>
+
+<!-- ================= ACCES ================= -->
+<div id="tab-acces">
+  <div class="card">
+    <h2>🔓 Déverrouiller votre console</h2>
+    <p class="sub" id="accesIntro">Ce fichier a été préparé par le professeur : la clé d'équipe y est intégrée,
+    chiffrée sous votre mot de passe personnel. Elle ne quitte jamais cet ordinateur en clair.</p>
+    <div id="zoneBlob" hidden>
+      <label>Clé d'équipe reçue du professeur (collez-la ici, une seule ligne)</label>
+      <textarea class="mono" id="colBlob" rows="3" placeholder="PRIV1|…"></textarea>
+    </div>
+    <label>Votre nom (signe vos commentaires auprès des élèves)</label>
+    <input type="text" id="colNom" maxlength="48" placeholder="Ex. : Mme Martin (professeure principale)">
+    <label>Votre mot de passe</label>
+    <input type="password" id="colMdp" autocomplete="current-password">
+    <div style="margin-top:12px">
+      <button class="btn violet" id="btnOuvrir">🔓 Déverrouiller</button>
+    </div>
+    <div id="colMsg"></div>
+  </div>
+</div>
+
+<!-- ================= BORD ================= -->
+<div id="tab-bord" hidden>
+  <div class="card">
+    <h2>📊 Élèves accompagnés <span class="pill ok" style="margin-left:6px" id="bordClasse">—</span></h2>
+    <p class="sub">Fiches publiées par le professeur pour l'équipe pédagogique. La date de publication et la date de
+    dernière modification de la fiche vous permettent de savoir si la vue est à jour.</p>
+    <div class="statligne" style="margin:8px 0"><span id="bordStats" class="sub"></span></div>
+    <div id="bordMsg"></div>
+    <div style="margin-top:8px"><button class="btn small" id="btnCharger">🔄 Actualiser</button></div>
+    <div class="grid" id="bordGrid" style="margin-top:10px"></div>
+  </div>
+  <div id="bordDetail"></div>
+</div>
+
+<!-- ================= REGLAGES ================= -->
+<div id="tab-reglages" hidden>
+  <div class="card">
+    <h2>⚙️ Réglages</h2>
+    <label>Adresse du relais (donnée par le professeur)</label>
+    <input type="text" id="regRelais" placeholder="https://script.google.com/macros/s/…/exec">
+    <label>Mot de passe équipe (pour publier vos commentaires)</label>
+    <input type="password" id="regMdp" autocomplete="off">
+    <p class="sub">Ces réglages sont mémorisés uniquement dans ce navigateur. Le mot de passe équipe ne permet
+    que de publier des commentaires chiffrés : il ne donne aucun autre pouvoir.</p>
+  </div>
+</div>
+
+<!-- ================= AIDE ================= -->
+<div id="tab-aide" hidden>
+  <div class="card">
+    <h2>📖 Comment ça marche</h2>
+    <ul style="margin:8px 0 0;padding-left:20px;font-size:.9rem">
+      <li><b>Vue équipe :</b> le professeur publie, pour chaque élève qu'il choisit, une copie chiffrée de la fiche.
+      Votre console la déchiffre localement avec la clé d'équipe.</li>
+      <li><b>Lecture seule :</b> vous ne pouvez pas modifier la fiche d'un élève ; le cahier de recherche,
+      l'auto-portrait guidé et le protocole restent sous la responsabilité de l'élève et du professeur.</li>
+      <li><b>Co-évaluation :</b> les indicateurs (avancement du protocole, guidage en 6 étapes) sont calculés
+      comme dans la console du professeur.</li>
+      <li><b>Commentaires signés :</b> vos messages sont chiffrés avec la clé de commentaires de l'élève ;
+      seuls lui et l'équipe peuvent les lire. Votre nom y figure : restez bienveillant et professionnel.</li>
+      <li><b>Confidentialité (RGPD) :</b> les vues et commentaires sont chiffrés de bout en bout. N'imprimez pas
+      une fiche sans raison pédagogique, et ne rediffusez pas ce fichier : il contient votre clé protégée par
+      votre mot de passe.</li>
+      <li><b>Mot de passe oublié :</b> contactez le professeur, il regénérera votre console.</li>
+    </ul>
+  </div>
+</div>
+
+<footer>
+  Console équipe PARCOURSUP · vues et commentaires chiffrés de bout en bout · la fiche reste sous la responsabilité
+  de l'élève et du professeur.
+</footer>
+</div>
+<!-- EQUIPE_INJECTION -->
+<script>
+var PSUP = (function () {
+  'use strict';
+  var ITER = 210000;
+  var MAXLIGNE = 200000;      // taille max d'une ligne chiffrée (caractères)
+  var MAXJSON = 60000;        // taille max du contenu en clair (fiche + cahier de recherche)        // taille max du contenu en clair (avant chiffrement)
+
+  function GC() { return (typeof window !== 'undefined' ? window : globalThis).crypto; }
+  function subtle() { return GC().subtle; }
+  function te(s) { return new TextEncoder().encode(s); }
+  function td(b) { return new TextDecoder().decode(b); }
+  function b64(b) {
+    var s = '', i;
+    for (i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+    return btoa(s);
+  }
+  function unb64(s) {
+    var bin = atob(s), b = new Uint8Array(bin.length), i;
+    for (i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+    return b;
+  }
+  function rnd(n) {
+    var b = new Uint8Array(n);
+    GC().getRandomValues(b);
+    return b;
+  }
+
+  /* ---------- Bloc élève (symétrique, mot de passe élève) ---------- */
+  function deriveKey(password, salt) {
+    return subtle().importKey('raw', te(password), { name: 'PBKDF2' }, false, ['deriveBits'])
+      .then(function (k) {
+        return subtle().deriveBits({ name: 'PBKDF2', salt: salt, iterations: ITER, hash: 'SHA-256' }, k, 256);
+      })
+      .then(function (bits) {
+        return subtle().importKey('raw', bits, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+      });
+  }
+  function chiffrerEleve(password, json) {
+    if (json.length > MAXJSON) return Promise.reject(new Error('Contenu trop long (' + json.length + ' > ' + MAXJSON + ' caractères) : raccourcis vos textes.'));
+    var salt = rnd(16), iv = rnd(12);
+    return deriveKey(password, salt)
+      .then(function (key) { return subtle().encrypt({ name: 'AES-GCM', iv: iv }, key, te(json)); })
+      .then(function (ct) {
+        return 'PSUP1|' + b64(salt) + '|' + b64(iv) + '|' + b64(new Uint8Array(ct));
+      });
+  }
+  function dechiffrerEleve(password, ligne) {
+    var p = ligne.split('|');
+    if (p.length !== 4 || p[0] !== 'PSUP1') return Promise.reject(new Error('Format de bloc élève invalide.'));
+    var salt = unb64(p[1]), iv = unb64(p[2]), ct = unb64(p[3]);
+    return deriveKey(password, salt)
+      .then(function (key) { return subtle().decrypt({ name: 'AES-GCM', iv: iv }, key, ct); })
+      .then(function (pt) { return td(pt); })
+      .catch(function () { throw new Error('Mot de passe incorrect ou données endommagées.'); });
+  }
+
+  /* ---------- Clés RSA de l\'enseignant ---------- */
+  function genererPaire() {
+    return subtle().generateKey({ name: 'RSA-OAEP', modulusLength: 4096, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['encrypt', 'decrypt']);
+  }
+  function exporterPublique(key) {
+    return subtle().exportKey('jwk', key.publicKey).then(function (jwk) {
+      return 'PUBK1|' + b64(te(JSON.stringify(jwk)));
+    });
+  }
+  function exporterPriveeChiffree(key, motDePasse) {
+    return subtle().exportKey('jwk', key.privateKey)
+      .then(function (jwk) { return chiffrerEleve(motDePasse, JSON.stringify(jwk)); })
+      .then(function (l) { return l.replace(/^PSUP1\|/, 'PRIV1|'); });
+  }
+  function importerPublique(ligne) {
+    if (ligne.indexOf('PUBK1|') !== 0) return Promise.reject(new Error('Format de clé publique invalide.'));
+    var jwk;
+    try { jwk = JSON.parse(td(unb64(ligne.slice(6)))); } catch (e) { return Promise.reject(new Error('Clé publique illisible.')); }
+    return subtle().importKey('jwk', jwk, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['encrypt']);
+  }
+  function importerPrivee(ligne, motDePasse) {
+    return dechiffrerEleve(motDePasse, ligne.replace(/^PRIV1\|/, 'PSUP1|'))
+      .then(function (j) {
+        var jwk = JSON.parse(j);
+        return subtle().importKey('jwk', jwk, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']);
+      });
+  }
+
+  /* ---------- Bloc prof (hybride RSA-OAEP + AES-GCM) ---------- */
+  function chiffrerProf(clePublique, json) {
+    if (json.length > MAXJSON) return Promise.reject(new Error('Contenu trop long.'));
+    var iv = rnd(12), cek = rnd(32);
+    var keyP = subtle().importKey('raw', cek, { name: 'AES-GCM' }, false, ['encrypt']);
+    return keyP
+      .then(function (k) { return subtle().encrypt({ name: 'AES-GCM', iv: iv }, k, te(json)); })
+      .then(function (ct) {
+        return subtle().encrypt({ name: 'RSA-OAEP' }, clePublique, cek)
+          .then(function (cekW) {
+            return 'PSUP2|' + b64(iv) + '|' + b64(new Uint8Array(cekW)) + '|' + b64(new Uint8Array(ct));
+          });
+      });
+  }
+  function dechiffrerProf(clePrivee, ligne) {
+    var p = ligne.split('|');
+    if (p.length !== 4 || p[0] !== 'PSUP2') return Promise.reject(new Error('Format de bloc prof invalide.'));
+    var iv = unb64(p[1]), cekW = unb64(p[2]), ct = unb64(p[3]);
+    return subtle().decrypt({ name: 'RSA-OAEP' }, clePrivee, cekW)
+      .then(function (cek) { return subtle().importKey('raw', new Uint8Array(cek), { name: 'AES-GCM' }, false, ['decrypt']); })
+      .then(function (k) { return subtle().decrypt({ name: 'AES-GCM', iv: iv }, k, ct); })
+      .then(function (pt) { return td(pt); });
+  }
+
+  /* ---------- Fichier DATA : deux lignes ---------- */
+  function validerLigne(l) {
+    return typeof l === 'string' && l.length <= MAXLIGNE &&
+      (/^PSUP1\|[A-Za-z0-9+/=]{16,30}\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]+$/.test(l));
+  }
+  function validerLigne2(l) {
+    return typeof l === 'string' && l.length <= MAXLIGNE &&
+      (/^PSUP2\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]{300,900}\|[A-Za-z0-9+/=]+$/.test(l));
+  }
+  function assemblerFichier(l1, l2) {
+    if (!validerLigne(l1)) throw new Error('Bloc élève invalide.');
+    if (!validerLigne2(l2)) throw new Error('Bloc prof invalide.');
+    return l1 + '\n' + l2 + '\n';
+  }
+  function lireFichier(txt) {
+    if (typeof txt !== 'string') return null;
+    var lignes = txt.split(/\r?\n/).filter(function (l) { return l.length > 0; });
+    if (lignes.length !== 2) return null;
+    if (!validerLigne(lignes[0]) || !validerLigne2(lignes[1])) return null;
+    return { l1: lignes[0], l2: lignes[1] };
+  }
+
+  /* ---------- Identifiant depuis le pseudo ---------- */
+  function normaliserId(pseudo) {
+    var s = (pseudo || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    s = s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (s.length < 2) return '';
+    return ('E' + s.slice(0, 13));
+  }
+  function validerPseudo(p) {
+    return typeof p === 'string' && p.length >= 2 && p.length <= 24 &&
+      /^[A-Za-zÀ-ÿ0-9 '’\-_.]+$/.test(p) && !/^\s|\s$/.test(p);
+  }
+
+  return {
+    ITER: ITER, MAXLIGNE: MAXLIGNE, MAXJSON: MAXJSON,
+    chiffrerEleve: chiffrerEleve, dechiffrerEleve: dechiffrerEleve,
+    genererPaire: genererPaire, exporterPublique: exporterPublique,
+    exporterPriveeChiffree: exporterPriveeChiffree, importerPublique: importerPublique,
+    importerPrivee: importerPrivee,
+    chiffrerProf: chiffrerProf, dechiffrerProf: dechiffrerProf,
+    validerLigne: validerLigne, validerLigne2: validerLigne2,
+    assemblerFichier: assemblerFichier, lireFichier: lireFichier,
+    normaliserId: normaliserId, validerPseudo: validerPseudo,
+    _internes: { b64: b64, unb64: unb64, te: te, td: td }
+  };
+})();
+</script>
+<script>
+var CFG = {
+  liste: 'https://ldv78100ym-hub.github.io/SEPT2026-JUIN2027/PARCOURSUP/LISTE.txt',
+  base: 'https://ldv78100ym-hub.github.io/SEPT2026-JUIN2027/PARCOURSUP/'
+};
+function $(x) { return document.getElementById(x); }
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+/* ---------- État ---------- */
+var CLEQ = null, MON_NOM = '', DERNIERE_LISTE = [], COMS_CACHE = {};
+var RELAIS_URL = '', RELAIS_MDP_EQ = '';
+
+/* ---------- Onglets ---------- */
+function montrer(t) {
+  ['acces', 'bord', 'reglages', 'aide'].forEach(function (k) {
+    $('tab-' + k).hidden = (k !== t);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
+    b.classList.toggle('on', b.dataset.t === t);
+  });
+  if (t === 'bord' && CLEQ) chargerClasse();
+}
+Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
+  b.onclick = function () { montrer(b.dataset.t); };
+});
+
+var VIVANTES = { video: 1, interview: 1, jpo: 1 };
+var LIB_ASP = {
+  etudes: { longues: 'Études longues (5 ans ou plus)', courtes: 'Études courtes (2-3 ans : BTS, BUT)',
+    tot: 'Le plus court possible : travailler vite', bof: 'Vraiment aucune idée' },
+  travail: { creer: 'Créer, imaginer, concevoir', reparer: 'Réparer, manipuler, mettre au point',
+    organiser: 'Organiser, diriger, gérer', aider: 'Aider, accompagner, soigner',
+    vendre: 'Vendre, convaincre, négocier', analyser: 'Analyser, mesurer, contrôler' },
+  equipe: { equipe: 'En équipe tout le temps', mixte: 'Un mix équipe / seul(e)', seul: 'Seul(e) la plupart du temps' },
+  lieu: { terrain: 'Sur le terrain : atelier, extérieur, chantier', bureau: 'Au bureau ou en laboratoire',
+    mixte: 'Un peu des deux, ça bouge' },
+  priorite: { salaire: 'Le salaire', stabilite: 'La stabilité de l\'emploi', passion: 'La passion pour ce que je fais',
+    proche: 'Rester près de chez moi', utile: 'Être utile aux autres' }
+};
+var ICONES_NOTES_P = { trouve: '🔍', idee: '💡', question: '❓' };
+
+/* ---- fetchTexte (repris de la console enseignant) ---- */
+function fetchTexte(u) {
+  return fetch(u + '?t=' + Date.now()).then(function (r) {
+    if (!r.ok) throw new Error('Accès impossible à ' + u + ' (' + r.status + ')');
+    return r.text();
+  });
+}
+
+/* ---- telecharger (repris de la console enseignant) ---- */
+function telecharger(nom, contenu) {
+  var b = new Blob([contenu], { type: 'text/plain' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(b); a.download = nom;
+  document.body.appendChild(a); a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+/* ---- statutFiche (repris de la console enseignant) ---- */
+function statutFiche(f) {
+  var s = [];
+  s.push(['Sujet validé', !!(f.sujet && f.sujet.type && f.sujet.titre && f.sujet.motivation)]);
+  var nsrc = (f.sources || []).filter(function (x) { return x && x.t && x.k; }).length;
+  var vivante = (f.sources || []).some(function (x) { return x && x.k && VIVANTES[x.k]; });
+  s.push(['4 sources', nsrc >= 4]);
+  s.push(['1 source vivante', vivante]);
+  s.push(['Journal 7 jours', ['j1','j2','j3','j4','j5','j6','j7'].every(function (j) { return (f.journal || {})[j]; })]);
+  s.push(['Plan en 5 parties', ['accroche','concret','chemin','surprise','avis'].every(function (p) { return (f.plan || {})[p]; })]);
+  s.push(['2 chiffres clés', (f.chiffres || []).filter(function (c) { return c; }).length >= 2]);
+  var iaOk = !f.ia || !f.ia.utilise || (f.ia.declare && f.ia.verifie);
+  s.push(['Intégrité', iaOk]);
+  s.push(['3 répétitions', (f.reps || []).length >= 3]);
+  var ok = s.filter(function (x) { return x[1]; }).length;
+  return { total: s.length, ok: ok, pct: Math.round(100 * ok / s.length), details: s };
+}
+
+/* ---- fmt (repris de la console enseignant) ---- */
+function fmt(sec) {
+  var m = Math.floor(sec / 60), s = sec % 60;
+  return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+}
+
+/* ---- dateFr (repris de la console enseignant) ---- */
+function dateFr(iso) {
+  if (!iso) return '—';
+  return iso.slice(0, 10).split('-').reverse().join('/');
+}
+
+/* ---- renderNotesHtml (repris de la console enseignant) ---- */
+function renderNotesHtml(f) {
+  var notes = f.notes || [];
+  if (!notes.length) return '<p class="sub">Aucune note dans le cahier pour l\'instant.</p>';
+  return notes.slice().sort(function (a, b) { return (a.d || '').localeCompare(b.d || ''); }).map(function (n) {
+    var ic = ICONES_NOTES_P[n.type] || '🔍';
+    var d = (n.d || '').slice(0, 16).replace('T', ' à ');
+    var srcs = (n.s || []).map(function (src) {
+      var lien = (src.l || '').indexOf('http') === 0
+        ? ' <a href="' + esc(src.l) + '" target="_blank" rel="noopener">↗ ouvrir</a>' : '';
+      return '<li>' + esc(src.t) + ' <span class="sub">(' + esc(src.k || '?') + ')</span>' +
+        (src.d ? ' — ' + esc(src.d) : '') + lien + '</li>';
+    }).join('') || '<li><i>aucune source citée</i></li>';
+    return '<div class="detail" style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0">' +
+      '<b style="float:right" class="sub">' + esc(d) + '</b>' +
+      '<b>' + ic + ' ' + esc(n.t || 'Sans titre') + '</b>' +
+      '<p style="white-space:pre-wrap;margin:6px 0">' + esc(n.x || '') + '</p>' +
+      '<ul class="sub" style="margin:2px 0 0;padding-left:18px">' + srcs + '</ul></div>';
+  }).join('');
+}
+
+/* ---- statutGuidageP (repris de la console enseignant) ---- */
+function statutGuidageP(f) {
+  var g = f && f.guidage ? f.guidage : null;
+  var st = [];
+  st.push(['Auto-portrait', !!g && (g.qualites || []).length >= 3 && (g.defauts || []).length >= 2]);
+  st.push(['Goûts', !!g && (g.aime || []).length >= 3]);
+  st.push(['Aspirations', !!g && g.asp && !!(g.asp.etudes && g.asp.travail && g.asp.equipe && g.asp.lieu && g.asp.priorite)]);
+  st.push(['Sujet validé', !!(f && f.sujet && f.sujet.type && f.sujet.titre && f.sujet.motivation)]);
+  st.push(['Recherche', (f && f.sources || []).filter(function (x) { return x && x.t && x.k; }).length >= 4]);
+  st.push(['Oral répété', (f && f.reps || []).length >= 3]);
+  return { steps: st, ok: st.filter(function (x) { return x[1]; }).length };
+}
+
+/* ---- renderGuidageHtml (repris de la console enseignant) ---- */
+function renderGuidageHtml(f) {
+  var g = f.guidage;
+  if (!g) return '<p class="sub">L\'élève n\'a pas encore ouvert l\'onglet « 🧭 Me guider » de sa page.</p>';
+  function chips(arr) {
+    return (arr || []).map(function (v) {
+      return '<span class="pill" style="display:inline-block;margin:2px 6px 2px 0">' + esc(v) + '</span>';
+    }).join('') || '<i>—</i>';
+  }
+  var asp = g.asp || {};
+  function lib(cat, k) { return (LIB_ASP[cat] && LIB_ASP[cat][k]) || k || '—'; }
+  var lignes = [
+    ['Qualités', chips(g.qualites)],
+    ['Défauts', chips(g.defauts)],
+    ['Fier(ère) de', esc(g.fier || '—')],
+    ['Un défaut lui a coûté', esc(g.coute || '—')],
+    ['Aime', chips(g.aime)],
+    ['Fuit', chips(g.aimePas)],
+    ['Études voulues', esc(lib('etudes', asp.etudes))],
+    ['Travail qui tente', esc(lib('travail', asp.travail))],
+    ['Équipe', esc(lib('equipe', asp.equipe))],
+    ['Lieu', esc(lib('lieu', asp.lieu))],
+    ['Priorité', esc(lib('priorite', asp.priorite))],
+    ['Pistes affichées', chips(g.pistes)]
+  ];
+  return '<div class="kv">' + lignes.map(function (l) {
+    return '<div class="k">' + l[0] + '</div><div>' + l[1] + '</div>';
+  }).join('') + '</div>';
+}
+
+/* ---- promptIA (repris de la console enseignant) ---- */
+function promptIA(r) {
+  var f = r.fiche;
+  return "Tu es un assistant pédagogique pour un enseignant de Terminale. Chaque élève prépare une " +
+    "présentation orale de 3 à 4 minutes sur un métier ou une formation (démarche Parcoursup) en " +
+    "suivant un protocole en 7 jours : sujet validé, au moins 4 sources dont une source vivante, " +
+    "chiffres clés (salaire débutant, insertion, sélectivité), journal quotidien, plan imposé en " +
+    "5 parties (accroche, concret, chemin, fait surprenant, avis), déclaration de l'usage de l'IA " +
+    "et répétitions chronométrées (3 à 4 minutes).\n\n" +
+    "Voici la fiche de l'élève « " + (f.pseudo || r.e.pseudo) + " » au format JSON :\n" +
+    JSON.stringify(f, null, 1) + "\n\n" +
+    "Analyse-la en français, de façon concise et structurée :\n" +
+    "1. ALERTES : erreurs factuelles probables, incohérences, sources manquantes ou douteuses, " +
+    "attendus du protocole non respectés ;\n" +
+    "2. COMPLÉMENTS : idées, chiffres ou questions à faire creuser par l'élève ;\n" +
+    "3. Une phrase d'encouragement personnalisée que l'enseignant pourra reprendre en commentaire.\n" +
+    "Pour chaque champ vide, signale « à compléter ». N'invente aucune donnée : indique ce qu'il faut " +
+    "vérifier et où.";
+}
+
+/* ---- copierPromptIA (repris de la console enseignant) ---- */
+function copierPromptIA(r) {
+  var corps = promptIA(r);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(corps).then(function () {
+      $('iaMsg').innerHTML = '<div class="msg ok">Prompt copié : collez-le dans l\'IA de votre choix.</div>';
+    }, function () {
+      $('iaMsg').innerHTML = '<div class="msg warn">Copie impossible : copiez le prompt ci-dessous à la main.</div>' +
+        '<textarea class="mono" rows="8" readonly>' + esc(corps) + '</textarea>';
+    });
+  } else {
+    $('iaMsg').innerHTML = '<div class="msg warn">Copiez le prompt ci-dessous à la main.</div>' +
+      '<textarea class="mono" rows="8" readonly>' + esc(corps) + '</textarea>';
+  }
+}
+/* ---- analyserIA ---- */
+function analyserIA(r) {
+  var msg = $('iaMsg');
+  var cle = $('iaCle').value.trim();
+  try {
+    if (cle) localStorage.setItem('psup_ia_cle', cle);
+    localStorage.setItem('psup_ia_modele', $('iaModele').value);
+  } catch (e) {}
+  if (!cle) {
+    msg.innerHTML = '<div class="msg warn">Sans clé API : utilisez « 📋 Copier le prompt » et collez-le dans une IA (Mistral, etc.).</div>';
+    return;
+  }
+  msg.innerHTML = '<div class="msg warn">Analyse en cours…</div>';
+  $('iaResultat').innerHTML = '';
+  fetch('https://api.mistral.ai/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cle },
+    body: JSON.stringify({
+      model: $('iaModele').value,
+      temperature: 0.3,
+      max_tokens: 900,
+      messages: [
+        { role: 'system', content: 'Tu es un relecteur pédagogique rigoureux, concret et bienveillant.' },
+        { role: 'user', content: promptIA(r) }
+      ]
+    })
+  }).then(function (rep) {
+    if (!rep.ok) throw new Error('HTTP ' + rep.status);
+    return rep.json();
+  }).then(function (j) {
+    var t = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+    if (!t) throw new Error('réponse vide');
+    msg.innerHTML = '<div class="msg ok">Analyse reçue.</div>';
+    $('iaResultat').innerHTML =
+      '<div style="border:2px dashed var(--line);border-radius:8px;padding:10px 14px;margin-top:8px">' +
+      '<pre style="white-space:pre-wrap;font-family:inherit;margin:0">' + esc(t) + '</pre>' +
+      '<button class="btn small" id="btnIAVersCom" style="margin-top:8px">➤ Reprendre en commentaire (600 premiers caractères)</button></div>';
+    $('btnIAVersCom').onclick = function () {
+      $('comTexte').value = t.slice(0, 600);
+      $('comTexte').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+  }).catch(function (e) {
+    msg.innerHTML = '<div class="msg bad">Appel impossible (' + esc(e.message) + ') : utilisez « 📋 Copier le prompt » (repli).</div>';
+  });
+}
+
+
+/* ---------- Déverrouillage ---------- */
+function blobDispo() {
+  if (typeof EQUIPE_INT !== 'undefined' && EQUIPE_INT) return EQUIPE_INT;
+  return ($('colBlob').value || '').trim();
+}
+function initAcces() {
+  var integre = (typeof EQUIPE_INT !== 'undefined' && EQUIPE_INT);
+  $('zoneBlob').hidden = !!integre;
+  if (!integre) $('accesIntro').textContent = 'Collez la clé d\'équipe reçue du professeur (une ligne PRIV1|…), votre nom et votre mot de passe.';
+  try {
+    $('colNom').value = localStorage.getItem('col_nom') || (typeof EQUIPE_NOM !== 'undefined' ? EQUIPE_NOM : '');
+    $('regRelais').value = localStorage.getItem('col_relais') || (typeof EQUIPE_RELAIS !== 'undefined' ? EQUIPE_RELAIS : '');
+    var premdp = (typeof EQUIPE_MDP !== 'undefined' && EQUIPE_MDP) ? EQUIPE_MDP : '';
+    $('regMdp').value = localStorage.getItem('col_mdp_eq') || premdp;
+  } catch (e) {}
+}
+$('btnOuvrir').onclick = function () {
+  var msg = $('colMsg');
+  var blob = blobDispo();
+  var mdp = $('colMdp').value;
+  MON_NOM = $('colNom').value.trim();
+  if (!blob) { msg.innerHTML = '<div class="msg bad">Collez d\'abord la clé d\'équipe reçue du professeur.</div>'; return; }
+  if (!mdp) { msg.innerHTML = '<div class="msg bad">Saisissez votre mot de passe.</div>'; return; }
+  if (!MON_NOM) { msg.innerHTML = '<div class="msg bad">Indiquez votre nom : il signera vos commentaires.</div>'; return; }
+  try { localStorage.setItem('col_nom', MON_NOM); } catch (e) {}
+  msg.innerHTML = '<div class="msg warn">Déverrouillage (PBKDF2 210 000 itérations, quelques instants)…</div>';
+  PSUP.importerPrivee(blob, mdp).then(function (k) {
+    CLEQ = k;
+    msg.innerHTML = '<div class="msg ok">✔ Clé d\'équipe déverrouillée : session active. Bienvenue, ' + esc(MON_NOM) + '.</div>';
+    $('tabBtnBord').hidden = false;
+    montrer('bord');
+  }).catch(function () {
+    CLEQ = null;
+    msg.innerHTML = '<div class="msg bad">Mot de passe incorrect ou clé endommagée.</div>';
+  });
+};
+
+/* ---------- Réglages ---------- */
+$('regRelais').addEventListener('change', function () { try { localStorage.setItem('col_relais', $('regRelais').value.trim()); } catch (e) {} });
+$('regMdp').addEventListener('change', function () { try { localStorage.setItem('col_mdp_eq', $('regMdp').value); } catch (e) {} });
+
+/* ---------- Chargement de la classe (vues équipe) ---------- */
+function chargerClasse() {
+  if (!CLEQ) return;
+  $('bordMsg').innerHTML = '<div class="msg warn">Chargement et déchiffrement local…</div>';
+  fetchTexte(CFG.liste).then(function (t) {
+    var liste = JSON.parse(t);
+    DERNIERE_LISTE = liste.eleves || [];
+    $('bordClasse').textContent = liste.classe || 'Classe';
+    return Promise.all(DERNIERE_LISTE.map(function (e) {
+      return fetchTexte(CFG.base + 'EQUIPE/' + e.id + '.txt')
+        .then(function (txt) {
+          var ligne = txt.split(/\r?\n/).filter(function (l) { return l.length > 0; })[0];
+          return PSUP.dechiffrerProf(CLEQ, ligne).then(function (j) {
+            var vue = JSON.parse(j);
+            return { e: e, vue: vue, fiche: vue.f || null, date: vue.d || '' };
+          });
+        })
+        .then(function (r) {
+          return fetchTexte(CFG.base + 'COMMENTAIRES/' + r.e.id + '.txt').catch(function () { return ''; })
+            .then(function (ct) { COMS_CACHE[r.e.id] = ct; return r; });
+        })
+        .catch(function (err) { return { e: e, vue: null, fiche: null, date: '', err: err.message }; });
+    }));
+  }).then(function (res) {
+    var ok = res.filter(function (r) { return r.fiche; });
+    var ko = res.filter(function (r) { return !r.fiche; });
+    $('bordStats').textContent = ' ' + ok.length + ' fiche(s) partagée(s) · ' + ko.length + ' non partagée(s)';
+    var g = $('bordGrid');
+    g.innerHTML = '';
+    res.forEach(function (r) {
+      var d = document.createElement('div');
+      d.className = 'elv';
+      if (r.fiche) {
+        var st = statutFiche(r.fiche);
+        var fresher = (r.fiche.maj || '') > (r.date || '');
+        d.innerHTML = '<b>' + esc(r.fiche.pseudo || r.e.pseudo) + '</b>' +
+          '<span class="pill ' + (st.pct >= 85 ? 'ok' : 'warn') + '" style="float:right">' + st.pct + ' %</span>' +
+          '<div class="pbar"><div style="width:' + st.pct + '%"></div></div>' +
+          '<span class="pill" style="margin:6px 6px 0 0">🧭 ' + statutGuidageP(r.fiche).ok + '/6</span>' +
+          (fresher ? '<span class="pill warn" style="margin:6px 0 0 0">vue à actualiser</span>' : '') +
+          '<p class="sub" style="margin:8px 0 0">vue du ' + dateFr(r.date) + ' · fiche modifiée le ' + dateFr(r.fiche.maj) + '</p>';
+        d.style.cursor = 'pointer';
+        d.onclick = function () { voirDetail(r); };
+      } else {
+        d.innerHTML = '<b>' + esc(r.e.pseudo) + '</b>' +
+          '<span class="pill warn" style="float:right">non partagée</span>' +
+          '<p class="sub" style="margin:8px 0 0">Le professeur n\'a pas (encore) publié de vue équipe pour cet élève.</p>';
+        d.style.opacity = '.55';
+      }
+      g.appendChild(d);
+    });
+    $('bordMsg').innerHTML = '';
+  }).catch(function (e) {
+    $('bordMsg').innerHTML = '<div class="msg bad">LISTE.txt introuvable ou illisible.</div>';
+  });
+}
+$('btnCharger').onclick = chargerClasse;
+
+/* ---------- Détail d'un élève ---------- */
+function voirDetail(r) {
+  var f = r.fiche;
+  var id = r.e.id;
+  var st = statutFiche(f);
+  var reps = (f.reps || []).map(function (s) { return '<span>⏱ ' + fmt(s) + '</span>'; }).join('') || '—';
+  var srcs = (f.sources || []).map(function (s) {
+    return '<li>' + esc(s.t) + ' <span class="sub">(' + esc(s.k) + ')</span> — ' + esc(s.d || '') + '</li>';
+  }).join('') || '<li>—</li>';
+  var fresher = (f.maj || '') > (r.date || '');
+  var h =
+    '<div class="card" id="detailCard">' +
+      '<h2>Fiche de ' + esc(f.pseudo || r.e.pseudo) + ' <span class="pill ' +
+      (st.pct >= 85 ? 'ok' : 'warn') + '" style="margin-left:6px">' + st.pct + ' %</span></h2>' +
+      (fresher ? '<div class="msg warn">Cette vue équipe date du ' + dateFr(r.date) +
+        ' ; l\'élève a modifié sa fiche le ' + dateFr(f.maj) + ' : demandez au professeur de l\'actualiser si besoin.</div>' : '') +
+      '<div class="kv">' +
+        '<div class="k">Sujet</div><div>' + esc(f.sujet.type || '—') + ' : ' + esc(f.sujet.titre || '—') + '</div>' +
+        '<div class="k">Motivation</div><div>' + esc(f.sujet.motivation || '—') + '</div>' +
+        '<div class="k">Sources</div><div><ul style="margin:0;padding-left:18px">' + srcs + '</ul></div>' +
+        '<div class="k">Chiffres clés</div><div>' + esc(f.chiffres[0] || '—') + ' · ' + esc(f.chiffres[1] || '—') + '</div>' +
+        '<div class="k">IA</div><div>' + (f.ia.utilise ? 'utilisée · déclarée : ' + (f.ia.declare ? 'oui' : 'non') +
+          ' · vérifiée : ' + (f.ia.verifie ? 'oui' : 'non') : 'non utilisée') + '</div>' +
+        '<div class="k">Répétitions</div><div class="reps">' + reps + '</div>' +
+        '<div class="k">Dernière modif.</div><div>' + dateFr(f.maj) + '</div>' +
+      '</div>' +
+      '<div class="detail"><b>Journal</b><div class="kv">' +
+        ['j1','j2','j3','j4','j5','j6','j7'].map(function (j) {
+          return '<div class="k">' + j.toUpperCase() + '</div><div>' + esc(f.journal[j] || '—') + '</div>';
+        }).join('') + '</div></div>' +
+      '<div class="detail"><b>Plan imposé</b><div class="kv">' +
+        '<div class="k">1. Accroche</div><div>' + esc(f.plan.accroche || '—') + '</div>' +
+        '<div class="k">2. Le concret</div><div>' + esc(f.plan.concret || '—') + '</div>' +
+        '<div class="k">3. Le chemin</div><div>' + esc(f.plan.chemin || '—') + '</div>' +
+        '<div class="k">4. Fait surprenant</div><div>' + esc(f.plan.surprise || '—') + '</div>' +
+        '<div class="k">5. Mon avis</div><div>' + esc(f.plan.avis || '—') + '</div>' +
+      '</div></div>' +
+      '<p class="sub noprint">Impression : Ctrl+P (cette fiche seule sera imprimable proprement).</p>' +
+    '</div>' +
+    '<div class="card" id="guideCard">' +
+      '<h2>🧭 Auto-portrait &amp; guidage de ' + esc(f.pseudo || r.e.pseudo) + ' <span class="pill" style="margin-left:6px">' +
+        statutGuidageP(f).ok + ' / 6 étape(s)</span></h2>' +
+      '<p class="sub">L\'auto-portrait et les pistes de l\'élève, pour co-évaluer sa démarche. Tout est chiffré.</p>' +
+      renderGuidageHtml(f) +
+    '</div>' +
+    '<div class="card" id="notesCard">' +
+      '<h2>📓 Cahier de recherche de ' + esc(f.pseudo || r.e.pseudo) + ' <span class="pill" style="margin-left:6px">' +
+        (f.notes || []).length + ' note(s)</span></h2>' +
+      '<p class="sub">Brouillon complet de l\'élève : trouvailles, idées et questions, avec leurs sources.</p>' +
+      renderNotesHtml(f) +
+    '</div>' +
+    '<div class="card" id="comCard">' +
+      '<h2>💬 Commentaires pour ' + esc(f.pseudo || r.e.pseudo) + '</h2>' +
+      '<p class="sub">Vos commentaires sont chiffrés avec la clé de commentaires de l\'élève : seuls lui et ' +
+      'l\'équipe peuvent les lire. Ils seront signés « ' + esc(MON_NOM) + ' ».</p>' +
+      '<div id="comListe">Chargement des commentaires…</div>' +
+      '<label>Nouveau commentaire (600 caractères max)</label>' +
+      '<textarea id="comTexte" rows="3" maxlength="600" placeholder="Ex. : Ton plan est solide ; pour l\'oral, prépare une transition plus nette entre le concret et le chemin…"></textarea>' +
+      '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">' +
+        '<button class="btn violet" id="btnComPublier">✏️ Publier le commentaire</button>' +
+        '<button class="btn ghost" id="btnComManuel">🧲 Publier sans relais (via le professeur)</button>' +
+      '</div>' +
+      '<div id="comMsg"></div>' +
+    '</div>' +
+    '<div class="card" id="iaCard">' +
+      '<h2>🤖 Aide de l\'IA — alertes erreurs &amp; compléments</h2>' +
+      '<p class="sub">L\'IA analyse la fiche pour signaler des erreurs probables et des compléments possibles. ' +
+      'La clé API Mistral reste dans ce navigateur (jamais publiée) ; sans clé, le bouton prépare un prompt à ' +
+      'copier vers n\'importe quelle IA.</p>' +
+      '<div class="row">' +
+        '<div style="flex:2"><label>Clé API Mistral (optionnelle)</label>' +
+        '<input type="password" id="iaCle" autocomplete="off" placeholder="laisser vide pour le mode copier-coller"></div>' +
+        '<div><label>Modèle</label><select id="iaModele">' +
+          '<option value="mistral-small-latest">mistral-small-latest</option>' +
+          '<option value="mistral-medium-latest">mistral-medium-latest</option>' +
+        '</select></div>' +
+      '</div>' +
+      '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">' +
+        '<button class="btn" id="btnIAAnalyser">🤖 Analyser la fiche</button>' +
+        '<button class="btn ghost" id="btnIAPrompt">📋 Copier le prompt (repli sans clé)</button>' +
+      '</div>' +
+      '<div id="iaMsg"></div>' +
+      '<div id="iaResultat"></div>' +
+    '</div>';
+  $('bordDetail').innerHTML = h;
+  renderComs(id, f);
+  $('btnComPublier').onclick = function () { publierCommentaire(id, f); };
+  $('btnComManuel').onclick = function () { voieManuelle(id, f); };
+  var cleStockee = '';
+  try { cleStockee = localStorage.getItem('psup_ia_cle') || ''; } catch (e) {}
+  if (cleStockee) $('iaCle').value = cleStockee;
+  try { $('iaModele').value = localStorage.getItem('psup_ia_modele') || 'mistral-small-latest'; } catch (e) {}
+  $('btnIAAnalyser').onclick = function () { analyserIA(r); };
+  $('btnIAPrompt').onclick = function () { copierPromptIA(r); };
+  $('bordDetail').scrollIntoView({ behavior: 'smooth' });
+}
+
+/* ---------- Commentaires chiffrés équipe → élève ---------- */
+function chiffrerCommentaire(cc, texte) {
+  var iv = new Uint8Array(12);
+  crypto.getRandomValues(iv);
+  return crypto.subtle.importKey('raw', PSUP._internes.unb64(cc), { name: 'AES-GCM' }, false, ['encrypt'])
+    .then(function (k) {
+      var contenu = JSON.stringify({ d: new Date().toISOString(), t: texte, a: MON_NOM });
+      return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, new TextEncoder().encode(contenu));
+    })
+    .then(function (ct) {
+      return 'AVISC|' + PSUP._internes.b64(iv) + '|' + PSUP._internes.b64(new Uint8Array(ct));
+    });
+}
+
+function renderComs(id, f) {
+  var cible = $('comListe');
+  if (!f || !f.cc) {
+    cible.innerHTML = '<div class="msg warn">Pas de clé de commentaires sur cette fiche.</div>';
+    return;
+  }
+  var txt = COMS_CACHE[id] || '';
+  var lignes = txt.split(/\r?\n/).filter(function (l) { return l.indexOf('AVISC|') === 0; });
+  if (!lignes.length) {
+    cible.innerHTML = '<div class="msg warn">Aucun commentaire publié pour cet élève.</div>';
+    return;
+  }
+  crypto.subtle.importKey('raw', PSUP._internes.unb64(f.cc), { name: 'AES-GCM' }, false, ['decrypt'])
+    .then(function (k) {
+      return Promise.all(lignes.map(function (l) {
+        var p = l.split('|');
+        return crypto.subtle.decrypt({ name: 'AES-GCM', iv: PSUP._internes.unb64(p[1]) }, k, PSUP._internes.unb64(p[2]))
+          .then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); })
+          .catch(function () { return null; });
+      }));
+    }).then(function (cs) {
+      var coms = (cs || []).filter(function (c) { return c && c.t; });
+      coms.sort(function (a, b) { return (a.d || '').localeCompare(b.d || ''); });
+      cible.innerHTML = coms.length ? coms.map(function (c) {
+        var d = (c.d || '').slice(0, 16).replace('T', ' à ');
+        return '<div class="detail" style="border:2px dashed var(--line);border-radius:8px;padding:8px 12px">' +
+          '<b style="float:right" class="sub">' + esc(d) + (c.a ? ' · ' + esc(c.a) : '') + '</b>' +
+          '<p style="white-space:pre-wrap;margin:4px 0 0">' + esc(c.t) + '</p></div>';
+      }).join('') : '<div class="msg warn">Aucun commentaire lisible.</div>';
+    }).catch(function () {
+      cible.innerHTML = '<div class="msg bad">Commentaires illisibles (clé obsolète ?).</div>';
+    });
+}
+
+function publierCommentaire(id, f) {
+  var msg = $('comMsg');
+  var texte = $('comTexte').value.trim();
+  if (!texte) { msg.innerHTML = '<div class="msg bad">Saisissez d\'abord un commentaire.</div>'; return; }
+  if (!f || !f.cc) { msg.innerHTML = '<div class="msg bad">Pas de clé de commentaires pour cet élève.</div>'; return; }
+  RELAIS_URL = $('regRelais').value.trim() || (typeof EQUIPE_RELAIS !== 'undefined' ? EQUIPE_RELAIS : '');
+  RELAIS_MDP_EQ = $('regMdp').value || (typeof EQUIPE_MDP !== 'undefined' ? EQUIPE_MDP : '');
+  if (!RELAIS_URL || !RELAIS_MDP_EQ) {
+    msg.innerHTML = '<div class="msg warn">Configurez le relais (onglet ⚙️ Réglages) ou utilisez la voie manuelle.</div>';
+    return;
+  }
+  msg.innerHTML = '<div class="msg warn">Chiffrement puis envoi au relais…</div>';
+  var LIGNE_PUBLIEE = '';
+  chiffrerCommentaire(f.cc, texte).then(function (ligne) {
+    LIGNE_PUBLIEE = ligne;
+    var corps = JSON.stringify({ type: 'comment', mdp: RELAIS_MDP_EQ, id: id, ligne: ligne });
+    var poster = function (aveugle) {
+      var o = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: corps };
+      if (aveugle) o.mode = 'no-cors';
+      return fetch(RELAIS_URL, o);
+    };
+    return poster(false).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.ok) { var e = new Error((j && j.message) || 'refusé par le relais'); e.refus = true; throw e; }
+      return j;
+    }).catch(function (e) {
+      if (e && e.refus) throw e;
+      return poster(true).then(function () { return { ok: true, aveugle: true }; });
+    });
+  }).then(function (j) {
+    msg.innerHTML = '<div class="msg ' + (j.aveugle ? 'warn' : 'ok') + '">' +
+      (j.aveugle ? 'Envoyé sans confirmation lisible : patientez puis actualisez.' :
+        '✔ ' + esc(j.message)) + '</div>';
+    if (!j.aveugle) {
+      $('comTexte').value = '';
+      var ancien = COMS_CACHE[id] || '';
+      COMS_CACHE[id] = (ancien ? ancien.replace(/\n$/, '') + '\n' : '') + LIGNE_PUBLIEE + '\n';
+      renderComs(id, f);
+    }
+  }).catch(function (e) {
+    msg.innerHTML = '<div class="msg bad">' + esc(e.message || 'Erreur inattendue.') + '</div>';
+  });
+}
+
+function voieManuelle(id, f) {
+  var msg = $('comMsg');
+  var texte = $('comTexte').value.trim();
+  if (!texte) { msg.innerHTML = '<div class="msg bad">Saisissez d\'abord un commentaire.</div>'; return; }
+  if (!f || !f.cc) { msg.innerHTML = '<div class="msg bad">Pas de clé de commentaires pour cet élève.</div>'; return; }
+  chiffrerCommentaire(f.cc, texte).then(function (ligne) {
+    msg.innerHTML = '<div class="msg warn">Sans relais : copiez la ligne chiffrée ci-dessous et envoyez-la au ' +
+      'professeur (ENT) : il l\'ajoutera au fichier de commentaires de l\'élève.</div>' +
+      '<textarea class="mono" rows="3" readonly style="margin-top:8px">' + esc(ligne) + '</textarea>';
+  });
+}
+
+initAcces();
+</script>
+</body>
+</html>

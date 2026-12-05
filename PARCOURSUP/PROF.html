@@ -79,6 +79,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
   <button class="tab" data-t="inscr">📥 Inscriptions</button>
   <button class="tab" data-t="manuel">✍️ Valider sans GitHub</button>
   <button class="tab" data-t="secours">🛟 Restaurer</button>
+  <button class="tab" data-t="equipe">🤝 Équipe</button>
   <button class="tab" data-t="guide">📖 Guide & sécurité</button>
 </div>
 
@@ -283,6 +284,53 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
     (il remplace l'ancien fichier du même nom), puis « Commit changes ». L'élève déverrouille
     ensuite sa page avec le nouveau mot de passe : tout son travail est là.</p>
     <div id="secResultat"></div>
+  </div>
+</div>
+
+<!-- ================= EQUIPE ================= -->
+<div id="tab-equipe" hidden>
+  <div class="card">
+    <h2>🤝 Accès de l&rsquo;équipe pédagogique</h2>
+    <p class="sub">Vos collègues (professeur principal, co-enseignants, PsyEN, CPE…) peuvent
+    accompagner les élèves sans jamais avoir accès à vos clés ni à GitHub. Le modèle :</p>
+    <ul style="margin:8px 0 0;padding-left:20px;font-size:.9rem">
+      <li><b>Vue équipe :</b> vous publiez, élève par élève, une copie chiffrée de la fiche
+      (clé publique d&rsquo;équipe). Seuls les collègues équipés d&rsquo;une console peuvent la lire.</li>
+      <li><b>Consoles individuelles :</b> un fichier par collègue, protégé par son propre mot de
+      passe (généré depuis votre exemplaire personnel, onglet ci-dessous).</li>
+      <li><b>Commentaires signés :</b> les collègues écrivent à l&rsquo;élève via le relais, avec
+      leur nom affiché. Ils ne peuvent <b>jamais modifier</b> la fiche : celle-ci reste chiffrée
+      pour vous seul.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>📋 Vues équipe publiées</h2>
+    <p class="sub">Publier, actualiser ou retirer une vue se fait depuis la fiche d&rsquo;un élève
+    (onglet 📊 Suivi &amp; commentaires, carte 🤝 Vue équipe). État actuel :</p>
+    <div id="eqTableau"><div class="msg warn">Chargement…</div></div>
+    <div style="margin-top:10px"><button class="btn small" id="btnEqRafraichir">🔄 Actualiser</button></div>
+  </div>
+  <div class="card">
+    <h2>🧑‍🏫 Générer la console d&rsquo;un collègue</h2>
+    <p class="sub">Chaque collègue reçoit son fichier personnel (ENT ou clé USB) : il l&rsquo;ouvre,
+    entre le mot de passe que vous avez choisi, et déverrouille sa session. Le fichier contient la
+    clé privée d&rsquo;équipe re-chiffrée sous <b>son</b> mot de passe : elle ne quitte jamais son
+    ordinateur en clair. Cette génération nécessite votre exemplaire personnel (PROF_PERSONNEL.html).</p>
+    <label>Nom du collègue (affiché et signant ses commentaires)</label>
+    <input type="text" id="eqNom" maxlength="48" placeholder="Ex. : Mme Martin (professeure principale)">
+    <label>Mot de passe du collègue (10 caractères minimum)</label>
+    <input type="password" id="eqMdp" autocomplete="new-password">
+    <label>Confirmez le mot de passe</label>
+    <input type="password" id="eqMdp2" autocomplete="new-password">
+    <label>Mot de passe équipe du relais (facultatif : le collègue pourra publier seul ses commentaires)</label>
+    <input type="password" id="eqMdpEquipe" autocomplete="off" placeholder="propriété MDP_EQUIPE de Apps Script">
+    <div style="margin-top:12px">
+      <button class="btn violet" id="btnEqConsole">⬇️ Générer la console de ce collègue</button>
+    </div>
+    <div id="eqConsoleMsg"></div>
+    <p class="sub" style="margin-top:8px">🗑 <b>Retirer l&rsquo;accès d&rsquo;un collègue :</b> générez une nouvelle
+    clé d&rsquo;équipe (remplacez CLE_EQUIPE.txt et les vues publiées), puis regénérez les consoles des
+    collègues qui restent. Les anciennes consoles deviennent illisibles.</p>
   </div>
 </div>
 
@@ -577,13 +625,14 @@ var PUB_AFFICHE = '';    // ligne PUBK1 pour upload
 
 /* ================= Onglets ================= */
 function montrer(t) {
-  ['cles','bord','inscr','classe','manuel','secours','guide'].forEach(function (k) {
+  ['cles','bord','inscr','classe','manuel','secours','equipe','guide'].forEach(function (k) {
     $('tab-' + k).hidden = (k !== t);
   });
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
     b.classList.toggle('on', b.dataset.t === t);
   });
   if (t === 'inscr') chargerAttente();
+  if (t === 'equipe') chargerEquipe();
   if (t === 'classe') chargerClasse();
   if (t === 'bord') {
     if (CLEPRIV) { $('btnCharger').onclick(); }
@@ -1273,11 +1322,26 @@ function voirDetail(r) {
       '<div id="comListe">Chargement des commentaires…</div>' +
       '<label>Nouveau commentaire (600 caractères max)</label>' +
       '<textarea id="comTexte" rows="3" maxlength="600" placeholder="Ex. : Ta motivation est trop courte : précise ce qui t&#x27;attire vraiment dans ce métier…"></textarea>' +
+      '<label>Signature (facultative, affichée à l&#x27;élève)</label>' +
+      '<input type="text" id="comSignature" maxlength="48" placeholder="Ex. : M. Merdy">' +
       '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">' +
         '<button class="btn violet" id="btnComPublier">✏️ Publier le commentaire</button>' +
         '<button class="btn ghost" id="btnComManuel">🧲 Voie manuelle (sans relais)</button>' +
       '</div>' +
       '<div id="comMsg"></div>' +
+    '</div>' +
+    '<div class="card" id="equipeCard">' +
+      '<h2>🤝 Vue équipe</h2>' +
+      '<p class="sub">Publiez une copie chiffrée de cette fiche pour l&#x27;équipe pédagogique : seuls les ' +
+      'collègues équipés d&#x27;une console peuvent la lire (clé publique d&#x27;équipe). Actualisez-la après ' +
+      'chaque évolution significative ; retirez-la quand l&#x27;accompagnement est terminé.</p>' +
+      '<div class="statligne" style="margin:8px 0"><span class="pill warn" id="eqStatut">vérification…</span></div>' +
+      '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">' +
+        '<button class="btn violet" id="btnEqPublier">🤝 Publier / actualiser la vue équipe</button>' +
+        '<button class="btn ghost" id="btnEqManuel">🧲 Voie manuelle (sans relais)</button>' +
+        '<button class="btn ghost" id="btnEqRetirer">🗑 Retirer la vue</button>' +
+      '</div>' +
+      '<div id="eqMsg"></div>' +
     '</div>' +
     '<div class="card" id="iaCard">' +
       '<h2>🤖 Aide de l\'IA — alertes erreurs &amp; compléments</h2>' +
@@ -1303,6 +1367,11 @@ function voirDetail(r) {
   renderComs(id, f);
   $('btnComPublier').onclick = function () { publierCommentaire(id, f); };
   $('btnComManuel').onclick = function () { voieManuelleCommentaire(id, f); };
+  try { $('comSignature').value = localStorage.getItem('psup_signature') || ''; } catch (e) {}
+  statutVue(id);
+  $('btnEqPublier').onclick = function () { publierVue(id, f); };
+  $('btnEqManuel').onclick = function () { vueManuelle(id, f); };
+  $('btnEqRetirer').onclick = function () { retirerVue(id); };
   var cleStockee = '';
   try { cleStockee = localStorage.getItem('psup_ia_cle') || ''; } catch (e) {}
   if (cleStockee) $('iaCle').value = cleStockee;
@@ -1321,12 +1390,12 @@ function b64AleaP(n) {
   return PSUP._internes.b64(u);
 }
 
-function chiffrerCommentaire(cc, texte) {
+function chiffrerCommentaire(cc, texte, auteur) {
   var iv = new Uint8Array(12);
   (typeof window !== 'undefined' ? window.crypto : globalThis.crypto).getRandomValues(iv);
   return crypto.subtle.importKey('raw', PSUP._internes.unb64(cc), { name: 'AES-GCM' }, false, ['encrypt'])
     .then(function (k) {
-      var contenu = JSON.stringify({ d: new Date().toISOString(), t: texte });
+      var contenu = JSON.stringify(auteur ? { d: new Date().toISOString(), t: texte, a: auteur } : { d: new Date().toISOString(), t: texte });
       return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, new TextEncoder().encode(contenu));
     })
     .then(function (ct) {
@@ -1361,7 +1430,7 @@ function renderComs(id, f) {
       cible.innerHTML = coms.length ? coms.map(function (c) {
         var d = (c.d || '').slice(0, 16).replace('T', ' à ');
         return '<div class="detail" style="border:2px dashed var(--line);border-radius:8px;padding:8px 12px">' +
-          '<b style="float:right" class="sub">' + esc(d) + '</b><p style="white-space:pre-wrap;margin:4px 0 0">' +
+          '<b style="float:right" class="sub">' + esc(d) + (c.a ? ' · ' + esc(c.a) : '') + '</b><p style="white-space:pre-wrap;margin:4px 0 0">' +
           esc(c.t) + '</p></div>';
       }).join('') : '<div class="msg warn">Aucun commentaire lisible.</div>';
     }).catch(function () {
@@ -1382,7 +1451,12 @@ function publierCommentaire(id, f) {
   }
   msg.innerHTML = '<div class="msg warn">Chiffrement puis envoi au relais…</div>';
   var LIGNE_PUBLIEE = '';
-  chiffrerCommentaire(f.cc, texte).then(function (ligne) {
+  var sig = '';
+  try {
+    sig = ($('comSignature') ? $('comSignature').value : '').trim();
+    localStorage.setItem('psup_signature', sig);
+  } catch (e) {}
+  chiffrerCommentaire(f.cc, texte, sig).then(function (ligne) {
     LIGNE_PUBLIEE = ligne;
     var corps = JSON.stringify({ type: 'comment', mdp: RELAIS_MDP, id: id, ligne: ligne });
     var poster = function (aveugle) {
@@ -1419,7 +1493,9 @@ function voieManuelleCommentaire(id, f) {
   var texte = $('comTexte').value.trim();
   if (!texte) { msg.innerHTML = '<div class="msg bad">Saisissez d\'abord un commentaire.</div>'; return; }
   if (!f || !f.cc) { msg.innerHTML = '<div class="msg bad">Pas de clé de commentaires pour cet élève.</div>'; return; }
-  chiffrerCommentaire(f.cc, texte).then(function (ligne) {
+  var sigMan = '';
+  try { sigMan = ($('comSignature') ? $('comSignature').value : '').trim(); } catch (e) {}
+  chiffrerCommentaire(f.cc, texte, sigMan).then(function (ligne) {
     var chemin = 'PARCOURSUP/COMMENTAIRES/' + id + '.txt';
     var urlEdit = 'https://github.com/ldv78100ym-hub/SEPT2026-JUIN2027/edit/main/' + chemin;
     msg.innerHTML = '<div class="msg warn">Sans relais : ajoutez la ligne chiffrée ci-dessous à la fin du fichier<br>' +
@@ -1428,6 +1504,172 @@ function voieManuelleCommentaire(id, f) {
       '<textarea class="mono" rows="3" readonly style="margin-top:8px">' + esc(ligne) + '</textarea>';
   });
 }
+
+/* ================= Équipe pédagogique : vues chiffrées & consoles ================= */
+var CLEQUIPE = null;      /* clé privée d'équipe (exemplaire personnel uniquement) */
+var EQPUB_CACHE = null;
+
+function clePubliqueEquipe() {
+  if (EQPUB_CACHE) return Promise.resolve(EQPUB_CACHE);
+  var ligne = '';
+  try { ligne = localStorage.getItem('psup_pub_equipe') || ''; } catch (e) {}
+  var p = ligne ? Promise.resolve(ligne) : fetchTexte(CFG.base + 'CLE_EQUIPE.txt');
+  return p.then(function (t) {
+    return PSUP.importerPublique(String(t).trim());
+  }).then(function (k) { EQPUB_CACHE = k; return k; });
+}
+
+function statutVue(id) {
+  fetchTexte(CFG.base + 'EQUIPE/' + id + '.txt').then(function () {
+    var s = $('eqStatut');
+    if (s) { s.textContent = 'vue publiée'; s.className = 'pill ok'; }
+  }).catch(function () {
+    var s = $('eqStatut');
+    if (s) { s.textContent = 'aucune vue publiée'; s.className = 'pill warn'; }
+  });
+}
+
+function blocVue(id, f) {
+  return clePubliqueEquipe().then(function (k) {
+    return PSUP.chiffrerProf(k, JSON.stringify({ d: new Date().toISOString(), f: f }));
+  });
+}
+
+function publierVue(id, f) {
+  var msg = $('eqMsg');
+  RELAIS_URL = $('relaisUrl').value.trim();
+  RELAIS_MDP = $('relaisMdp').value;
+  msg.innerHTML = '<div class="msg warn">Chiffrement de la vue puis envoi au relais…</div>';
+  blocVue(id, f).then(function (bloc) {
+    if (!RELAIS_URL || !RELAIS_MDP) {
+      throw new Error('Configurez le relais (onglet 📥 Inscriptions) ou utilisez la voie manuelle.');
+    }
+    var corps = JSON.stringify({ type: 'equipe', mdp: RELAIS_MDP, id: id, bloc: bloc });
+    var poster = function (aveugle) {
+      var o = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: corps };
+      if (aveugle) o.mode = 'no-cors';
+      return fetch(RELAIS_URL, o);
+    };
+    return poster(false).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.ok) { var e = new Error((j && j.message) || 'refusé par le relais'); e.refus = true; throw e; }
+      return j;
+    }).catch(function (e) {
+      if (e && e.refus) throw e;
+      return poster(true).then(function () { return { ok: true, aveugle: true }; });
+    });
+  }).then(function (j) {
+    msg.innerHTML = '<div class="msg ' + (j.aveugle ? 'warn' : 'ok') + '">' +
+      (j.aveugle ? 'Envoyé sans confirmation lisible : patientez puis vérifiez l\'état.' :
+        '✔ ' + esc(j.message) + ' Les collègues équipés voient maintenant cette fiche.') + '</div>';
+    statutVue(id);
+  }).catch(function (e) {
+    msg.innerHTML = '<div class="msg bad">' + esc(e.message || 'Erreur inattendue.') + '</div>';
+  });
+}
+
+function vueManuelle(id, f) {
+  var msg = $('eqMsg');
+  msg.innerHTML = '<div class="msg warn">Chiffrement…</div>';
+  blocVue(id, f).then(function (bloc) {
+    var chemin = 'PARCOURSUP/EQUIPE/' + id + '.txt';
+    var urlEdit = 'https://github.com/ldv78100ym-hub/SEPT2026-JUIN2027/edit/main/' + chemin;
+    telecharger('EQUIPE_' + id + '.txt', bloc + '\n');
+    msg.innerHTML = '<div class="msg warn">Vue chiffrée téléchargée (EQUIPE_' + esc(id) + '.txt). ' +
+      'Sans relais : téléversez-la dans <b>' + esc(chemin) + '</b> (créez le dossier EQUIPE à la première fois, ' +
+      'remplacez le fichier pour actualiser).<br><a href="' + urlEdit + '" target="_blank" rel="noopener">↗ Ouvrir l\'édition GitHub du fichier</a></div>';
+    statutVue(id);
+  }).catch(function (e) {
+    msg.innerHTML = '<div class="msg bad">' + esc(e.message || 'Erreur inattendue.') + '</div>';
+  });
+}
+
+function retirerVue(id) {
+  var msg = $('eqMsg');
+  RELAIS_URL = $('relaisUrl').value.trim();
+  RELAIS_MDP = $('relaisMdp').value;
+  if (!RELAIS_URL || !RELAIS_MDP) {
+    msg.innerHTML = '<div class="msg warn">Configurez le relais, ou supprimez manuellement ' +
+      '<b>PARCOURSUP/EQUIPE/' + esc(id) + '.txt</b> sur GitHub.</div>';
+    return;
+  }
+  var corps = JSON.stringify({ type: 'equipe', mdp: RELAIS_MDP, id: id, supprimer: true });
+  msg.innerHTML = '<div class="msg warn">Retrait en cours…</div>';
+  fetch(RELAIS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: corps })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      msg.innerHTML = '<div class="msg ' + (j && j.ok ? 'ok' : 'bad') + '">' +
+        (j && j.ok ? '✔ ' + esc(j.message) : esc((j && j.message) || 'Refusé.')) + '</div>';
+      statutVue(id);
+    }).catch(function () {
+      msg.innerHTML = '<div class="msg bad">Relais injoignable.</div>';
+    });
+}
+
+function chargerEquipe() {
+  var cible = $('eqTableau');
+  fetchTexte(CFG.liste).then(function (t) {
+    var liste = JSON.parse(t);
+    var eleves = liste.eleves || [];
+    return Promise.all(eleves.map(function (e) {
+      return fetchTexte(CFG.base + 'EQUIPE/' + e.id + '.txt')
+        .then(function () { return { e: e, publiee: true }; })
+        .catch(function () { return { e: e, publiee: false }; });
+    }));
+  }).then(function (res) {
+    cible.innerHTML = '<table style="width:100%;border-collapse:collapse;font-size:.88rem">' +
+      '<tr style="text-align:left;color:var(--dim)"><th>Élève</th><th>Vue équipe</th></tr>' +
+      res.map(function (r) {
+        return '<tr><td style="padding:4px 8px 4px 0"><b>' + esc(r.e.pseudo) + '</b> <span class="sub">' +
+          esc(r.e.id) + '</span></td><td>' + (r.publiee
+            ? '<span class="pill ok">publiée</span>'
+            : '<span class="pill warn">—</span>') + '</td></tr>';
+      }).join('') + '</table>' +
+      '<p class="sub" style="margin-top:8px">' + res.filter(function (r) { return r.publiee; }).length +
+      ' vue(s) publiée(s) sur ' + res.length + ' élève(s).</p>';
+  }).catch(function () {
+    cible.innerHTML = '<div class="msg bad">LISTE.txt introuvable.</div>';
+  });
+}
+$('btnEqRafraichir').onclick = chargerEquipe;
+
+function genererConsoleCollegue() {
+  var msg = $('eqConsoleMsg');
+  if (typeof EQUIPE_INT === 'undefined' || !EQUIPE_INT) {
+    msg.innerHTML = '<div class="msg warn">Génération des consoles réservée à votre exemplaire personnel ' +
+      '(clé d\'équipe intégrée) : ouvrez PROF_PERSONNEL.html sur votre ordinateur.</div>';
+    return;
+  }
+  var nom = $('eqNom').value.trim();
+  var mdp = $('eqMdp').value, mdp2 = $('eqMdp2').value;
+  var mdpEq = $('eqMdpEquipe').value;
+  if (!nom || nom.length < 2) { msg.innerHTML = '<div class="msg bad">Indiquez le nom du collègue.</div>'; return; }
+  if (mdp.length < 10) { msg.innerHTML = '<div class="msg bad">Mot de passe du collègue : 10 caractères minimum.</div>'; return; }
+  if (mdp !== mdp2) { msg.innerHTML = '<div class="msg bad">Les deux mots de passe ne correspondent pas.</div>'; return; }
+  msg.innerHTML = '<div class="msg warn">Re-chiffrement de la clé d\'équipe (PBKDF2, quelques instants)…</div>';
+  var jwk = null;
+  try { jwk = PSUP.dechiffrerEleve($('intMdp').value, EQUIPE_INT.replace(/^PRIV1\|/, 'PSUP1\|')); } catch (e) { jwk = null; }
+  Promise.resolve(jwk).then(function (j) {
+    if (!j) throw new Error('Déverrouillez d\'abord votre clé (onglet 🔑 Clés) avec votre mot de passe enseignant.');
+    return PSUP.chiffrerEleve(mdp, j);
+  }).then(function (l) {
+    var blobCol = l.replace(/^PSUP1\|/, 'PRIV1\|');
+    return fetchTexte(CFG.base + 'COLLEGUE.html').then(function (tpl) {
+      if (!tpl || tpl.indexOf('<!-- EQUIPE_INJECTION -->') < 0) throw new Error('COLLEGUE.html introuvable ou incompatible.');
+      var inj = '<script>var EQUIPE_INT = ' + JSON.stringify(blobCol) + ';\n' +
+        'var EQUIPE_NOM = ' + JSON.stringify(nom) + ';\n' +
+        'var EQUIPE_MDP = ' + JSON.stringify(mdpEq) + ';\n' +
+        'var EQUIPE_RELAIS = ' + JSON.stringify(RELAIS_URL || $('relaisUrl').value.trim()) + ';\n<' + '/script>';
+      var page = tpl.replace('<!-- EQUIPE_INJECTION -->', inj);
+      telecharger('COLLEGUE_PERSONNEL_' + nom.replace(/[^A-Za-zÀ-ÿ0-9]+/g, '_') + '.html', page);
+      msg.innerHTML = '<div class="msg ok">✔ Console générée et téléchargée. Transmettez ce fichier à ' +
+        esc(nom) + ' (ENT ou clé USB) avec son mot de passe par un autre canal. ' +
+        'Le collègue l\'ouvre dans son navigateur : aucune installation.</div>';
+    });
+  }).catch(function (e) {
+    msg.innerHTML = '<div class="msg bad">' + esc(e.message || 'Erreur inattendue.') + '</div>';
+  });
+}
+$('btnEqConsole').onclick = genererConsoleCollegue;
 
 /* ================= Aide IA (alertes erreurs / compléments) ================= */
 function promptIA(r) {

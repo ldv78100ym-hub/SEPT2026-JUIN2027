@@ -258,6 +258,12 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
       (fiche de distribution fournie séparément). Renommez chaque pseudo dans l'onglet
       <b>🌿 Classe</b> avant la distribution ; les vrais noms ne figurent jamais en ligne. Un élève
       peut changer son mot de passe en se réinscrivant avec le même pseudo (onglet Inscriptions).</li>
+      <li><b>Guidage de l'élève</b> : chaque page élève s'ouvre sur l'onglet <b>🧭 Me guider</b>, une
+      feuille de route en 6 étapes (auto-portrait à puces, goûts, aspirations, choix du sujet,
+      recherche, oral) avec pour chaque étape un mode d'emploi concret, des amorces de phrases et
+      un bouton « prochaine action ». Tout ce que l'élève y répond est chiffré dans sa fiche :
+      vous le voyez dans « 👁 Lire &amp; commenter » (carte 🧭) et la pastille 🧭 n/6 du suivi
+      vous dit d'un coup d'œil où il en est.</li>
       <li><b>Cahier de recherche</b> : chaque élève dispose d'un onglet <b>📓 Brouillon</b> sur sa page
       (trouvailles, idées, questions, sources obligatoires). Le cahier voyage chiffré dans la fiche :
       il apparaît intégralement dans « 👁 Lire &amp; commenter » (carte 📓), sans rien cacher.</li>
@@ -738,6 +744,8 @@ var CLEPUB_CACHE = null;
 function ficheVide(pseudo, classe) {
   return {
     v: 1, pseudo: pseudo, classe: classe, cc: b64AleaP(32), notes: [],
+    guidage: { qualites: [], defauts: [], fier: '', coute: '', aime: [], aimePas: [],
+      asp: { etudes: '', travail: '', equipe: '', lieu: '', priorite: '' }, pistes: [] },
     sujet: { type: '', titre: '', motivation: '' },
     sources: [], journal: { j1:'',j2:'',j3:'',j4:'',j5:'',j6:'',j7:'' },
     plan: { accroche:'',concret:'',chemin:'',surprise:'',avis:'' },
@@ -956,6 +964,7 @@ $('btnCharger').onclick = function () {
       var nNotes = (r.fiche.notes || []).length;
       d.innerHTML =
         '<div class="statligne"><b style="flex:1">' + esc(r.e.pseudo) + '</b>' +
+        '<span class="pill" style="margin-right:6px">🧭 ' + statutGuidageP(r.fiche).ok + '/6</span>' +
         '<span class="pill" style="margin-right:6px">📓 ' + nNotes + '</span>' +
         '<span class="pill" style="margin-right:6px">💬 ' + nComs + '</span>' +
         '<span class="pill ' + (st.pct >= 85 ? 'ok' : st.pct >= 40 ? 'warn' : 'bad') + '">' + st.pct + ' %</span></div>' +
@@ -1006,6 +1015,60 @@ function renderNotesHtml(f) {
   }).join('');
 }
 
+var LIB_ASP = {
+  etudes: { longues: 'Études longues (5 ans ou plus)', courtes: 'Études courtes (2-3 ans : BTS, BUT)',
+    tot: 'Le plus court possible : travailler vite', bof: 'Vraiment aucune idée' },
+  travail: { creer: 'Créer, imaginer, concevoir', reparer: 'Réparer, manipuler, mettre au point',
+    organiser: 'Organiser, diriger, gérer', aider: 'Aider, accompagner, soigner',
+    vendre: 'Vendre, convaincre, négocier', analyser: 'Analyser, mesurer, contrôler' },
+  equipe: { equipe: 'En équipe tout le temps', mixte: 'Un mix équipe / seul(e)', seul: 'Seul(e) la plupart du temps' },
+  lieu: { terrain: 'Sur le terrain : atelier, extérieur, chantier', bureau: 'Au bureau ou en laboratoire',
+    mixte: 'Un peu des deux, ça bouge' },
+  priorite: { salaire: 'Le salaire', stabilite: 'La stabilité de l\'emploi', passion: 'La passion pour ce que je fais',
+    proche: 'Rester près de chez moi', utile: 'Être utile aux autres' }
+};
+
+function statutGuidageP(f) {
+  var g = f && f.guidage ? f.guidage : null;
+  var st = [];
+  st.push(['Auto-portrait', !!g && (g.qualites || []).length >= 3 && (g.defauts || []).length >= 2]);
+  st.push(['Goûts', !!g && (g.aime || []).length >= 3]);
+  st.push(['Aspirations', !!g && g.asp && !!(g.asp.etudes && g.asp.travail && g.asp.equipe && g.asp.lieu && g.asp.priorite)]);
+  st.push(['Sujet validé', !!(f && f.sujet && f.sujet.type && f.sujet.titre && f.sujet.motivation)]);
+  st.push(['Recherche', (f && f.sources || []).filter(function (x) { return x && x.t && x.k; }).length >= 4]);
+  st.push(['Oral répété', (f && f.reps || []).length >= 3]);
+  return { steps: st, ok: st.filter(function (x) { return x[1]; }).length };
+}
+
+function renderGuidageHtml(f) {
+  var g = f.guidage;
+  if (!g) return '<p class="sub">L\'élève n\'a pas encore ouvert l\'onglet « 🧭 Me guider » de sa page.</p>';
+  function chips(arr) {
+    return (arr || []).map(function (v) {
+      return '<span class="pill" style="display:inline-block;margin:2px 6px 2px 0">' + esc(v) + '</span>';
+    }).join('') || '<i>—</i>';
+  }
+  var asp = g.asp || {};
+  function lib(cat, k) { return (LIB_ASP[cat] && LIB_ASP[cat][k]) || k || '—'; }
+  var lignes = [
+    ['Qualités', chips(g.qualites)],
+    ['Défauts', chips(g.defauts)],
+    ['Fier(ère) de', esc(g.fier || '—')],
+    ['Un défaut lui a coûté', esc(g.coute || '—')],
+    ['Aime', chips(g.aime)],
+    ['Fuit', chips(g.aimePas)],
+    ['Études voulues', esc(lib('etudes', asp.etudes))],
+    ['Travail qui tente', esc(lib('travail', asp.travail))],
+    ['Équipe', esc(lib('equipe', asp.equipe))],
+    ['Lieu', esc(lib('lieu', asp.lieu))],
+    ['Priorité', esc(lib('priorite', asp.priorite))],
+    ['Pistes affichées', chips(g.pistes)]
+  ];
+  return '<div class="kv">' + lignes.map(function (l) {
+    return '<div class="k">' + l[0] + '</div><div>' + l[1] + '</div>';
+  }).join('') + '</div>';
+}
+
 function voirDetail(r) {
   var f = r.fiche;
   var id = r.e.id;
@@ -1014,7 +1077,7 @@ function voirDetail(r) {
   var srcs = (f.sources || []).map(function (s) {
     return '<li>' + esc(s.t) + ' <span class="sub">(' + esc(s.k) + ')</span> — ' + esc(s.d || '') + '</li>';
   }).join('') || '<li>—</li>';
-  $('bordDetail').innerHTML =
+  var h =
     '<div class="card" id="detailCard">' +
       '<h2>Fiche de ' + esc(f.pseudo || r.e.pseudo) + ' <span class="pill ' +
       (st.pct >= 85 ? 'ok' : 'warn') + '" style="margin-left:6px">' + st.pct + ' %</span></h2>' +
@@ -1040,6 +1103,14 @@ function voirDetail(r) {
         '<div class="k">5. Mon avis</div><div>' + esc(f.plan.avis || '—') + '</div>' +
       '</div></div>' +
       '<p class="sub noprint">Impression : Ctrl+P (cette fiche seule sera imprimable proprement).</p>' +
+    '</div>' +
+    '<div class="card" id="guideCard">' +
+      '<h2>🧭 Auto-portrait &amp; guidage de ' + esc(f.pseudo || r.e.pseudo) + ' <span class="pill" style="margin-left:6px">' +
+        statutGuidageP(f).ok + ' / 6 étape(s)</span></h2>' +
+      '<p class="sub">Réponses données dans l\'onglet « 🧭 Me guider » de sa page : qualités, goûts, aspirations, ' +
+      'pistes proposées. Les 6 étapes (auto-portrait → oral) vous montrent d\'un coup d\'œil où l\'élève en est ' +
+      'de sa démarche. Tout ceci est chiffré : rien n\'apparaît en ligne en clair.</p>' +
+      renderGuidageHtml(f) +
     '</div>' +
     '<div class="card" id="notesCard">' +
       '<h2>📓 Cahier de recherche de ' + esc(f.pseudo || r.e.pseudo) + ' <span class="pill" style="margin-left:6px">' +
@@ -1121,314 +1192,3 @@ function renderComs(id, f) {
   var cible = $('comListe');
   if (!f || !f.cc) {
     cible.innerHTML = '<div class="msg warn">Cette fiche n\'a pas encore de clé de commentaires : ' +
-      'l\'élève doit enregistrer sa page une fois (ou réinitialisez-le dans l\'onglet 🌿 Classe).</div>';
-    return;
-  }
-  var txt = COMS_CACHE[id] || '';
-  var lignes = txt.split(/\r?\n/).filter(function (l) { return l.indexOf('AVISC|') === 0; });
-  if (!lignes.length) {
-    cible.innerHTML = '<div class="msg warn">Aucun commentaire publié pour cet élève.</div>';
-    return;
-  }
-  crypto.subtle.importKey('raw', PSUP._internes.unb64(f.cc), { name: 'AES-GCM' }, false, ['decrypt'])
-    .then(function (k) {
-      return Promise.all(lignes.map(function (l) {
-        var p = l.split('|');
-        return crypto.subtle.decrypt({ name: 'AES-GCM', iv: PSUP._internes.unb64(p[1]) }, k, PSUP._internes.unb64(p[2]))
-          .then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); })
-          .catch(function () { return null; });
-      }));
-    }).then(function (cs) {
-      var coms = (cs || []).filter(function (c) { return c && c.t; });
-      coms.sort(function (a, b) { return (a.d || '').localeCompare(b.d || ''); });
-      cible.innerHTML = coms.length ? coms.map(function (c) {
-        var d = (c.d || '').slice(0, 16).replace('T', ' à ');
-        return '<div class="detail" style="border:2px dashed var(--line);border-radius:8px;padding:8px 12px">' +
-          '<b style="float:right" class="sub">' + esc(d) + '</b><p style="white-space:pre-wrap;margin:4px 0 0">' +
-          esc(c.t) + '</p></div>';
-      }).join('') : '<div class="msg warn">Aucun commentaire lisible.</div>';
-    }).catch(function () {
-      cible.innerHTML = '<div class="msg bad">Commentaires illisibles (clé obsolète ?).</div>';
-    });
-}
-
-function publierCommentaire(id, f) {
-  var msg = $('comMsg');
-  var texte = $('comTexte').value.trim();
-  if (!texte) { msg.innerHTML = '<div class="msg bad">Saisissez d\'abord un commentaire.</div>'; return; }
-  if (!f || !f.cc) { msg.innerHTML = '<div class="msg bad">Pas de clé de commentaires pour cet élève : il doit enregistrer sa page une fois.</div>'; return; }
-  RELAIS_URL = $('relaisUrl').value.trim();
-  RELAIS_MDP = $('relaisMdp').value;
-  if (!RELAIS_URL || !RELAIS_MDP) {
-    msg.innerHTML = '<div class="msg warn">Configurez le relais (onglet 📥 Inscriptions) ou utilisez la voie manuelle.</div>';
-    return;
-  }
-  msg.innerHTML = '<div class="msg warn">Chiffrement puis envoi au relais…</div>';
-  var LIGNE_PUBLIEE = '';
-  chiffrerCommentaire(f.cc, texte).then(function (ligne) {
-    LIGNE_PUBLIEE = ligne;
-    var corps = JSON.stringify({ type: 'comment', mdp: RELAIS_MDP, id: id, ligne: ligne });
-    var poster = function (aveugle) {
-      var o = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: corps };
-      if (aveugle) o.mode = 'no-cors';
-      return fetch(RELAIS_URL, o);
-    };
-    return poster(false).then(function (r) { return r.json(); }).then(function (j) {
-      if (!j || !j.ok) { var e = new Error((j && j.message) || 'refusé par le relais'); e.refus = true; throw e; }
-      return j;
-    }).catch(function (e) {
-      if (e && e.refus) throw e;
-      return poster(true).then(function () { return { ok: true, aveugle: true }; });
-    });
-  }).then(function (j) {
-    msg.innerHTML = '<div class="msg ' + (j.aveugle ? 'warn' : 'ok') + '">' +
-      (j.aveugle ? 'Envoyé sans confirmation lisible : patientez puis actualisez la classe.' :
-        '✔ ' + esc(j.message)) + '</div>';
-    if (!j.aveugle) {
-      $('comTexte').value = '';
-      var ancien = COMS_CACHE[id] || '';
-      COMS_CACHE[id] = (ancien ? ancien.replace(/\n$/, '') + '\n' : '') + LIGNE_PUBLIEE + '\n';
-      renderComs(id, f);
-    }
-    return new Promise(function (res) { setTimeout(res, j.aveugle ? 6000 : 1200); });
-  }).then(function () { $('btnCharger').onclick(); })
-  .catch(function (e) {
-    msg.innerHTML = '<div class="msg bad">' + esc(e.message || 'Erreur inattendue.') + '</div>';
-  });
-}
-
-function voieManuelleCommentaire(id, f) {
-  var msg = $('comMsg');
-  var texte = $('comTexte').value.trim();
-  if (!texte) { msg.innerHTML = '<div class="msg bad">Saisissez d\'abord un commentaire.</div>'; return; }
-  if (!f || !f.cc) { msg.innerHTML = '<div class="msg bad">Pas de clé de commentaires pour cet élève.</div>'; return; }
-  chiffrerCommentaire(f.cc, texte).then(function (ligne) {
-    var chemin = 'PARCOURSUP/COMMENTAIRES/' + id + '.txt';
-    var urlEdit = 'https://github.com/ldv78100ym-hub/SEPT2026-JUIN2027/edit/main/' + chemin;
-    msg.innerHTML = '<div class="msg warn">Sans relais : ajoutez la ligne chiffrée ci-dessous à la fin du fichier<br>' +
-      '<b>' + esc(chemin) + '</b> (créez-le si besoin), une ligne par commentaire.<br>' +
-      '<a href="' + urlEdit + '" target="_blank" rel="noopener">↗ Ouvrir l\'édition GitHub du fichier</a></div>' +
-      '<textarea class="mono" rows="3" readonly style="margin-top:8px">' + esc(ligne) + '</textarea>';
-  });
-}
-
-/* ================= Aide IA (alertes erreurs / compléments) ================= */
-function promptIA(r) {
-  var f = r.fiche;
-  return "Tu es un assistant pédagogique pour un enseignant de Terminale. Chaque élève prépare une " +
-    "présentation orale de 3 à 4 minutes sur un métier ou une formation (démarche Parcoursup) en " +
-    "suivant un protocole en 7 jours : sujet validé, au moins 4 sources dont une source vivante, " +
-    "chiffres clés (salaire débutant, insertion, sélectivité), journal quotidien, plan imposé en " +
-    "5 parties (accroche, concret, chemin, fait surprenant, avis), déclaration de l'usage de l'IA " +
-    "et répétitions chronométrées (3 à 4 minutes).\n\n" +
-    "Voici la fiche de l'élève « " + (f.pseudo || r.e.pseudo) + " » au format JSON :\n" +
-    JSON.stringify(f, null, 1) + "\n\n" +
-    "Analyse-la en français, de façon concise et structurée :\n" +
-    "1. ALERTES : erreurs factuelles probables, incohérences, sources manquantes ou douteuses, " +
-    "attendus du protocole non respectés ;\n" +
-    "2. COMPLÉMENTS : idées, chiffres ou questions à faire creuser par l'élève ;\n" +
-    "3. Une phrase d'encouragement personnalisée que l'enseignant pourra reprendre en commentaire.\n" +
-    "Pour chaque champ vide, signale « à compléter ». N'invente aucune donnée : indique ce qu'il faut " +
-    "vérifier et où.";
-}
-
-function analyserIA(r) {
-  var msg = $('iaMsg');
-  var cle = $('iaCle').value.trim();
-  try {
-    if (cle) localStorage.setItem('psup_ia_cle', cle);
-    localStorage.setItem('psup_ia_modele', $('iaModele').value);
-  } catch (e) {}
-  if (!cle) {
-    msg.innerHTML = '<div class="msg warn">Sans clé API : utilisez « 📋 Copier le prompt » et collez-le dans une IA (Mistral, etc.).</div>';
-    return;
-  }
-  msg.innerHTML = '<div class="msg warn">Analyse en cours…</div>';
-  $('iaResultat').innerHTML = '';
-  fetch('https://api.mistral.ai/v1/chat/completions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cle },
-    body: JSON.stringify({
-      model: $('iaModele').value,
-      temperature: 0.3,
-      max_tokens: 900,
-      messages: [
-        { role: 'system', content: 'Tu es un relecteur pédagogique rigoureux, concret et bienveillant.' },
-        { role: 'user', content: promptIA(r) }
-      ]
-    })
-  }).then(function (rep) {
-    if (!rep.ok) throw new Error('HTTP ' + rep.status);
-    return rep.json();
-  }).then(function (j) {
-    var t = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
-    if (!t) throw new Error('réponse vide');
-    msg.innerHTML = '<div class="msg ok">Analyse reçue.</div>';
-    $('iaResultat').innerHTML =
-      '<div style="border:2px dashed var(--line);border-radius:8px;padding:10px 14px;margin-top:8px">' +
-      '<pre style="white-space:pre-wrap;font-family:inherit;margin:0">' + esc(t) + '</pre>' +
-      '<button class="btn small" id="btnIAVersCom" style="margin-top:8px">➤ Reprendre en commentaire (600 premiers caractères)</button></div>';
-    $('btnIAVersCom').onclick = function () {
-      $('comTexte').value = t.slice(0, 600);
-      $('comTexte').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    };
-  }).catch(function (e) {
-    msg.innerHTML = '<div class="msg bad">Appel impossible (' + esc(e.message) + ') : utilisez « 📋 Copier le prompt » (repli).</div>';
-  });
-}
-
-function copierPromptIA(r) {
-  var corps = promptIA(r);
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(corps).then(function () {
-      $('iaMsg').innerHTML = '<div class="msg ok">Prompt copié : collez-le dans l\'IA de votre choix.</div>';
-    }, function () {
-      $('iaMsg').innerHTML = '<div class="msg warn">Copie impossible : copiez le prompt ci-dessous à la main.</div>' +
-        '<textarea class="mono" rows="8" readonly>' + esc(corps) + '</textarea>';
-    });
-  } else {
-    $('iaMsg').innerHTML = '<div class="msg warn">Copiez le prompt ci-dessous à la main.</div>' +
-      '<textarea class="mono" rows="8" readonly>' + esc(corps) + '</textarea>';
-  }
-}
-
-/* ================= Validation manuelle ================= */
-function extraireChamps(corps) {
-  var champs = { bloc1: '', bloc2: '', id: '', pseudo: '' };
-  var dans = false;
-  (corps || '').split('\n').forEach(function (l) {
-    l = l.trim();
-    if (l.indexOf('===INSCRIPTION') === 0 || l.indexOf('===MAJ') === 0) { dans = true; return; }
-    if (dans) {
-      if (l.indexOf('PSEUDO:') === 0) champs.pseudo = l.slice(7).trim();
-      else if (l.indexOf('ID:') === 0) champs.id = l.slice(3).trim();
-      else if (l.indexOf('BLOC1:') === 0) champs.bloc1 = l.slice(6).trim();
-      else if (l.indexOf('BLOC2:') === 0) champs.bloc2 = l.slice(6).trim();
-      else if (l === '===FIN===') dans = false;
-    }
-  });
-  return champs;
-}
-function pageEleve(template, id, pseudo, classe) {
-  return template
-    .replace(/__PSUP_ID__/g, id)
-    .replace(/__PSUP_PSEUDO_JSON__/g, JSON.stringify(pseudo))
-    .replace(/__PSUP_PSEUDO_HTML__/g, pseudo.replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' }[c]; }))
-    .replace(/__PSUP_CLASSE_JSON__/g, JSON.stringify(classe))
-    .replace(/__PSUP_CLASSE_HTML__/g, classe)
-    .replace(/__PSUP_DATA__/g, '../DATA/' + id + '.txt');
-}
-$('btnManuel').onclick = function () {
-  var msg = $('manMsg');
-  var champs = extraireChamps($('manColler').value);
-  if (!PSUP.validerPseudo(champs.pseudo)) {
-    msg.innerHTML = '<div class="msg bad">Pseudo introuvable ou invalide dans le message collé.</div>'; return;
-  }
-  var id = PSUP.normaliserId(champs.pseudo);
-  if (!id || id !== champs.id) {
-    msg.innerHTML = '<div class="msg bad">Identifiant incohérent (attendu : ' + esc(id || '?') + ').</div>'; return;
-  }
-  if (!PSUP.validerLigne(champs.bloc1) || !PSUP.validerLigne2(champs.bloc2)) {
-    msg.innerHTML = '<div class="msg bad">Blocs chiffrés absents ou invalides dans le message.</div>'; return;
-  }
-  Promise.all([fetchTexte(CFG.template), fetchTexte(CFG.liste)]).then(function (r) {
-    var liste = JSON.parse(r[1]);
-    if ((liste.eleves || []).some(function (e) { return e.id === id; })) {
-      msg.innerHTML = '<div class="msg bad">Cet identifiant figure déjà dans LISTE.txt (maj manuelle ? utilisez GitHub en direct).</div>';
-      return;
-    }
-    var page = pageEleve(r[0], id, champs.pseudo, liste.classe || 'Terminale');
-    liste.eleves.push({ id: id, pseudo: champs.pseudo, gh: '', inscrit: new Date().toISOString(), maj: '' });
-    var man = $('manZone');
-    man.hidden = false;
-    $('manRecap').innerHTML = 'Inscription de <b>' + esc(champs.pseudo) + '</b> (ID ' + esc(id) +
-      ') prête. 3 fichiers à téléverser dans PARCOURSUP/ :';
-    var bt = $('manBoutons');
-    bt.innerHTML = '';
-    [['ELEVES/' + id + '.html', page], ['DATA/' + id + '.txt', champs.bloc1 + '\n' + champs.bloc2 + '\n'],
-     ['LISTE.txt', JSON.stringify(liste, null, 1) + '\n']].forEach(function (fich) {
-      var b = document.createElement('button');
-      b.className = 'btn ghost small';
-      b.textContent = '⬇️ PARCOURSUP/' + fich[0];
-      b.onclick = function () { telecharger(fich[0].split('/').pop(), fich[1]); };
-      bt.appendChild(b);
-      bt.appendChild(document.createTextNode(' '));
-    });
-    msg.innerHTML = '';
-  }).catch(function (e) {
-    msg.innerHTML = '<div class="msg bad">' + esc(e.message) +
-      ' — cette console doit être ouverte sur le site publié (pas en local).</div>';
-  });
-};
-$('btnAllerBord').onclick = function () { montrer('bord'); };
-</script>
-<script>
-/* Suivi d'usage anonyme et invisible v4 (compteurs publics CountAPI, aucune donnee personnelle, aucune inscription).
-   Incremente 15 compteurs d'usage : document, depot et global, chacun sur 5 periodes (total, annee, mois, semaine ISO, jour).
-   Ajoute 6 compteurs de dispersion : un identifiant aleatoire LOCAL (localStorage, jamais transmis) range anonymement
-   dans 1 panier parmi 64 (total, annee, mois, jour) et, par document, le cumul et le jour du panier,
-   pour estimer le nombre de postes distincts et dater leurs visites par document, sans donnee personnelle.
-   v4 : 2 compteurs supplementaires par document et par panier (cumul, jour) pour dater les visites de chaque poste.
-   v3 : exclusion du poste de l'auteur. Ouvrir une fois une page avec ?nocount (ou #nocount) installe un marqueur local
-   qui desactive le comptage pour ce navigateur ; ?recompte le reactive. Effet futur uniquement, par navigateur.
-   Page d'analyse : STATISTIQUES_GITHUB.html a la racine de SEPT2026-JUIN2027. Rien ne s'affiche sur la page. */
-(function(){
-  try{
-    var B="ymc7k2x9";
-    var q=(location.search+"#"+location.hash).toLowerCase();
-    var msg="";
-    if(q.indexOf("nocount")>-1){
-      try{localStorage.setItem(B+"_off","1")}catch(e2){}
-      msg="Comptage d\xE9sactiv\xE9 sur ce navigateur : vos futures visites ne compteront plus. R\xE9activation : ?recompte.";
-    }else if(q.indexOf("recompte")>-1){
-      try{localStorage.removeItem(B+"_off")}catch(e2){}
-      msg="Comptage r\xE9activ\xE9 sur ce navigateur.";
-    }
-    if(msg){
-      try{
-        var nb=document.createElement("div");
-        nb.textContent=msg;
-        nb.setAttribute("style","position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483647;background:#101632;color:#fff;padding:10px 16px;border-radius:10px;font:13px/1.45 system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.35);max-width:90vw;text-align:center");
-        (document.body||document.documentElement).appendChild(nb);
-        setTimeout(function(){if(nb.parentNode)nb.parentNode.removeChild(nb)},9000);
-      }catch(e2){}
-    }
-    var off=false;
-    try{off=localStorage.getItem(B+"_off")==="1"}catch(e2){}
-    if(off)return;
-    var IDS=["h454","r26","GLOBAL"];
-    var seen=B+"_v_"+IDS[0];
-    if(sessionStorage.getItem(seen))return;
-    sessionStorage.setItem(seen,"1");
-    var d=new Date();
-    var y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),j=String(d.getDate()).padStart(2,"0");
-    var t=new Date(Date.UTC(y,d.getMonth(),d.getDate()));
-    t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));
-    var ys=new Date(Date.UTC(t.getUTCFullYear(),0,1));
-    var w=Math.ceil(((t-ys)/86400000+1)/7);
-    var P=["total",String(y),y+"-"+m,y+"-W"+String(w).padStart(2,"0"),y+"-"+m+"-"+j];
-    var U="https://countapi.mileshilliard.com/api/v1/hit/";
-    for(var a=0;a<3;a++)for(var b2=0;b2<5;b2++)
-      fetch(U+B+"_"+IDS[a]+"_"+P[b2]).catch(function(){});
-    try{
-      var L=window.localStorage;
-      var did=L.getItem(B+"_did");
-      if(!did){
-        var h=function(){try{var o=new Uint8Array(1);crypto.getRandomValues(o);return String("0"+o[0].toString(16)).slice(-2);}catch(e){return String("0"+Math.floor(Math.random()*256).toString(16)).slice(-2);}};
-        did=h()+h();
-        L.setItem(B+"_did",did);
-      }
-      var bk="D"+String(parseInt(did.slice(0,2),16)%64).padStart(2,"0");
-      fetch(U+B+"_"+bk).catch(function(){});
-      fetch(U+B+"_"+bk+"_"+y).catch(function(){});
-      fetch(U+B+"_"+bk+"_"+y+"-"+m).catch(function(){});
-      fetch(U+B+"_"+bk+"_"+y+"-"+m+"-"+j).catch(function(){});
-      fetch(U+B+"_"+IDS[0]+"_"+bk).catch(function(){});
-      fetch(U+B+"_"+IDS[0]+"_"+bk+"_"+y+"-"+m+"-"+j).catch(function(){});
-    }catch(e){}
-  }catch(e){}
-})();
-</script>
-</body>
-</html>

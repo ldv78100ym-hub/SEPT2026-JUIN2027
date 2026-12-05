@@ -700,11 +700,12 @@
         <canvas id="c8" width="900" height="480"></canvas>
         <div class="tip" id="tip8"></div>
       </div>
+      <div class="runline" id="s8exp" style="text-align:center;min-height:28px;font-size:1.05rem"></div>
       <div class="controls">
-        <button class="btn" id="b8build">▶ Construire le triangle</button>
-        <button class="btn warn" id="b8replay">↻ Reconstruire (autre vitesse)</button>
+        <button class="btn" id="b8build">▶ Construire pas à pas, avec explications</button>
+        <button class="btn warn" id="b8replay">⏩ Reconstruction rapide</button>
       </div>
-      <p class="hint">Survolez une case pour voir ses deux « parents » et l'addition correspondante.</p>
+      <p class="hint">La construction explique chaque case : les bords valent 1 (un seul chemin tout échec ou tout succès), et chaque autre case additionne ses deux « parents » juste au-dessus, avec le calcul écrit en clair. Une fois le triangle construit, survolez une case pour revoir son addition.</p>
     </div>
     <div class="step">
       <h3>Étape 2 : une ligne = tous les chemins 📏</h3>
@@ -3231,17 +3232,49 @@ TICKS.push(function(){
 });
 
 // ═══════════════════ MODULE 8 : TRIANGLE DE PASCAL ═══════════════════
-var P8={c:$('c8'),built:0,building:false,t0:0,speed:70,sel:5,hover:null,parentFlash:null,dragging:false};
+var P8={c:$('c8'),built:0,building:false,t0:0,speed:70,sel:5,hover:null,parentFlash:null,dragging:false,fast:false,cum:[],accMsg:false};
 P8.ctx=P8.c.getContext('2d');
 P8.total=function(){var s=0;for(var r=0;r<13;r++)s+=r+1;return s;}();
 P8.order=[];(function(){for(var r=0;r<13;r++)for(var cc=0;cc<=r;cc++)P8.order.push([r,cc]);})();
 function cellXY(r,c){return {x:450+(c-r/2)*54,y:22+r*35};}
-function p8build(){
+function p8cellDur(i){
+  if(P8.fast)return P8.speed;
+  var cell=P8.order[i],r=cell[0];
+  if(r===0)return 1300;
+  if(r<=4){
+    if(cell[1]===0||cell[1]===r)return 1000;
+    return 2300;
+  }
+  var u=(r-5)/7;
+  return Math.round(520-460*u);
+}
+function p8explain(cell){
+  if(P8.fast)return;
+  var r=cell[0],c=cell[1];
+  if(r>4){
+    if(!P8.accMsg){P8.accMsg=true;$('s8exp').textContent='Règle acquise : la machine accélère — chaque case reste la somme des deux nombres juste au-dessus !';}
+    return;
+  }
+  var msg;
+  if(r===0)msg='C(0,0) = 1 : une seule case pour n = 0 — le germe du triangle.';
+  else if(c===0)msg='C('+r+',0) = 1 : bord gauche — un seul chemin à 0 succès (que des échecs) !';
+  else if(c===r)msg='C('+r+','+r+') = 1 : bord droit — un seul chemin à '+r+' succès (que des succès) !';
+  else msg='C('+r+','+c+') = C('+(r-1)+','+(c-1)+') + C('+(r-1)+','+c+') = '+Cnk(r-1,c-1)+' + '+Cnk(r-1,c)+' = '+Cnk(r,c)+' : la somme des deux nombres juste au-dessus.';
+  $('s8exp').textContent=msg;
+}
+function p8start(fast){
+  P8.fast=!!fast;
   P8.built=0;P8.building=true;P8.t0=performance.now();
   P8.speed=ri(28,95);
+  P8.parentFlash=null;P8.accMsg=false;
+  var acc=0,cum=[];
+  for(var i=0;i<P8.order.length;i++){acc+=p8cellDur(i);cum.push(acc);}
+  P8.cum=cum;
+  $('s8exp').textContent=fast?'Reconstruction rapide : chaque case reste la somme des deux au-dessus !':'La construction démarre : chaque case va être expliquée…';
 }
+function p8build(){p8start(false);}
 $('b8build').onclick=p8build;
-$('b8replay').onclick=function(){p8build();$('r8n').value=ri(0,12);p8row();};
+$('b8replay').onclick=function(){p8start(true);$('r8n').value=ri(0,12);p8row();};
 function p8row(){
   P8.sel=+$('r8n').value;$('s8n').textContent=P8.sel;
   var chips=$('s8row');chips.innerHTML='';
@@ -3276,14 +3309,17 @@ $('c8').addEventListener('mousemove',function(e){
 $('c8').addEventListener('mouseleave',function(){P8.hover=null;$('tip8').style.opacity=0;});
 TICKS.push(function(t){
   if(P8.building){
-    var nBuilt=Math.floor((t-P8.t0)/P8.speed);
-    if(nBuilt>=P8.order.length){nBuilt=P8.order.length;P8.building=false;}
-    // flash des parents du dernier construit
-    if(nBuilt>P8.built&&nBuilt<P8.order.length){
-      var cell=P8.order[nBuilt-1];
-      if(cell[0]>0&&cell[1]>0&&cell[1]<cell[0])P8.parentFlash={r:cell[0],c:cell[1],t:performance.now()};
+    while(P8.built<P8.order.length&&(t-P8.t0)>=P8.cum[P8.built]){
+      var cell=P8.order[P8.built];
+      P8.built++;
+      if(cell[0]>0&&cell[1]>0&&cell[1]<cell[0])P8.parentFlash={r:cell[0],c:cell[1],t:t};
+      else P8.parentFlash=null;
+      p8explain(cell);
     }
-    P8.built=nBuilt;
+    if(P8.built>=P8.order.length){
+      P8.building=false;P8.parentFlash=null;
+      $('s8exp').textContent='✓ Triangle terminé : chaque case est la somme des deux du dessus — survolez une case pour revoir son addition !';
+    }
   }
   var cv=P8.c,ctx=P8.ctx,W=cv.width,H=cv.height;
   ctx.clearRect(0,0,W,H);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
@@ -3296,15 +3332,30 @@ TICKS.push(function(t){
   }
   var builtSet={};
   for(var i=0;i<P8.built;i++){var cell=P8.order[i];builtSet[cell[0]+'_'+cell[1]]=true;}
-  // parents flashés
-  if(P8.parentFlash&&t-P8.parentFlash.t<420){
-    var pf=P8.parentFlash,al=1-(t-P8.parentFlash.t)/420;
-    [[pf.r-1,pf.c-1],[pf.r-1,pf.c]].forEach(function(pp){
-      if(pp[0]<0||pp[1]<0||pp[1]>pp[0]||!builtSet[pp[0]+'_'+pp[1]])return;
-      var xy=cellXY(pp[0],pp[1]);
-      ctx.beginPath();ctx.arc(xy.x,xy.y,19+4*(1-al),0,7);
-      ctx.strokeStyle='rgba(217,119,6,'+al+')';ctx.lineWidth=3;ctx.stroke();
-    });
+  // parents flashés (adaptatif : pulsation lente ou fade rapide)
+  if(P8.parentFlash){
+    var pf=P8.parentFlash;
+    var slowMo=(pf.r<=4&&!P8.fast);
+    if(slowMo){
+      var pul=.5+.5*Math.sin(t/140);
+      var dest=cellXY(pf.r,pf.c);
+      [[pf.r-1,pf.c-1],[pf.r-1,pf.c]].forEach(function(pp){
+        if(pp[0]<0||pp[1]<0||pp[1]>pp[0]||!builtSet[pp[0]+'_'+pp[1]])return;
+        var xy=cellXY(pp[0],pp[1]);
+        ctx.strokeStyle='rgba(217,119,6,'+(0.45+0.5*pul)+')';ctx.lineWidth=2.5;
+        ctx.beginPath();ctx.moveTo(xy.x,xy.y);ctx.lineTo(dest.x,dest.y);ctx.stroke();
+        ctx.beginPath();ctx.arc(xy.x,xy.y,19+3*pul,0,7);
+        ctx.strokeStyle='rgba(217,119,6,'+(0.45+0.5*pul)+')';ctx.lineWidth=3;ctx.stroke();
+      });
+    }else if(t-P8.parentFlash.t<420){
+      var al=1-(t-P8.parentFlash.t)/420;
+      [[pf.r-1,pf.c-1],[pf.r-1,pf.c]].forEach(function(pp){
+        if(pp[0]<0||pp[1]<0||pp[1]>pp[0]||!builtSet[pp[0]+'_'+pp[1]])return;
+        var xy=cellXY(pp[0],pp[1]);
+        ctx.beginPath();ctx.arc(xy.x,xy.y,19+4*(1-al),0,7);
+        ctx.strokeStyle='rgba(217,119,6,'+al+')';ctx.lineWidth=3;ctx.stroke();
+      });
+    }
   }
   // cellules
   for(var r=0;r<13;r++)for(var c=0;c<=r;c++){
@@ -3327,7 +3378,16 @@ TICKS.push(function(t){
     ctx.fillText(String(v),xy.x,xy.y+1);
   }
   ctx.textAlign='left';ctx.textBaseline='alphabetic';
-  // lignes de parenté au survol
+  // somme en clair sur la case construite (mode lent)
+  if(P8.parentFlash&&P8.parentFlash.r<=4&&!P8.fast){
+    var pfs=P8.parentFlash,pc=cellXY(pfs.r,pfs.c);
+    ctx.strokeStyle='#d97706';ctx.lineWidth=2.5;
+    rrect(ctx,pc.x-25,pc.y-15,50,29,8);ctx.stroke();
+    ctx.fillStyle='#92400e';ctx.font='bold 12px system-ui';
+    ctx.textAlign='center';
+    ctx.fillText(Cnk(pfs.r-1,pfs.c-1)+' + '+Cnk(pfs.r-1,pfs.c)+' = '+Cnk(pfs.r,pfs.c),pc.x,pc.y-22);
+    ctx.textAlign='left';
+  }
   if(P8.hover&&P8.hover.r>0&&P8.hover.c>0&&P8.hover.c<P8.hover.r){
     var hh=P8.hover,a=cellXY(hh.r-1,hh.c-1),b=cellXY(hh.r-1,hh.c),d=cellXY(hh.r,hh.c);
     ctx.strokeStyle='#d97706';ctx.lineWidth=2.5;

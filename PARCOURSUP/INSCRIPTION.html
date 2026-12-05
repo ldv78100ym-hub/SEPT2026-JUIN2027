@@ -360,6 +360,20 @@ function chargerContexte() {
   ]);
 }
 
+/* ---------- Code de secours (récupération autonome du mot de passe) ---------- */
+var ALPHA_SEC = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+function codeSecoursAlea() {
+  var u = new Uint32Array(15);
+  (typeof window !== 'undefined' && window.crypto ? window.crypto : globalThis.crypto).getRandomValues(u);
+  var g = [], k = 0;
+  for (var i = 0; i < 3; i++) {
+    var w = '';
+    for (var j = 0; j < 5; j++) w += ALPHA_SEC[u[k++] % ALPHA_SEC.length];
+    g.push(w);
+  }
+  return g.join('-');
+}
+
 $('btnInscrire').onclick = function () {
   var msg = $('formMsg');
   var p = $('inPseudo').value.trim();
@@ -395,10 +409,12 @@ function chargerRelais() {
     return m ? m[1] : '';
   }).catch(function () { return ''; });
 }
-function envoyerAutomatiquement(id, l1, l2) {
+function envoyerAutomatiquement(id, l1, l2, sec) {
   chargerRelais().then(function (url) {
     if (!url) { $('manuelWrap').hidden = false; return; }
-    var corps = JSON.stringify({ type: 'inscription', id: id, pseudo: PSEUDO, bloc1: l1, bloc2: l2 });
+    var corps = JSON.stringify({ type: 'inscription', id: id, pseudo: PSEUDO,
+                                 bloc1: l1, bloc2: l2,
+                                 s1: sec ? sec[0] : '', s2: sec ? sec[1] : '' });
     var poster = function (modeAveugle) {
       var o = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: corps };
       if (modeAveugle) o.mode = 'no-cors';
@@ -445,11 +461,14 @@ $('btnVerif').onclick = function () {
   msg.innerHTML = '<div class="msg warn">Chiffrement en cours...</div>';
   var id = PSUP.normaliserId(PSEUDO);
   var fiche = JSON.stringify(ficheVide(PSEUDO, CLASSE));
+  var rc = codeSecoursAlea();
   Promise.all([
     PSUP.chiffrerEleve(MDP, fiche),
-    PSUP.chiffrerProf(CLEPUB, fiche)
+    PSUP.chiffrerProf(CLEPUB, fiche),
+    Promise.all([PSUP.chiffrerEleve(MDP, JSON.stringify({ rc: rc })),
+                 PSUP.chiffrerEleve(rc, JSON.stringify({ pw: MDP }))])
   ]).then(function (r) {
-    var l1 = r[0], l2 = r[1];
+    var l1 = r[0], l2 = r[1], sec = r[2];
     $('blocManuel').value = 'INSCRIPTION PARCOURSUP\nPSEUDO: ' + PSEUDO + '\nID: ' + id +
       '\nBLOC1: ' + l1 + '\nBLOC2: ' + l2;
     $('btnCopier').onclick = function () {
@@ -462,7 +481,28 @@ $('btnVerif').onclick = function () {
     $('rappelMdp').innerHTML = '⚠️ Conservez précieusement votre mot de passe : il chiffre votre fiche et ne peut être régénéré par personne.';
     $('cardConfirm').hidden = true;
     $('cardOk').hidden = false;
-    envoyerAutomatiquement(id, l1, l2);
+    var carteS = document.getElementById('carteSecoursIns');
+    if (!carteS) {
+      $('cardOk').insertAdjacentHTML('beforeend',
+        '<div class="card" id="carteSecoursIns"><h2>🛟 Votre code de secours</h2>' +
+        '<p>Si vous perdez votre mot de passe, ce code vous permettra de récupérer votre fiche ' +
+        'seul, sans rien perdre. Notez-le sur papier, à l\'abri de votre téléphone.</p>' +
+        '<p style="font-family:ui-monospace,Consolas,monospace;font-size:1.25rem;font-weight:800;letter-spacing:1px;text-align:center">' + esc(rc) + '</p>' +
+        '<button class="btn" id="btnSecTxtIns">⬇️ Enregistrer le code (.txt)</button></div>');
+      document.getElementById('btnSecTxtIns').onclick = function () {
+        var txt = 'PARCOURSUP - code de secours' + String.fromCharCode(10) +
+          'Pseudo : ' + PSEUDO + String.fromCharCode(10) +
+          'Code de secours : ' + rc + String.fromCharCode(10) + String.fromCharCode(10) +
+          'Si vous perdez votre mot de passe : ouvrez votre page, cliquez sur « Mot de passe perdu ? »,' + String.fromCharCode(10) +
+          'saisissez ce code, puis définissez un nouveau mot de passe.' + String.fromCharCode(10);
+        var b = new Blob([txt], { type: 'text/plain' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(b);
+        a.download = 'CODE_SECOURS_' + id + '.txt';
+        a.click();
+      };
+    }
+    envoyerAutomatiquement(id, l1, l2, sec);
   }).catch(function (e) {
     msg.innerHTML = '<div class="msg bad">' + esc(e.message) + '</div>';
   });

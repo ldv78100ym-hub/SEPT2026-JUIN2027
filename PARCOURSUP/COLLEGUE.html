@@ -866,5 +866,68 @@ function voieManuelle(id, f) {
 
 initAcces();
 </script>
+<style>
+/* ===== Affichage des mots de passe : * / vide / visible ===== */
+.psup-mdpwrap{position:relative;display:block}
+.psup-mdpwrap input{padding-right:48px}
+.psup-affbtn{position:absolute;right:7px;top:50%;transform:translateY(-50%);
+border:1px solid var(--line,#c9d3ec);background:rgba(255,255,255,.8);color:var(--dim,#43506f);
+border-radius:8px;padding:2px 9px;cursor:pointer;font:700 .82rem/1.25 system-ui,sans-serif;min-width:30px}
+.psup-affbtn:hover{background:#fff}
+.psup-mdp-vide{color:transparent!important;caret-color:transparent!important}
+</style>
+<script>
+/* ===== Affichage des mots de passe : * / vide / visible =====
+   Bouton a droite de chaque champ : * (masque), vide (rien ne s'affiche pendant
+   la saisie), visible (en clair). Le choix est memorise dans ce navigateur
+   (cle locale psup_aff_mdp) et s'applique a tous les champs de la page. */
+(function () {
+  var CLE = 'psup_aff_mdp';
+  function lire() {
+    try { var m = localStorage.getItem(CLE); return (m === 'vide' || m === 'visible') ? m : '*'; }
+    catch (e) { return '*'; }
+  }
+  function ecrire(m) { try { localStorage.setItem(CLE, m); } catch (e) {} }
+  function suivant(m) { return m === '*' ? 'vide' : (m === 'vide' ? 'visible' : '*'); }
+  function libelle(m) { return m === 'visible' ? '\uD83D\uDC41' : (m === 'vide' ? '\u2205' : '*'); }
+  function titre(m) {
+    return m === 'visible' ? 'Mots de passe affich\u00e9s en clair \u2014 cliquer pour masquer (*)'
+      : (m === 'vide' ? 'Saisie \u00e0 l\u2019aveugle : rien ne s\u2019affiche \u2014 cliquer pour afficher en clair'
+      : 'Mots de passe masqu\u00e9s par des * \u2014 cliquer pour la saisie \u00e0 l\u2019aveugle');
+  }
+  function appliquer() {
+    var m = lire();
+    var cs = document.querySelectorAll('input[data-psup-mdp]');
+    for (var i = 0; i < cs.length; i++) {
+      var c = cs[i];
+      c.type = (m === 'visible') ? 'text' : 'password';
+      if (m === 'vide') { c.classList.add('psup-mdp-vide'); } else { c.classList.remove('psup-mdp-vide'); }
+    }
+    var bs = document.querySelectorAll('.psup-affbtn');
+    for (var j = 0; j < bs.length; j++) {
+      bs[j].textContent = libelle(m); bs[j].title = titre(m); bs[j].setAttribute('aria-label', titre(m));
+    }
+  }
+  function installer() {
+    var cs = document.querySelectorAll('input[type=password]');
+    for (var i = 0; i < cs.length; i++) {
+      var c = cs[i];
+      c.setAttribute('data-psup-mdp', '1');
+      var wrap = document.createElement('span');
+      wrap.className = 'psup-mdpwrap';
+      c.parentNode.insertBefore(wrap, c);
+      wrap.appendChild(c);
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'psup-affbtn';
+      b.addEventListener('click', function (ev) { ev.preventDefault(); ecrire(suivant(lire())); appliquer(); });
+      wrap.appendChild(b);
+    }
+    appliquer();
+  }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', installer); }
+  else { installer(); }
+})();
+</script>
 </body>
 </html>

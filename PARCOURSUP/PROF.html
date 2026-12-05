@@ -308,7 +308,11 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
     <p class="sub">Publier, actualiser ou retirer une vue se fait depuis la fiche d&rsquo;un élève
     (onglet 📊 Suivi &amp; commentaires, carte 🤝 Vue équipe). État actuel :</p>
     <div id="eqTableau"><div class="msg warn">Chargement…</div></div>
-    <div style="margin-top:10px"><button class="btn small" id="btnEqRafraichir">🔄 Actualiser</button></div>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn small" id="btnEqRafraichir">🔄 Actualiser</button>
+      <button class="btn small violet" id="btnEqTout">🤝 Publier / actualiser toutes les vues</button>
+    </div>
+    <div id="eqToutMsg"></div>
   </div>
   <div class="card">
     <h2>🧑‍🏫 Générer la console d&rsquo;un collègue</h2>
@@ -1607,6 +1611,7 @@ function retirerVue(id) {
 
 function chargerEquipe() {
   var cible = $('eqTableau');
+  try { $('eqMdpEquipe').value = localStorage.getItem('psup_mdp_equipe') || $('eqMdpEquipe').value; } catch (e) {}
   fetchTexte(CFG.liste).then(function (t) {
     var liste = JSON.parse(t);
     var eleves = liste.eleves || [];
@@ -1631,6 +1636,61 @@ function chargerEquipe() {
   });
 }
 $('btnEqRafraichir').onclick = chargerEquipe;
+$('btnEqTout').onclick = publierToutesVues;
+
+/* Publier / actualiser la vue équipe de TOUS les élèves en une seule opération :
+   chaque adulte de l'équipe peut alors lire et commenter chaque fiche partagée. */
+function publierToutesVues() {
+  var msg = $('eqToutMsg');
+  RELAIS_URL = $('relaisUrl').value.trim();
+  RELAIS_MDP = $('relaisMdp').value;
+  if (!RELAIS_URL || !RELAIS_MDP) {
+    msg.innerHTML = '<div class="msg warn">Configurez d\'abord le relais (onglet 📥 Inscriptions) : c\'est lui qui écrit les vues.</div>';
+    return;
+  }
+  if (!CLEPRIV) {
+    msg.innerHTML = '<div class="msg warn">Déverrouillez d\'abord votre clé privée (onglet 🔑 Clés) : les fiches sont déchiffrées localement une par une.</div>';
+    return;
+  }
+  msg.innerHTML = '<div class="msg warn">Préparation…</div>';
+  fetchTexte(CFG.liste).then(function (t) {
+    var eleves = (JSON.parse(t).eleves) || [];
+    var faites = 0, echecs = 0;
+    function suivant(i) {
+      if (i >= eleves.length) {
+        msg.innerHTML = '<div class="msg ' + (echecs ? 'warn' : 'ok') + '">' + (echecs ?
+          'Terminé avec ' + echecs + ' échec(s) sur ' + eleves.length + ' : réessayez ou publiez ces élèves à la main depuis leur fiche.' :
+          '✔ Vues publiées pour les ' + eleves.length + ' élèves : toute l\'équipe peut maintenant les lire et les commenter.') + '</div>';
+        chargerEquipe();
+        return;
+      }
+      var e = eleves[i];
+      fetchTexte(CFG.base + 'DATA/' + e.id + '.txt').then(function (dt) {
+        var d = PSUP.lireFichier(dt);
+        if (!d) throw new Error('fichier illisible');
+        return PSUP.dechiffrerProf(CLEPRIV, d.l2);
+      }).then(function (j) {
+        return blocVue(e.id, JSON.parse(j));
+      }).then(function (bloc) {
+        return fetch(RELAIS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ type: 'equipe', mdp: RELAIS_MDP, id: e.id, bloc: bloc }) })
+          .then(function (r) { return r.json(); });
+      }).then(function (j) {
+        faites++;
+        if (!j || !j.ok) echecs++;
+        msg.innerHTML = '<div class="msg warn">Publication des vues : ' + faites + '/' + eleves.length + '…</div>';
+        return suivant(i + 1);
+      }).catch(function () {
+        faites++; echecs++;
+        msg.innerHTML = '<div class="msg warn">Publication des vues : ' + faites + '/' + eleves.length + '…</div>';
+        return suivant(i + 1);
+      });
+    }
+    suivant(0);
+  }).catch(function (e) {
+    msg.innerHTML = '<div class="msg bad">' + esc(e.message || 'Erreur inattendue.') + '</div>';
+  });
+}
 
 function genererConsoleCollegue() {
   var msg = $('eqConsoleMsg');
@@ -1642,6 +1702,7 @@ function genererConsoleCollegue() {
   var nom = $('eqNom').value.trim();
   var mdp = $('eqMdp').value, mdp2 = $('eqMdp2').value;
   var mdpEq = $('eqMdpEquipe').value;
+  try { localStorage.setItem('psup_mdp_equipe', mdpEq); } catch (e) {}
   if (!nom || nom.length < 2) { msg.innerHTML = '<div class="msg bad">Indiquez le nom du collègue.</div>'; return; }
   if (mdp.length < 10) { msg.innerHTML = '<div class="msg bad">Mot de passe du collègue : 10 caractères minimum.</div>'; return; }
   if (mdp !== mdp2) { msg.innerHTML = '<div class="msg bad">Les deux mots de passe ne correspondent pas.</div>'; return; }

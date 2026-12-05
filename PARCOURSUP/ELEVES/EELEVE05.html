@@ -112,19 +112,19 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
   l'équipe autorisée ne peut les lire : tout est chiffré. Mot de passe oublié ? Voir la
   procédure de secours ci-dessous : votre travail peut être restauré.</p>
   <details style="text-align:left;margin-top:10px">
-    <summary class="hint">🔑 Mot de passe perdu ? La procédure de secours (3 étapes)</summary>
-    <p class="hint">
-    Pendant que vous travaillez, votre page télécharge <b>automatiquement</b>, dans le dossier
-    <b>Téléchargements</b> de l'ordinateur, un fichier de secours :
-    <b>PSUP_secours_EELEVE05.json</b> (votre fiche complète, chiffrée <b>uniquement pour
-    votre professeur</b> : personne d'autre ne peut le lire).<br>
-    <b>1.</b> Trouvez ce fichier dans vos Téléchargements (s'il y en a plusieurs, prenez le plus
-    récent) et ne le supprimez pas ;<br>
-    <b>2.</b> Envoyez-le à votre professeur (ENT, mail ou clé USB) avec la demande :
-    « Je demande la réinitialisation de mon mot de passe » ;<br>
-    <b>3.</b> Le professeur restaure tout votre travail à la date de cette sauvegarde et vous
-    remet un nouveau mot de passe : votre page repart comme avant.<br>
-    ⚠️ Sans ce fichier, le travail non publié est perdu.</p>
+    <summary class="hint">🔑 Mot de passe perdu ? Récupération par code de secours</summary>
+    <p class="hint">Si vous avez noté votre <b>code de secours</b> (affiché et proposé en fichier
+    .txt à votre première ouverture, revoyable dans l'onglet 🔑 Mot de passe), vous récupérez tout
+    seul, en une minute, sans rien perdre :</p>
+    <input type="text" id="inSecCode" placeholder="Votre code de secours (15 caractères)" autocomplete="off" style="font-family:ui-monospace,Consolas,monospace">
+    <div style="margin-top:8px"><button class="btn" id="btnRecup">🔓 Récupérer ma fiche</button></div>
+    <div id="recupMsg"></div>
+    <p class="hint" style="margin-top:8px">⚠️ <b>Code de secours perdu aussi ?</b> Procédure manuelle de dernier recours :
+    votre page a téléchargé automatiquement dans vos Téléchargements un fichier
+    <b>PSUP_secours_EELEVE05.json</b> (votre fiche chiffrée uniquement pour votre professeur).
+    Envoyez-le à votre professeur (ENT ou clé USB) avec la demande « Je demande la réinitialisation
+    de mon mot de passe » : il restaurera votre travail à la date de cette sauvegarde et vous
+    remettra un nouveau mot de passe. Sans ce fichier, le travail non publié est perdu.</p>
   </details>
 </section>
 
@@ -448,10 +448,11 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
 <div id="tab-mdp" hidden>
   <div class="card">
     <h2>🔑 Changer mon mot de passe</h2>
-    <p class="hint">Votre mot de passe n'est stocké nulle part : si vous le perdez, votre professeur
-    peut réinitialiser votre page et votre travail sera restauré grâce à la sauvegarde de secours
+    <p class="hint">Votre mot de passe n'est stocké nulle part. Si vous le perdez, votre <b>code de
+    secours</b> (ci-dessous) vous permet de récupérer votre fiche seul, en une minute ; en dernier
+    recours, votre professeur peut réinitialiser votre page grâce à la sauvegarde de secours
     <b>PSUP_secours_EELEVE05.json</b> téléchargée automatiquement dans vos Téléchargements.
-    Notez-le avant de changer.</p>
+    Notez chaque mot de passe sur papier avant de changer.</p>
     <p class="hint">Un mot de passe solide et unique, noté sur papier : c'est la règle n°2 du
     <a href="../MODE_EMPLOI_ELEVE.html" target="_blank" rel="noopener">mode d'emploi élève</a>.</p>
     <label>Mot de passe actuel</label>
@@ -464,6 +465,13 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
     <input type="password" id="newMdp2" autocomplete="new-password">
     <div style="margin-top:12px"><button class="btn" id="btnMdp">Chiffrer avec le nouveau mot de passe</button></div>
     <div id="mdpMsg"></div>
+    <details style="margin-top:10px">
+      <summary class="hint">🛟 Mon code de secours (le revoir, l'imprimer)</summary>
+      <p class="hint">Le code de secours déverrouille la récupération de votre fiche si vous perdez
+      votre mot de passe. Gardez-le sur papier, pas dans le téléphone.</p>
+      <div style="margin-top:8px"><button class="btn ghost small" id="btnSecVoir">👁 Afficher mon code de secours</button></div>
+      <div id="secVoir"></div>
+    </details>
   </div>
 </div>
 
@@ -655,6 +663,7 @@ var CFG = {
 /* ================= État ================= */
 var ET = null;          // fiche déchiffrée
 var MDP = "";           // mot de passe en session
+var RC = "";             // code de secours en session
 var CLEPUB = null;      // CryptoKey publique du professeur
 var chrono = { t0: null, timer: null };
 
@@ -958,8 +967,12 @@ function chiffrerEtSauvegarder() {
   var json = JSON.stringify(ET);
   Promise.all([
     PSUP.chiffrerEleve(MDP, json),
-    CLEPUB ? PSUP.chiffrerProf(CLEPUB, json) : Promise.reject(new Error('Clé publique du professeur introuvable.'))
+    CLEPUB ? PSUP.chiffrerProf(CLEPUB, json) : Promise.reject(new Error('Clé publique du professeur introuvable.')),
+    RC ? Promise.all([PSUP.chiffrerEleve(MDP, JSON.stringify({ rc: RC })),
+                      PSUP.chiffrerEleve(RC, JSON.stringify({ pw: MDP }))])
+       : Promise.resolve(null)
   ]).then(function (r) {
+    var sec = r[2];
     var l1 = r[0], l2 = r[1];
     DERNIER_BLOCS = { l1: l1, l2: l2 };
     sauvegardeLocale();
@@ -985,7 +998,8 @@ function chiffrerEtSauvegarder() {
       if (!url) { enLigneKo('service indisponible'); return; }
       $('saveMsg').innerHTML = '<div class="msg warn">☁️ Enregistrement en cours…</div>';
       var corps = JSON.stringify({ type: 'inscription', id: CFG.id, pseudo: CFG.pseudo,
-                                   bloc1: l1, bloc2: l2 });
+                                   bloc1: l1, bloc2: l2,
+                                   s1: sec ? sec[0] : '', s2: sec ? sec[1] : '' });
       var poster = function (aveugle) {
         var o = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: corps };
         if (aveugle) o.mode = 'no-cors';
@@ -1078,6 +1092,125 @@ function proposerLocale(donnees) {
   }).catch(function () {});
 }
 
+/* ================= Code de secours (récupération autonome) =================
+   Deux lignes chiffrées dans SECOURS/<id>.txt sur le site de la classe :
+   s1 = {rc} chiffré sous le mot de passe (lisible en session normale),
+   s2 = {pw} chiffré sous le code de secours (lisible pour récupérer).
+   Le code et le mot de passe ne quittent jamais le navigateur en clair. */
+var ALPHA_SEC = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+function codeSecoursAlea() {
+  var u = new Uint32Array(15);
+  (typeof window !== 'undefined' && window.crypto ? window.crypto : globalThis.crypto).getRandomValues(u);
+  var g = [], k = 0;
+  for (var i = 0; i < 3; i++) {
+    var w = '';
+    for (var j = 0; j < 5; j++) w += ALPHA_SEC[u[k++] % ALPHA_SEC.length];
+    g.push(w);
+  }
+  return g.join('-');
+}
+function lignesSecours(t) {
+  var ls = String(t || '').split(/\r?\n/).filter(function (l) { return l.length > 0; });
+  return (ls.length >= 2 && PSUP.validerLigne(ls[0]) && PSUP.validerLigne(ls[1])) ? { s1: ls[0], s2: ls[1] } : null;
+}
+function chargerSecours() {
+  fetchTexte(CFG.data.replace('/DATA/', '/SECOURS/')).then(function (t) {
+    var s = lignesSecours(t);
+    if (!s) throw new Error('vide');
+    return PSUP.dechiffrerEleve(MDP, s.s1).then(function (j) {
+      var o = JSON.parse(j);
+      RC = String(o.rc || '');
+      if (!RC) throw new Error('vide');
+      return true;
+    });
+  }).catch(function () {
+    /* fiche antérieure au système : générer et faire noter le code une fois */
+    RC = codeSecoursAlea();
+    montrerCarteSecours(true);
+  });
+}
+function montrerCarteSecours(nouveau) {
+  var vieux = document.getElementById('carteSecours');
+  if (vieux) vieux.remove();
+  var d = document.createElement('div');
+  d.id = 'carteSecours';
+  d.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:98;display:flex;align-items:center;justify-content:center;padding:16px';
+  d.innerHTML = '<div class="card" style="max-width:440px;width:100%;background:#fff">' +
+    '<h2 style="margin-top:0">' + (nouveau ? '🛟 Votre code de secours : notez-le maintenant' : '🛟 Votre code de secours') + '</h2>' +
+    (nouveau ? '<p class="hint" style="font-weight:700">Ce code ne sera plus jamais affiché automatiquement. Notez-le sur papier, à l\'abri de votre téléphone : il permet de récupérer votre fiche si vous perdez votre mot de passe.</p>' : '') +
+    '<p style="font-family:ui-monospace,Consolas,monospace;font-size:1.25rem;font-weight:800;letter-spacing:1px;text-align:center;margin:14px 0">' + esc(RC) + '</p>' +
+    '<p class="hint">Il est chiffré sur le site de la classe : personne ne peut le lire sans votre mot de passe, ni lire votre mot de passe sans ce code.</p>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px">' +
+    '<button class="btn ghost small" id="btnSecTxt">⬇️ Fichier .txt</button>' +
+    '<button class="btn" id="btnSecOk">✅ Je l\'ai noté</button></div></div>';
+  document.body.appendChild(d);
+  document.getElementById('btnSecTxt').onclick = function () {
+    telecharger('CODE_SECOURS_' + CFG.id + '.txt',
+      'PARCOURSUP - code de secours' + String.fromCharCode(10) +
+      'Pseudo : ' + CFG.pseudo + String.fromCharCode(10) +
+      'Code de secours : ' + RC + String.fromCharCode(10) + String.fromCharCode(10) +
+      'Gardez ce code sur papier. Si vous perdez votre mot de passe,' + String.fromCharCode(10) +
+      'ouvrez votre page, cliquez sur « Mot de passe perdu ? » et saisissez ce code :' + String.fromCharCode(10) +
+      'votre fiche sera récupérée et vous définirez un nouveau mot de passe.' + String.fromCharCode(10));
+  };
+  document.getElementById('btnSecOk').onclick = function () { d.remove(); };
+}
+$('btnSecVoir').onclick = function () {
+  if (!RC) {
+    $('secVoir').innerHTML = '<div class="msg warn">Code indisponible cette session : rouvrez votre fiche, il sera rechargé automatiquement.</div>';
+    return;
+  }
+  montrerCarteSecours(false);
+};
+
+/* ---- Récupération depuis l'écran verrouillé ---- */
+$('btnRecup').onclick = function () {
+  var code = ($('inSecCode').value || '').trim();
+  var msg = $('recupMsg');
+  if (!code) { msg.innerHTML = '<div class="msg bad">Saisissez votre code de secours.</div>'; return; }
+  msg.innerHTML = '<div class="msg warn">Récupération en cours… (dérivation de la clé)</div>';
+  fetchTexte(CFG.data.replace('/DATA/', '/SECOURS/')).then(function (t) {
+    var s = lignesSecours(t);
+    if (!s) throw new Error('Aucun code de secours enregistré pour votre fiche. Utilisez la procédure manuelle ci-dessous.');
+    return PSUP.dechiffrerEleve(code, s.s2).catch(function () {
+      throw new Error('Code de secours incorrect.');
+    }).then(function (j) {
+      var o = JSON.parse(j);
+      var pw = String(o.pw || '');
+      if (!pw) throw new Error('Code de secours incorrect.');
+      return pw;
+    });
+  }).then(function (pw) {
+    return fetchTexte(CFG.data).then(function (t) {
+      var d = PSUP.lireFichier(t);
+      if (!d) throw new Error('Fichier de données illisible.');
+      return PSUP.dechiffrerEleve(pw, d.l1).then(function (j) { return { pw: pw, fiche: JSON.parse(j) }; });
+    }).then(function (r) {
+      return fetchTexte(CFG.cle).then(function (t) {
+        var st = t.trim();
+        if (st.indexOf('PUBK1|') !== 0) throw new Error('Clé publique du professeur introuvable.');
+        return PSUP.importerPublique(st).then(function (k) { r.cle = k; return r; });
+      });
+    }).then(function (r) {
+      ET = r.fiche; MDP = r.pw; RC = code; CLEPUB = r.cle;
+      if (!ET || ET.v !== 1) throw new Error('Format de fiche inconnu.');
+      $('ecranLock').hidden = true;
+      $('app').hidden = false;
+      $('bId').textContent = 'ID ' + CFG.id;
+      $('bNom').innerHTML = '<span class="badge">' + esc(CFG.pseudo) + ' · ' + esc(CFG.classe) + '</span>';
+      construireFiche();
+      chargerComs(false);
+      msg.innerHTML = '';
+      montrer('mdp');
+      $('oldMdp').value = MDP;
+      $('mdpMsg').innerHTML = '<div class="msg ok">🔓 Récupération réussie ! Définissez maintenant un <b>nouveau mot de passe</b>, notez-le, puis cliquez « Chiffrer avec le nouveau mot de passe » : votre fiche et votre protection de secours seront republicées.</div>';
+      window.scrollTo(0, 0);
+    });
+  }).catch(function (e) {
+    msg.innerHTML = '<div class="msg bad">' + esc(e.message || 'Erreur inattendue.') + '</div>';
+  });
+};
+
 /* ================= Changement de mot de passe ================= */
 $('btnMdp').onclick = function () {
   var o = $('oldMdp').value, n = $('newMdp').value, n2 = $('newMdp2').value;
@@ -1118,6 +1251,7 @@ $('btnOuvrir').onclick = function () {
     $('bNom').innerHTML = '<span class="badge">' + esc(CFG.pseudo) + ' · ' + esc(CFG.classe) + '</span>';
     construireFiche();
     chargerComs(false);
+    chargerSecours();
     try {
       var loc = localStorage.getItem(cleLocale());
       if (loc) proposerLocale(JSON.parse(loc));

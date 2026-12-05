@@ -33,7 +33,8 @@ var CHEM = {
   page: 'PARCOURSUP/ELEVES/',
   data: 'PARCOURSUP/DATA/',
   coms: 'PARCOURSUP/COMMENTAIRES/',
-  equipe: 'PARCOURSUP/EQUIPE/'
+  equipe: 'PARCOURSUP/EQUIPE/',
+  secours: 'PARCOURSUP/SECOURS/'
 };
 var MAXLIGNE = 200000;
 var RE_LIGNE1 = /^PSUP1\|[A-Za-z0-9+/=]{16,30}\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]+$/;
@@ -42,7 +43,7 @@ var RE_PSEUDO = /^[A-Za-zÀ-ÿ0-9 '’\-_.]+$/;
 var RE_ID = /^E[A-Z0-9]{1,12}$/;
 var RE_AVISC = /^AVISC\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]+$/;
 var MAX_COMS = 100;
-var VERSION = '2026-12-05-b';   // marqueur : visible dans la réponse du ping /exec
+var VERSION = '2026-12-05-c';   // marqueur : visible dans la réponse du ping /exec
 
 /* ================= Cœur pur (testé hors ligne) ================= */
 
@@ -72,6 +73,13 @@ function validerInscription(d) {
   }
   if (typeof d.bloc2 !== 'string' || !RE_LIGNE2.test(d.bloc2) || d.bloc2.length > MAXLIGNE) {
     return { ok: false, message: 'Bloc prof (BLOC2) invalide : régénérez-le depuis la page.' };
+  }
+  /* Codes de secours (optionnels) : deux lignes chiffrées au format PSUP1. */
+  if (d.s1 !== undefined && d.s1 !== '') {
+    if (typeof d.s1 !== 'string' || !RE_LIGNE1.test(d.s1) || d.s1.length > MAXLIGNE ||
+        typeof d.s2 !== 'string' || !RE_LIGNE1.test(d.s2) || d.s2.length > MAXLIGNE) {
+      return { ok: false, message: 'Bloc de secours invalide : régénérez-le depuis la page.' };
+    }
   }
   return { ok: true, message: '' };
 }
@@ -116,6 +124,10 @@ function preparerValidation(entree, listeTxt, template, maintenant) {
   var existant = (liste.eleves || []).filter(function (x) { return x.id === entree.id; })[0] || null;
   var fichiers = [{ chemin: CHEM.data + entree.id + '.txt',
                     contenu: entree.bloc1 + '\n' + entree.bloc2 + '\n' }];
+  if (entree.s1 && entree.s2) {
+    fichiers.push({ chemin: CHEM.secours + entree.id + '.txt',
+                    contenu: entree.s1 + '\n' + entree.s2 + '\n' });
+  }
   var message;
   if (existant) {
     if (existant.pseudo !== entree.pseudo) {
@@ -250,7 +262,8 @@ function recevoirInscription(d) {
   }
   var ligne = { id: d.id, pseudo: d.pseudo,
                 type: existant ? 'maj' : 'inscription',
-                date: new Date().toISOString(), bloc1: d.bloc1, bloc2: d.bloc2 };
+                date: new Date().toISOString(), bloc1: d.bloc1, bloc2: d.bloc2,
+                s1: String(d.s1 || ''), s2: String(d.s2 || '') };
   var nouvelle = fusionAttente(att, ligne);
   var r = commitFichiers([{ chemin: CHEM.attente, contenu: JSON.stringify(nouvelle, null, 1) + '\n' }],
     'relais parcoursup : inscription en attente ' + d.id);
@@ -318,7 +331,7 @@ function recevoirEquipe(d) {
 function recevoirEleve(d) {
   if (!verifierMdpProf(d.mdp)) return { ok: false, message: 'Mot de passe enseignant incorrect.' };
   var id = normaliserId(d.pseudo);
-  var v = validerInscription({ pseudo: d.pseudo, id: id, bloc1: d.bloc1, bloc2: d.bloc2 });
+  var v = validerInscription({ pseudo: d.pseudo, id: id, bloc1: d.bloc1, bloc2: d.bloc2, s1: d.s1, s2: d.s2 });
   if (!v.ok) return { ok: false, message: v.message };
   var ancien = String(d.ancienId || '');
   if (!RE_ID.test(ancien)) return { ok: false, message: 'Ancien identifiant invalide.' };
@@ -345,9 +358,15 @@ function recevoirEleve(d) {
     { chemin: CHEM.page + id + '.html', contenu: ecrirePageEleve(template, id, d.pseudo, liste.classe || 'Terminale') },
     { chemin: CHEM.liste, contenu: JSON.stringify(liste, null, 1) + '\n' }
   ];
+  if (d.s1 && d.s2) {
+    fichiers.push({ chemin: CHEM.secours + id + '.txt', contenu: d.s1 + '\n' + d.s2 + '\n' });
+  }
   if (id !== ancien) {
     fichiers.push({ chemin: CHEM.page + ancien + '.html', suppression: true });
     fichiers.push({ chemin: CHEM.data + ancien + '.txt', suppression: true });
+    if (lireDepot(CHEM.secours + ancien + '.txt') !== null) {
+      fichiers.push({ chemin: CHEM.secours + ancien + '.txt', suppression: true });
+    }
   }
   var r = commitFichiers(fichiers, 'relais parcoursup : élève ' + ancien + (id !== ancien ? ' renommé en ' + id : ' réinitialisé'));
   if (!r.ok) return { ok: false, message: 'Dépôt GitHub inaccessible (' + r.message + ').' };

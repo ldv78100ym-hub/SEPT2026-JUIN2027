@@ -175,7 +175,7 @@ function lireJSON(chemin, defaut) {
 
 /* Un seul commit pour tous les fichiers (blobs → arbre → commit → réf). */
 function commitUneFois(fichiers, message) {
-  var ref = api('git/ref/' + BRANCHE, 'get');
+  var ref = api('git/ref/heads/' + BRANCHE, 'get');
   if (ref.code !== 200) return { ok: false, message: 'branche introuvable (' + ref.code + ')' };
   var tete = ref.json.object.sha;
   var commit = api('git/commits/' + tete, 'get');

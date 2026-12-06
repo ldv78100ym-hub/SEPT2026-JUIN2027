@@ -43,7 +43,7 @@ var RE_PSEUDO = /^[A-Za-zÀ-ÿ0-9 '’\-_.]+$/;
 var RE_ID = /^E[A-Z0-9]{1,12}$/;
 var RE_AVISC = /^AVISC\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]+$/;
 var MAX_COMS = 100;
-var VERSION = '2026-12-05-c';   // marqueur : visible dans la réponse du ping /exec
+var VERSION = '2026-12-06-a';   // marqueur : visible dans la réponse du ping /exec
 
 /* ================= Cœur pur (testé hors ligne) ================= */
 
@@ -236,6 +236,7 @@ function doPost(e) {
     else if (d && d.type === 'eleve') rep = recevoirEleve(d);
     else if (d && d.type === 'equipe') rep = recevoirEquipe(d);
   else if (d && d.type === 'comment') rep = recevoirCommentaire(d);
+    else if (d && d.type === 'courriel') rep = recevoirCourriel(d);
     else rep = { ok: false, message: 'Type de requête inconnu.' };
   } catch (err) {
     rep = { ok: false, message: 'Requête illisible.' };
@@ -401,6 +402,58 @@ function recevoirCommentaire(d) {
     'relais parcoursup : commentaire pour ' + id);
   if (!r.ok) return { ok: false, message: 'Dépôt GitHub inaccessible (' + r.message + ').' };
   return { ok: true, message: 'Commentaire publié (' + lignes.length + ' au total pour ' + id + ').' };
+}
+
+/* ================= Publipostage : envoi de courriels (console enseignant) =================
+   Le relais transmet le courriel via MailApp (compte Google du propriétaire du script).
+   Il voit l'adresse, l'objet et le corps (qu'il faut donc considérer non confidentiels),
+   mais ne stocke rien : aucun fichier n'est écrit dans le dépôt. Quota Gmail ~100/jour. */
+var RE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+var MAX_PJ = 3;
+var MAX_PJ_OCTETS = 400000;
+
+function validerCourriel(d) {
+  var to = String(d.to || '').trim();
+  if (!RE_EMAIL.test(to)) return { ok: false, message: 'Adresse invalide : ' + to };
+  var sujet = String(d.sujet || '');
+  var corps = String(d.corps || '');
+  if (!sujet || sujet.length > 200) return { ok: false, message: 'Sujet invalide (1 a 200 caracteres).' };
+  if (!corps || corps.length > 20000) return { ok: false, message: 'Corps invalide (1 a 20000 caracteres).' };
+  var pjs = (d.pj && d.pj.length) ? d.pj : [];
+  if (pjs.length > MAX_PJ) return { ok: false, message: 'Trop de pieces jointes (' + MAX_PJ + ' max).' };
+  for (var i = 0; i < pjs.length; i++) {
+    var nom = String(pjs[i].nom || ''), b64 = String(pjs[i].b64 || '');
+    if (!nom || nom.length > 80 || !/^[A-Za-z0-9 ._()\-]+$/.test(nom)) {
+      return { ok: false, message: 'Nom de piece jointe refuse : ' + nom };
+    }
+    if (!b64 || !/^[A-Za-z0-9+/=]+$/.test(b64)) {
+      return { ok: false, message: 'Piece jointe illisible : ' + nom };
+    }
+    if (Math.floor(b64.length * 3 / 4) > MAX_PJ_OCTETS) {
+      return { ok: false, message: 'Piece jointe trop volumineuse : ' + nom };
+    }
+  }
+  return { ok: true, message: '' };
+}
+
+function recevoirCourriel(d) {
+  if (!verifierMdpProf(d.mdp)) return { ok: false, message: 'Mot de passe enseignant incorrect.' };
+  var v = validerCourriel(d);
+  if (!v.ok) return { ok: false, message: v.message };
+  var pjs = [];
+  (d.pj || []).forEach(function (p) {
+    pjs.push(Utilities.newBlob(Utilities.base64Decode(p.b64), p.mime || 'application/octet-stream', p.nom));
+  });
+  try {
+    if (pjs.length) {
+      MailApp.sendEmail({ to: String(d.to).trim(), subject: d.sujet, body: d.corps, attachments: pjs });
+    } else {
+      MailApp.sendEmail({ to: String(d.to).trim(), subject: d.sujet, body: d.corps });
+    }
+  } catch (err) {
+    return { ok: false, message: 'Envoi refuse par Gmail : ' + String(err && err.message ? err.message : err) };
+  }
+  return { ok: true, message: 'Courriel envoye a ' + String(d.to).trim() };
 }
 
 function recevoirDecision(d) {

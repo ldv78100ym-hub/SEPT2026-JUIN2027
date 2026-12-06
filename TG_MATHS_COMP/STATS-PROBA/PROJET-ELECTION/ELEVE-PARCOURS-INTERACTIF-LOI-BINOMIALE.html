@@ -119,6 +119,8 @@ footer a{color:#4f46e5}
 /* ── Une escale à la fois ── */
 section.st{display:none}
 section.st.on{display:block}
+.nv.locked{opacity:.42}
+.nv.locked:hover{opacity:.42}
 .stepper{display:flex;justify-content:space-between;gap:10px;margin-top:16px;padding-top:14px;border-top:1px dashed #e2e8f0}
 /* ── Plan lisible ── */
 .plrow.step{background:#eef2ff;border-color:#c7d2fe}
@@ -585,13 +587,16 @@ var SEMOJI={r1:'🔢',r2:'🎲',r3:'🌳',s1:'🔮',s2:'🎯',s3:'🔁',s4:'🤝
 var ETIME={r1:8,r2:8,r3:8,s1:12,s2:12,s3:12,s4:15,s5:15,s6:10,s7:15};
 var SECIDS={r1:'secR1',r2:'secR2',r3:'secR3',s1:'sec1',s2:'sec2',s3:'sec3',s4:'sec4',s5:'sec5',s6:'sec6',s7:'sec7'};
 var ALLVIEWS=['home'].concat(SIDS);
-var ST={name:'',diag:{done:false,score:-1,blocks:null},plan:null,view:'home',font:1,st:{}};
-function freshSt(){var o={};SIDS.forEach(function(s){o[s]={lvl:1,streak:0,wst:0,ok:0,ko:0,val:false,hint:0};});return o;}
+/* Retour arrière : escale -> révision de soutien en cas d'échec */
+var BACK={s1:'r2',s2:'r2',s3:'r3',s4:'r1',s5:'r1',s6:'r1',s7:'r3',r1:null,r2:null,r3:null};
+var ST={name:'',diag:{done:false,score:-1,blocks:null},plan:null,view:'home',font:1,st:{},next:'home',pin:null};
+function freshSt(){var o={};SIDS.forEach(function(s){o[s]={lvl:1,streak:0,wst:0,ok:0,ko:0,val:false,hint:0,skipped:false};});return o;}
 ST.st=freshSt();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(ST));}catch(e){}}
 function load(){try{var t=localStorage.getItem(KEY);if(!t)return;var o=JSON.parse(t);if(!o||typeof o!=='object')return;
   ST=o;if(!ST.diag)ST.diag={done:false,score:-1,blocks:null};if(!ST.st)ST.st={};if(!ST.view)ST.view='home';
-  SIDS.forEach(function(s){if(!ST.st[s])ST.st[s]={lvl:1,streak:0,wst:0,ok:0,ko:0,val:false,hint:0};});}
+  if(!ST.next)ST.next='home';if(ST.pin===undefined)ST.pin=null;
+  SIDS.forEach(function(s){if(!ST.st[s])ST.st[s]={lvl:1,streak:0,wst:0,ok:0,ko:0,val:false,hint:0,skipped:false};else if(ST.st[s].skipped===undefined)ST.st[s].skipped=false;});}
 catch(e){}}
 function coach(msg){$('coach').innerHTML='🧭 '+(ST.name?'<b>'+ST.name+',</b> ':'')+msg;}
 /* une seule escale à l'écran */
@@ -608,7 +613,25 @@ function show(view){
   var nv=$('nav');if(nv&&nv.children){for(i=0;i<nv.children.length;i++)nv.children[i].classList.remove('here');}
   var chip=$('nv-'+view);if(chip)chip.classList.add('here');
   try{window.scrollTo(0,0);}catch(e2){}}
-function go(s){show(s);}
+function go(s){nav(s);}
+/* Parcours guidé : seules la vue courante, l'accueil (le plan) et l'étape autorisée sont accessibles */
+function allowed(view){
+  if(view===ST.view||view==='home')return true;
+  if(ST.diag.done&&view===ST.next)return true;
+  if(view==='s7'&&CORE.every(function(x){return ST.st[x].val;}))return true;
+  return false;}
+function nextLab(){if(!ST.diag.done)return 'le test de positionnement (à l’accueil)';if(ST.pin)return SEMOJI[ST.pin]+' '+SNAMES[ST.pin];if(ST.next==='home')return 'le grand quiz final (escale 7)';return SEMOJI[ST.next]+' '+SNAMES[ST.next];}
+function nav(view){
+  if(allowed(view)){show(view);decideNext();return;}
+  if(!ST.diag.done){coach('🚦 Le parcours est guidé : commence par le test de positionnement — c’est lui qui règle tout le parcours sur ton niveau.');return;}
+  coach('🚦 Le parcours est guidé : ton étape actuelle, c’est « '+nextLab()+' ». Les escales se débloquent au fil de tes réussites : le parcours s’adapte à toi, pas l’inverse !');}
+/* Le décideur : calcule l'étape autorisée après chaque réponse, quiz ou test */
+function decideNext(){
+  if(!ST.diag.done)ST.next='home';
+  else if(ST.pin)ST.next=ST.pin;
+  else{var n=nextStation();ST.next=n||'home';}
+  refreshUI();}
+function refreshUI(){save();renderNav();renderPlan();refreshSteppers();}
 function progress(){var v=CORE.filter(function(s){return ST.st[s].val;}).length;
   $('pfill').style.width=Math.round(100*v/7)+'%';$('ppct').textContent=Math.round(100*v/7)+' %';
   $('ptxt').textContent=v+(v>1?' escales validées':' escale validée');}
@@ -622,9 +645,10 @@ function remainingMin(){var o=order(),m=0,i;
   for(i=0;i<o.length;i++){if(!ST.st[o[i]].val)m+=ETIME[o[i]];}
   return m;}
 function renderNav(){var n=$('nav');while(n.firstChild)n.removeChild(n.firstChild);
-  n.appendChild(bt('🚩 Départ','nv',function(){show('home');}));
+  n.appendChild(bt('🚩 Départ','nv',function(){nav('home');}));
   SIDS.forEach(function(s){
-    var b=bt(SEMOJI[s]+' '+SNAMES[s]+(ST.st[s].val?' ✅':''),'nv'+(ST.st[s].val?' done':''),function(){show(s);});
+    var open=(s===ST.next||s===ST.view||(s==='s7'&&CORE.every(function(x){return ST.st[x].val;})));
+    var b=bt(SEMOJI[s]+' '+SNAMES[s]+(ST.st[s].val?(ST.st[s].skipped?' ✨':' ✅'):''),'nv'+(ST.st[s].val?' done':'')+(open?'':' locked'),function(){nav(s);});
     b.id='nv-'+s;n.appendChild(b);});}
 function renderPlan(){var p=$('plan');while(p.firstChild)p.removeChild(p.firstChild);
   var o=order(),i;
@@ -633,8 +657,8 @@ function renderPlan(){var p=$('plan');while(p.firstChild)p.removeChild(p.firstCh
   tot.appendChild(mk('span','','<b>Travail restant estimé : ~'+remainingMin()+' min</b> — '+(ST.diag.done?('ton plan compte '+order().length+' escales'+((ST.plan&&order().length>7)?' dont des révisions ciblées':'')+'.'):'lance le test de positionnement pour l’ajuster à ton niveau.')));
   p.appendChild(tot);
   var head=mk('div','plrow');
-  var nxt=nextStation();
-  head.appendChild(mk('span','nm',nxt?('👉 À faire maintenant : <b>'+SEMOJI[nxt]+' '+SNAMES[nxt]+'</b> (~'+ETIME[nxt]+' min)'):(ST.final?'🏆 Parcours complet : bravo !':'🏁 Toutes les escales validées : direction le grand quiz final !')));
+  var nxt=ST.next||nextStation();
+  head.appendChild(mk('span','nm',nxt&&nxt!=='home'?('👉 À faire maintenant : <b>'+SEMOJI[nxt]+' '+SNAMES[nxt]+'</b> (~'+ETIME[nxt]+' min)'):(!ST.diag.done?'👉 À faire maintenant : <b>🧪 le test de positionnement</b> (juste en dessous) — il règle tout le parcours sur ton niveau.':(ST.final?'🏆 Parcours complet : bravo !':'🏁 Toutes les escales validées : direction le grand quiz final !'))));
   p.appendChild(head);
   var rank=0;
   for(i=0;i<o.length;i++){(function(sid){
@@ -645,8 +669,8 @@ function renderPlan(){var p=$('plan');while(p.firstChild)p.removeChild(p.firstCh
     var dots='';for(var d=1;d<=3;d++)dots+=(d<=st.lvl?'●':'○');
     row.appendChild(mk('span','lvl','Niv. '+dots));
     row.appendChild(mk('span','tme','~'+ETIME[sid]+' min'));
-    row.appendChild(mk('span','plst',st.val?'✅ validée':(st.ok>0?'🟡 en cours':'⚪ à faire')));
-    row.appendChild(bt('Aller','btn ghost',function(){show(sid);}));
+    row.appendChild(mk('span','plst',st.skipped?'✨ validée par saut':(st.val?'✅ validée':(st.ok>0?'🟡 en cours':'⚪ à faire'))));
+    row.appendChild(bt('Aller','btn ghost',function(){nav(sid);}));
     p.appendChild(row);})(o[i]);}
   if(ST.plan){for(i=0;i<REM.length;i++){(function(sid){
     if(ST.plan[sid])return;
@@ -658,17 +682,23 @@ function renderPlan(){var p=$('plan');while(p.firstChild)p.removeChild(p.firstCh
   fq.appendChild(mk('span','nm','Grand quiz final & badge'));
   fq.appendChild(mk('span','tme','~5 min'));
   fq.appendChild(mk('span','plst',ST.final?'✅ badge décroché':'⚪ à faire'));
-  fq.appendChild(bt('Aller','btn ghost',function(){show('s7');}));
+  fq.appendChild(bt('Aller','btn ghost',function(){nav('s7');}));
   p.appendChild(fq);}
 function bump(sid,good,praise){
   var st=ST.st[sid];
   if(good){st.ok++;st.streak++;st.wst=0;
-    if(st.streak>=2&&st.lvl<3){st.lvl++;st.streak=0;coach(praise||('Beau rythme ! Je passe tes exercices de l’escale '+SNAMES[sid]+' au niveau '+st.lvl+' ⭐'));}
+    if(ST.pin===sid){ST.pin=null;coach('✅ Consolidation réussie : « '+SNAMES[sid]+' » est solide — le parcours reprend son cours !');}
+    else if(st.streak>=2&&st.lvl<3){st.lvl++;st.streak=0;coach(praise||('Beau rythme ! Je passe tes exercices de l’escale '+SNAMES[sid]+' au niveau '+st.lvl+' ⭐'));}
     else coach(praise||'✅ Excellent ! Encore un ou deux comme celui-là pour grimper en difficulté.');
   }else{st.ko++;st.wst++;st.streak=0;
     if(st.wst>=2&&st.lvl>1){st.lvl--;st.wst=0;coach('Pas de panique : je redescend légèrement la difficulté pour te laisser consolider, puis on remontera 😉');}
     else coach('❌ Pas encore. Prends l’indice, réfléchis calmement : chaque erreur fait progresser !');}
-  save();renderPlan();renderNav();}
+  decideNext();
+  /* Retour arrière automatique : 3 échecs d'affilée dans l'escale en cours */
+  if(sid===ST.view&&st.wst>=3&&BACK[sid]&&!ST.pin){
+    st.wst=0;ST.pin=BACK[sid];
+    coach('↩ Trois obstacles d’affilée : le parcours t’emmène consolider « '+SNAMES[BACK[sid]]+' ». Réussis-y un exercice, puis tu reviendras plus solide.');
+    decideNext();show(ST.pin);}}
 /* ═══════════ ONBOARDING & TEST DE POSITIONNEMENT ═══════════ */
 function startJourney(){
   var v=$('inpName').value.trim();
@@ -680,7 +710,7 @@ function startJourney(){
 $('btnGo').onclick=startJourney;
 $('btnReset').onclick=function(){
   if(!confirm('Effacer toute ta progression et recommencer à zéro ?'))return;
-  ST.name='';ST.diag={done:false,score:-1,blocks:null};ST.plan=null;ST.view='home';ST.final=false;ST.st=freshSt();save();
+  ST.name='';ST.diag={done:false,score:-1,blocks:null};ST.plan=null;ST.view='home';ST.next='home';ST.pin=null;ST.final=false;XZ=null;JZ=null;ST.st=freshSt();save();
   $('whoTxt').textContent='';$('inpName').value='';$('obMsg').textContent='';$('badge').innerHTML='';
   renderNav();renderPlan();progress();show('home');
   renderTri1();renderCond3();renderTeam4();buildTri5();buildTri6();buildAsm7();
@@ -755,9 +785,9 @@ function dgFinish(){
   else{msg+='<br>📄 Solides fondations : aucune escale de révision nécessaire, ton plan reste resserré.';}
   if(D>=0.75)msg+=' Les exercices des escales démarrent à un bon niveau grâce à ton bloc « Première » réussi.';
   else msg+=' Les escales du parcours commencent en douceur, elles montent avec toi.';
-  save();renderNav();renderPlan();progress();
+  save();renderNav();renderPlan();progress();decideNext();
   box.appendChild(mk('div','qzq','🏁 '+msg+'<br>👉 Consulte « Mon plan personnalisé » juste en dessous : chaque escale y est numérotée, avec son temps estimé.'));
-  coach('Test analysé ! Lis ton plan ci-dessous : il dit exactement quoi faire, dans quel ordre, et combien de temps ça prend.');}
+  coach('Test analysé ! Ton étape actuelle : « '+nextLab()+' ». Le parcours est guidé : impossible de se perdre, chaque réponse l’adapte.');}
 
 /* ═══════════ MOTEUR D'EXERCICES ADAPTATIFS ═══════════ */
 var CUR={};
@@ -1289,22 +1319,36 @@ function quizAnswer(sid,v){var z=QZ[sid],box=$('qz-'+sid);
 function quizFinish(sid){var z=QZ[sid],box=$('qz-'+sid);
   var need=(sid==='final')?5:2;
   if(z.got>=need){
-    if(sid==='final'){ST.final=true;showBadge();}
-    else ST.st[sid].val=true;
-    save();renderNav();renderPlan();progress();
-    var nxt=nextStation();
-    box.appendChild(mk('div','qzq','🏅 <b>Validé : '+z.got+'/'+QBNK[sid].length+'</b> ! '+(sid==='final'?'Le badge est tout en bas de l’escale 7 : regarde la synthèse !':'Escale '+SNAMES[sid]+' validée : cap sur la suite !')));
-    coach(sid==='final'?'🏆 Grand quiz réussi : va admirer ton badge et ta synthèse personnelle !':(nxt?('🏅 Escale validée ! Je te conseille de continuer par : '+SEMOJI[nxt]+' '+SNAMES[nxt]+'.'):'🏅 Escale validée ! Direction l’escale 7 pour le grand quiz final 🏁'));}
-  else{box.appendChild(mk('div','qzq','📉 '+z.got+'/'+QBNK[sid].length+'. Presque ! Revois la carte « Ce qu’il faut retenir » de l’escale, puis retente : l’ordre des réponses change, et tu vas y arriver.'));
-    coach('Presque ! Un détour par la carte de révision, puis retente la validation 💪');}
-  box.appendChild(bt(sid==='final'?'↻ Retenter le quiz final':'↻ Retenter la validation','btn ghost',function(){startQuiz(sid);}));}
+    if(sid==='final'){ST.final=true;showBadge();
+      save();renderNav();renderPlan();progress();decideNext();
+      box.appendChild(mk('div','qzq','🏅 <b>Validé : '+z.got+'/'+QBNK[sid].length+'</b> ! Le badge est tout en bas de l’escale 7 : regarde la synthèse !'));
+      coach('🏆 Grand quiz réussi : va admirer ton badge et ta synthèse personnelle !');}
+    else{
+      ST.st[sid].val=true;
+      save();renderNav();renderPlan();progress();decideNext();
+      var perfect=(z.got===QBNK[sid].length&&ST.st[sid].lvl>=2&&nextStation());
+      box.appendChild(mk('div','qzq','🏅 <b>Validé : '+z.got+'/'+QBNK[sid].length+'</b> ! '+(perfect?'Sans faute et au bon niveau : un défi éclair t’attend…':'Le parcours verrouille tes acquis : une étape croisée arrive…')));
+      if(perfect)startJump(sid);
+      else startCross(sid);}}
+  else{
+    ST.st[sid].wst++;save();
+    var bk=BACK[sid];
+    if(bk){
+      ST.pin=bk;decideNext();
+      box.appendChild(mk('div','qzq','📉 '+z.got+'/'+QBNK[sid].length+'. Presque ! Mais le parcours s’adapte : retour consolidé sur « '+SNAMES[bk]+' ». Réussis-y un exercice, la validation t’attendra à nouveau.'));
+      box.appendChild(bt('↩ Retour arrière : '+SEMOJI[bk]+' '+SNAMES[bk],'btn warn',function(){nav(ST.next);}));
+      coach('↩ Retour arrière vers « '+SNAMES[bk]+' » : consolide, puis reviens chercher cette validation.');}
+    else{
+      box.appendChild(mk('div','qzq','📉 '+z.got+'/'+QBNK[sid].length+'. Presque ! Reprends la carte « Ce qu’il faut retenir » de l’escale, puis retente : l’ordre des réponses change.'));
+      box.appendChild(bt('↻ Retenter la validation','btn ghost',function(){startQuiz(sid);}));
+      coach('Presque ! Relis la carte de révision, puis retente la validation 💪');}}}
 function showBadge(){var b=$('badge');while(b.firstChild)b.removeChild(b.firstChild);
   var d=mk('div','badge');
   d.appendChild(mk('div','em','🏆'));
   d.appendChild(mk('div','','<b>Architecte du hasard</b>'+(ST.name?' — bravo '+ST.name+' !':' !')));
   var recap=mk('div','recap');
   SIDS.forEach(function(s){var st=ST.st[s];
-    recap.appendChild(mk('div','rc',SEMOJI[s]+' <b>'+SNAMES[s]+'</b><br>'+(st.val?'✅ validée':'⚠️ à valider')+' · niveau '+st.lvl+'/3 · '+st.ok+' exercices réussis'));});
+    recap.appendChild(mk('div','rc',SEMOJI[s]+' <b>'+SNAMES[s]+'</b><br>'+(st.val?('✅ validée'+(st.skipped?' par saut ✨':'')):'⚠️ à valider')+' · niveau '+st.lvl+'/3 · '+st.ok+' exercices réussis'));});
   d.appendChild(recap);
   var miss=SIDS.filter(function(s){return !ST.st[s].val;});
   if(miss.length)d.appendChild(mk('div','','💡 Pour parfaire le parcours : retourne valider '+miss.map(function(s){return SNAMES[s];}).join(', ')+'.'));
@@ -1312,20 +1356,161 @@ function showBadge(){var b=$('badge');while(b.firstChild)b.removeChild(b.firstCh
   b.appendChild(d);}
 
 /* ═══════════ INITIALISATION ═══════════ */
+/* ═══════════ ÉTAPE CROISÉE : questions qui mélangent toutes les notions vues ═══════════ */
+var XZ=null,JZ=null;
+function crossGen(sid2){
+  var g,t=0;
+  do{g=EXGEN[sid2](Math.max(1,ST.st[sid2]?Math.min(3,ST.st[sid2].lvl):1));t++;}while(g.mode==='fill'&&t<8);
+  return g;}
+function buildCross(sid,n){
+  var idx=SIDS.indexOf(sid),pool,i;
+  pool=(idx>=0?SIDS.slice(0,idx+1):SIDS.slice());
+  if(pool.length<1)pool=['r1'];
+  var picked=[];
+  while(picked.length<n){
+    var c2=choice(pool);
+    if(picked.indexOf(c2)<0)picked.push(c2);
+    if(picked.length>=pool.length)break;}
+  while(picked.length<n)picked.push(choice(pool));
+  var qs=[];
+  for(i=0;i<picked.length;i++)qs.push({sid:picked[i],g:crossGen(picked[i])});
+  return qs;}
+function startCross(sid){
+  XZ={i:0,got:0,miss:[],qs:buildCross(sid,3),sid:sid};
+  coach('🔒 Étape croisée : je mélange toutes les notions depuis le début — c’est exactement comme ça que les maths tiennent longtemps !');
+  renderCross();}
+function renderCross(){
+  var box=$('qz-'+XZ.sid),item=XZ.qs[XZ.i],g=item.g;
+  var w=mk('div','qzq','🔒 <b>Étape croisée '+(XZ.i+1)+'/'+XZ.qs.length+'</b> — piochée dans « '+SNAMES[item.sid]+' » : toutes les notions, tout le temps !<br>'+g.txt);
+  var area=mk('div','exarea');
+  if(g.mode==='mc'){
+    var cs=mk('div','choices');
+    shuffle(g.choices).forEach(function(c){cs.appendChild(bt(c,'chip',function(){crossDone(item,String(c)===item.g.ans);}));});
+    area.appendChild(cs);}
+  else if(g.mode==='chips'){
+    var cur=[],cs2=mk('div','choices');
+    g.choices.forEach(function(c){var b2=bt(c,'chip',function(){
+      var i=cur.indexOf(c);
+      if(i>=0){cur.splice(i,1);b2.classList.remove('tog');}
+      else{cur.push(c);b2.classList.add('tog');}});
+      cs2.appendChild(b2);});
+    area.appendChild(cs2);area.appendChild(document.createTextNode(' '));
+    area.appendChild(bt('Vérifier','btn',function(){crossDone(item,cur.slice().sort().join(';')===g.ans);}));}
+  else{
+    var inp=mk('input','numin');inp.type='text';inp.id='in-cross';inp.setAttribute('autocomplete','off');
+    area.appendChild(inp);area.appendChild(document.createTextNode(' '));
+    area.appendChild(bt('Vérifier','btn',function(){
+      var x=parseNum($('in-cross').value);
+      crossDone(item,!isNaN(x)&&Math.abs(x-item.g.ans)<=item.g.tol);}));}
+  w.appendChild(area);
+  var fb=mk('div','exfb');fb.id='fb-cross';w.appendChild(fb);
+  box.appendChild(w);}
+function crossDone(item,ok){
+  var fb=$('fb-cross');fb.className='exfb '+(ok?'ok':'ko');
+  if(ok){XZ.got++;fb.innerHTML='✅ Juste ! '+(item.g.exp||'');}
+  else{XZ.miss.push(item.sid);fb.innerHTML='❌ '+(item.g.exp||'');}
+  var box=$('qz-'+XZ.sid);
+  box.appendChild(bt('Suite →','btn ghost',function(){
+    XZ.i++;
+    if(XZ.i>=XZ.qs.length)crossFinish();else renderCross();}));}
+function crossFinish(){
+  var box=$('qz-'+XZ.sid),sid=XZ.sid,miss=XZ.miss,got=XZ.got;
+  XZ=null;
+  if(got>=2){
+    ST.pin=null;decideNext();
+    box.appendChild(mk('div','qzq','🌟 <b>Synthèse validée : '+got+'/3</b> — tout tient ! Le parcours continue sur « '+nextLab()+' ».'));
+    coach('🌟 Croisée réussie : cap sur « '+nextLab()+' » !');
+    box.appendChild(bt('Continuer → '+nextLab(),'btn good',function(){nav(ST.next);}));}
+  else{
+    var e=miss[0]||'r1',bk=BACK[e]||e;
+    ST.pin=bk;
+    if(ST.st[e]&&ST.st[e].lvl>1)ST.st[e].lvl--;
+    decideNext();
+    box.appendChild(mk('div','qzq','📉 '+got+'/3 : il y a une base à consolider — retour sur « '+SNAMES[bk]+' ». Réussis-y un exercice, puis le parcours te ramènera.'));
+    coach('↩ Retour arrière vers « '+SNAMES[bk]+' » : c’est le parcours qui s’adapte à toi !');
+    box.appendChild(bt('↩ Retour arrière : '+SEMOJI[bk]+' '+SNAMES[bk],'btn warn',function(){nav(ST.next);}));}
+  save();}
+
+/* ═══════════ DÉFI SAUT : valider l'escale suivante d'avance ═══════════ */
+function startJump(sid){
+  var tgt=nextStation();
+  if(!tgt){startCross(sid);return;}
+  JZ={i:0,got:0,sid:sid,tgt:tgt,qs:[crossGen(tgt),crossGen(tgt)]};
+  coach('🚀 Défi éclair : 2 questions sur « '+SNAMES[tgt]+' », l’escale suivante. 2/2 et tu la sautes : validée d’office !');
+  renderJump();}
+function renderJump(){
+  var box=$('qz-'+JZ.sid),g=JZ.qs[JZ.i];
+  var w=mk('div','qzq','🚀 <b>Défi éclair '+(JZ.i+1)+'/2</b> — « '+SNAMES[JZ.tgt]+' » sans l’avoir parcourue : oses !<br>'+g.txt);
+  var area=mk('div','exarea');
+  if(g.mode==='mc'){
+    var cs=mk('div','choices');
+    shuffle(g.choices).forEach(function(c){cs.appendChild(bt(c,'chip',function(){jumpDone(String(c)===g.ans);}));});
+    area.appendChild(cs);}
+  else if(g.mode==='chips'){
+    var cur=[],cs2=mk('div','choices');
+    g.choices.forEach(function(c){var b2=bt(c,'chip',function(){
+      var i=cur.indexOf(c);
+      if(i>=0){cur.splice(i,1);b2.classList.remove('tog');}
+      else{cur.push(c);b2.classList.add('tog');}});
+      cs2.appendChild(b2);});
+    area.appendChild(cs2);area.appendChild(document.createTextNode(' '));
+    area.appendChild(bt('Vérifier','btn',function(){jumpDone(cur.slice().sort().join(';')===g.ans);}));}
+  else{
+    var inp=mk('input','numin');inp.type='text';inp.id='in-jump';inp.setAttribute('autocomplete','off');
+    area.appendChild(inp);area.appendChild(document.createTextNode(' '));
+    area.appendChild(bt('Vérifier','btn',function(){
+      var x=parseNum($('in-jump').value);
+      jumpDone(!isNaN(x)&&Math.abs(x-g.ans)<=g.tol);}));}
+  w.appendChild(area);
+  var fb=mk('div','exfb');fb.id='fb-jump';w.appendChild(fb);
+  box.appendChild(w);}
+function jumpDone(ok){
+  var fb=$('fb-jump');fb.className='exfb '+(ok?'ok':'ko');
+  fb.innerHTML=ok?'✅ Juste !':'❌ Pas grave : on ira par la voie normale.';
+  if(ok)JZ.got++;
+  var box=$('qz-'+JZ.sid);
+  box.appendChild(bt('Suite →','btn ghost',function(){
+    JZ.i++;
+    if(JZ.i>=JZ.qs.length)jumpFinish();else renderJump();}));}
+function jumpFinish(){
+  var sid=JZ.sid,tgt=JZ.tgt,got=JZ.got;
+  JZ=null;
+  if(got===2){
+    ST.st[tgt].val=true;ST.st[tgt].skipped=true;
+    save();renderNav();renderPlan();progress();
+    box_msg(sid,'✨ <b>Saut réussi !</b> « '+SNAMES[tgt]+' » est validée d’office — tu la traverses en vol !');
+    coach('✨ Escale « '+SNAMES[tgt]+' » sautée et validée : le parcours récompense ta maîtrise !');}
+  else{
+    box_msg(sid,'👀 Pas de saut cette fois : on découvrira « '+SNAMES[tgt]+' » normalement — c’est tout aussi bien.');
+    coach('Presque pour le saut : la voie normale t’attend, aucun souci !');}
+  startCross(sid);}
+function box_msg(sid,html){var b=$('qz-'+sid);if(b)b.appendChild(mk('div','qzq',html));}
+
+/* ═══════════ STEPPER GUIDÉ : un seul bouton Continuer, calculé par le parcours ═══════════ */
+var STEPPERS={};
 function addSteppers(){
-  ALLVIEWS.forEach(function(v,i){
+  ALLVIEWS.forEach(function(v){
     var sec=$(v==='home'?'sec0':SECIDS[v]);if(!sec)return;
-    var pv=ALLVIEWS[(i-1+ALLVIEWS.length)%ALLVIEWS.length];
-    var nx=ALLVIEWS[(i+1)%ALLVIEWS.length];
-    var lab=function(x){return x==='home'?'🚩 Départ':SEMOJI[x]+' '+SNAMES[x];};
     var st=mk('div','stepper');
-    st.appendChild(bt('← '+lab(pv),'btn ghost',function(){show(pv);}));
-    st.appendChild(bt(lab(nx)+' →','btn ghost',function(){show(nx);}));
-    sec.appendChild(st);});}
+    var b1=bt('🗺️ Mon plan','btn ghost',function(){nav('home');});
+    var b2=bt('…','btn good',function(){});
+    st.appendChild(b1);st.appendChild(b2);
+    sec.appendChild(st);
+    STEPPERS[v]=b2;});
+  refreshSteppers();}
+function refreshSteppers(){
+  ALLVIEWS.forEach(function(v){
+    var b=STEPPERS[v];if(!b)return;
+    if(v==='home'){
+      if(!ST.diag.done){b.innerHTML='🧪 Fais d’abord le test de positionnement ci-dessus';b.onclick=function(){coach('🧪 Le test de positionnement, juste au-dessus : c’est lui qui règle ton parcours sur ton niveau !');};}
+      else{b.innerHTML='👉 Suis « À faire maintenant » dans ton plan';b.onclick=function(){coach('👉 Ton plan indique l’étape à faire maintenant : c’est la seule porte ouverte, et c’est fait exprès !');};}
+      return;}
+    if(ST.pin===v){b.innerHTML='🎯 Consolide ici : réussis un exercice';b.onclick=function(){coach('🎯 Tu es pile au bon endroit : réussis un exercice de cette escale, et le parcours te relance tout seul !');};}
+    else if(ST.next==='home'){b.innerHTML='🏁 Toutes validées : grand quiz final !';b.onclick=function(){nav('home');};}
+    else if(ST.next===v){b.innerHTML='🎯 Cette escale est ton étape actuelle !';b.onclick=function(){coach('🎯 Entraîne-toi ici, puis passe la validation : c’est ton étape du moment.');};}
+    else{b.innerHTML='🧭 Continuer : '+SEMOJI[ST.next]+' '+SNAMES[ST.next]+' →';b.onclick=function(){nav(ST.next);};}});}
 (function init(){
   load();
-  if(ST.name){$('whoTxt').textContent='👤 '+ST.name;
-    coach('Content de te revoir'+(ST.name?', '+ST.name:'')+' ! Ton plan ci-dessous indique où reprendre.');}
   applyFont();
   renderNav();renderPlan();progress();
   renderTri1();renderCond3();renderTeam4();
@@ -1335,6 +1520,10 @@ function addSteppers(){
   $('btnFinal').onclick=function(){startQuiz('final');};
   updF7();
   addSteppers();
+  decideNext();
+  if(ST.name){$('whoTxt').textContent='👤 '+ST.name;
+    coach('Content de te revoir'+(ST.name?', '+ST.name:'')+' ! Ton étape actuelle : « '+nextLab()+' ». Le parcours est guidé : il s’adapte à chacune de tes réponses.');}
+  else coach('Bienvenue ! Je suis ton guide : commence par te présenter, puis le test de positionnement réglera tout le parcours sur ton niveau.');
   show(ST.view||'home');
 })();
 </script>

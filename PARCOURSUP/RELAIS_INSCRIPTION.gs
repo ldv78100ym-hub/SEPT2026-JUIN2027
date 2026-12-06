@@ -34,7 +34,9 @@ var CHEM = {
   data: 'PARCOURSUP/DATA/',
   coms: 'PARCOURSUP/COMMENTAIRES/',
   equipe: 'PARCOURSUP/EQUIPE/',
-  secours: 'PARCOURSUP/SECOURS/'
+  secours: 'PARCOURSUP/SECOURS/',
+  evalRecopies: 'EVALUATIONS/GRAPHES/RECOPIES/',
+  evalListe: 'EVALUATIONS/GRAPHES/LISTE.json'
 };
 var MAXLIGNE = 200000;
 var RE_LIGNE1 = /^PSUP1\|[A-Za-z0-9+/=]{16,30}\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]+$/;
@@ -42,8 +44,13 @@ var RE_LIGNE2 = /^PSUP2\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]{300,900}\|[A-Za-z
 var RE_PSEUDO = /^[A-Za-zÀ-ÿ0-9 '’\-_.]+$/;
 var RE_ID = /^E[A-Z0-9]{1,12}$/;
 var RE_AVISC = /^AVISC\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]+$/;
+/* Évaluations chiffrées (EVG) : copie élève en 2 lignes + registre. */
+var RE_EVAL1 = /^EVG1\|[A-Za-z0-9+/=]{16,30}\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]+$/;
+var RE_EVAL2 = /^EVG2\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]{300,900}\|[A-Za-z0-9+/=]+$/;
+var RE_EVALID = /^EVG-[A-Z0-9]{2,14}-[A-F0-9]{4}$/;
+var MAX_EVAL_LISTE = 400;
 var MAX_COMS = 100;
-var VERSION = '2026-12-06-a';   // marqueur : visible dans la réponse du ping /exec
+var VERSION = '2026-12-06-b';   // marqueur : visible dans la réponse du ping /exec
 
 /* ================= Cœur pur (testé hors ligne) ================= */
 
@@ -237,6 +244,7 @@ function doPost(e) {
     else if (d && d.type === 'equipe') rep = recevoirEquipe(d);
   else if (d && d.type === 'comment') rep = recevoirCommentaire(d);
     else if (d && d.type === 'courriel') rep = recevoirCourriel(d);
+    else if (d && d.type === 'eval') rep = recevoirEval(d);
     else rep = { ok: false, message: 'Type de requête inconnu.' };
   } catch (err) {
     rep = { ok: false, message: 'Requête illisible.' };
@@ -454,6 +462,67 @@ function recevoirCourriel(d) {
     return { ok: false, message: 'Envoi refuse par Gmail : ' + String(err && err.message ? err.message : err) };
   }
   return { ok: true, message: 'Courriel envoye a ' + String(d.to).trim() };
+}
+
+/* ================= Évaluations chiffrées (EVG) =================
+   Les élèves déposent leur copie chiffrée (2 lignes EVG1/EVG2) à la
+   remise d'une évaluation en ligne. Le relais ne voit AUCUN contenu
+   en clair : il écrit le fichier tel quel et tient un registre.
+   Authentification : le code d'accès de l'évaluation (propriété
+   MDP_EVAL pour le code standard, MDP_EVAL_PAP pour le code PAP),
+   ou le mot de passe enseignant (MDP_PROF, dépôts de secours). */
+
+function validerEval(d) {
+  if (!d || typeof d !== 'object') return { ok: false, message: 'Requête invalide.' };
+  var id = String(d.id || '');
+  if (!RE_EVALID.test(id)) return { ok: false, message: 'Identifiant de copie invalide.' };
+  var nom = String(d.nom || '');
+  if (nom.length < 2 || nom.length > 80) return { ok: false, message: 'Nom invalide.' };
+  var mode = String(d.mode || 'std');
+  if (mode !== 'std' && mode !== 'pap') return { ok: false, message: 'Mode inconnu.' };
+  if (typeof d.l1 !== 'string' || !RE_EVAL1.test(d.l1) || d.l1.length > MAXLIGNE) {
+    return { ok: false, message: 'Bloc EVG1 invalide : régénérez la copie depuis la page.' };
+  }
+  if (typeof d.l2 !== 'string' || !RE_EVAL2.test(d.l2) || d.l2.length > MAXLIGNE) {
+    return { ok: false, message: 'Bloc EVG2 invalide : régénérez la copie depuis la page.' };
+  }
+  return { ok: true, message: '', id: id, nom: nom, mode: mode };
+}
+
+function verifierCodeEval(code) {
+  var p = props();
+  if (comparerMdp(code, p.MDP_EVAL)) return true;
+  if (comparerMdp(code, p.MDP_EVAL_PAP)) return true;
+  return false;
+}
+
+function recevoirEval(d) {
+  var authentifie = verifierCodeEval(d.code) || verifierMdpProf(d.mdp);
+  if (!authentifie) return { ok: false, message: 'Code d\'accès à l\'évaluation incorrect.' };
+  var v = validerEval(d);
+  if (!v.ok) return { ok: false, message: v.message };
+  var registre = lireJSON(CHEM.evalListe, { depots: [] });
+  var depots = (registre && registre.depots) ? registre.depots : [];
+  var deja = depots.filter(function (x) { return x.id === v.id; })[0] || null;
+  if (deja && deja.scelle) {
+    return { ok: false, message: 'Cette copie a déjà été déposée et scellée.' };
+  }
+  var maintenant = new Date().toISOString();
+  var fichiers = [
+    { chemin: CHEM.evalRecopies + v.id + '.txt', contenu: d.l1 + '\n' + d.l2 + '\n' }
+  ];
+  if (deja) {
+    deja.nb = (deja.nb || 1) + 1;   /* redépôt : gardé, compté */
+    deja.dernier = maintenant;
+  } else {
+    depots.push({ id: v.id, nom: v.nom, mode: v.mode, date: maintenant, nb: 1, scelle: true });
+  }
+  if (depots.length > MAX_EVAL_LISTE) depots = depots.slice(depots.length - MAX_EVAL_LISTE);
+  fichiers.push({ chemin: CHEM.evalListe, contenu: JSON.stringify({ depots: depots }, null, 1) + '\n' });
+  var r = commitFichiers(fichiers, 'relais eval : copie ' + v.id);
+  if (!r.ok) return { ok: false, message: 'Dépôt GitHub inaccessible (' + r.message + ').' };
+  return { ok: true, sha: r.sha,
+    message: 'copie déposée et horodatée (GitHub ' + String(r.sha || '').slice(0, 7) + ')' };
 }
 
 function recevoirDecision(d) {

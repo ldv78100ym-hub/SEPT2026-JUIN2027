@@ -60,7 +60,7 @@ code{background:#e2e8f0;border-radius:5px;padding:1px 6px;font-size:13px}
         Déployez ensuite → <b>Nouveau déploiement</b> → Application web (Exécuter en tant que : moi ; Accès : tout le monde). L'URL <code>/exec</code> reste identique à celle de <code>CONFIG_EVAL.txt</code>.</li>
       <li><b>Codes d'accès</b> : distribués sur papier au début de l'épreuve. Ils ne figurent nulle part sur GitHub : seuls leurs empreintes SHA-256 sont publiques.</li>
       <li><b>Vérification</b> : ouvrez la page élève, cliquez « Tester le relais » ci-dessous, puis vérifiez que le dossier <code>EVALUATIONS/GRAPHES/RECOPIES</code> se remplit lors d'une copie test.</li>
-      <li><b>PAP</b> : les élèves concernés reçoivent le code PAP → 66 min 40 s (temps majoré d'un tiers), guidage méthodologique affichable et un distracteur écarté sur 4 QCM ; l'usage du guidage est enregistré dans la copie.</li>
+      <li><b>PAP</b> : les élèves concernés reçoivent le code PAP → même durée de 50 minutes que les autres (le temps est un incontournable), mais sujet allégé (6 questions retirées, barème renormalisé sur 20), guidage méthodologique renforcé affichable et un distracteur écarté sur 7 QCM ; l'usage du guidage est enregistré dans la copie.</li>
     </ol>
     <button class="btn" id="btnPing"> Tester le relais</button>
     <div id="pingMsg"></div>
@@ -124,7 +124,6 @@ code{background:#e2e8f0;border-radius:5px;padding:1px 6px;font-size:13px}
   </div>
 </div>
 </div>
-
 <script>
 /* ============================================================
    Console professeur — Évaluation Graphes (h458)
@@ -210,10 +209,27 @@ function parseNum(v) {
 }
 
 /* ---------- scorage ---------- */
+/* Sujet PAP allégé : les questions papSkip ne sont pas posées en mode pap.
+   Total visible PAP = 16,5 pts ; la note est renormalisée sur 20. */
+function maxCopie(copie) {
+  var m = 0;
+  BAREME.exos.forEach(function (ex) {
+    ex.qs.forEach(function (q) {
+      if (copie && copie.mode === "pap" && q.papSkip) return;
+      m += q.pts;
+    });
+  });
+  return m;
+}
 function scorerCopie(copie) {
   var res = { auto: 0, manuel: 0, enAttente: [], detail: [], total: 0 };
   BAREME.exos.forEach(function (ex) {
     ex.qs.forEach(function (q) {
+      if (copie.mode === "pap" && q.papSkip) {
+        var sk = { qid: q.id, pts: q.pts, val: undefined, p: 0, rep: "non posée (sujet PAP allégé)", skip: true };
+        res.detail.push(sk);
+        return;
+      }
       var val = copie.rep ? copie.rep[q.id] : undefined;
       var r = scorerQ(q, val);
       r.qid = q.id; r.pts = q.pts; r.val = val;
@@ -342,7 +358,11 @@ function ajouterCopie(txt, source) {
 function totalCopie(c) {
   var man = 0;
   Object.keys(c.manuel).forEach(function (k) { man += c.manuel[k] || 0; });
-  return { auto: c.score.auto, manuel: man, total: c.score.auto + man };
+  var brut = c.score.auto + man;
+  var max = maxCopie(c.copie);
+  /* renormalisation : copies PAP notées sur leur total visible (16,5) ramené à 20 */
+  var total = (c.copie.mode === "pap" && max > 0) ? brut * 20 / max : brut;
+  return { auto: c.score.auto, manuel: man, brut: brut, max: max, total: Math.round(total * 100) / 100 };
 }
 
 /* ---------- UI ---------- */
@@ -364,7 +384,8 @@ function renderTable() {
       "<td>" + (c.copie.mode === "pap" ? "PAP" : "std") + "</td>" +
       "<td>" + t.auto.toFixed(2) + "</td>" +
       "<td>" + t.manuel.toFixed(2) + "</td>" +
-      "<td><b>" + t.total.toFixed(2) + " / 20</b></td>" +
+      "<td><b>" + t.total.toFixed(2) + " / 20</b>" +
+        (c.copie.mode === "pap" ? '<br><span class="mini">brut : ' + t.brut.toFixed(2) + " / " + t.max.toFixed(1) + " (renorm.)</span>" : "") + "</td>" +
       "<td>" + (att > 0 ? '<span class="warnbadge">' + att + " à évaluer</span>" : "✓") + "</td>" +
       "<td>" + (c.fraude.length ? '<span class="badbadge">⚠ ' + c.fraude.length + "</span>" : "—") + "</td>" +
       '<td><button class="btn" style="padding:5px 10px;font-size:12px" data-voir="' + i + '">Détail</button></td>' +
@@ -393,6 +414,10 @@ function voirCopie(i) {
     h += '<tr><td colspan="5" style="background:#e2e8f0;font-weight:700;padding:6px">' + esc(ex.titre) + "</td></tr>";
     ex.qs.forEach(function (q) {
       var d = c.score.detail.filter(function (x) { return x.qid === q.id; })[0] || { p: 0 };
+      if (d.skip) {
+        h += "<tr><td>" + q.id + '</td><td colspan="4" class="mini" style="color:#64748b">Question non posée (sujet PAP allégé : ' + q.pts + " pt" + (q.pts > 1 ? "s" : "") + " réattribués par renormalisation)</td></tr>";
+        return;
+      }
       var man = c.manuel[q.id] !== undefined;
       var repTxt = "";
       if (q.type === "qcm") repTxt = (d.val || []).map(function (i2) { return esc(q.opts[i2] || "?"); }).join(" ; ") || "—";
@@ -414,7 +439,9 @@ function voirCopie(i) {
   h += "</table>";
   var t = totalCopie(c);
   h += '<p style="font-size:18px"><b>Note actuelle : ' + t.total.toFixed(2) + " / 20</b> (auto " + t.auto.toFixed(2) +
-    " + manuel " + t.manuel.toFixed(2) + ")</p>";
+    " + manuel " + t.manuel.toFixed(2) + ")" +
+    (c.copie.mode === "pap" ? ' — sujet PAP allégé : brut ' + t.brut.toFixed(2) + " / " + t.max.toFixed(1) +
+      ", ramené proportionnellement à 20" : "") + "</p>";
   h += '<button class="btn" id="btnRetourListe">◀ Retour à la liste</button>';
   $("zoneDetail").innerHTML = h;
   $("zoneListe").style.display = "none";
@@ -436,12 +463,13 @@ function voirCopie(i) {
 }
 function exporterCSV() {
   if (!COPIES.length) { msg("csvMsg", "Aucune copie à exporter.", "warn"); return; }
-  var lignes = ["Nom;Prenom;Classe;Mode;Id;Auto;Manuel;Total;/20;Alertes fraude"];
+  var lignes = ["Nom;Prenom;Classe;Mode;Id;Auto;Manuel;Brut;Max;Note /20;Alertes fraude"];
   COPIES.forEach(function (c) {
     var t = totalCopie(c);
     lignes.push([c.copie.nom, c.copie.prenom, c.copie.classe, c.copie.mode, c.copie.id,
       t.auto.toFixed(2).replace(".", ","), t.manuel.toFixed(2).replace(".", ","),
-      t.total.toFixed(2).replace(".", ","), t.total.toFixed(2).replace(".", ","),
+      t.brut.toFixed(2).replace(".", ","), t.max.toFixed(1).replace(".", ","),
+      t.total.toFixed(2).replace(".", ","),
       '"' + c.fraude.join(" | ").replace(/"/g, "'") + '"'].join(";"));
   });
   var b = new Blob(["\ufeff" + lignes.join("\r\n")], { type: "text/csv" });

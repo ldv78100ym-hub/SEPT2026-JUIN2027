@@ -169,7 +169,8 @@ var QDATA = {
  "evalId": "EVG-GRAPHES-2026-12",
  "titre": "Évaluation — Graphes (Mathématiques Expertes)",
  "dureeStdSec": 3000,
- "dureePapSec": 4000,
+ "dureePapSec": 3000,
+ "papAdapte": "Les élèves PAP passent l'épreuve en 50 minutes comme les autres. Compensation : 6 questions retirées (E1Q2, E1Q9, E1Q11, E2Q3, E3Q6, E4Q2 ; total visible 16,5 pts) ramenées proportionnellement à /20, guidage méthodologique renforcé et distracteur écarté sur 7 QCM.",
  "exos": [
   {
    "id": "E1",
@@ -200,6 +201,7 @@ var QDATA = {
      "type": "text",
      "pts": 0.75,
      "min": 30,
+     "papSkip": true,
      "enonce": "Calculer la somme des degrés de tous les sommets, puis vérifier la cohérence avec le nombre d'arêtes (lemme des poignées de mains). Détaillez le calcul."
     },
     {
@@ -325,6 +327,7 @@ var QDATA = {
      "type": "text",
      "pts": 0.5,
      "min": 30,
+     "papSkip": true,
      "enonce": "Justifier la réponse précédente à l'aide des degrés des sommets (nommer les sommets concernés)."
     },
     {
@@ -344,6 +347,7 @@ var QDATA = {
      "type": "text",
      "pts": 0.25,
      "min": 30,
+     "papSkip": true,
      "enonce": "Justifier la valeur de χ(G) (minorant + coloration)."
     }
    ]
@@ -402,6 +406,7 @@ var QDATA = {
      "id": "E2Q3",
      "type": "num",
      "pts": 0.5,
+     "papSkip": true,
      "enonce": "De même, déterminer le nombre de chemins de longueur exactement 3 de A à D (coefficient de N³).",
      "items": [
       {
@@ -536,6 +541,7 @@ var QDATA = {
      "type": "text",
      "pts": 0.75,
      "min": 40,
+     "papSkip": true,
      "enonce": "Interpréter le résultat : que deviennent les parts de marché à long terme ?"
     }
    ]
@@ -566,6 +572,7 @@ var QDATA = {
      "type": "text",
      "pts": 0.75,
      "min": 60,
+     "papSkip": true,
      "enonce": "Montrer que les degrés 0 et n−1 ne peuvent pas être atteints simultanément dans un même graphe simple d'ordre n ≥ 2.",
      "papHint": "Supposez qu'un sommet isolé existe : que pouvez-vous dire des voisins des autres sommets ? Et réciproquement ?"
     },
@@ -575,7 +582,7 @@ var QDATA = {
      "pts": 0.75,
      "min": 60,
      "enonce": "Conclure la démonstration du théorème (principe des tiroirs) : pourquoi deux sommets ont-ils forcément le même degré ?",
-     "papHint": "Comptez les valeurs possibles dans chacun des deux cas de la question précédente, puis comparez au nombre de sommets."
+     "papHint": "On admet (question précédente) que les degrés 0 et n−1 ne peuvent pas être atteints simultanément : les valeurs réalisables sont donc soit 0 à n−2, soit 1 à n−1, soit au plus n−1 valeurs. Comparez ce nombre de valeurs au nombre n de sommets, puis appliquez le principe des tiroirs."
     },
     {
      "id": "E4Q4",
@@ -929,7 +936,7 @@ function parserConfig(txt) {
   m = txt.match(RE_CFG.hPap); c.hPap = m ? m[1] : "";
   m = txt.match(RE_CFG.evalId); c.evalId = m ? m[1] : "EVG-GRAPHES";
   m = txt.match(RE_CFG.dStd); c.dureeStd = m ? parseInt(m[1], 10) : 3000;
-  m = txt.match(RE_CFG.dPap); c.dureePap = m ? parseInt(m[1], 10) : 4000;
+  m = txt.match(RE_CFG.dPap); c.dureePap = m ? parseInt(m[1], 10) : 3000;
   m = txt.match(RE_CFG.cle); c.clePub = m ? m[1] : "";
   if (!c.hStd || !c.hPap) return null;
   return c;
@@ -983,6 +990,16 @@ var TOUTES_Q = [];
     ex.qs.forEach(function (q) { TOUTES_Q.push(q); });
   });
 })();
+/* Sujet PAP allégé : en mode pap, les questions papSkip ne sont ni affichées
+   ni comptées (le barème est renormalisé sur 20 côté correction). */
+function qVisibles(ex) {
+  return (S && S.mode === "pap") ? ex.qs.filter(function (q) { return !q.papSkip; }) : ex.qs;
+}
+function toutesVisibles() {
+  var a = [];
+  QDATA.exos.forEach(function (ex) { qVisibles(ex).forEach(function (q) { a.push(q); }); });
+  return a;
+}
 function repFaite(q) {
   var v = S.rep[q.id];
   if (v === undefined || v === null) return false;
@@ -996,7 +1013,7 @@ function repFaite(q) {
 }
 function nbRepFaits() {
   var n = 0;
-  TOUTES_Q.forEach(function (q) { if (repFaite(q)) n++; });
+  toutesVisibles().forEach(function (q) { if (repFaite(q)) n++; });
   return n;
 }
 
@@ -1006,8 +1023,9 @@ function initAccueil() {
     CFG = c;
     $("cfgEtat").innerHTML = "✅ Configuration chargée (évaluation <b>" + esc(c.evalId) + "</b>).";
     $("cadreId").style.display = "block";
-    $("dureeTxt").textContent = Math.round(c.dureeStd / 60) + " minutes en version standard ; " +
-      Math.floor(c.dureePap / 3600) + " h " + Math.round((c.dureePap % 3600) / 60) + " min pour les élèves à besoins particuliers (PAP).";
+    $("dureeTxt").textContent = "Durée de l'épreuve : " + Math.round(c.dureeStd / 60) + " minutes, " +
+      "identique pour tous les élèves, y compris à besoins particuliers (PAP) : " +
+      "le sujet PAP est allégé et guidé pour tenir dans ce temps, la note reste ramenée sur 20.";
     $("btnStart").disabled = false;
     repriseAuto();
   }).catch(function (e) {
@@ -1129,7 +1147,7 @@ function entrerEpreuve() {
   $("cadreReprise").style.display = "none";
   $("scrE").style.display = "block";
   $("hdr").style.display = "block";
-  $("modeBadge").innerHTML = (S.mode === "pap" ? '<span class="papbadge">PAP · temps majoré</span>' : "") +
+  $("modeBadge").innerHTML = (S.mode === "pap" ? '<span class="papbadge">PAP · sujet allégé + guidage renforcé · durée 50 min · note sur 20</span>' : "") +
     " " + esc(S.nom + " " + S.prenom) + " · " + esc(S.classe);
   activerAntiFraude();
   if (FS_OK) {
@@ -1258,19 +1276,20 @@ function allerExo(i) {
 function renderOnglets() {
   var h = "";
   QDATA.exos.forEach(function (ex, i) {
-    var faits = ex.qs.filter(repFaite).length;
-    var f = faits === ex.qs.length;
+    var vis = qVisibles(ex);
+    var faits = vis.filter(repFaite).length;
+    var f = faits === vis.length;
     h += '<span class="ong ' + (i === EXO_I ? "actif" : "") + '" data-i="' + i + '" style="' +
       (f ? "border-color:#16a34a;" : "") + '">' + esc(ex.titre.split("—")[0].trim()) +
-      '<span class="p">' + faits + "/" + ex.qs.length + "</span></span>";
+      '<span class="p">' + faits + "/" + vis.length + "</span></span>";
   });
   $("onglets").innerHTML = h;
   Array.prototype.forEach.call($("onglets").children, function (el) {
     el.addEventListener("click", function () { allerExo(parseInt(el.dataset.i, 10)); });
   });
   var tot = nbRepFaits();
-  $("avancement").textContent = "Réponses fournies : " + tot + " / " + TOUTES_Q.length +
-    " questions · Barème total : 20 points";
+  $("avancement").textContent = "Réponses fournies : " + tot + " / " + toutesVisibles().length +
+    " questions · Barème total : 20 points" + (S && S.mode === "pap" ? " (sujet PAP allégé : points ramenés proportionnellement à 20)" : "");
   $("btnPrec").disabled = EXO_I === 0;
   $("btnSuiv").disabled = EXO_I === QDATA.exos.length - 1;
 }
@@ -1279,10 +1298,15 @@ function renderOnglets() {
 function renderExercice() {
   var ex = QDATA.exos[EXO_I];
   var svg = ex.id === "E1" ? SVG_G : (ex.id === "E2" ? SVG_D : (ex.id === "E3" ? SVG_P : ""));
-  var h = '<div class="carte"><h2>' + esc(ex.titre) + ' <span class="pts" style="float:right">' + ex.points + " pts</span></h2>" +
+  var vis = qVisibles(ex);
+  var ptsVis = 0;
+  vis.forEach(function (q) { ptsVis += q.pts; });
+  var ptsTxt = (S && S.mode === "pap" && ptsVis !== ex.points) ?
+    ptsVis + " pts (sujet allégé, ramené sur 20)" : ex.points + " pts";
+  var h = '<div class="carte"><h2>' + esc(ex.titre) + ' <span class="pts" style="float:right">' + ptsTxt + "</span></h2>" +
     (svg ? '<div style="text-align:center">' + svg + "</div>" : "") +
     "<p>" + ex.consigne + "</p></div>";
-  ex.qs.forEach(function (q) { h += renduQ(q); });
+  vis.forEach(function (q) { h += renduQ(q); });
   $("zoneQ").innerHTML = h;
   binderQ();
 }
@@ -1421,7 +1445,7 @@ function noter(q, el) {
 /* ---------- remise ---------- */
 function remettre(auto) {
   if (!S || S.submitted) return;
-  var manq = TOUTES_Q.length - nbRepFaits();
+  var manq = toutesVisibles().length - nbRepFaits();
   if (!auto) {
     var c = manq > 0 ?
       confirm("Il reste " + manq + " question(s) sans réponse. Remettre maintenant ?") :
@@ -1501,42 +1525,16 @@ if (!detecterReprise()) {
 }
 
 </script>
-
 <script>
-/* Suivi d'usage anonyme et invisible v4 (compteurs publics CountAPI, aucune donnee personnelle, aucune inscription).
+/* Suivi d'usage anonyme et invisible v2 (compteurs publics CountAPI, aucune donnee personnelle, aucune inscription).
    Incremente 15 compteurs d'usage : document, depot et global, chacun sur 5 periodes (total, annee, mois, semaine ISO, jour).
-   Ajoute 6 compteurs de dispersion : un identifiant aleatoire LOCAL (localStorage, jamais transmis) range anonymement
-   dans 1 panier parmi 64 (total, annee, mois, jour) et, par document, le cumul et le jour du panier,
-   pour estimer le nombre de postes distincts et dater leurs visites par document, sans donnee personnelle.
-   v4 : 2 compteurs supplementaires par document et par panier (cumul, jour) pour dater les visites de chaque poste.
-   v3 : exclusion du poste de l'auteur. Ouvrir une fois une page avec ?nocount (ou #nocount) installe un marqueur local
-   qui desactive le comptage pour ce navigateur ; ?recompte le reactive. Effet futur uniquement, par navigateur.
+   Ajoute 4 compteurs de dispersion : un identifiant aleatoire LOCAL (localStorage, jamais transmis) range anonymement
+   dans 1 panier parmi 64 (total, annee, mois, jour), pour estimer le nombre de postes distincts sans donnee personnelle.
    Page d'analyse : STATISTIQUES_GITHUB.html a la racine de SEPT2026-JUIN2027. Rien ne s'affiche sur la page. */
 (function(){
   try{
-    var B="ymc7k2x9";
-    var q=(location.search+"#"+location.hash).toLowerCase();
-    var msg="";
-    if(q.indexOf("nocount")>-1){
-      try{localStorage.setItem(B+"_off","1")}catch(e2){}
-      msg="Comptage d\xE9sactiv\xE9 sur ce navigateur : vos futures visites ne compteront plus. R\xE9activation : ?recompte.";
-    }else if(q.indexOf("recompte")>-1){
-      try{localStorage.removeItem(B+"_off")}catch(e2){}
-      msg="Comptage r\xE9activ\xE9 sur ce navigateur.";
-    }
-    if(msg){
-      try{
-        var nb=document.createElement("div");
-        nb.textContent=msg;
-        nb.setAttribute("style","position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483647;background:#101632;color:#fff;padding:10px 16px;border-radius:10px;font:13px/1.45 system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.35);max-width:90vw;text-align:center");
-        (document.body||document.documentElement).appendChild(nb);
-        setTimeout(function(){if(nb.parentNode)nb.parentNode.removeChild(nb)},9000);
-      }catch(e2){}
-    }
-    var off=false;
-    try{off=localStorage.getItem(B+"_off")==="1"}catch(e2){}
-    if(off)return;
     var IDS=["h457","r26","GLOBAL"];
+    var B="ymc7k2x9";
     var seen=B+"_v_"+IDS[0];
     if(sessionStorage.getItem(seen))return;
     sessionStorage.setItem(seen,"1");
@@ -1563,11 +1561,10 @@ if (!detecterReprise()) {
       fetch(U+B+"_"+bk+"_"+y).catch(function(){});
       fetch(U+B+"_"+bk+"_"+y+"-"+m).catch(function(){});
       fetch(U+B+"_"+bk+"_"+y+"-"+m+"-"+j).catch(function(){});
-      fetch(U+B+"_"+IDS[0]+"_"+bk).catch(function(){});
-      fetch(U+B+"_"+IDS[0]+"_"+bk+"_"+y+"-"+m+"-"+j).catch(function(){});
     }catch(e){}
   }catch(e){}
 })();
 </script>
+
 </body>
 </html>

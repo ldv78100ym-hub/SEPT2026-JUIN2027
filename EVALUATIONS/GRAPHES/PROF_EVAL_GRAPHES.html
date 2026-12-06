@@ -105,7 +105,10 @@ code{background:#e2e8f0;border-radius:5px;padding:1px 6px;font-size:13px}
       <h2>Copies</h2>
       <table id="tblCopies"><tr><th>Élève</th><th>Mode</th><th>Auto</th><th>Manuel</th><th>Note</th><th>À évaluer</th><th>Alertes</th><th></th></tr></table>
       <button class="btn" id="btnCsv">⬇️ Exporter les notes (CSV)</button>
+      <button class="btn" id="btnBilans">📄 Bilans PDF de la classe (lot)</button>
+      <p class="mini">Bilan individuel : bouton « 📄 Bilan » de chaque ligne. Lot : bouton ci-dessus (chaque bilan commence en haut d'une page impaire, pour impression recto/verso ou distribution). Enregistrer en PDF via « Imprimer » → destination « Enregistrer au format PDF ».</p>
       <div id="csvMsg"></div>
+      <div id="bilansMsg"></div>
     </div>
   </div>
   <div id="zoneDetail" style="display:none"></div>
@@ -359,12 +362,16 @@ function renderTable() {
         (c.copie.mode === "pap" ? '<br><span class="mini">brut : ' + t.brut.toFixed(2) + " / " + t.max.toFixed(1) + " (renorm.)</span>" : "") + "</td>" +
       "<td>" + (att > 0 ? '<span class="warnbadge">' + att + " à évaluer</span>" : "✓") + "</td>" +
       "<td>" + (c.fraude.length ? '<span class="badbadge">⚠ ' + c.fraude.length + "</span>" : "—") + "</td>" +
-      '<td><button class="btn" style="padding:5px 10px;font-size:12px" data-voir="' + i + '">Détail</button></td>' +
+      '<td><button class="btn" style="padding:5px 10px;font-size:12px" data-voir="' + i + '">Détail</button> ' +
+        '<button class="btn" style="padding:5px 10px;font-size:12px" data-bilan="' + i + '">📄 Bilan</button></td>' +
       "</tr>";
   });
   $("tblCopies").innerHTML = h;
   Array.prototype.forEach.call($("tblCopies").querySelectorAll("[data-voir]"), function (b) {
     b.addEventListener("click", function () { voirCopie(parseInt(b.dataset.voir, 10)); });
+  });
+  Array.prototype.forEach.call($("tblCopies").querySelectorAll("[data-bilan]"), function (b) {
+    b.addEventListener("click", function () { voirBilan(parseInt(b.dataset.bilan, 10)); });
   });
 }
 function voirCopie(i) {
@@ -448,6 +455,242 @@ function exporterCSV() {
   document.body.appendChild(a); a.click();
 }
 
+/* ---------- bilans individuels (PDF via impression) ---------- */
+function bilanStrip(s) { return String(s || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(); }
+function bilanNonAbordee(q, d) {
+  var v = d.val;
+  if (v === undefined || v === null) return true;
+  if (typeof v === "string") return v.trim().length === 0;
+  if (Array.isArray(v)) {
+    if (v.length === 0) return true;
+    return v.every(function (x) { return x === undefined || x === null || String(x).trim() === "" || (Array.isArray(x) && x.every(function (y) { return y === undefined || y === null || String(y).trim() === ""; })); });
+  }
+  return false;
+}
+function bilanRepFmt(q, d) {
+  if (bilanNonAbordee(q, d)) return "question non abordée";
+  if (q.type === "qcm") {
+    return (d.val || []).map(function (i2) { return "« " + bilanStrip(q.opts[i2] || "?") + " »"; }).join(" ; ");
+  }
+  if (q.type === "num") {
+    return q.items.map(function (it, i) {
+      var rep = d.val[i] === undefined || d.val[i] === null || String(d.val[i]).trim() === "" ? "—" : String(d.val[i]);
+      return bilanStrip(it.l) + " : " + esc(rep);
+    }).join(" ; ");
+  }
+  if (q.type === "mat") {
+    var g = {}, mauvaises = [];
+    if (q.given === "diag") q.expect.forEach(function (row, r) { g[r + "," + r] = 1; });
+    else if (q.given === "rowAG") q.expect.forEach(function (row, r) { if (r === 0 || r === q.expect.length - 1) row.forEach(function (_, c) { g[r + "," + c] = 1; }); });
+    else if (Array.isArray(q.given)) q.given.forEach(function (row, r) { row.forEach(function (x, c) { if (x !== null) g[r + "," + c] = 1; }); });
+    q.expect.forEach(function (row, r) {
+      row.forEach(function (e, c) {
+        if (g[r + "," + c]) return;
+        var x = parseNum(d.val && d.val[r] && d.val[r][c]);
+        if (isNaN(x) || Math.abs(x - e) > 0.005)
+          mauvaises.push("case " + (q.rows ? q.rows[r] : r + 1) + "–" + (q.cols ? q.cols[c] : c + 1) + " (attendu " + e + ")");
+      });
+    });
+    return mauvaises.length ? "cases erronées : " + mauvaises.join(" ; ") : "matrice saisie conforme sur les cases à compléter";
+  }
+  var t = String(d.val).trim();
+  return "réponse rédigée : « " + bilanStrip(t.slice(0, 400)) + (t.length > 400 ? "…" : "") + " »";
+}
+function bilanMatTable(q) {
+  var h = '<table class="mat"><tr><th></th>';
+  q.cols.forEach(function (c) { h += "<th>" + esc(c) + "</th>"; });
+  h += "</tr>";
+  q.expect.forEach(function (row, r) {
+    h += "<tr><th>" + esc(q.rows[r]) + "</th>";
+    row.forEach(function (x) { h += "<td>" + esc(x) + "</td>"; });
+    h += "</tr>";
+  });
+  return h + "</table>";
+}
+function bilanAttenduFmt(q) {
+  if (q.type === "num") return q.items.map(function (it) { return bilanStrip(it.l) + " : " + it.e; }).join(" ; ");
+  if (q.type === "qcm") return (q.expect || []).map(function (i) { return "« " + bilanStrip(q.opts[i] || "?") + " »"; }).join(" ; ");
+  if (q.type === "mat") return bilanMatTable(q);
+  if (q.type === "text") return esc(bilanStrip(q.attendu || ""));
+  return "";
+}
+function bilanPointsQ(c, q) {
+  var d = c.score.detail.filter(function (x) { return x.qid === q.id; })[0] || { p: 0 };
+  if (d.manuel) return { p: (c.manuel[q.id] !== undefined ? c.manuel[q.id] : null), d: d, enAttente: c.manuel[q.id] === undefined };
+  return { p: d.p || 0, d: d, enAttente: false };
+}
+function bilanStatsExo(c, ex) {
+  var obt = 0, max = 0;
+  ex.qs.forEach(function (q) {
+    if (c.copie.mode === "pap" && q.papSkip) return;
+    max += q.pts;
+    var r = bilanPointsQ(c, q);
+    obt += (r.p || 0);
+  });
+  return { obt: Math.round(obt * 100) / 100, max: max };
+}
+function bilanCopieHTML(c) {
+  var t = totalCopie(c);
+  var nomComplet = esc((c.copie.nom + " " + c.copie.prenom).trim() || c.copie.id);
+  var pap = c.copie.mode === "pap";
+  /* synthèse rédigée */
+  var nbQ = 0, nbNonAbordees = 0, nbEnAttente = 0;
+  BAREME.exos.forEach(function (ex) {
+    ex.qs.forEach(function (q) {
+      if (pap && q.papSkip) return;
+      nbQ++;
+      var r = bilanPointsQ(c, q);
+      if (r.enAttente) nbEnAttente++;
+      if (bilanNonAbordee(q, r.d)) nbNonAbordees++;
+    });
+  });
+  var n = t.total;
+  var syn = "";
+  if (n >= 16) syn = "Un très bon niveau d'ensemble : les notions centrales du chapitre sont maîtrisées.";
+  else if (n >= 14) syn = "Une bonne maîtrise d'ensemble, avec quelques points encore à consolider.";
+  else if (n >= 12) syn = "Un niveau satisfaisant : l'essentiel est compris, plusieurs points demandent encore de l'entraînement régulier.";
+  else if (n >= 10) syn = "Un niveau acceptable : les bases sont là mais encore fragiles ; les priorités listées plus bas doivent être travaillées sérieusement.";
+  else if (n >= 8) syn = "Le socle n'est pas complètement acquis : un travail ciblé, question par question, sur les priorités listées plus bas est nécessaire.";
+  else syn = "Les notions du chapitre ne sont pas encore acquises : reprendre le cours et les exercices de base en priorité, sans se disperser.";
+  if (nbNonAbordees > 0) syn += " " + nbNonAbordees + " question" + (nbNonAbordees > 1 ? "s" : "") + " sur " + nbQ + " n'" + (nbNonAbordees > 1 ? "ont" : "a") + " pas été abordée" + (nbNonAbordees > 1 ? "s" : "") + ", ce qui a pesé sur la note.";
+  /* points positifs */
+  var pos = [];
+  BAREME.exos.forEach(function (ex) {
+    var st = bilanStatsExo(c, ex);
+    if (st.max <= 0) return;
+    var r = st.obt / st.max;
+    if (r >= 0.85) pos.push("<li><b>" + esc(ex.titre) + "</b> : " + st.obt.toFixed(2).replace(".", ",") + "/" + st.max.toFixed(2).replace(".", ",") + " — excellente maîtrise.</li>");
+    else if (r >= 0.7) pos.push("<li><b>" + esc(ex.titre) + "</b> : " + st.obt.toFixed(2).replace(".", ",") + "/" + st.max.toFixed(2).replace(".", ",") + " — très bonne maîtrise.</li>");
+    else if (r >= 0.5) pos.push("<li><b>" + esc(ex.titre) + "</b> : " + st.obt.toFixed(2).replace(".", ",") + "/" + st.max.toFixed(2).replace(".", ",") + " — l'essentiel est acquis.</li>");
+  });
+  var reussies = [];
+  BAREME.exos.forEach(function (ex) {
+    ex.qs.forEach(function (q) {
+      if (pap && q.papSkip) return;
+      var r = bilanPointsQ(c, q);
+      if (r.p !== null && !r.enAttente && r.p >= q.pts - 0.001)
+        reussies.push(q.id + " (" + bilanStrip(q.enonce).slice(0, 70) + (bilanStrip(q.enonce).length > 70 ? "…" : "") + ")");
+    });
+  });
+  if (reussies.length) pos.push("<li>Réussites complètes : " + reussies.map(esc).join(" ; ") + ".</li>");
+  var demOk = [];
+  BAREME.exos.forEach(function (ex) {
+    ex.qs.forEach(function (q) {
+      if (q.type !== "text" || (pap && q.papSkip)) return;
+      var r = bilanPointsQ(c, q);
+      if (!r.enAttente && r.p !== null && r.p >= q.pts - 0.001) demOk.push(q.id);
+    });
+  });
+  if (demOk.length) pos.push("<li>Démonstration" + (demOk.length > 1 ? "s" : "") + " bien rédigée" + (demOk.length > 1 ? "s" : "") + " : " + demOk.join(", ") + " — la qualité de la rédaction est un point fort.</li>");
+  if (pap) pos.push("<li>Sujet PAP allégé abordé jusqu'au bout dans le temps imparti (50 min, identique à tous).</li>");
+  if (!c.fraude.length) pos.push("<li>Épreuve réalisée dans des conditions conformes (aucune alerte enregistrée).</li>");
+  if (!pos.length) pos.push("<li>Aucune réussite complète n'est à signaler cette fois : les points de méthode listés plus bas, repris pas à pas, permettront un net progrès au prochain devoir.</li>");
+  /* erreurs + remédiations */
+  var errs = "";
+  BAREME.exos.forEach(function (ex) {
+    var lignes = "";
+    ex.qs.forEach(function (q) {
+      if (pap && q.papSkip) return;
+      var r = bilanPointsQ(c, q);
+      if (r.enAttente) {
+        lignes += '<div class="err pend"><p class="q"><b>' + q.id + "</b> — " + q.enonce + ' <span class="badge">à évaluer par le professeur — bilan provisoire</span></p>' +
+          "<p><b>Votre réponse :</b> " + bilanRepFmt(q, r.d) + "</p>" +
+          (q.attendu ? "<p><b>Éléments attendus :</b> " + esc(bilanStrip(q.attendu)) + "</p>" : "") + "</div>";
+        return;
+      }
+      var p = r.p || 0;
+      if (p >= q.pts - 0.001) return; /* réussie : rien à signaler */
+      var mention = p > 0 ? "Réponse partiellement juste : " + p.toFixed(2).replace(".", ",") + "/" + q.pts.toString().replace(".", ",") + " pt" : (bilanNonAbordee(q, r.d) ? "Question non abordée." : "Réponse erronée (0/" + q.pts.toString().replace(".", ",") + ").");
+      lignes += '<div class="err"><p class="q"><b>' + q.id + "</b> — " + q.enonce + "</p>" +
+        "<p><b>" + mention + "</b></p>" +
+        "<p><b>Votre réponse :</b> " + bilanRepFmt(q, r.d) + "</p>" +
+        "<p><b>Réponse attendue :</b> " + bilanAttenduFmt(q) + "</p>" +
+        (q.rem ? '<p class="rem"><b>Comment y remédier :</b> ' + esc(q.rem) + "</p>" : "") + "</div>";
+    });
+    if (lignes) {
+      var st = bilanStatsExo(c, ex);
+      errs += "<h3>" + esc(ex.titre) + " — " + st.obt.toFixed(2).replace(".", ",") + "/" + st.max.toFixed(2).replace(".", ",") + " pt</h3>" + lignes;
+    }
+  });
+  if (!errs) errs = "<p>Aucune erreur à signaler : l'ensemble du sujet est réussi. Félicitations !</p>";
+  /* priorités de révision */
+  var prio = [];
+  BAREME.exos.forEach(function (ex) {
+    var st = bilanStatsExo(c, ex);
+    var perdus = Math.round((st.max - st.obt) * 100) / 100;
+    if (perdus >= 0.25 && ex.rem) prio.push({ ex: ex, perdus: perdus });
+  });
+  prio.sort(function (a, b) { return b.perdus - a.perdus; });
+  var prioHTML = prio.length
+    ? "<ol>" + prio.map(function (x) {
+        return "<li><b>" + esc(x.ex.titre) + "</b> (" + x.perdus.toFixed(2).replace(".", ",") + " pt perdus) : " + esc(x.ex.rem) + "</li>";
+      }).join("") + "</ol>"
+    : "<p>Aucune priorité : l'ensemble des notions est maîtrisé.</p>";
+  /* assemblage */
+  var h = '<section class="bilan">' +
+    '<div class="ent"><h1>Bilan individuel — Évaluation « Graphes »</h1>' +
+    "<p class='eleve'>" + nomComplet + (c.copie.classe ? " · " + esc(c.copie.classe) : "") + " · sujet " + (pap ? "PAP allégé" : "standard") + " · copie " + esc(c.copie.id) + "</p>" +
+    '<table class="recap"><tr><th>Note</th><td><b>' + t.total.toFixed(2).replace(".", ",") + " / 20</b></td>" +
+    "<th>Points automatiques</th><td>" + t.auto.toFixed(2).replace(".", ",") + "</td>" +
+    "<th>Points manuels (relecture)</th><td>" + t.manuel.toFixed(2).replace(".", ",") + "</td></tr>" +
+    (pap ? '<tr><th>Détail PAP</th><td colspan="3">brut ' + t.brut.toFixed(2).replace(".", ",") + " / " + t.max.toFixed(1).replace(".", ",") + " (24 questions, sujet allégé), ramené proportionnellement à 20</td></tr>" : "") +
+    "</table></div>";
+  if (nbEnAttente > 0) h += '<div class="prov">⚠ ' + nbEnAttente + " question" + (nbEnAttente > 1 ? "s" : "") + " en attente d'évaluation manuelle par le professeur : bilan provisoire, à régénérer après la relecture.</div>";
+  h += "<h2>Synthèse</h2><p>" + esc(syn) + "</p>" +
+    "<h2>Points positifs</h2><ul>" + pos.join("") + "</ul>" +
+    "<h2>Erreurs relevées et remédiations</h2>" + errs +
+    "<h2>Priorités de révision</h2>" + prioHTML +
+    '<p class="foot">Bilan généré depuis la console professeur — Évaluation ' + esc(BAREME.evalId) + " — le " +
+    new Date().toLocaleDateString("fr-FR") + '.</p></section>';
+  return h;
+}
+function docImpression(body, titre) {
+  var css = "@page{size:A4;margin:15mm 14mm}" +
+    "*{box-sizing:border-box}body{font-family:'Segoe UI',Arial,sans-serif;color:#111827;margin:0;padding:0;line-height:1.45}" +
+    ".toolbar{position:fixed;top:0;left:0;right:0;background:#1e3a8a;color:#fff;padding:10px 16px;display:flex;gap:14px;align-items:center;font-size:14px;z-index:9}" +
+    ".toolbar button{background:#fff;color:#1e3a8a;border:0;border-radius:6px;padding:8px 14px;font-weight:700;cursor:pointer;font-size:14px}" +
+    "#contenu{margin-top:58px}@media print{.noprint{display:none!important}#contenu{margin-top:0}}" +
+    ".bilan{padding-top:2mm}.bilan+.bilan{break-before:right;page-break-before:right}" +
+    ".ent h1{font-size:19px;margin:0 0 2mm;color:#1e3a8a}.ent .eleve{font-size:14px;margin:0 0 3mm;color:#334155}" +
+    ".recap{border-collapse:collapse;margin-bottom:4mm}.recap th,.recap td{border:1px solid #cbd5e1;padding:3px 9px;font-size:12.5px;text-align:left}.recap th{background:#eff6ff}" +
+    ".prov{background:#fef3c7;border:1px solid #f59e0b;border-radius:6px;padding:6px 10px;font-size:12.5px;margin-bottom:4mm}" +
+    "h2{font-size:15.5px;color:#166534;border-bottom:1.5px solid #bbf7d0;padding-bottom:1mm;margin:6mm 0 2.5mm;break-after:avoid}" +
+    "h3{font-size:13.5px;color:#1e3a8a;margin:4.5mm 0 2mm;break-after:avoid}" +
+    ".err{border-left:3px solid #dc2626;background:#fef2f2;border-radius:0 6px 6px 0;padding:5px 10px;margin-bottom:2.5mm;break-inside:avoid;font-size:12.5px}" +
+    ".err .q{margin:0 0 1.5mm;font-size:12.5px}.err .badge{background:#f59e0b;color:#fff;border-radius:4px;padding:1px 6px;font-size:11px}" +
+    ".err.pend{border-left-color:#f59e0b;background:#fffbeb}" +
+    ".err p{margin:1.2mm 0}.rem{background:#eff6ff;border-radius:4px;padding:4px 8px}" +
+    ".mat{border-collapse:collapse;margin:1.5mm 0}.mat th,.mat td{border:1px solid #94a3b8;padding:2px 7px;font-size:11.5px;text-align:center}.mat th{background:#e2e8f0}" +
+    "ul,ol{margin:0 0 2mm;padding-left:6mm}li{margin-bottom:1.2mm;font-size:12.5px}" +
+    "p{font-size:12.5px;margin:0 0 2mm}.foot{margin-top:7mm;border-top:1px solid #cbd5e1;padding-top:2mm;color:#64748b;font-size:10.5px}";
+  var doc = "<!DOCTYPE html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>" + esc(titre) + "</title><style>" + css + "</style></head><body>" +
+    '<div class="toolbar noprint"><button onclick="window.print()">🖨️ Imprimer / Enregistrer en PDF</button>' +
+    "<span>Dans la fenêtre d'impression, choisir « Enregistrer au format PDF » comme destination." +
+    (body.indexOf('class="bilan"') !== body.lastIndexOf('class="bilan"') ? " Chaque bilan commence en haut d'une page impaire (recto)." : "") + "</span></div>" +
+    '<div id="contenu">' + body + "</div></body></html>";
+  var w = window.open("", "_blank");
+  if (w) {
+    w.document.open(); w.document.write(doc); w.document.close(); w.focus();
+    return true;
+  }
+  var f = document.createElement("iframe");
+  f.style.cssText = "position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0";
+  f.onload = function () { setTimeout(function () { f.contentWindow.print(); }, 200); };
+  f.srcdoc = doc;
+  document.body.appendChild(f);
+  return true;
+}
+function voirBilan(i) {
+  var c = COPIES[i];
+  docImpression(bilanCopieHTML(c), "Bilan — " + (c.copie.nom + " " + c.copie.prenom).trim());
+}
+function bilansClasse() {
+  if (!COPIES.length) { msg("bilansMsg", "Aucune copie chargée : chargez les copies puis relancez.", "warn"); return; }
+  var body = COPIES.map(function (c) { return bilanCopieHTML(c); }).join("\n");
+  docImpression(body, "Bilans — classe (" + COPIES.length + ")");
+  msg("bilansMsg", COPIES.length + " bilan(s) générés. Dans la fenêtre ouverte, cliquez « Imprimer / Enregistrer en PDF », destination « Enregistrer au format PDF ». En lot, chaque bilan commence en haut d'une page impaire.", "ok");
+}
+
 /* ---------- entrées ---------- */
 function init() {
   /* barème */
@@ -516,6 +759,7 @@ function init() {
     }).catch(function () { msg("pingMsg", "Ping impossible (relais non déployé ou sans autorisation d'envoi d'e-mails).", "bad"); });
   });
   $("btnCsv").addEventListener("click", exporterCSV);
+  $("btnBilans").addEventListener("click", bilansClasse);
   /* onglets */
   Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"), function (b) {
     b.addEventListener("click", function () {

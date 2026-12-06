@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Console professeur — Évaluation Graphes (Mathématiques Expertes)</title>
+<style>
+:root{--bleu:#1d4ed8;--fond:#f1f5f9;--carte:#fff;--encre:#0f172a;--mut:#64748b;--ligne:#e2e8f0}
+*{box-sizing:border-box}
+body{font:15px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--fond);color:var(--encre);margin:0}
+.wrap{max-width:1080px;margin:0 auto;padding:18px}
+header.top{background:linear-gradient(135deg,#134e4a,#0f766e);color:#fff;padding:14px 0}
+header.top h1{font-size:18px;margin:0}
+header.top .mini{color:#d1fae5}
+.tabs{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap}
+.tabs button{background:#e2e8f0;border:1px solid #cbd5e1;color:#334155;padding:8px 16px;border-radius:10px;cursor:pointer;font:600 14px system-ui,sans-serif}
+.tabs button.actif{background:var(--bleu);color:#fff;border-color:var(--bleu)}
+.carte{background:var(--carte);border:1px solid var(--ligne);border-radius:14px;padding:18px;margin:12px 0}
+.carte h2{font-size:16px;margin:0 0 8px}
+label.chp{display:block;font-weight:600;font-size:13px;margin:12px 0 4px;color:#334155}
+input.txt{width:100%;max-width:480px;padding:9px 12px;border:1.5px solid #cbd5e1;border-radius:9px;font:inherit}
+button.btn{background:var(--bleu);color:#fff;border:none;border-radius:9px;padding:10px 18px;font:600 14px system-ui,sans-serif;cursor:pointer;margin-top:8px}
+button.btn:disabled{opacity:.45;cursor:not-allowed}
+.msg{padding:10px 14px;border-radius:9px;margin:10px 0;font-size:14px}
+.msg.ok{background:#dcfce7;color:#14532d;border:1px solid #86efac}
+.msg.bad{background:#fee2e2;color:#7f1d1d;border:1px solid #fca5a5}
+.msg.warn{background:#fef3c7;color:#78350f;border:1px solid #fcd34d}
+.mini{font-size:12.5px;color:var(--mut)}
+table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid var(--ligne);padding:8px 10px;text-align:left;vertical-align:top;font-size:14px}
+th{font-size:12.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--mut)}
+.warnbadge{background:#fef3c7;border:1px solid #fcd34d;color:#78350f;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:700}
+.badbadge{background:#fee2e2;border:1px solid #fca5a5;color:#7f1d1d;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:700}
+ol li{margin:6px 0}
+code{background:#e2e8f0;border-radius:5px;padding:1px 6px;font-size:13px}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <h1>Console professeur — Évaluation « Graphes » · Terminale Mathématiques Expertes</h1>
+  <p class="mini">Aucun secret n'est embarqué dans cette page : le barème est chargé depuis votre poste, les copies restent chiffrées de bout en bout.</p>
+</div></header>
+<div class="wrap">
+<div class="tabs">
+  <button class="actif" data-tab="tabPrep">1 · Préparation</button>
+  <button id="tabCorrection" data-tab="tabCorrection">2 · Correction</button>
+  <button data-tab="tabSecours">3 · Dépôt secours</button>
+</div>
+
+<div id="tabPrep">
+  <div class="carte">
+    <h2>Étapes avant l'évaluation (une seule fois)</h2>
+    <ol>
+      <li><b>Relais GitHub</b> : ouvrez <code>script.google.com</code>, projet du relais PARCOURSUP, collez le contenu du fichier <code>PARCOURSUP/RELAIS_INSCRIPTION.gs</code> mis à jour (version <code>2026-12-06-b</code> ou plus récente), puis Paramètres du projet → Propriétés du script → ajoutez :
+        <ul>
+          <li><code>MDP_EVAL</code> : le code d'accès <b>standard</b> distribué aux élèves ;</li>
+          <li><code>MDP_EVAL_PAP</code> : le code d'accès <b>PAP</b> (élèves à besoins particuliers).</li>
+        </ul>
+        Déployez ensuite → <b>Nouveau déploiement</b> → Application web (Exécuter en tant que : moi ; Accès : tout le monde). L'URL <code>/exec</code> reste identique à celle de <code>CONFIG_EVAL.txt</code>.</li>
+      <li><b>Codes d'accès</b> : distribués sur papier au début de l'épreuve. Ils ne figurent nulle part sur GitHub : seuls leurs empreintes SHA-256 sont publiques.</li>
+      <li><b>Vérification</b> : ouvrez la page élève, cliquez « Tester le relais » ci-dessous, puis vérifiez que le dossier <code>EVALUATIONS/GRAPHES/RECOPIES</code> se remplit lors d'une copie test.</li>
+      <li><b>PAP</b> : les élèves concernés reçoivent le code PAP → 66 min 40 s (temps majoré d'un tiers), guidage méthodologique affichable et un distracteur écarté sur 4 QCM ; l'usage du guidage est enregistré dans la copie.</li>
+    </ol>
+    <button class="btn" id="btnPing"> Tester le relais</button>
+    <div id="pingMsg"></div>
+  </div>
+  <div class="carte">
+    <h2>Générateur d'empreinte (si vous changez un code d'accès)</h2>
+    <p class="mini">Saisissez le nouveau code, copiez l'empreinte SHA-256 dans la ligne <code>HASH_STD=</code> (ou <code>HASH_PAP=</code>) de <code>EVALUATIONS/GRAPHES/CONFIG_EVAL.txt</code>, puis mettez à jour la propriété <code>MDP_EVAL</code> (ou <code>MDP_EVAL_PAP</code>) du relais. Redistribuez le code sur papier.</p>
+    <input class="txt" id="inNouvCode" placeholder="Nouveau code d'accès">
+    <button class="btn" id="btnHash">Calculer l'empreinte SHA-256</button>
+    <div id="hashOut" style="font-family:monospace;word-break:break-all;background:#e2e8f0;padding:8px;border-radius:8px;margin-top:8px"></div>
+  </div>
+  <div class="carte">
+    <h2>Barème de l'évaluation</h2>
+    <p class="mini">Chargez le fichier barème <code>BAREME_EVAL_GRAPHES.json</code> (gardé sur votre poste, jamais publié) pour activer la correction automatique.</p>
+    <input type="file" id="fBareme" accept=".json">
+    <div id="baremeMsg"></div>
+  </div>
+</div>
+
+<div id="tabCorrection" style="display:none">
+  <div class="carte">
+    <h2>Déchiffrement des copies</h2>
+    <p class="mini">Deux voies possibles : saisir le <b>code d'accès</b> utilisé par les élèves (déchiffre les blocs EVG1), ou charger votre <b>clé privée</b> exportée depuis votre console PARCOURSUP personnelle (bloc <code>PRIV1|…</code> + son mot de passe, déchiffre les blocs EVG2).</p>
+    <label class="chp">Code d'accès de l'évaluation</label>
+    <input class="txt" id="inCodeProf" autocomplete="off">
+    <label class="chp">… ou clé privée enseignant (bloc PRIV1) :</label>
+    <input type="file" id="fPrivee" accept=".txt">
+    <label class="chp">Mot de passe de la clé privée</label>
+    <input class="txt" type="password" id="inMdpPrivee">
+    <button class="btn" id="btnClePrivee">Charger la clé privée</button>
+    <div id="priveeMsg"></div>
+    <hr>
+    <label class="chp">Charger des copies depuis ce poste (fichiers COPIE_*.txt)</label>
+    <input type="file" id="fCopies" multiple accept=".txt">
+    <div id="copiesMsg"></div>
+    <label class="chp">… ou les récupérer automatiquement depuis GitHub (dossier RECOPIES)</label>
+    <button class="btn" id="btnGitHub">☁️ Récupérer les copies depuis GitHub</button>
+    <div id="ghMsg"></div>
+  </div>
+  <div id="zoneListe">
+    <div class="carte">
+      <h2>Copies</h2>
+      <table id="tblCopies"><tr><th>Élève</th><th>Mode</th><th>Auto</th><th>Manuel</th><th>Note</th><th>À évaluer</th><th>Alertes</th><th></th></tr></table>
+      <button class="btn" id="btnCsv">⬇️ Exporter les notes (CSV)</button>
+      <div id="csvMsg"></div>
+    </div>
+  </div>
+  <div id="zoneDetail" style="display:none"></div>
+</div>
+
+<div id="tabSecours" style="display:none">
+  <div class="carte">
+    <h2>Déposer des copies sur GitHub (élèves sans dépôt direct)</h2>
+    <p class="mini">Si un élève n'a pas pu déposer sa copie (panne réseau), sélectionnez son fichier <code>COPIE_*.txt</code> : il sera déposé tel quel (chiffré) dans <code>EVALUATIONS/GRAPHES/RECOPIES/</code>.</p>
+    <label class="chp">Code d'accès standard (authentifie le dépôt)</label>
+    <input class="txt" id="inCodeDepot" autocomplete="off">
+    <label class="chp">Fichiers de copies</label>
+    <input type="file" id="fSecours" multiple accept=".txt">
+    <button class="btn" id="btnDeposer">☁️ Déposer sur GitHub</button>
+    <div id="depotMsg"></div>
+  </div>
+</div>
+</div>
+
+<script>
+/* ============================================================
+   Console professeur — Évaluation Graphes (h458)
+   Aucun secret embarqué : les réponses viennent du fichier
+   barème chargé localement ; les copies sont chiffrées EVG1/EVG2.
+   ============================================================ */
+"use strict";
+var REPO_API = "https://api.github.com/repos/ldv78100ym-hub/SEPT2026-JUIN2027/contents/EVALUATIONS/GRAPHES/RECOPIES?ref=main";
+var REPO_RAW = "https://raw.githubusercontent.com/ldv78100ym-hub/SEPT2026-JUIN2027/main/EVALUATIONS/GRAPHES/RECOPIES/";
+function $(x) { return document.getElementById(x); }
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function b64d(s) {
+  var bin = atob(s), b = new Uint8Array(bin.length), i;
+  for (i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+  return b;
+}
+function te(s) { return new TextEncoder().encode(s); }
+function td(b) { return new TextDecoder().decode(b); }
+
+/* ---------- crypto EVG (identique page élève) ---------- */
+var EVG = (function () {
+  var ITER = 210000;
+  function deriveKey(password, salt) {
+    return crypto.subtle.importKey("raw", te(password), { name: "PBKDF2" }, false, ["deriveBits"])
+      .then(function (k) {
+        return crypto.subtle.deriveBits({ name: "PBKDF2", salt: salt, iterations: ITER, hash: "SHA-256" }, k, 256);
+      })
+      .then(function (bits) { return crypto.subtle.importKey("raw", bits, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]); });
+  }
+  function dechiffrerCode(password, ligne) {
+    var p = ligne.split("|");
+    if (p.length !== 4 || p[0] !== "EVG1") return Promise.reject(new Error("bloc EVG1 invalide"));
+    return deriveKey(password, b64d(p[1]))
+      .then(function (key) { return crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(p[2]) }, key, b64d(p[3])); })
+      .then(function (pt) { return td(pt); })
+      .catch(function () { throw new Error("code incorrect ou données endommagées"); });
+  }
+  function importerPrivee(ligne, motDePasse) {
+    if (String(ligne || "").indexOf("PRIV1|") !== 0) return Promise.reject(new Error("bloc PRIV1 attendu"));
+    var l2 = "EVG1" + ligne.slice(5);
+    return dechiffrerCode(motDePasse, l2).then(function (j) {
+      return crypto.subtle.importKey("jwk", JSON.parse(j), { name: "RSA-OAEP", hash: "SHA-256" }, false, ["decrypt"]);
+    });
+  }
+  function dechiffrerProf(clePrivee, ligne) {
+    var p = ligne.split("|");
+    if (p.length !== 4 || p[0] !== "EVG2") return Promise.reject(new Error("bloc EVG2 invalide"));
+    return crypto.subtle.decrypt({ name: "RSA-OAEP" }, clePrivee, b64d(p[2]))
+      .then(function (cek) { return crypto.subtle.importKey("raw", new Uint8Array(cek), { name: "AES-GCM" }, false, ["decrypt"]); })
+      .then(function (k) { return crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(p[1]) }, k, b64d(p[3])); })
+      .then(function (pt) { return td(pt); });
+  }
+  return { dechiffrerCode: dechiffrerCode, importerPrivee: importerPrivee, dechiffrerProf: dechiffrerProf };
+})();
+
+/* ---------- barème ---------- */
+var BAREME = null;   // QDATA complet
+var QMAP = {};       // qid -> question
+var EXOS = {};
+function chargerBareme(txt) {
+  var d = JSON.parse(txt);
+  if (!d || !d.exos || !d.evalId) throw new Error("Fichier barème invalide (JSON attendu).");
+  BAREME = d;
+  d.exos.forEach(function (ex) {
+    EXOS[ex.id] = ex;
+    ex.qs.forEach(function (q) { QMAP[q.id] = q; });
+  });
+  return d;
+}
+function parseNum(v) {
+  if (v === undefined || v === null) return NaN;
+  var s = String(v).trim().replace(",", ".");
+  if (!s) return NaN;
+  if (s.indexOf("/") >= 0) {
+    var p = s.split("/");
+    if (p.length === 2 && p[0] && p[1]) return parseFloat(p[0]) / parseFloat(p[1]);
+  }
+  return parseFloat(s);
+}
+
+/* ---------- scorage ---------- */
+function scorerCopie(copie) {
+  var res = { auto: 0, manuel: 0, enAttente: [], detail: [], total: 0 };
+  BAREME.exos.forEach(function (ex) {
+    ex.qs.forEach(function (q) {
+      var val = copie.rep ? copie.rep[q.id] : undefined;
+      var r = scorerQ(q, val);
+      r.qid = q.id; r.pts = q.pts; r.val = val;
+      res.detail.push(r);
+      if (r.manuel) res.enAttente.push(r);
+      else res.auto += r.p;
+    });
+  });
+  return res;
+}
+function scorerQ(q, v) {
+  if (q.type === "num") {
+    if (!Array.isArray(v)) return { p: 0, rep: "non répondu" };
+    var bon = 0;
+    q.items.forEach(function (it, i) {
+      var x = parseNum(v[i]);
+      var tol = (it.tol !== undefined ? it.tol : (q.tol !== undefined ? q.tol : 0.0001));
+      if (Math.abs(x - it.e) <= tol) bon++;
+    });
+    return { p: q.pts * bon / q.items.length, rep: bon + "/" + q.items.length + " exacts" };
+  }
+  if (q.type === "qcm") {
+    if (!Array.isArray(v) || v.length === 0) return { p: 0, rep: "non répondu" };
+    var att = q.expect || [];
+    var bien = v.filter(function (i) { return att.indexOf(i) >= 0; }).length;
+    var mal = v.length - bien;
+    if (!q.multi) return { p: (bien === att.length && mal === 0) ? q.pts : 0, rep: "choix " + JSON.stringify(v) };
+    return { p: Math.max(0, (bien - mal) / Math.max(1, att.length)) * q.pts, rep: bien + " bien / " + mal + " mal cochés" };
+  }
+  if (q.type === "mat") {
+    if (!Array.isArray(v)) return { p: 0, rep: "non répondu" };
+    var g = {}, bonC = 0, totC = 0;
+    if (q.given === "diag") q.expect.forEach(function (row, r) { g[r + "," + r] = 1; });
+    else if (q.given === "rowAG") q.expect.forEach(function (row, r) {
+      if (r === 0 || r === q.expect.length - 1) row.forEach(function (_, c) { g[r + "," + c] = 1; });
+    });
+    else if (Array.isArray(q.given)) q.given.forEach(function (row, r) {
+      row.forEach(function (x, c) { if (x !== null) g[r + "," + c] = 1; });
+    });
+    q.expect.forEach(function (row, r) {
+      row.forEach(function (e, c) {
+        if (g[r + "," + c]) return;
+        totC++;
+        var x = parseNum(v[r] && v[r][c]);
+        if (Math.abs(x - e) <= 0.005) bonC++;
+      });
+    });
+    return { p: totC ? q.pts * bonC / totC : 0, rep: bonC + "/" + totC + " cases exactes" };
+  }
+  if (q.type === "dij") {
+    if (!Array.isArray(v)) return { p: 0, rep: "non répondu" };
+    var bonD = 0;
+    q.expectDist.forEach(function (e, i) {
+      if (Math.abs(parseNum(v[i]) - e) <= 0.0001) bonD++;
+    });
+    return { p: q.pts * bonD / q.expectDist.length, rep: bonD + "/" + q.expectDist.length + " distances exactes" };
+  }
+  if (q.type === "col") {
+    if (!Array.isArray(v)) return { p: 0, rep: "non répondu" };
+    var okAll = v.length === q.verts.length && v.every(function (c) { return c >= 1 && c <= q.ncol; });
+    if (okAll) {
+      okAll = q.edges.every(function (ed) { return v[ed[0]] !== v[ed[1]]; });
+    }
+    return { p: okAll ? q.pts : 0, rep: okAll ? "coloration propre validée" : "coloration invalide ou incomplète" };
+  }
+  if (q.type === "text") {
+    var rempli = typeof v === "string" && v.trim().length >= (q.min || 0);
+    return { p: null, manuel: true, rep: rempli ? "à évaluer" : "non répondu" };
+  }
+  return { p: 0, rep: "?" };
+}
+
+/* ---------- audit ---------- */
+var SEUILS_DEFAUT = { blurMax: 3, fsExitMax: 2, pasteMax: 0, resetMax: 0, devtoolsMax: 0, printMax: 0, clockMax: 30 };
+function rapportFraude(copie) {
+  var s = copie.stats || {};
+  var seuils = (BAREME && BAREME.seuils) || SEUILS_DEFAUT;
+  var f = [];
+  if ((s.onglet_quitte || 0) > seuils.blurMax) f.push("sorties d'onglet : " + s.onglet_quitte);
+  if ((s.sortie_plein_ecran || 0) > seuils.fsExitMax) f.push("sorties plein écran : " + s.sortie_plein_ecran);
+  if ((s.coller || 0) > seuils.pasteMax) f.push("tentatives de collage : " + s.coller);
+  if ((s.copie || 0) > 0) f.push("tentatives de copie : " + s.copie);
+  if ((s.clic_droit || 0) > 0) f.push("clics droits : " + s.clic_droit);
+  if ((s.raccourci_suspect || 0) > 0) f.push("raccourcis suspects : " + s.raccourci_suspect);
+  if ((s.impression || 0) > 0) f.push("tentatives d'impression : " + s.impression);
+  if (copie.resetFlag) f.push("réinitialisation du stockage détectée");
+  if (copie.alerteFs) f.push("alerte plein écran (3 sorties ou plus)");
+  if (copie.reprises > 2) f.push("reprises multiples : " + copie.reprises);
+  var ecart = Math.abs((copie.dureeSec || 0) - (copie.ticksSec || 0));
+  if (ecart > seuils.clockMax) f.push("écart horloge/temps actif : " + Math.round(ecart) + " s");
+  if ((copie.dureeSec || 0) > ((BAREME ? (BAREME.dureeStdSec) : 3000) + 90)) f.push("durée anormale : " + Math.round(copie.dureeSec / 60) + " min");
+  return f;
+}
+
+/* ---------- état console ---------- */
+var COPIES = [];   // {id, copie, score, manuel:{qid:pts}, fraude, source}
+var CLE_PRIVEE = null;
+
+function ajouterCopie(txt, source) {
+  var lignes = txt.split(/\r?\n/).filter(function (l) { return l.length > 0; });
+  if (lignes.length !== 2) throw new Error("fichier à 2 lignes attendu");
+  var l1 = lignes[0], l2 = lignes[1];
+  if (!/^EVG1\|/.test(l1) || !/^EVG2\|/.test(l2)) throw new Error("format EVG inattendu");
+  var code = $("inCodeProf").value.trim();
+  var mdp = $("inMdpPrivee").value;
+  var dechiffrer = null;
+  if (CLE_PRIVEE) dechiffrer = EVG.dechiffrerProf(CLE_PRIVEE, l2);
+  else if (code) dechiffrer = EVG.dechiffrerCode(code, l1);
+  else return Promise.reject(new Error("fournir le code d'accès (ou charger la clé privée)"));
+  return dechiffrer.then(function (json) {
+    var copie = JSON.parse(json);
+    if (!copie.id || !copie.rep) throw new Error("copie illisible");
+    var score = scorerCopie(copie);
+    COPIES = COPIES.filter(function (c) { return c.copie.id !== copie.id; });
+    COPIES.push({
+      id: copie.id, copie: copie, score: score, manuel: {}, fraude: rapportFraude(copie), source: source
+    });
+    return copie.id;
+  }).catch(function (e) {
+    if (String(e.message).indexOf("code incorrect") >= 0 && !CLE_PRIVEE) {
+      throw new Error("code d'accès incorrect pour " + source + " (ou clé privée non chargée)");
+    }
+    throw e;
+  });
+}
+function totalCopie(c) {
+  var man = 0;
+  Object.keys(c.manuel).forEach(function (k) { man += c.manuel[k] || 0; });
+  return { auto: c.score.auto, manuel: man, total: c.score.auto + man };
+}
+
+/* ---------- UI ---------- */
+function msg(el, txt, cls) {
+  $(el).innerHTML = '<div class="msg ' + cls + '">' + txt + "</div>";
+}
+function renderTable() {
+  if (!COPIES.length) {
+    $("tblCopies").innerHTML = '<tr><td colspan="8" class="mini">Aucune copie chargée.</td></tr>';
+    return;
+  }
+  var h = "";
+  COPIES.sort(function (a, b) { return (b.copie.nom + "").localeCompare(a.copie.nom + ""); });
+  COPIES.forEach(function (c, i) {
+    var t = totalCopie(c);
+    var att = c.score.enAttente.length - Object.keys(c.manuel).length;
+    h += "<tr>" +
+      '<td><b>' + esc(c.copie.nom + " " + c.copie.prenom) + "</b><br><span class=\"mini\">" + esc(c.copie.classe || "") + "</span></td>" +
+      "<td>" + (c.copie.mode === "pap" ? "PAP" : "std") + "</td>" +
+      "<td>" + t.auto.toFixed(2) + "</td>" +
+      "<td>" + t.manuel.toFixed(2) + "</td>" +
+      "<td><b>" + t.total.toFixed(2) + " / 20</b></td>" +
+      "<td>" + (att > 0 ? '<span class="warnbadge">' + att + " à évaluer</span>" : "✓") + "</td>" +
+      "<td>" + (c.fraude.length ? '<span class="badbadge">⚠ ' + c.fraude.length + "</span>" : "—") + "</td>" +
+      '<td><button class="btn" style="padding:5px 10px;font-size:12px" data-voir="' + i + '">Détail</button></td>' +
+      "</tr>";
+  });
+  $("tblCopies").innerHTML = h;
+  Array.prototype.forEach.call($("tblCopies").querySelectorAll("[data-voir]"), function (b) {
+    b.addEventListener("click", function () { voirCopie(parseInt(b.dataset.voir, 10)); });
+  });
+}
+function voirCopie(i) {
+  var c = COPIES[i];
+  var h = "<h2>" + esc(c.copie.nom + " " + c.copie.prenom) + " · " + esc(c.copie.id) + "</h2>";
+  var duree = Math.round((c.copie.dureeSec || 0) / 60);
+  h += "<p class=\"mini\">Mode " + c.copie.mode + " · durée " + duree + " min · reprises " + (c.copie.reprises || 0) +
+    " · reçue de : " + esc(c.source) + "</p>";
+  if (c.fraude.length) {
+    h += '<div class="msg bad"><b>Rapport anti-fraude :</b><ul>' +
+      c.fraude.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + "</ul></div>";
+  } else {
+    h += '<div class="msg ok">Aucun signal d\'alerte anti-fraude.</div>';
+  }
+  h += '<div class="msg warn">Événements enregistrés : ' + esc(JSON.stringify(c.copie.stats)) + "</div>";
+  h += '<table style="width:100%;border-collapse:collapse"><tr><th style="text-align:left">Question</th><th>Réponse</th><th>Barème</th><th>Points</th><th>Évaluation manuelle</th></tr>';
+  BAREME.exos.forEach(function (ex) {
+    h += '<tr><td colspan="5" style="background:#e2e8f0;font-weight:700;padding:6px">' + esc(ex.titre) + "</td></tr>";
+    ex.qs.forEach(function (q) {
+      var d = c.score.detail.filter(function (x) { return x.qid === q.id; })[0] || { p: 0 };
+      var man = c.manuel[q.id] !== undefined;
+      var repTxt = "";
+      if (q.type === "qcm") repTxt = (d.val || []).map(function (i2) { return esc(q.opts[i2] || "?"); }).join(" ; ") || "—";
+      else if (q.type === "num" || q.type === "dij") repTxt = (d.val || []).map(function (x) { return esc(x); }).join(", ") || "—";
+      else if (q.type === "mat") repTxt = (d.val || []).map(function (r) { return r.map(function (x) { return esc(x || "·"); }).join(" "); }).join("<br>");
+      else if (q.type === "col") repTxt = (d.val || []).join(",");
+      else repTxt = esc(d.val || "");
+      h += "<tr><td>" + q.id + "</td><td>" + (repTxt || "—") + "</td><td class=\"mini\">" + esc(d.rep || "") + "</td><td>" +
+        (d.manuel ? (man ? (c.manuel[q.id]).toFixed(2) : '<span class="warnbadge">à faire</span>') : (d.p || 0).toFixed(2)) +
+        "</td><td>" +
+        (d.manuel ? '<input type="number" step="0.25" min="0" max="' + q.pts + '" style="width:80px" data-man="' + q.id + '" value="' +
+          (man ? c.manuel[q.id] : "") + '">' : "") +
+        "</td></tr>";
+      if (d.manuel) {
+        h += '<tr><td colspan="5" class="mini"><b>Éléments attendus :</b> ' + esc(q.attendu || "") + "</td></tr>";
+      }
+    });
+  });
+  h += "</table>";
+  var t = totalCopie(c);
+  h += '<p style="font-size:18px"><b>Note actuelle : ' + t.total.toFixed(2) + " / 20</b> (auto " + t.auto.toFixed(2) +
+    " + manuel " + t.manuel.toFixed(2) + ")</p>";
+  h += '<button class="btn" id="btnRetourListe">◀ Retour à la liste</button>';
+  $("zoneDetail").innerHTML = h;
+  $("zoneListe").style.display = "none";
+  $("zoneDetail").style.display = "block";
+  $("zoneDetail").querySelectorAll("[data-man]").forEach(function (inp) {
+    inp.addEventListener("change", function () {
+      var v = parseFloat(inp.value);
+      if (isNaN(v) || v < 0) v = 0;
+      var q = QMAP[inp.dataset.man];
+      if (v > q.pts) v = q.pts;
+      c.manuel[inp.dataset.man] = v;
+      renderTable();
+    });
+  });
+  $("btnRetourListe").addEventListener("click", function () {
+    $("zoneDetail").style.display = "none";
+    $("zoneListe").style.display = "block";
+  });
+}
+function exporterCSV() {
+  if (!COPIES.length) { msg("csvMsg", "Aucune copie à exporter.", "warn"); return; }
+  var lignes = ["Nom;Prenom;Classe;Mode;Id;Auto;Manuel;Total;/20;Alertes fraude"];
+  COPIES.forEach(function (c) {
+    var t = totalCopie(c);
+    lignes.push([c.copie.nom, c.copie.prenom, c.copie.classe, c.copie.mode, c.copie.id,
+      t.auto.toFixed(2).replace(".", ","), t.manuel.toFixed(2).replace(".", ","),
+      t.total.toFixed(2).replace(".", ","), t.total.toFixed(2).replace(".", ","),
+      '"' + c.fraude.join(" | ").replace(/"/g, "'") + '"'].join(";"));
+  });
+  var b = new Blob(["\ufeff" + lignes.join("\r\n")], { type: "text/csv" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(b); a.download = "notes_eval_graphes.csv";
+  document.body.appendChild(a); a.click();
+}
+
+/* ---------- entrées ---------- */
+function init() {
+  /* barème */
+  $("fBareme").addEventListener("change", function () {
+    var f = $("fBareme").files[0];
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      try {
+        var d = chargerBareme(r.result);
+        msg("baremeMsg", "Barème chargé : " + d.evalId + " · " +
+          d.exos.reduce(function (n, e) { return n + e.qs.length; }, 0) + " questions.", "ok");
+        $("tabCorrection").disabled = false;
+      } catch (e) { msg("baremeMsg", esc(e.message), "bad"); }
+    };
+    r.readAsText(f);
+  });
+  /* clé privée */
+  $("fPrivee").addEventListener("change", function () {
+    var f = $("fPrivee").files[0];
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      var ligne = String(r.result).trim().split(/\r?\n/)[0];
+      EVG.importerPrivee(ligne, $("inMdpPrivee").value)
+        .then(function (k) { CLE_PRIVEE = k; msg("priveeMsg", "Clé privée chargée : déchiffrement EVG2 actif.", "ok"); })
+        .catch(function (e) { msg("priveeMsg", esc(e.message), "bad"); });
+    };
+    r.readAsText(f);
+  });
+  $("btnClePrivee").addEventListener("click", function () { $("fPrivee").dispatchEvent(new Event("change")); });
+  /* fichiers locaux */
+  $("fCopies").addEventListener("change", function () {
+    var fs = Array.prototype.slice.call($("fCopies").files);
+    var code = $("inCodeProf").value.trim();
+    if (!fs.length) return;
+    if (!BAREME) { msg("copiesMsg", "Chargez d'abord le fichier barème.", "bad"); return; }
+    if (!code && !CLE_PRIVEE) { msg("copiesMsg", "Saisissez le code d'accès (ou chargez la clé privée).", "bad"); return; }
+    var i = 0, okN = 0, errs = [];
+    function suiv() {
+      if (i >= fs.length) {
+        renderTable();
+        msg("copiesMsg", okN + " copie(s) déchiffrée(s)" + (errs.length ? " · erreurs : " + errs.join(" ; ") : ""), errs.length ? "warn" : "ok");
+        return;
+      }
+      var f = fs[i++];
+      var r = new FileReader();
+      r.onload = function () {
+        ajouterCopie(String(r.result), f.name)
+          .then(function () { okN++; }, function (e) { errs.push(f.name + " : " + e.message); })
+          .then(suiv);
+      };
+      r.readAsText(f);
+    }
+    suiv();
+  });
+  /* récupération GitHub */
+  $("btnGitHub").addEventListener("click", function () {
+    if (!BAREME) { msg("ghMsg", "Chargez d'abord le fichier barème.", "bad"); return; }
+    if (!$("inCodeProf").value.trim() && !CLE_PRIVEE) { msg("ghMsg", "Saisissez le code d'accès (ou chargez la clé privée).", "bad"); return; }
+    msg("ghMsg", "Interrogation du dépôt GitHub…", "warn");
+    fetch(REPO_API).then(function (r) { return r.json(); }).then(function (lst) {
+      if (!Array.isArray(lst)) throw new Error("dossier RECOPIES introuvable");
+      var files = lst.filter(function (x) { return x.type === "file" && /\.txt$/.test(x.name); });
+      var i = 0, okN = 0, errs = [];
+      function suiv() {
+        if (i >= files.length) {
+          renderTable();
+          msg("ghMsg", okN + " copie(s) récupérée(s) depuis GitHub" +
+            (errs.length ? " · erreurs : " + errs.join(" ; ") : "") +
+            (files.length - okN === errs.length && files.length ? "" : ""), errs.length ? "warn" : "ok");
+          return;
+        }
+        var f = files[i++];
+        fetch(REPO_RAW + encodeURIComponent(f.name) + "?t=" + Date.now())
+          .then(function (r) { return r.text(); })
+          .then(function (txt) { return ajouterCopie(txt, f.name); })
+          .then(function () { okN++; }, function (e) { errs.push(f.name + " : " + e.message); })
+          .then(suiv);
+      }
+      suiv();
+    }).catch(function (e) { msg("ghMsg", esc(e.message), "bad"); });
+  });
+  $("btnCsv").addEventListener("click", exporterCSV);
+  /* relais : ping + dépôt secours */
+  $("btnPing").addEventListener("click", function () {
+    fetch("CONFIG_EVAL.txt?t=" + Date.now()).then(function (r) { return r.text(); }).then(function (t) {
+      var m = t.match(/^RELAIS_URL=(\S+)$/m);
+      if (!m) { msg("pingMsg", "RELAIS_URL absente de CONFIG_EVAL.txt.", "bad"); return null; }
+      return fetch(m[1]).then(function (r) { return r.json(); });
+    }).then(function (j) {
+      if (!j) return;
+      msg("pingMsg", j.ok ? "Relais joignable · version " + esc(j.version || "?") : "Relais injoignable.", j.ok ? "ok" : "bad");
+    }).catch(function () { msg("pingMsg", "Ping impossible (ou relais non déployé avec le type eval).", "bad"); });
+  });
+  $("btnDeposer").addEventListener("click", function () {
+    var fs = Array.prototype.slice.call($("fSecours").files);
+    var code = $("inCodeDepot").value.trim();
+    if (!fs.length) { msg("depotMsg", "Sélectionnez des fichiers de copies.", "warn"); return; }
+    if (!code) { msg("depotMsg", "Saisissez le code d'accès standard (ou le mot de passe enseignant).", "warn"); return; }
+    fetch("CONFIG_EVAL.txt?t=" + Date.now()).then(function (r) { return r.text(); }).then(function (t) {
+      var m = t.match(/^RELAIS_URL=(\S+)$/m);
+      if (!m) throw new Error("RELAIS_URL absente de CONFIG_EVAL.txt");
+      var url = m[1];
+      var i = 0, okN = 0, errs = [];
+      function suiv() {
+        if (i >= fs.length) {
+          msg("depotMsg", okN + "/" + fs.length + " copie(s) déposée(s) sur GitHub" +
+            (errs.length ? " · échecs : " + errs.join(" ; ") : ""), errs.length ? "warn" : "ok");
+          return;
+        }
+        var f = fs[i++];
+        var r = new FileReader();
+        r.onload = function () {
+          var lignes = String(r.result).split(/\r?\n/).filter(function (l) { return l.length > 0; });
+          if (lignes.length !== 2) { errs.push(f.name + " : format invalide"); suiv(); return; }
+          var corps = JSON.stringify({ type: "eval", id: f.name.replace(/^COPIE_|\.txt$/g, ""),
+            nom: "dépôt enseignant", mode: "std", code: code, l1: lignes[0], l2: lignes[1] });
+          fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: corps })
+            .then(function (r2) { return r2.json(); })
+            .then(function (j) { if (j && j.ok) okN++; else errs.push(f.name + " : " + (j && j.message || "refusé")); })
+            .catch(function () { errs.push(f.name + " : réseau"); })
+            .then(suiv);
+        };
+        r.readAsText(f);
+      }
+      suiv();
+    }).catch(function (e) { msg("depotMsg", esc(e.message), "bad"); });
+  });
+  /* onglets */
+  Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"), function (b) {
+    b.addEventListener("click", function () {
+      Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"), function (x) { x.classList.remove("actif"); });
+      b.classList.add("actif");
+      ["tabPrep", "tabCorrection", "tabSecours"].forEach(function (id) { $(id).style.display = "none"; });
+      $(b.dataset.tab).style.display = "block";
+    });
+  });
+  /* générateur de hash */
+  $("btnHash").addEventListener("click", function () {
+    var c = $("inNouvCode").value.trim();
+    if (!c) return;
+    crypto.subtle.digest("SHA-256", new TextEncoder().encode(c)).then(function (h) {
+      var b = new Uint8Array(h), s = "", i;
+      for (i = 0; i < b.length; i++) s += ("0" + b[i].toString(16)).slice(-2);
+      $("hashOut").textContent = s;
+    });
+  });
+  renderTable();
+}
+document.addEventListener("DOMContentLoaded", init);
+
+</script>
+<script>
+/* Suivi d'usage anonyme et invisible v2 (compteurs publics CountAPI, aucune donnee personnelle, aucune inscription).
+   Incremente 15 compteurs d'usage : document, depot et global, chacun sur 5 periodes (total, annee, mois, semaine ISO, jour).
+   Ajoute 4 compteurs de dispersion : un identifiant aleatoire LOCAL (localStorage, jamais transmis) range anonymement
+   dans 1 panier parmi 64 (total, annee, mois, jour), pour estimer le nombre de postes distincts sans donnee personnelle.
+   Page d'analyse : STATISTIQUES_GITHUB.html a la racine de SEPT2026-JUIN2027. Rien ne s'affiche sur la page. */
+(function(){
+  try{
+    var IDS=["h458","r26","GLOBAL"];
+    var B="ymc7k2x9";
+    var seen=B+"_v_"+IDS[0];
+    if(sessionStorage.getItem(seen))return;
+    sessionStorage.setItem(seen,"1");
+    var d=new Date();
+    var y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),j=String(d.getDate()).padStart(2,"0");
+    var t=new Date(Date.UTC(y,d.getMonth(),d.getDate()));
+    t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));
+    var ys=new Date(Date.UTC(t.getUTCFullYear(),0,1));
+    var w=Math.ceil(((t-ys)/86400000+1)/7);
+    var P=["total",String(y),y+"-"+m,y+"-W"+String(w).padStart(2,"0"),y+"-"+m+"-"+j];
+    var U="https://countapi.mileshilliard.com/api/v1/hit/";
+    for(var a=0;a<3;a++)for(var b2=0;b2<5;b2++)
+      fetch(U+B+"_"+IDS[a]+"_"+P[b2]).catch(function(){});
+    try{
+      var L=window.localStorage;
+      var did=L.getItem(B+"_did");
+      if(!did){
+        var h=function(){try{var o=new Uint8Array(1);crypto.getRandomValues(o);return String("0"+o[0].toString(16)).slice(-2);}catch(e){return String("0"+Math.floor(Math.random()*256).toString(16)).slice(-2);}};
+        did=h()+h();
+        L.setItem(B+"_did",did);
+      }
+      var bk="D"+String(parseInt(did.slice(0,2),16)%64).padStart(2,"0");
+      fetch(U+B+"_"+bk).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y+"-"+m).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y+"-"+m+"-"+j).catch(function(){});
+    }catch(e){}
+  }catch(e){}
+})();
+</script>
+
+</body>
+</html>

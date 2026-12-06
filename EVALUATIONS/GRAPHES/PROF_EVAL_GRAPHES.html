@@ -116,6 +116,591 @@ code{background:#e2e8f0;border-radius:5px;padding:1px 6px;font-size:13px}
 </div>
 <script>
 /* ============================================================
+   GINST v2 — génération d'instances et instanciation du sujet
+   « Graphes » (Mathématiques Expertes).
+   Fichier PUBLIC (page élève + console prof) : ne contient
+   AUCUNE réponse en clair ; toutes les valeurs attendues sont
+   calculées à l'exécution à partir de la graine (seed) propre
+   à chaque élève. Deux postes → deux graines → deux graphes
+   différents de difficulté calibrée identique (contraintes
+   structurelles identiques : 7 sommets / 11 arêtes / connexité /
+   exactement 2 sommets impairs non adjacents, etc.).
+   Les textes privés (attendu, remédiations) restent dans le
+   barème PROF uniquement (BAREME_EVAL_GRAPHES.json v2).
+   ============================================================ */
+var GINST = (function () {
+  "use strict";
+
+  /* ---------- PRNG déterministe (mulberry32 + xmur3) ---------- */
+  function prng(seedStr) {
+    var h = 1779033703 ^ String(seedStr).length;
+    for (var i = 0; i < String(seedStr).length; i++) {
+      h = Math.imul(h ^ String(seedStr).charCodeAt(i), 3432918353);
+      h = (h << 13) | (h >>> 19);
+    }
+    var a = h >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function RI(r, a, b) { return a + Math.floor(r() * (b - a + 1)); }
+  function pick(r, arr) { return arr[Math.floor(r() * arr.length)]; }
+  function shuffle(r, arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(r() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function sampleDistinct(r, n, lo, hi) {
+    var pool = [], i;
+    for (i = lo; i <= hi; i++) pool.push(i);
+    var out = [];
+    while (out.length < n && pool.length) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+    return out;
+  }
+  function pickN(r, arr, n) {
+    return shuffle(r, arr).slice(0, n);
+  }
+
+  /* ---------- algèbre de graphes ---------- */
+  function mul(A, B) {
+    var n = A.length, C = [];
+    for (var i = 0; i < n; i++) {
+      C.push([]);
+      for (var j = 0; j < n; j++) {
+        var s = 0;
+        for (var k = 0; k < n; k++) s += A[i][k] * B[k][j];
+        C[i].push(s);
+      }
+    }
+    return C;
+  }
+  function degres(M) { return M.map(function (r) { return r.reduce(function (a, b) { return a + b; }, 0); }); }
+  function connexe(M) {
+    var n = M.length, vus = [0], f = [0], i, j;
+    var vu = {}; vu[0] = 1;
+    while (f.length) {
+      var u = f.shift();
+      for (j = 0; j < n; j++) if (M[u][j] && !vu[j]) { vu[j] = 1; f.push(j); }
+    }
+    for (i = 0; i < n; i++) if (!vu[i]) return false;
+    return true;
+  }
+  function fermeture(N) {
+    var n = N.length, R = N.map(function (r) { return r.slice(); }), k, i, j;
+    for (k = 0; k < n; k++)
+      for (i = 0; i < n; i++)
+        for (j = 0; j < n; j++)
+          if (R[i][k] && R[k][j]) R[i][j] = 1;
+    return R;
+  }
+  function vf(s) { return Math.round(s * 10000) / 10000; }
+
+  /* ---------- génération du graphe G (7 sommets, 11 arêtes pondérées) ----------
+     Contraintes de difficulté constante (identiques pour tous les élèves) :
+     connexe · 11 arêtes · degrés 1..4 · exactement 2 sommets impairs NON
+     adjacents (chaîne eulérienne, sentier à construire en E5) · au moins un
+     sommet de degré ≥ 3 · paires exploitables pour les questions M²/M³. */
+  function genG(r) {
+    var n = 7, essais;
+    for (essais = 0; essais < 6000; essais++) {
+      var E = [], cle = {}, i, j;
+      function addE(a, b) {
+        if (a === b) return false;
+        var k = Math.min(a, b) + "-" + Math.max(a, b);
+        if (cle[k]) return false;
+        cle[k] = 1; E.push([a, b]); return true;
+      }
+      /* arbre couvrant aléatoire */
+      var dans = { 0: 1 };
+      shuffle(r, [1, 2, 3, 4, 5, 6]).forEach(function (s) {
+        var p = pick(r, Object.keys(dans).map(Number));
+        addE(p, s); dans[s] = 1;
+      });
+      var garde = 0;
+      while (E.length < 11 && garde++ < 300) addE(RI(r, 0, 6), RI(r, 0, 6));
+      if (E.length !== 11) continue;
+      var M = [];
+      for (i = 0; i < n; i++) { M.push([]); for (j = 0; j < n; j++) M[i].push(0); }
+      E.forEach(function (e) { M[e[0]][e[1]] = 1; M[e[1]][e[0]] = 1; });
+      var deg = degres(M);
+      if (deg.some(function (d) { return d < 1 || d > 4; })) continue;
+      var imp = [];
+      deg.forEach(function (d, k) { if (d % 2 === 1) imp.push(k); });
+      if (imp.length !== 2) continue;
+      if (M[imp[0]][imp[1]]) continue; /* non adjacents (E5Q1 : sentier à construire) */
+      var M2 = mul(M, M), M3 = mul(M2, M);
+      /* paires pour M² : une à 1, une à 0, une ≥ 2 */
+      var p1 = [], p0 = [], p2 = [];
+      for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) {
+        if (M2[i][j] === 0) p0.push([i, j]);
+        else if (M2[i][j] === 1) p1.push([i, j]);
+        else p2.push([i, j]);
+      }
+      if (!p1.length || !p0.length || !p2.length) continue;
+      var pairs2 = [pick(r, p1), pick(r, p0), pick(r, p2)];
+      /* paires pour M³ : trois paires non nulles, valeurs non toutes égales */
+      var c3 = [];
+      for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) if (M3[i][j] >= 1) c3.push([i, j, M3[i][j]]);
+      if (c3.length < 3) continue;
+      var dist = {};
+      c3.forEach(function (p) { dist[p[2]] = 1; });
+      if (Object.keys(dist).length < 2) continue;
+      var pairs3 = pickN(r, c3, 3);
+      /* poids : 11 valeurs distinctes de 1 à 12 + poids du sentier E5 */
+      var poids = sampleDistinct(r, 11, 1, 12);
+      var wNew = RI(r, 4, 12);
+      /* sommets pour E1Q6 (degré ≥ 3) et E1Q1 (degré ≥ 2) */
+      var c6 = [], c1 = [];
+      deg.forEach(function (d, k) { if (d >= 3) c6.push(k); if (d >= 2) c1.push(k); });
+      if (!c6.length || !c1.length) continue;
+      return { M: M, M2: M2, M3: M3, deg: deg, imp: imp, E: E, poids: poids, wNew: wNew,
+        pairs2: pairs2, pairs3: pairs3, X6: pick(r, c6), X1: pick(r, c1) };
+    }
+    return null;
+  }
+
+  /* ---------- génération du graphe orienté D (4 sommets, 5 arcs) ----------
+     Contraintes : aucun arc entrant en A (E2Q5) · exactement une paire
+     mutuelle (cycle) · B atteint au moins un sommet · paires exploitables
+     N²/N³ · non fortement connexe (conséquence : A inatteignable). */
+  function genD(r) {
+    var n = 4, essais, i, j;
+    for (essais = 0; essais < 6000; essais++) {
+      /* 5 ou 6 arcs (l'énoncé ne fixe pas le nombre) */
+      var nbArcs = (r() < 0.5) ? 5 : 6;
+      var arcs = [], cle = {}, garde = 0;
+      while (arcs.length < nbArcs && garde++ < 300) {
+        var a = RI(r, 0, 3), b = RI(r, 0, 3);
+        if (a === b) continue;
+        var k = a + "-" + b;
+        if (cle[k]) continue;
+        cle[k] = 1; arcs.push([a, b]);
+      }
+      if (arcs.length !== nbArcs) continue;
+      var N = [];
+      for (i = 0; i < n; i++) { N.push([]); for (j = 0; j < n; j++) N[i].push(0); }
+      arcs.forEach(function (x) { N[x[0]][x[1]] = 1; });
+      /* rôles du QCM E2Q5 : vA = sommet que personne n'atteint (degré entrant nul),
+         vB = sommet qui atteint au moins un autre (≠ vA). Labels libres : 108 formes. */
+      var indeg = [0, 0, 0, 0], outdeg = [0, 0, 0, 0];
+      for (i = 0; i < n; i++) for (j = 0; j < n; j++) if (N[i][j]) { outdeg[i]++; indeg[j]++; }
+      var cA = [];
+      for (i = 0; i < n; i++) if (indeg[i] === 0) cA.push(i);
+      if (!cA.length) continue;
+      var vA = pick(r, cA);
+      var cB = [];
+      for (i = 0; i < n; i++) if (i !== vA && outdeg[i] >= 1) cB.push(i);
+      if (!cB.length) continue;
+      var vB = pick(r, cB);
+      /* exactement une paire mutuelle */
+      var mut = [];
+      for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) if (N[i][j] && N[j][i]) mut.push([i, j]);
+      if (mut.length !== 1) continue;
+      var N2 = mul(N, N), N3 = mul(N2, N);
+      /* items E2Q2 : paire (≠) à 2 chemins, paire (≠) à 1 chemin, diag (z,z) ≥ 1 */
+      var a2 = [], a1 = [], dz = [];
+      for (i = 0; i < n; i++) {
+        for (j = 0; j < n; j++) {
+          if (i === j) { if (N2[i][i] >= 1) dz.push(i); }
+          else if (N2[i][j] === 2) a2.push([i, j]);
+          else if (N2[i][j] === 1) a1.push([i, j]);
+        }
+      }
+      if (!a2.length || !a1.length || !dz.length) continue;
+      /* E2Q3 : paire à 2 chemins de longueur 3 */
+      var b3 = [];
+      for (i = 0; i < n; i++) for (j = 0; j < n; j++) if (i !== j && N3[i][j] === 2) b3.push([i, j]);
+      if (!b3.length) continue;
+      var FT = fermeture(N);
+      return { N: N, N2: N2, N3: N3, FT: FT, arcs: arcs, vA: vA, vB: vB,
+        it2: [pick(r, a2), pick(r, a1)], itD: pick(r, dz), it3: pick(r, b3) };
+    }
+    return null;
+  }
+
+  /* ---------- génération du graphe probabiliste (2 états) ----------
+     Pool calibré : états stables « propres » (0,25/0,5/0,6/0,75…),
+     répartition initiale nicée, P1 et P2 à ≤ 3 décimales. */
+  var POOL_T = [
+    [0.8, 0.3], [0.75, 0.25], [0.9, 0.3], [0.7, 0.3],
+    [0.85, 0.45], [0.8, 0.2], [0.7, 0.1], [0.9, 0.1]
+  ];
+  var POOL_P0 = [[0.5, 0.5], [0.6, 0.4], [0.4, 0.6], [0.2, 0.8], [0.8, 0.2], [0.3, 0.7]];
+  function genP(r) {
+    for (var essais = 0; essais < 2000; essais++) {
+      var ab = pick(r, POOL_T), a = ab[0], b = ab[1];
+      var T = [[a, vf(1 - a)], [b, vf(1 - b)]];
+      var T2 = mul(T, T);
+      var p0 = pick(r, POOL_P0);
+      var p1 = [vf(p0[0] * T[0][0] + p0[1] * T[1][0]), vf(1 - (p0[0] * T[0][0] + p0[1] * T[1][0]))];
+      var p2 = [vf(p1[0] * T[0][0] + p1[1] * T[1][0]), vf(1 - (p1[0] * T[0][0] + p1[1] * T[1][0]))];
+      var x = vf(b / (1 - a + b)), y = vf(1 - x);
+      var nice = function (v) { return Math.abs(Math.round(v * 1000) - v * 1000) < 1e-9; };
+      if (!nice(p1[0]) || !nice(p2[0])) continue;
+      if (Math.round(x * 100) !== x * 100) continue; /* état stable à 2 décimales */
+      return { a: a, b: b, T: T, T2: T2, p0: p0, p1: p1, p2: p2, x: x, y: y };
+    }
+    return null;
+  }
+
+  /* ---------- contexte de substitution ({imp1}, {somme}, …) ---------- */
+  function fmt(n) { return String(n).replace(".", ","); }
+  function ctxPour(G, D, P, L) {
+    var degs = L.map(function (l, i) { return l + ":" + G.deg[i]; }).join(", ");
+    var poidsList = G.poids.join("+") + " = " + G.poids.reduce(function (s, v) { return s + v; }, 0);
+    var somme = G.poids.reduce(function (s, v) { return s + v; }, 0);
+    return {
+      imp1: L[G.imp[0]], imp2: L[G.imp[1]],
+      deg1: G.deg[G.imp[0]], deg2: G.deg[G.imp[1]],
+      deg1p: G.deg[G.imp[0]] + 1, deg2p: G.deg[G.imp[1]] + 1,
+      X: L[G.X6], degX: G.deg[G.X6], X1: L[G.X1], degX1: G.deg[G.X1],
+      degs: degs, sommeDeg: 22,
+      poidsList: poidsList, somme: somme, wNew: G.wNew, ronde: somme + G.wNew,
+      d1: L[D.it2[0][0]], d2: L[D.it2[0][1]], d3: L[D.it2[1][0]], d4: L[D.it2[1][1]], dz: L[D.itD],
+      e31: L[D.it3[0]], e32: L[D.it3[1]], vA: L[D.vA], vB: L[D.vB],
+      a: fmt(P.a), ap: fmt(vf(1 - P.a)), b: fmt(P.b), bp: fmt(vf(1 - P.b)),
+      p0A: fmt(P.p0[0]), p0B: fmt(P.p0[1]),
+      p1A: fmt(P.p1[0]), p1B: fmt(P.p1[1]), p2A: fmt(P.p2[0]), p2B: fmt(P.p2[1]),
+      x: fmt(P.x), y: fmt(P.y),
+      xp: String(Math.round(P.x * 100)), yp: String(Math.round(P.y * 100)),
+      t2: "[[" + fmt(P.T2[0][0]) + " ; " + fmt(P.T2[0][1]) + "] ; [" + fmt(P.T2[1][0]) + " ; " + fmt(P.T2[1][1]) + "]]",
+      fauxStable: (Math.abs(P.x - P.y) > 1e-9) ? "(" + fmt(P.y) + " ; " + fmt(P.x) + ")" : "(0,3 ; 0,7)"
+    };
+  }
+  function renderT(tpl, ctx) {
+    return String(tpl).replace(/\{(\w+)\}/g, function (_, k) {
+      return (ctx && ctx[k] !== undefined) ? ctx[k] : "{" + k + "}";
+    });
+  }
+
+  /* ---------- instanciation des questions ---------- */
+  /* Niveaux pédagogiques : au sein d'un même niveau, l'ordre est mélangé
+     (il diffère d'un élève à l'autre) ; entre niveaux, la progression est
+     conservée. Les identifiants (E1Q4…) restent stables pour la correction. */
+  var NIVEAUX = {
+    E1Q1: 0, E1Q2: 0, E1Q3: 1, E1Q4: 2, E1Q5: 2, E1Q6: 2, E1Q7: 3, E1Q8: 3, E1Q9: 4,
+    E2Q1: 0, E2Q2: 1, E2Q3: 2, E2Q4: 3, E2Q5: 4,
+    E3Q1: 0, E3Q2: 1, E3Q3: 2, E3Q4: 2, E3Q5: 3, E3Q6: 4,
+    E4Q1: 0, E4Q2: 1, E4Q3: 2, E4Q4: 3, E4Q5: 4,
+    E5Q1: 0, E5Q2: 0, E5Q3: 1, E5Q4: 2, E5Q5: 3
+  };
+  function melangePaliers(r, qs) {
+    var parN = {};
+    qs.forEach(function (q) {
+      var n = NIVEAUX[q.id] || 0;
+      (parN[n] = parN[n] || []).push(q);
+    });
+    var out = [];
+    Object.keys(parN).map(Number).sort(function (a, b) { return a - b; }).forEach(function (n) {
+      shuffle(r, parN[n]).forEach(function (q) { out.push(q); });
+    });
+    return out;
+  }
+  function givenCellsM(G, L) {
+    var g = {}, n = L.length;
+    for (var c = 0; c < n; c++) { g["0," + c] = G.M[0][c]; g[(n - 1) + "," + c] = G.M[n - 1][c]; }
+    return g;
+  }
+  function sujet(seed, mode, avecReponses) {
+    var r = prng("EVG2|" + seed);
+    var G = genG(r), D = genD(r), P = genP(r);
+    if (!G || !D || !P) throw new Error("génération d'instance impossible");
+    var L = ["A", "B", "C", "D", "E", "F", "G"];
+    var LD = ["A", "B", "C", "D"];
+    var ctx = ctxPour(G, D, P, L);
+    var AR = !!avecReponses;
+    function matQ(id, pts, rows, cols, expect, givenCells, dec, enonce, hint) {
+      var q = { id: id, type: "mat", pts: pts, dec: dec || 0, enonce: enonce,
+        rows: rows, cols: cols, givenCells: givenCells, papHint: hint };
+      if (AR) q.expect = expect;
+      return q;
+    }
+    function numQ(id, pts, items, enonce, hint, extra) {
+      var q = { id: id, type: "num", pts: pts, enonce: enonce, items: items, papHint: hint };
+      if (extra) for (var k in extra) q[k] = extra[k];
+      return q;
+    }
+    var exos = [
+      {
+        id: "E1", titre: "Exercice 1 — Le réseau de refuges (graphe G)", points: 7,
+        consigne: "Un parc de montagne compte 7 refuges A, B, C, D, E, F, G reliés par 11 sentiers. " +
+          "Le graphe <b>G</b> a pour sommets les refuges et pour arêtes les sentiers ; chaque sentier est " +
+          "pondéré par sa durée de parcours en minutes. <b>Affichez le graphe G en 3D</b> (bouton « Votre graphe 3D ») : vous pouvez le faire tourner dans tous les sens et déplacer chaque refuge indépendamment pour mieux lire les liaisons.",
+        qs: melangePaliers(r, [
+          numQ("E1Q1", 0.75, AR ? [
+            { l: "Ordre de G", e: 7 }, { l: "Nombre d'arêtes", e: 11 }, { l: "Degré de " + ctx.X1, e: G.deg[G.X1] }
+          ] : [
+            { l: "Ordre de G" }, { l: "Nombre d'arêtes" }, { l: "Degré de " + ctx.X1 }
+          ], "Donner l'ordre du graphe G, son nombre d'arêtes et le degré du sommet " + ctx.X1 + ".",
+            "L'ordre est le nombre de sommets. Le degré d'un sommet est le nombre d'arêtes qui le touchent."),
+          { id: "E1Q2", type: "text", pts: 0.75, min: 30, papSkip: true,
+            enonce: "Calculer la somme des degrés de tous les sommets, puis vérifier la cohérence avec le nombre d'arêtes (lemme des poignées de mains). Détaillez le calcul.",
+            papHint: "Additionnez les 7 degrés un par un, puis comparez à 2 × (nombre d'arêtes)." },
+          matQ("E1Q3", 1.25, L, L, G.M, givenCellsM(G, L), 0,
+            "Recopier et compléter la matrice d'adjacence M de G (les cases grisées sont données). Une case vide doit être remplie par 0 ou 1.",
+            "M est symétrique : la case (ligne i, colonne j) vaut 1 si et seulement si les sommets i et j sont adjacents, et vaut la même chose que (j, i)."),
+          numQ("E1Q4", 0.75, AR ? [
+            { l: "de " + L[G.pairs2[0][0]] + " à " + L[G.pairs2[0][1]], e: G.M2[G.pairs2[0][0]][G.pairs2[0][1]] },
+            { l: "de " + L[G.pairs2[1][0]] + " à " + L[G.pairs2[1][1]], e: G.M2[G.pairs2[1][0]][G.pairs2[1][1]] },
+            { l: "de " + L[G.pairs2[2][0]] + " à " + L[G.pairs2[2][1]], e: G.M2[G.pairs2[2][0]][G.pairs2[2][1]] }
+          ] : [
+            { l: "de " + L[G.pairs2[0][0]] + " à " + L[G.pairs2[0][1]] },
+            { l: "de " + L[G.pairs2[1][0]] + " à " + L[G.pairs2[1][1]] },
+            { l: "de " + L[G.pairs2[2][0]] + " à " + L[G.pairs2[2][1]] }
+          ], "Le coefficient (i, j) de la matrice M² donne le nombre de chaînes de longueur 2 entre i et j. " +
+            "Sans calculer toute la matrice, déterminer le nombre de chaînes de longueur 2 :",
+            "Une chaîne de longueur 2 de X à Y passe par un sommet Z adjacent à la fois à X et à Y : listez les voisins de X et ceux de Y et cherchez les sommets communs."),
+          numQ("E1Q5", 1.25, AR ? [
+            { l: "de " + L[G.pairs3[0][0]] + " à " + L[G.pairs3[0][1]], e: G.M3[G.pairs3[0][0]][G.pairs3[0][1]] },
+            { l: "de " + L[G.pairs3[1][0]] + " à " + L[G.pairs3[1][1]], e: G.M3[G.pairs3[1][0]][G.pairs3[1][1]] },
+            { l: "de " + L[G.pairs3[2][0]] + " à " + L[G.pairs3[2][1]], e: G.M3[G.pairs3[2][0]][G.pairs3[2][1]] }
+          ] : [
+            { l: "de " + L[G.pairs3[0][0]] + " à " + L[G.pairs3[0][1]] },
+            { l: "de " + L[G.pairs3[1][0]] + " à " + L[G.pairs3[1][1]] },
+            { l: "de " + L[G.pairs3[2][0]] + " à " + L[G.pairs3[2][1]] }
+          ], "De même, le coefficient (i, j) de la matrice M³ donne le nombre de chaînes de longueur 3 entre i et j. " +
+            "Sans calculer toute la matrice, déterminer le nombre de chaînes de longueur 3 :",
+            "Une chaîne de longueur 3 de X à Y est une suite X → u → v → Y d'arêtes consécutives : énumérez systématiquement les voisins de X, puis les suites possibles.", { papSkip: true }),
+          { id: "E1Q6", type: "text", pts: 0.75, min: 30,
+            enonce: "Que vaut le coefficient (" + ctx.X + ", " + ctx.X + ") de la matrice M² ? Expliquer le lien entre ce coefficient et le degré du sommet " + ctx.X + ".",
+            papHint: "Une chaîne de longueur 2 de " + ctx.X + " à " + ctx.X + " est de la forme " + ctx.X + " → k → " + ctx.X + " où k est un voisin de " + ctx.X + " : comptez les voisins de " + ctx.X + "." },
+          { id: "E1Q7", type: "qcm", pts: 0.5, multi: false, elim: 1,
+            enonce: "Quelle affirmation sur la connexité et les chaînes eulériennes de G est exacte ?",
+            opts: ["G est connexe et admet une chaîne eulérienne", "G n'est pas connexe",
+              "G est connexe mais n'admet aucune chaîne eulérienne", "G admet une chaîne eulérienne mais n'est pas connexe"],
+            papHint: "Connexe = deux sommets quelconques sont reliés par une chaîne (vérifiez sur le graphe 3D). Chaîne eulérienne = théorème d'Euler : exactement 0 ou 2 sommets de degré impair." },
+          { id: "E1Q8", type: "qcm", pts: 0.5, multi: false, elim: 2,
+            enonce: "Parmi les propositions suivantes sur le graphe G, laquelle est exacte ?",
+            opts: ["G admet une chaîne eulérienne mais pas de cycle eulérien", "G admet un cycle eulérien",
+              "G n'admet aucune chaîne eulérienne", "On ne peut pas conclure avec le degré des sommets"],
+            papHint: "Théorème d'Euler : chaîne eulérienne si 0 ou 2 sommets de degré impair ; cycle eulérien si tous les degrés sont pairs. Comptez les degrés impairs de G." },
+          { id: "E1Q9", type: "text", pts: 0.5, min: 30, papSkip: true,
+            enonce: "Justifier la réponse précédente à l'aide des degrés des sommets (nommer les sommets concernés).",
+            papHint: "Nommez les deux seuls sommets de degré impair, citez leur degré, puis appliquez le théorème d'Euler." }
+        ])
+      },
+      {
+        id: "E2", titre: "Exercice 2 — Livraisons entre entrepôts (graphe orienté D)", points: 4,
+        consigne: "Une entreprise de livraison gère 4 entrepôts A, B, C, D. Les liaisons autorisées (arcs) sont indiquées sur <b>votre graphe orienté D en 3D</b> (flèches) : chaque entrepôt peut déplacer ses marchandises uniquement dans le sens des flèches. Le graphe D est orienté.",
+        qs: melangePaliers(r, [
+          matQ("E2Q1", 1, LD, LD, D.N, {}, 0,
+            "Compléter la matrice d'adjacence N du graphe orienté D (convention : lignes = départs, colonnes = arrivées).",
+            "Le graphe est orienté : la matrice n'est PAS forcément symétrique. La case (i, j) vaut 1 s'il existe un arc de i vers j."),
+          numQ("E2Q2", 0.75, AR ? [
+            { l: "de " + L[D.it2[0][0]] + " à " + L[D.it2[0][1]], e: D.N2[D.it2[0][0]][D.it2[0][1]] },
+            { l: "de " + L[D.it2[1][0]] + " à " + L[D.it2[1][1]], e: D.N2[D.it2[1][0]][D.it2[1][1]] },
+            { l: "de " + ctx.dz + " à " + ctx.dz, e: D.N2[D.itD][D.itD] }
+          ] : [
+            { l: "de " + L[D.it2[0][0]] + " à " + L[D.it2[0][1]] },
+            { l: "de " + L[D.it2[1][0]] + " à " + L[D.it2[1][1]] },
+            { l: "de " + ctx.dz + " à " + ctx.dz }
+          ], "À l'aide de N², déterminer le nombre de chemins de longueur 2 :",
+            "Un chemin de longueur 2 de X à Y est un passage intermédiaire Z tel que X → Z et Z → Y existent tous les deux."),
+          numQ("E2Q3", 0.5, AR ? [{ l: "Chemins de longueur 3 de " + ctx.e31 + " à " + ctx.e32, e: D.N3[D.it3[0]][D.it3[1]] }]
+            : [{ l: "Chemins de longueur 3 de " + ctx.e31 + " à " + ctx.e32 }],
+            "De même, déterminer le nombre de chemins de longueur exactement 3 de " + ctx.e31 + " à " + ctx.e32 + " (coefficient de N³).",
+            "Énumérez les suites " + ctx.e31 + " → x → y → " + ctx.e32 + " d'arcs consécutifs. Attention : un arc direct " + ctx.e31 + " → " + ctx.e32 + " ne compte pas pour un chemin de longueur 3.", { papSkip: true }),
+          matQ("E2Q4", 1.5, LD, LD, D.FT, (function () { var g = {}; for (var i2 = 0; i2 < 4; i2++) g[i2 + "," + i2] = D.FT[i2][i2]; return g; })(), 0,
+            "Compléter la matrice de la fermeture transitive de D. Convention : la case (i, j) vaut 1 s'il existe un chemin de i vers j (d'au moins un arc) et 0 sinon.",
+            "Un chemin peut passer par plusieurs arcs : cherchez pour chaque couple (i, j) s'il existe un chemin direct, de longueur 2 ou 3 (la diagonale est donnée)."),
+          { id: "E2Q5", type: "qcm", pts: 0.25, multi: false, elim: 2,
+            enonce: "Le graphe D est-il fortement connexe ?",
+            opts: ["Non : aucun sommet n'atteint " + ctx.vA, "Oui : tous les sommets s'atteignent mutuellement",
+              "Non : " + ctx.vB + " n'atteint aucun autre sommet", "On ne peut pas savoir avec la fermeture transitive"],
+            papHint: "Un graphe orienté est fortement connexe si chaque sommet atteint chaque autre dans le sens des arcs : regardez la fermeture transitive — qui peut atteindre " + ctx.vA + " ?" }
+        ])
+      },
+      {
+        id: "E3", titre: "Exercice 3 — Abonnés de deux services de streaming (graphe probabiliste)", points: 4,
+        consigne: "Deux services de streaming A et B se partagent un marché. Chaque semaine : " + ctx.a + " % des abonnés de A restent chez A et " + ctx.ap + " % passent à B ; " + ctx.b + " % des abonnés de B passent à A et " + ctx.bp + " % restent chez B. On note T la matrice de transition de ce graphe probabiliste et P₀ = (" + ctx.p0A + " ; " + ctx.p0B + ") la répartition initiale (part de A ; part de B).",
+        qs: melangePaliers(r, [
+          matQ("E3Q1", 0.75, ["A", "B"], ["A", "B"], P.T, { "1,0": P.b }, 2,
+            "Compléter la matrice de transition T (convention : lignes = état de départ, colonnes = état d'arrivée).",
+            "Chaque ligne d'une matrice de transition est une loi de probabilité : la somme des coefficients d'une ligne vaut 1."),
+          numQ("E3Q2", 0.75, AR ? [
+            { l: "P₁ : part de A", e: P.p1[0], tol: 0.01 }, { l: "P₁ : part de B", e: P.p1[1], tol: 0.01 },
+            { l: "P₂ : part de A", e: P.p2[0], tol: 0.01 }, { l: "P₂ : part de B", e: P.p2[1], tol: 0.01 }
+          ] : [
+            { l: "P₁ : part de A" }, { l: "P₁ : part de B" }, { l: "P₂ : part de A" }, { l: "P₂ : part de B" }
+          ], "Calculer la répartition des abonnés P₁ après 1 semaine, puis P₂ après 2 semaines.",
+            "P₁ = P₀ × T (produit ligne × matrice), puis P₂ = P₁ × T. Vérifiez que chaque répartition somme à 1."),
+          numQ("E3Q3", 0.5, AR ? [
+            { l: "x (part de A)", e: P.x, tol: 0.01 }, { l: "y (part de B)", e: P.y, tol: 0.01 }
+          ] : [{ l: "x (part de A)" }, { l: "y (part de B)" }],
+            "Déterminer l'état stable P = (x ; y) de ce graphe probabiliste.",
+            "L'état stable vérifie (x ; y) = (x ; y) × T avec x + y = 1 : résolvez le système x = " + ctx.a + "x + " + ctx.b + "y et x + y = 1."),
+          { id: "E3Q4", type: "text", pts: 0.5, min: 40,
+            enonce: "Expliquer votre méthode pour obtenir l'état stable (équation(s) utilisée(s)).",
+            papHint: "Posez P = (x ; y), traduisez P × T = P en une équation, ajoutez x + y = 1, puis résolvez." },
+          { id: "E3Q5", type: "qcm", pts: 0.75, multi: true, elim: 3,
+            enonce: "Cocher toutes les affirmations vraies.",
+            opts: ["Chaque ligne de la matrice T a une somme égale à 1",
+              "T² est la matrice " + ctx.t2,
+              "L'état stable dépend de la répartition initiale P₀",
+              "La répartition " + ctx.fauxStable + " est aussi un état stable"],
+            papHint: "Calculez T² (produit de matrices 2×2). Pour un état stable S, vérifiez si S × T = S." },
+          { id: "E3Q6", type: "text", pts: 0.75, min: 40, papSkip: true,
+            enonce: "Interpréter le résultat : que deviennent les parts de marché à long terme ?",
+            papHint: "À long terme, la répartition se stabilise : donnez les valeurs de l'état stable en pourcentages." }
+        ])
+      },
+      {
+        id: "E4", titre: "Exercice 4 — Démonstration guidée (raisonnement)", points: 3,
+        consigne: "On considère un graphe simple non orienté d'ordre n ≥ 2 (ni boucle, ni arête multiple). On veut démontrer le théorème suivant : tout graphe simple d'ordre n ≥ 2 possède deux sommets de même degré.",
+        qs: melangePaliers(r, [
+          { id: "E4Q1", type: "qcm", pts: 0.5, multi: false, elim: 1,
+            enonce: "Dans un graphe simple d'ordre n, quelles valeurs un degré de sommet peut-il prendre ?",
+            opts: ["Un entier de 0 à n−1 : au plus n valeurs distinctes", "Un entier de 1 à n : au plus n valeurs distinctes",
+              "Un entier de 0 à n : au plus n+1 valeurs distinctes", "Un entier de 0 à n(n−1)/2"],
+            papHint: "Un sommet est adjacent à au plus n−1 autres sommets (tous sauf lui-même) et au minimum à aucun." },
+          { id: "E4Q2", type: "text", pts: 0.75, min: 60, papSkip: true,
+            enonce: "Montrer que les degrés 0 et n−1 ne peuvent pas être atteints simultanément dans un même graphe simple d'ordre n ≥ 2.",
+            papHint: "Supposez qu'un sommet isolé existe : que devient le degré maximal possible des autres ?" },
+          { id: "E4Q3", type: "text", pts: 0.75, min: 60,
+            enonce: "Conclure la démonstration du théorème (principe des tiroirs) : pourquoi deux sommets ont-ils forcément le même degré ?",
+            papHint: "On admet (question précédente) que les degrés 0 et n−1 ne peuvent pas être atteints simultanément : les valeurs réalisables sont donc soit 0 à n−2, soit 1 à n−1, soit au plus n−1 valeurs. Comparez ce nombre de valeurs au nombre n de sommets, puis appliquez le principe des tiroirs." },
+          { id: "E4Q4", type: "qcm", pts: 0.25, multi: false, elim: 1,
+            enonce: "Lemme des poignées de mains : que vaut la somme des degrés d'un graphe simple ?",
+            opts: ["Deux fois le nombre d'arêtes", "Le nombre d'arêtes", "Le nombre de sommets", "Deux fois le nombre de sommets"],
+            papHint: "Chaque arête relie exactement 2 sommets : elle compte pour 2 dans la somme des degrés." },
+          { id: "E4Q5", type: "text", pts: 0.75, min: 60,
+            enonce: "En déduire que le nombre de sommets de degré impair d'un graphe simple est nécessairement pair.",
+            papHint: "La somme des degrés est paire (2 × arêtes) : la part des degrés impairs doit aussi être paire." }
+        ])
+      },
+      {
+        id: "E5", titre: "Exercice 5 — Synthèse croisée sur le graphe G", points: 2,
+        consigne: "Cet exercice mobilise les notions des exercices 1 à 4 sur le graphe G de l'exercice 1 (reprenez votre graphe 3D si besoin).",
+        qs: melangePaliers(r, [
+          { id: "E5Q1", type: "text", pts: 0.5, min: 30,
+            enonce: "Le gardien du parc voudrait une ronde fermée : partir d'un refuge, emprunter chaque sentier exactement une fois et revenir au point de départ (cycle eulérien). " +
+              "Ce n'est pas possible tel quel. Entre quels deux refuges faut-il construire UN nouveau sentier pour que cela devienne possible ? Justifier à l'aide des degrés.",
+            papHint: "Un cycle eulérien exige des degrés tous pairs : repérez les deux refuges de degré impair et reliez-les." },
+          { id: "E5Q2", type: "qcm", pts: 0.5, multi: true, elim: 1,
+            enonce: "Cocher toutes les affirmations vraies pour le graphe G.",
+            opts: ["G possède exactement deux sommets de degré impair", "G admet un cycle eulérien",
+              "La matrice d'adjacence M de G est symétrique", "La somme des degrés des sommets de G vaut 11",
+              "On peut parcourir les 11 sentiers exactement une fois chacun en " + ctx.somme + " minutes au total"],
+            papHint: "Vérifiez chaque affirmation sur votre graphe (degrés, symétrie de M, somme des poids). Une affirmation doit être vraie pour tout le graphe." },
+          numQ("E5Q3", 0.25, AR ? [{ l: "Durée totale (minutes)", e: ctx.somme }] : [{ l: "Durée totale (minutes)" }],
+            "Un randonneur veut parcourir chacun des 11 sentiers exactement une fois (parcours eulérien). Quelle est la durée totale de son parcours, en minutes ?",
+            "S'il emprunte chaque sentier exactement une fois, la durée totale est la somme des 11 poids."),
+          { id: "E5Q4", type: "text", pts: 0.25, min: 20,
+            enonce: "Justifier en une phrase le lien entre parcours eulérien et durée totale.",
+            papHint: "Une phrase de cause à effet suffit : chaque sentier est utilisé une fois, donc la durée est la somme de toutes les durées." },
+          numQ("E5Q5", 0.5, AR ? [{ l: "Durée totale de la ronde (minutes)", e: ctx.ronde }] : [{ l: "Durée totale de la ronde (minutes)" }],
+            "Le parc construit finalement le nouveau sentier trouvé à la question 1 (durée de parcours : " + ctx.wNew + " minutes). " +
+              "Quelle est alors la durée totale d'une ronde fermée empruntant chaque sentier exactement une fois ?",
+            "La ronde emprunte chaque sentier exactement une fois : additionnez la somme des 11 poids d'origine et le poids du nouveau sentier.")
+        ])
+      }
+    ];
+    if (AR) {
+      exos.forEach(function (ex) {
+        ex.qs.forEach(function (q) {
+          if (q.type === "qcm") {
+            if (q.id === "E1Q7" || q.id === "E1Q8" || q.id === "E2Q5" || q.id === "E4Q1" || q.id === "E4Q4") q.expect = [0];
+            else if (q.id === "E3Q5") q.expect = [0, 1];
+            else if (q.id === "E5Q2") q.expect = [0, 2, 4];
+          }
+        });
+      });
+    }
+    return { v: 2, seed: seed, G: { E: G.E.map(function (e, i) { return [L[e[0]], L[e[1]], G.poids[i]]; }), M: G.M, M2: G.M2, M3: G.M3, deg: G.deg, imp: [L[G.imp[0]], L[G.imp[1]]], wNew: G.wNew },
+      D: { arcs: D.arcs.map(function (a2) { return [LD[a2[0]], LD[a2[1]]]; }), N: D.N, N2: D.N2, N3: D.N3, FT: D.FT, vA: LD[D.vA], vB: LD[D.vB] },
+      P: { a: P.a, b: P.b, T: P.T, p0: P.p0, x: P.x, y: P.y },
+      ctx: ctx, exos: exos };
+  }
+
+  /* ---------- mise en page déterministe (3D et SVG console) ---------- */
+  function layout3D(seed, labels, rayon) {
+    var r = prng("LAY|" + seed);
+    var n = labels.length, out = [], i;
+    for (i = 0; i < n; i++) {
+      var t = (i / n) * Math.PI * 2 + r() * 0.5;
+      var p = (r() - 0.5) * 1.6;
+      out.push({
+        x: Math.cos(t) * rayon,
+        y: p * rayon * 0.9,
+        z: Math.sin(t) * rayon
+      });
+    }
+    return out;
+  }
+
+  /* ---------- SVG statique 2D (vue console : graphe de l'élève) ---------- */
+  function svg2D(suj, kind) {
+    var W = 560, H = 340, R = 26;
+    var pos, labels, lignes = "", noeuds = "";
+    if (kind === "G") {
+      labels = ["A", "B", "C", "D", "E", "F", "G"];
+      pos = layout3D(suj.seed + "G", labels, 120).map(function (p) {
+        return { x: W / 2 + p.x * 1.7, y: H / 2 + p.y * 1.4 };
+      });
+      suj.G.E.forEach(function (e) {
+        var i = labels.indexOf(e[0]), j = labels.indexOf(e[1]);
+        lignes += '<line x1="' + pos[i].x + '" y1="' + pos[i].y + '" x2="' + pos[j].x + '" y2="' + pos[j].y + '" stroke="#64748b" stroke-width="2"/>' +
+          '<text x="' + (pos[i].x + pos[j].x) / 2 + '" y="' + ((pos[i].y + pos[j].y) / 2 - 4) +
+          '" font-size="13" font-weight="bold" fill="#b91c1c" text-anchor="middle" paint-order="stroke" stroke="#f8fafc" stroke-width="4">' + e[2] + "</text>";
+      });
+    } else if (kind === "D") {
+      labels = ["A", "B", "C", "D"];
+      pos = layout3D(suj.seed + "D", labels, 100).map(function (p) {
+        return { x: W / 2 + p.x * 1.7, y: H / 2 + p.y * 1.4 };
+      });
+      suj.D.arcs.forEach(function (a) {
+        var i = labels.indexOf(a[0]), j = labels.indexOf(a[1]);
+        var dx = pos[j].x - pos[i].x, dy = pos[j].y - pos[i].y, d = Math.sqrt(dx * dx + dy * dy);
+        var ux = dx / d, uy = dy / d;
+        var x1 = pos[i].x + ux * (R - 2), y1 = pos[i].y + uy * (R - 2);
+        var x2 = pos[j].x - ux * (R + 7), y2 = pos[j].y - uy * (R + 7);
+        lignes += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#475569" stroke-width="2.5"/>' +
+          '<polygon points="' + x2 + "," + y2 + " " + (x2 - ux * 10 - uy * 5) + "," + (y2 - uy * 10 + ux * 5) + " " + (x2 - ux * 10 + uy * 5) + "," + (y2 - uy * 10 - ux * 5) + '" fill="#475569"/>';
+      });
+    } else {
+      labels = ["A", "B"];
+      pos = [{ x: W / 2 - 140, y: H / 2 }, { x: W / 2 + 140, y: H / 2 }];
+      var T = suj.P.T;
+      /* quatre flèches : A→A (boucle), A→B, B→A, B→B (boucle) */
+      var arcsP = [
+        { de: 0, vers: 0, v: T[0][0], cx: W / 2 - 140, cy: H / 2 - 78 },
+        { de: 0, vers: 1, v: T[0][1], cx: W / 2, cy: H / 2 + 34 },
+        { de: 1, vers: 0, v: T[1][0], cx: W / 2, cy: H / 2 - 34 },
+        { de: 1, vers: 1, v: T[1][1], cx: W / 2 + 140, cy: H / 2 + 78 }
+      ];
+      arcsP.forEach(function (a) {
+        var x1 = a.de === a.vers ? pos[a.de].x - (a.de === 0 ? 12 : -12) : pos[a.de].x + (a.de === 0 ? 10 : -10);
+        var y1 = pos[a.de].y;
+        var x2 = a.de === a.vers ? pos[a.vers].x - (a.de === 0 ? 12 : -12) : pos[a.vers].x + (a.de === 0 ? -10 : 10);
+        var y2 = pos[a.vers].y;
+        /* pointe de flèche (vecteur de la tangente à l'arrivée) */
+        var dx = x2 - a.cx, dy = y2 - a.cy, d = Math.sqrt(dx * dx + dy * dy) || 1;
+        var ux = dx / d, uy = dy / d;
+        var bx = x2 - ux * 0, by = y2 - uy * 0;
+        lignes += '<path d="M' + x1 + "," + y1 + " Q" + a.cx + "," + a.cy + " " + bx + "," + by +
+          '" fill="none" stroke="#475569" stroke-width="2"/>' +
+          '<polygon points="' + bx + "," + by + " " + (bx - ux * 11 - uy * 5) + "," + (by - uy * 11 + ux * 5) + " " + (bx - ux * 11 + uy * 5) + "," + (by - uy * 11 - ux * 5) + '" fill="#475569"/>' +
+          '<text x="' + a.cx + '" y="' + (a.cy + (a.de === a.vers ? (a.de === 0 ? -8 : 16) : 4)) + '" font-size="13" font-weight="bold" fill="#b91c1c" text-anchor="middle" paint-order="stroke" stroke="#f8fafc" stroke-width="4">' + fmt(a.v) + "</text>";
+      });
+    }
+    pos.forEach(function (p, i) {
+      noeuds += '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + R + '" fill="#1e3a8a"/>' +
+        '<text x="' + p.x + '" y="' + (p.y + 5) + '" font-size="17" font-weight="bold" fill="#fff" text-anchor="middle">' + labels[i] + "</text>";
+    });
+    return '<svg viewBox="0 0 ' + W + " " + H + '" style="max-width:100%;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px" role="img" aria-label="Graphe de l\'élève">' +
+      lignes + noeuds + "</svg>";
+  }
+
+  return { sujet: sujet, svg2D: svg2D, layout3D: layout3D, renderT: renderT, prng: prng, NIVEAUX: NIVEAUX };
+})();
+
+/* ============================================================
    Console professeur — Évaluation Graphes (h458)
    Aucun secret embarqué : les réponses viennent du fichier
    barème chargé localement ; les copies sont chiffrées EVG1/EVG2
@@ -174,19 +759,56 @@ var EVG = (function () {
 })();
 
 /* ---------- barème ---------- */
-var BAREME = null;   // QDATA complet
-var QMAP = {};       // qid -> question
+var BAREME = null;   // barème legacy v1 (exos + réponses) — base de compatibilité
+var BAREME_V2 = null; // barème v2 : {tmpl, legacy, …} pour les copies à sujet individualisé
+var QMAP = {};       // qid -> question (legacy)
 var EXOS = {};
 function chargerBareme(txt) {
   var d = JSON.parse(txt);
+  QMAP = {}; EXOS = {};
+  if (d && d.v === 2) {
+    if (!d.legacy || !d.legacy.exos || !d.evalId || !d.tmpl) throw new Error("Fichier barème v2 invalide (tmpl + legacy attendus).");
+    BAREME = d.legacy;
+    BAREME_V2 = d;
+    BAREME.exos.forEach(function (ex) {
+      EXOS[ex.id] = ex;
+      ex.qs.forEach(function (q) { QMAP[q.id] = q; });
+    });
+    return d;
+  }
   if (!d || !d.exos || !d.evalId) throw new Error("Fichier barème invalide (JSON attendu).");
   BAREME = d;
+  BAREME_V2 = null;
   d.exos.forEach(function (ex) {
     EXOS[ex.id] = ex;
     ex.qs.forEach(function (q) { QMAP[q.id] = q; });
   });
   return d;
 }
+/* Reconstruit le sujet individualisé d'une copie v2 depuis sa graine :
+   réponses attendues recalculées, attendu/rem des templates rendus avec les
+   valeurs du sujet de l'élève, rem d'exercice repris du barème. Aucune
+   intervention humaine : le barème s'adapte à chaque copie. */
+function exosPourCopie(copie) {
+  if (copie && copie.v === 2 && copie.seed && BAREME_V2 && typeof GINST !== "undefined") {
+    var suj = GINST.sujet(copie.seed, copie.mode || "std", true);
+    var ctx = suj.ctx;
+    suj.exos.forEach(function (ex) {
+      var exLeg = EXOS[ex.id];
+      if (exLeg && exLeg.rem) ex.rem = exLeg.rem;
+      ex.qs.forEach(function (q) {
+        var t = BAREME_V2.tmpl[q.id];
+        if (t) {
+          if (t.attenduT) q.attendu = GINST.renderT(t.attenduT, ctx);
+          if (t.remT) q.rem = GINST.renderT(t.remT, ctx);
+        }
+      });
+    });
+    return { exos: suj.exos, sujet: suj };
+  }
+  return { exos: BAREME.exos, sujet: null };
+}
+function exosDe(c) { return (c && c.exos) ? c.exos : BAREME.exos; }
 function parseNum(v) {
   if (v === undefined || v === null) return NaN;
   var s = String(v).trim().replace(",", ".");
@@ -201,9 +823,9 @@ function parseNum(v) {
 /* ---------- scorage ---------- */
 /* Sujet PAP allégé : les questions papSkip ne sont pas posées en mode pap.
    Total visible PAP = 16,5 pts ; la note est renormalisée sur 20. */
-function maxCopie(copie) {
+function maxCopie(copie, exos) {
   var m = 0;
-  BAREME.exos.forEach(function (ex) {
+  (exos || BAREME.exos).forEach(function (ex) {
     ex.qs.forEach(function (q) {
       if (copie && copie.mode === "pap" && q.papSkip) return;
       m += q.pts;
@@ -211,9 +833,9 @@ function maxCopie(copie) {
   });
   return m;
 }
-function scorerCopie(copie) {
+function scorerCopie(copie, exos) {
   var res = { auto: 0, manuel: 0, enAttente: [], detail: [], total: 0 };
-  BAREME.exos.forEach(function (ex) {
+  (exos || BAREME.exos).forEach(function (ex) {
     ex.qs.forEach(function (q) {
       if (copie.mode === "pap" && q.papSkip) {
         var sk = { qid: q.id, pts: q.pts, val: undefined, p: 0, rep: "non posée (sujet PAP allégé)", skip: true };
@@ -252,7 +874,9 @@ function scorerQ(q, v) {
   if (q.type === "mat") {
     if (!Array.isArray(v)) return { p: 0, rep: "non répondu" };
     var g = {}, bonC = 0, totC = 0;
-    if (q.given === "diag") q.expect.forEach(function (row, r) { g[r + "," + r] = 1; });
+    if (q.givenCells) {
+      Object.keys(q.givenCells).forEach(function (k) { g[k] = 1; });
+    } else if (q.given === "diag") q.expect.forEach(function (row, r) { g[r + "," + r] = 1; });
     else if (q.given === "rowAG") q.expect.forEach(function (row, r) {
       if (r === 0 || r === q.expect.length - 1) row.forEach(function (_, c) { g[r + "," + c] = 1; });
     });
@@ -316,10 +940,17 @@ function ajouterCopie(txt, source) {
   return dechiffrer.then(function (json) {
     var copie = JSON.parse(json);
     if (!copie.id || !copie.rep) throw new Error("copie illisible");
-    var score = scorerCopie(copie);
+    if (copie.v === 2 && !BAREME_V2) {
+      throw new Error("copie à sujet individualisé (v2) : chargez d'abord le barème v2 (BAREME_EVAL_GRAPHES.json) pour la corriger automatiquement");
+    }
+    var pers = exosPourCopie(copie);
+    var score = scorerCopie(copie, pers.exos);
+    var qmap = {};
+    pers.exos.forEach(function (ex) { ex.qs.forEach(function (q) { qmap[q.id] = q; }); });
     COPIES = COPIES.filter(function (c) { return c.copie.id !== copie.id; });
     COPIES.push({
-      id: copie.id, copie: copie, score: score, manuel: {}, fraude: rapportFraude(copie), source: source
+      id: copie.id, copie: copie, score: score, manuel: {}, fraude: rapportFraude(copie), source: source,
+      exos: pers.exos, sujet: pers.sujet, qmap: qmap
     });
     return copie.id;
   }).catch(function (e) {
@@ -333,7 +964,7 @@ function totalCopie(c) {
   var man = 0;
   Object.keys(c.manuel).forEach(function (k) { man += c.manuel[k] || 0; });
   var brut = c.score.auto + man;
-  var max = maxCopie(c.copie);
+  var max = maxCopie(c.copie, exosDe(c));
   /* renormalisation : copies PAP notées sur leur total visible (15,5) ramené à 20 */
   var total = (c.copie.mode === "pap" && max > 0) ? brut * 20 / max : brut;
   return { auto: c.score.auto, manuel: man, brut: brut, max: max, total: Math.round(total * 100) / 100 };
@@ -387,8 +1018,18 @@ function voirCopie(i) {
     h += '<div class="msg ok">Aucun signal d\'alerte anti-fraude.</div>';
   }
   h += '<div class="msg warn">Événements enregistrés : ' + esc(JSON.stringify(c.copie.stats)) + "</div>";
+  if (c.sujet) {
+    /* copie v2 : le sujet de l'élève est reconstruit depuis sa graine — on affiche SES graphes */
+    h += '<div class="msg ok">Sujet individualisé (graine ' + esc(c.copie.seed) + ') : le barème et les réponses attendues ont été recalculés automatiquement pour cette copie. Graphes de l\'élève :</div>';
+    var K3 = { E1: "G", E2: "D", E3: "P", E4: "G", E5: "G" };
+    h += '<div style="display:flex;gap:10px;flex-wrap:wrap">';
+    ["G", "D", "P"].forEach(function (k) {
+      try { h += '<div style="flex:1;min-width:280px">' + GINST.svg2D(c.sujet, k) + "</div>"; } catch (e) {}
+    });
+    h += "</div>";
+  }
   h += '<table style="width:100%;border-collapse:collapse"><tr><th style="text-align:left">Question</th><th>Réponse</th><th>Barème</th><th>Points</th><th>Évaluation manuelle</th></tr>';
-  BAREME.exos.forEach(function (ex) {
+  exosDe(c).forEach(function (ex) {
     h += '<tr><td colspan="5" style="background:#e2e8f0;font-weight:700;padding:6px">' + esc(ex.titre) + "</td></tr>";
     ex.qs.forEach(function (q) {
       var d = c.score.detail.filter(function (x) { return x.qid === q.id; })[0] || { p: 0 };
@@ -427,7 +1068,8 @@ function voirCopie(i) {
     inp.addEventListener("change", function () {
       var v = parseFloat(inp.value);
       if (isNaN(v) || v < 0) v = 0;
-      var q = QMAP[inp.dataset.man];
+      var q = (c.qmap || QMAP)[inp.dataset.man];
+      if (!q) return;
       if (v > q.pts) v = q.pts;
       c.manuel[inp.dataset.man] = v;
       renderTable();
@@ -480,7 +1122,9 @@ function bilanRepFmt(q, d) {
   }
   if (q.type === "mat") {
     var g = {}, mauvaises = [];
-    if (q.given === "diag") q.expect.forEach(function (row, r) { g[r + "," + r] = 1; });
+    if (q.givenCells) {
+      Object.keys(q.givenCells).forEach(function (k) { g[k] = 1; });
+    } else if (q.given === "diag") q.expect.forEach(function (row, r) { g[r + "," + r] = 1; });
     else if (q.given === "rowAG") q.expect.forEach(function (row, r) { if (r === 0 || r === q.expect.length - 1) row.forEach(function (_, c) { g[r + "," + c] = 1; }); });
     else if (Array.isArray(q.given)) q.given.forEach(function (row, r) { row.forEach(function (x, c) { if (x !== null) g[r + "," + c] = 1; }); });
     q.expect.forEach(function (row, r) {
@@ -535,7 +1179,7 @@ function bilanCopieHTML(c) {
   var pap = c.copie.mode === "pap";
   /* synthèse rédigée */
   var nbQ = 0, nbNonAbordees = 0, nbEnAttente = 0;
-  BAREME.exos.forEach(function (ex) {
+  exosDe(c).forEach(function (ex) {
     ex.qs.forEach(function (q) {
       if (pap && q.papSkip) return;
       nbQ++;
@@ -555,7 +1199,7 @@ function bilanCopieHTML(c) {
   if (nbNonAbordees > 0) syn += " " + nbNonAbordees + " question" + (nbNonAbordees > 1 ? "s" : "") + " sur " + nbQ + " n'" + (nbNonAbordees > 1 ? "ont" : "a") + " pas été abordée" + (nbNonAbordees > 1 ? "s" : "") + ", ce qui a pesé sur la note.";
   /* points positifs */
   var pos = [];
-  BAREME.exos.forEach(function (ex) {
+  exosDe(c).forEach(function (ex) {
     var st = bilanStatsExo(c, ex);
     if (st.max <= 0) return;
     var r = st.obt / st.max;
@@ -564,7 +1208,7 @@ function bilanCopieHTML(c) {
     else if (r >= 0.5) pos.push("<li><b>" + esc(ex.titre) + "</b> : " + st.obt.toFixed(2).replace(".", ",") + "/" + st.max.toFixed(2).replace(".", ",") + " — l'essentiel est acquis.</li>");
   });
   var reussies = [];
-  BAREME.exos.forEach(function (ex) {
+  exosDe(c).forEach(function (ex) {
     ex.qs.forEach(function (q) {
       if (pap && q.papSkip) return;
       var r = bilanPointsQ(c, q);
@@ -574,7 +1218,7 @@ function bilanCopieHTML(c) {
   });
   if (reussies.length) pos.push("<li>Réussites complètes : " + reussies.map(esc).join(" ; ") + ".</li>");
   var demOk = [];
-  BAREME.exos.forEach(function (ex) {
+  exosDe(c).forEach(function (ex) {
     ex.qs.forEach(function (q) {
       if (q.type !== "text" || (pap && q.papSkip)) return;
       var r = bilanPointsQ(c, q);
@@ -587,7 +1231,7 @@ function bilanCopieHTML(c) {
   if (!pos.length) pos.push("<li>Aucune réussite complète n'est à signaler cette fois : les points de méthode listés plus bas, repris pas à pas, permettront un net progrès au prochain devoir.</li>");
   /* erreurs + remédiations */
   var errs = "";
-  BAREME.exos.forEach(function (ex) {
+  exosDe(c).forEach(function (ex) {
     var lignes = "";
     ex.qs.forEach(function (q) {
       if (pap && q.papSkip) return;
@@ -615,7 +1259,7 @@ function bilanCopieHTML(c) {
   if (!errs) errs = "<p>Aucune erreur à signaler : l'ensemble du sujet est réussi. Félicitations !</p>";
   /* priorités de révision */
   var prio = [];
-  BAREME.exos.forEach(function (ex) {
+  exosDe(c).forEach(function (ex) {
     var st = bilanStatsExo(c, ex);
     var perdus = Math.round((st.max - st.obt) * 100) / 100;
     if (perdus >= 0.25 && ex.rem) prio.push({ ex: ex, perdus: perdus });

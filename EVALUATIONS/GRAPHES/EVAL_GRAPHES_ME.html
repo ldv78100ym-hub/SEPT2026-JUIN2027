@@ -118,7 +118,7 @@ textarea.rep{min-height:110px;resize:vertical}
       <li>Durée : <b id="dureeTxt">—</b>. Le minuteur démarre au clic sur « Je commence » et ne peut pas être remis à zéro.</li>
       <li>L'épreuve se déroule <b>en plein écran</b>. Toute sortie de plein écran, changement d'onglet ou tentative de copier-coller est <b>enregistrée</b> et transmise au professeur dans le fichier chiffré.</li>
       <li>Votre nom et l'heure sont affichés en filigrane sur l'écran : toute capture d'écran est traçable.</li>
-      <li>À la remise, un fichier chiffré est téléchargé sur ce poste <b>et</b> déposé sur le dépôt GitHub du professeur. Si le dépôt échoue, remettez manuellement le fichier téléchargé.</li>
+      <li>À la remise, un fichier chiffré est téléchargé sur ce poste ; envoyez-le ensuite en pièce jointe à l'adresse du professeur affichée à l'écran (messagerie du lycée). Aucune copie n'est enregistrée sur Internet : elle reste chiffrée de bout en bout.</li>
       <li>En cas de fermeture accidentelle, rouvrez cette page dans le même navigateur : la séance reprend là où elle s'était arrêtée.</li>
     </ul>
     <label style="display:flex;gap:8px;align-items:flex-start;margin:14px 0;font-size:14px">
@@ -733,7 +733,8 @@ var SVG_P = '<svg viewBox="0 0 800 260" style="max-width:560px;width:100%;backgr
 <script>
 /* ============================================================
    Moteur : configuration, crypto EVG, anti-fraude, minuteur,
-   rendu des questions, remise chiffrée + dépôt GitHub (relais).
+   rendu des questions, remise chiffrée + envoi e-mail (manuel par l'élève,
+   ou automatique via le relais e-mail dédié — aucune copie stockée en ligne).
    ============================================================ */
 "use strict";
 
@@ -857,6 +858,7 @@ var EVG = (function () {
 
 /* ---------- configuration (CONFIG_EVAL.txt, cache local) ---------- */
 var CFG = null; // { relais, hStd, hPap, evalId, dureeStd, dureePap, clePub }
+var EMAIL_PROF = "yann.merdy@monlycee.net"; // destination des copies (pièce jointe)
 var RE_CFG = {
   relais: /^RELAIS_URL=(\S+)$/m, hStd: /^HASH_STD=([0-9a-f]{64})$/m,
   hPap: /^HASH_PAP=([0-9a-f]{64})$/m, evalId: /^EVAL_ID=(\S+)$/m,
@@ -1393,35 +1395,31 @@ function remettre(auto) {
     var contenu = blocs[0] + "\n" + blocs[1] + "\n";
     telecharger("COPIE_" + S.id + ".txt", contenu);
     $("finMsg").innerHTML = '<div class="msg ok">✅ Copie chiffrée générée et téléchargée (COPIE_' + esc(S.id) + '.txt).</div>';
-    $("finDetail").textContent = "";
-    /* dépôt GitHub via relais */
-    if (!CFG.relais) {
-      $("finDetail").innerHTML = '<div class="msg warn">Dépôt en ligne non configuré : remettez le fichier téléchargé à votre professeur (ENT ou clé USB).</div>';
-      return;
-    }
-    $("finDetail").innerHTML = '<div class="msg warn">☁️ Dépôt sur le serveur du professeur en cours…</div>';
+    /* envoi manuel par l'élève : pièce jointe à l'adresse du professeur */
+    var sujet = "Évaluation Graphes - " + S.nom.toUpperCase() + " " + S.prenom + " - " + S.id;
+    var mailto = "mailto:" + EMAIL_PROF + "?subject=" + encodeURIComponent(sujet) +
+      "&body=" + encodeURIComponent("Bonjour,\n\nVeuillez joindre à ce message le fichier COPIE_" + S.id +
+        ".txt téléchargé depuis la page d'évaluation, puis envoyer.\n\nImportant : joignez le fichier en pièce jointe, ne collez pas son contenu dans le message.\n");
+    $("finDetail").innerHTML =
+      '<div id="finAuto"></div>' +
+      '<div class="msg warn">📤 <b>Dernière étape :</b> envoyez le fichier <b>COPIE_' + esc(S.id) + '.txt</b> en pièce jointe à <b>' + EMAIL_PROF + '</b> ' +
+      'depuis votre messagerie du lycée (ENT), puis vérifiez dans vos « Envoyés » que le message est parti avec sa pièce jointe. ' +
+      'Ne quittez pas la salle sans l\'avoir envoyé (en cas de problème, remettez le fichier à votre professeur par clé USB).</div>' +
+      '<p style="margin-top:8px"><a class="btn" style="display:inline-block" href="' + mailto + '">✉️ Ouvrir ma messagerie (destinataire et objet préremplis)</a></p>';
+    /* envoi automatique OPTIONNEL : relais e-mail dédié (aucune copie sur GitHub) */
+    if (!CFG.relais) return;
+    $("finAuto").innerHTML = '<div class="msg warn">☁️ Transmission automatique au professeur en cours…</div>';
     var corps = JSON.stringify({ type: "eval", id: S.id, nom: S.nom + " " + S.prenom, mode: S.mode, code: code, l1: blocs[0], l2: blocs[1] });
-    var poster = function (aveugle) {
-      var o = { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: corps };
-      if (aveugle) o.mode = "no-cors";
-      return fetch(CFG.relais, o);
-    };
-    poster(false).then(function (r) { return r.json(); }).then(function (j) {
-      if (j && j.ok) {
-        $("finDetail").innerHTML = '<div class="msg ok">✅ Copie déposée et horodatée sur le dépôt GitHub du professeur : ' +
-          esc(j.message || "") + "</div>";
-      } else {
-        $("finDetail").innerHTML = '<div class="msg warn">Dépôt refusé (' + esc((j && j.message) || "") +
-          "). Gardez le fichier téléchargé et remettez-le manuellement à votre professeur.</div>";
-      }
-    }).catch(function () {
-      poster(true).then(function () {
-        $("finDetail").innerHTML = '<div class="msg ok">☁️ Copie transmise au serveur (envoi non confirmé). Gardez aussi le fichier téléchargé.</div>';
-      }, function () {
-        $("finDetail").innerHTML = '<div class="msg warn">⚠️ Dépôt en ligne impossible (connexion). Gardez le fichier téléchargé COPIE_' +
-          esc(S.id) + ".txt et remettez-le à votre professeur : votre travail est en sécurité.</div>";
+    fetch(CFG.relais, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: corps })
+      .then(function (r) { return r.json(); }).then(function (j) {
+        if (j && j.ok) {
+          $("finAuto").innerHTML = '<div class="msg ok">☁️ Votre copie a aussi été <b>transmise automatiquement</b> au professeur par e-mail. L\'envoi manuel ci-dessous devient inutile (gardez le fichier en sécurité).</div>';
+        } else {
+          $("finAuto").innerHTML = '<div class="msg warn">⚠️ Transmission automatique refusée (' + esc((j && j.message) || "") + ') : effectuez bien l\'envoi manuel ci-dessous.</div>';
+        }
+      }).catch(function () {
+        $("finAuto").innerHTML = '<div class="msg warn">⚠️ Transmission automatique impossible (connexion) : effectuez bien l\'envoi manuel ci-dessous.</div>';
       });
-    });
   }).catch(function (e) {
     $("finMsg").innerHTML = '<div class="msg bad">Erreur de chiffrement : ' + esc(e.message) +
       "<br>Ne fermez pas cette page et prévenez immédiatement le professeur.</div>";

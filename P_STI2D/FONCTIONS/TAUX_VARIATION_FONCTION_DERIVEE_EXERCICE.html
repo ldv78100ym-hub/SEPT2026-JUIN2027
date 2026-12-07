@@ -1,0 +1,1077 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Du taux de variation à la fonction dérivée — pas à pas</title>
+<style>
+:root{
+  --bg:#eef2fb; --card:#ffffff; --txt:#1a2140; --dim:#4a5578;
+  --cyan:#0e7490; --cyanbg:#e0f2fe; --green:#047857; --greenbg:#ecfdf5;
+  --amber:#b45309; --amberbg:#fef3c7; --red:#be123c; --border:#d7def0;
+}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:var(--bg);color:var(--txt);
+  font-family:"Segoe UI",system-ui,Roboto,"Helvetica Neue",sans-serif;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:0 14px 34px}
+header{max-width:1080px;margin:0 auto;padding:18px 14px 2px}
+h1{font-size:1.5rem;margin:0 0 4px}
+.sub{color:var(--dim);margin:0;font-size:.95rem}
+.guide{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 2px;color:var(--dim);font-size:.83rem}
+.guide span{background:#fff;border:1px solid var(--border);border-radius:999px;padding:3px 12px}
+.ver{color:var(--dim);font-size:.75rem;margin:6px 0 0}
+h2{font-size:1.05rem;margin:0 0 12px}
+/* ------- Math (mini-TeX) ------- */
+.mmath{font-family:Georgia,"Times New Roman",serif;font-size:1.05em;white-space:nowrap}
+.mm{font-family:Georgia,"Times New Roman",serif}
+.math{font-family:Georgia,"Times New Roman",serif;font-size:1.1em;margin:.45em 0 .45em .1em;line-height:1.75;overflow-x:auto}
+.math.disp{text-align:center;margin-left:0;overflow-x:auto}
+.math sup,.mmath sup{font-size:.66em}
+.math sub,.mmath sub{font-size:.66em}
+.mrm{font-style:normal}
+.mfrac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;
+  font-size:.92em;margin:0 .18em;line-height:1.28}
+.mfrac>span:first-child{padding:0 .28em .12em;border-bottom:1.5px solid currentColor}
+.mfrac>span:last-child{padding:.12em .28em 0}
+.mlimwrap{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 .24em}
+.mlim{font-size:.98em;line-height:1.05}
+.mlimsub{font-size:.68em;line-height:1.05;white-space:nowrap}
+/* ------- Panneaux ------- */
+.panel,.card,.ids{background:var(--card);border:1px solid var(--border);border-radius:14px;
+  padding:16px 18px;margin:14px 0;box-shadow:0 1px 3px rgba(30,45,110,.06)}
+.ids{background:linear-gradient(180deg,#fff,#fbfcff)}
+.ids summary,.hint summary,.meth summary{cursor:pointer;font-weight:600}
+.idgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:10px;margin-top:12px}
+.iditem{background:#f4f7ff;border:1px solid #e2e9f8;border-radius:10px;padding:9px 13px}
+.iditem .mmath{font-size:1.08em}
+.iditem .role{display:block;color:var(--dim);font-size:.8rem;margin-top:4px;font-family:"Segoe UI",system-ui,sans-serif}
+.warnid{margin-top:10px;background:var(--amberbg);border:1px solid #fde68a;border-radius:10px;
+  padding:8px 12px;font-size:.9rem}
+/* ------- Choix de la fonction ------- */
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:#f1f5fb}
+.seg button{border:none;background:transparent;padding:9px 18px;font-size:.95rem;font-weight:600;
+  color:var(--dim);cursor:pointer}
+.seg button.on{background:var(--cyan);color:#fff}
+.setupgrid{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+.fline{display:flex;align-items:flex-start;gap:6px;flex-wrap:wrap}
+.fline .mm{font-size:1.15em;padding-top:5px}
+.seg button{margin:0 2px}
+#funcLine{margin-top:6px}
+.mini{color:var(--dim);font-size:.82rem}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.preview{margin-top:12px;background:#f4f7ff;border:1px solid #e2e9f8;border-radius:10px;padding:8px 14px;font-size:1.02em}
+.warn{color:var(--red);font-size:.9rem;min-height:1.3em;margin-top:8px}
+/* ------- Phases ------- */
+.phases{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch;margin:14px 0 6px}
+.parrow{align-self:center;color:var(--dim);font-size:1.2rem}
+.phase{flex:1;min-width:180px;display:flex;gap:10px;align-items:center;background:var(--card);
+  border:1px solid var(--border);border-radius:12px;padding:8px 12px;opacity:.62}
+.phase.active{opacity:1;border-color:var(--cyan);box-shadow:0 2px 8px rgba(14,116,144,.18)}
+.phase.done{opacity:.95;border-color:#86efac;background:linear-gradient(180deg,#fff,#f2fdf6)}
+.pnum{flex:0 0 auto;width:26px;height:26px;border-radius:50%;background:#e6ebf7;color:var(--dim);
+  display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.85rem}
+.phase.active .pnum{background:var(--cyan);color:#fff}
+.phase.done .pnum{background:var(--green);color:#fff}
+.phase b{display:block;font-size:.86rem}
+.phase span.ps{display:block;color:var(--dim);font-size:.75rem}
+/* ------- Récapitulatif collant ------- */
+.recap{position:sticky;top:0;z-index:10;background:var(--card);border:1px solid var(--border);
+  border-radius:12px;padding:8px 14px;margin:10px 0;display:flex;gap:14px;align-items:center;
+  flex-wrap:wrap;box-shadow:0 2px 8px rgba(30,45,110,.12);font-size:1rem}
+.recap .mm{white-space:nowrap}
+.pwrap{flex:1;min-width:110px;height:10px;background:#e6ebf7;border-radius:999px;overflow:hidden}
+.pfill{height:100%;background:linear-gradient(90deg,var(--cyan),#10b981);border-radius:999px;transition:width .3s}
+.ptxt{font-size:.8rem;color:var(--dim);white-space:nowrap}
+/* ------- Cartes d'étapes ------- */
+.card{margin:16px 0}
+.card.active{border-left:6px solid var(--cyan);box-shadow:0 3px 10px rgba(14,116,144,.14)}
+.card.locked{opacity:.5}
+.card.done{border-left:6px solid #86efac}
+.shead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.snum{width:30px;height:30px;border-radius:50%;background:var(--cyan);color:#fff;display:flex;
+  align-items:center;justify-content:center;font-weight:700;flex:0 0 auto}
+.card.done .snum{background:var(--green)}
+.shead h3{margin:0;font-size:1.08rem}
+.ph{background:#eef2f9;color:var(--dim);border-radius:999px;padding:2px 10px;font-size:.74rem}
+.lockmsg{color:var(--dim);font-style:italic;margin:6px 0 2px}
+.ctx{background:#f4f7ff;border-radius:8px;padding:5px 12px;margin:4px 0 10px;font-size:.95em;color:#39466e}
+/* Consigne */
+.cons{background:var(--cyanbg);border:1px solid #bae6fd;border-radius:12px;padding:10px 14px;margin:8px 0}
+.clab{display:inline-block;background:var(--cyan);color:#fff;border-radius:999px;
+  padding:1px 10px;font-size:.72rem;font-weight:700;letter-spacing:.03em;margin-bottom:5px}
+.cons p{margin:0 0 8px}
+.target{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:.85rem;color:#0b4f63}
+.target .mmath{font-size:1.3em;font-weight:600}
+/* Réponse */
+.ans{background:var(--greenbg);border:1px solid #a7f3d0;border-radius:12px;padding:12px 14px;margin:12px 0}
+.anshead{font-weight:700;color:var(--green);margin-bottom:6px}
+.result{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;background:#fff;
+  border:1.5px solid #86efac;border-radius:10px;padding:8px 14px;margin:0 0 10px}
+.rlab{font-size:.78rem;font-weight:700;color:var(--green);text-transform:uppercase;letter-spacing:.04em}
+.result .mmath{font-size:1.22em}
+.sub{display:flex;gap:10px;align-items:flex-start;margin:10px 0}
+.sn{flex:0 0 auto;width:24px;height:24px;border-radius:50%;background:#d9f2fa;color:#075985;
+  display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:700}
+.stxt{font-size:.95rem;margin-bottom:2px}
+.note{color:var(--dim);font-size:.85rem;margin:8px 0 0}
+.callout{background:var(--cyanbg);border:1px solid #bae6fd;border-radius:12px;padding:10px 14px;margin:10px 0}
+.callout.amber{background:var(--amberbg);border-color:#fde68a}
+.hint{margin:10px 0}
+.hint summary{color:var(--amber)}
+.hint .hbody{background:var(--amberbg);border:1px solid #fde68a;border-radius:10px;padding:8px 12px;margin-top:6px}
+.meth .mbody{background:#f4f7ff;border:1px solid #e2e9f8;border-radius:10px;padding:8px 12px;margin-top:6px}
+.retenir li{margin:.55em 0}
+/* Boutons */
+.btn{background:var(--cyan);color:#fff;border:none;border-radius:10px;padding:11px 18px;
+  font-size:1rem;font-weight:600;cursor:pointer;margin:8px 6px 2px 0}
+.btn:hover{filter:brightness(1.08)}
+.btn:focus-visible{outline:3px solid #9adbe9}
+.btn.ghost{background:#e7edf8;color:var(--txt)}
+.btn.next{background:var(--green)}
+.btn.reveal{display:inline-block;background:var(--amber)}
+/* Tableau */
+.tblwrap{overflow-x:auto;margin:8px 0}
+.tbl{border-collapse:collapse;margin:0 auto}
+.tbl th,.tbl td{border:1px solid var(--border);padding:6px 18px;text-align:center}
+.tbl th{background:#eef2f9;font-size:.85rem}
+.tbl td{font-family:Georgia,serif;font-size:1.02em}
+.tbl .last td{background:var(--greenbg);font-weight:700;color:var(--green)}
+/* Figure */
+.graphWrap{background:#f8fafc;border:1px solid var(--border);border-radius:12px;padding:12px;margin:10px 0}
+.tgl{display:block;margin:10px 0 0;padding:5px 14px;font-size:.85rem;font-weight:600;border:1px solid var(--border);border-radius:9px;background:#fff;color:var(--txt);cursor:pointer}
+.tgl:hover{background:#eef2fb}
+.toff{display:none}
+#gv{width:100%;height:auto;display:block}
+#gv .curve{fill:none;stroke:#0e7490;stroke-width:2.6}
+#gv .axis{stroke:#9aa7c7;stroke-width:1.2}
+#gv .sec{stroke:#be123c;stroke-width:2.2}
+#gv .tg{stroke:#047857;stroke-width:2.2;stroke-dasharray:7 5}
+#gv .dotA{fill:#047857;stroke:#fff;stroke-width:1.5}
+#gv .dotM{fill:#b45309;stroke:#fff;stroke-width:1.5}
+#gv text{font:13px Georgia,serif;fill:#1a2140}
+.gctl{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:8px}
+.gctl input[type=range]{flex:1;min-width:150px;accent-color:var(--cyan)}
+.gsl{font-family:Georgia,serif;color:var(--red);font-weight:600}
+.gsl2{color:var(--green);font-weight:600}
+.gslab{font-family:Georgia,serif}
+.gcap{color:var(--dim);font-size:.85rem;margin:8px 0 0}
+footer{max-width:1080px;margin:0 auto;padding:10px 14px 26px;color:var(--dim);
+  font-size:.78rem;text-align:center}
+@media (max-width:600px){
+  header{padding:12px 10px 2px}
+  main{padding:0 10px 26px}
+  .card{margin:12px 0}
+  .guide{gap:8px}
+  .gctl input[type="range"]{min-width:120px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Du taux de variation à la fonction dérivée</h1>
+  <p class="sub">Polynômes de degré 1, 2 ou 3, avec valeurs numériques. Le parcours complet : taux de variation entre a et a+h, puis nombre dérivé en a, puis fonction dérivée.</p>
+  <div class="guide"><span>🔍 Cherche au brouillon</span><span>✅ Affiche la réponse pour te corriger</span><span>➡️ Passe à l'étape suivante</span></div>
+  <p class="ver">Version 2.5</p>
+</header>
+<main>
+
+<details class="ids" open>
+  <summary>📐 Rappels : les identités remarquables pour n = 2 et n = 3</summary>
+  <div class="idgrid">
+    <div class="iditem">$(a+b)^{2} = a^{2} + 2ab + b^{2}$
+      <span class="role">Étape 2 : développer $f(a+h)$, en remplaçant $b$ par $h$.</span></div>
+    <div class="iditem">$(a+b)^{3} = a^{3} + 3a^{2}b + 3ab^{2} + b^{3}$
+      <span class="role">Étape 2 : développer $f(a+h)$ pour les cubes.</span></div>
+    <div class="iditem">$(a-b)^{2} = a^{2} - 2ab + b^{2}$
+      <span class="role">La formule précédente avec $b$ négatif.</span></div>
+    <div class="iditem">$(a-b)^{3} = a^{3} - 3a^{2}b + 3ab^{2} - b^{3}$
+      <span class="role">La formule précédente avec $b$ négatif.</span></div>
+    <div class="iditem">$a^{2} - b^{2} = (a-b)(a+b)$
+      <span class="role">Étape 3 (2ᵉ méthode) : factoriser $f(a+h)-f(a)$.</span></div>
+    <div class="iditem">$a^{3} - b^{3} = (a-b)(a^{2}+ab+b^{2})$
+      <span class="role">Étape 3 (2ᵉ méthode) : factoriser les cubes.</span></div>
+  </div>
+  <div class="warnid">⚠️ Dans ces identités, les lettres <span class="mm">$a$</span> et <span class="mm">$b$</span> sont des lettres muettes : elles désignent des nombres quelconques. Ne les confonds pas avec le nombre <span class="mm">$a$</span> du point $A(a~;~f(a))$ ni avec l'accroissement <span class="mm">$h$</span>.</div>
+</details>
+
+<section class="panel" id="setup">
+  <h2>Choisis ta fonction</h2>
+  <div class="setupgrid">
+    <div>
+      <div class="seg" id="degseg">
+        <button data-d="1" onclick="APP.setDeg(1)">Degré 1</button>
+        <button data-d="2" onclick="APP.setDeg(2)">Degré 2</button>
+        <button data-d="3" onclick="APP.setDeg(3)">Degré 3</button>
+      </div>
+      <p class="mini">Les coefficients et le nombre <i>a</i> sont tirés au hasard à chaque exemple.</p>
+    </div>
+    <div>
+      <div class="seg" id="lvlseg">
+        <button data-l="int" onclick="APP.setLvl('int')">Entiers</button>
+        <button data-l="dec" onclick="APP.setLvl('dec')">Décimaux</button>
+        <button data-l="frac" onclick="APP.setLvl('frac')">Fractions</button>
+      </div>
+      <p class="mini">Niveau de difficulté : entiers, décimaux (2 décimales maximum) ou fractions (numérateur et dénominateur à 1 ou 2 chiffres).</p>
+    </div>
+  </div>
+  <div class="fline" id="funcLine"></div>
+  <div class="btnrow">
+    <button class="btn" onclick="APP.rand()">🎲 Nouvel exemple</button>
+    <button class="btn ghost" onclick="APP.restart()">↻ Recommencer les étapes</button>
+  </div>
+  <div class="preview" id="preview"></div>
+</section>
+
+<div id="phases"></div>
+<div class="recap" id="recap"></div>
+<div id="steps"></div>
+
+</main>
+<footer>© 2026 Yann Merdy — Tous droits réservés. Contact : yann.merdy@gmail.com.
+Usage personnel, scolaire et pédagogique non lucratif libre ; toute commercialisation partielle ou complète du code ou du contenu est interdite sans autorisation écrite préalable.</footer>
+
+<script>
+/*__PURE_START__*/
+/* ============ Arithmétique rationnelle exacte ============ */
+var DISP = "int";
+function gcd(u, v){ u = Math.abs(u); v = Math.abs(v); while(v){ var t = u % v; u = v; v = t; } return u || 1; }
+function q(n, d){ d = d || 1; if(d < 0){ n = -n; d = -d; } var g = gcd(n, d); return { n: n / g, d: d / g }; }
+function qInt(k){ return q(k, 1); }
+function qIs0(x){ return !x || x.n === 0; }
+function qIsInt1(x){ return x.n === 1 && x.d === 1; }
+function qAdd(x, y){ return q(x.n * y.d + y.n * x.d, x.d * y.d); }
+function qSub(x, y){ return q(x.n * y.d - y.n * x.d, x.d * y.d); }
+function qMul(x, y){ return q(x.n * y.n, x.d * y.d); }
+function qAbs(x){ return { n: Math.abs(x.n), d: x.d }; }
+function qPow(x, k){ var r = qInt(1); while(k-- > 0){ r = qMul(r, x); } return r; }
+function qNum(x){ return x.n / x.d; }
+function qDec(x){
+  var c = Math.round(Math.abs(x.n) * 100 / x.d);
+  var ip = Math.floor(c / 100), fp = c % 100;
+  var s = String(ip) + "{,}" + (fp < 10 ? "0" : "") + String(fp);
+  s = s.replace(/\{,\}00$/, "").replace(/(\{,\}\d)0$/, "$1");
+  return (x.n < 0 ? "-" : "") + s;
+}
+function qMag(x){
+  var y = qAbs(x);
+  if(y.n === 0) return "0";
+  if(y.d === 1) return lnum(y.n);
+  if(DISP === "dec" && 100 % y.d === 0) return qDec(y);
+  return "\\dfrac{" + y.n + "}{" + y.d + "}";
+}
+function qStr(x){ return x.n < 0 ? "-" + qMag(x) : qMag(x); }
+/* ============ Générateurs LaTeX ============ */
+function lnum(n){ n = Math.round(n * 1e9) / 1e9; return String(n); }
+function vsup(p){ return p > 1 ? "^{" + p + "}" : ""; }
+function hv(k){ return k === 1 ? "h" : "h^{" + k + "}"; }
+function termL(c, vs){ return { neg: c.n < 0, s: ((qIsInt1(qAbs(c)) && vs) ? "" : qMag(c)) + vs }; }
+function joinL(ts){
+  var o = "";
+  ts.forEach(function(t, i){ o += i ? (t.neg ? " - " : " + ") + t.s : (t.neg ? "-" : "") + t.s; });
+  return o || "0";
+}
+function polyL(cs, v, asc){
+  var ts = [], p;
+  if(asc){ for(p = 0; p < cs.length; p++){ if(!qIs0(cs[p])) ts.push(termL(cs[p], p ? v + vsup(p) : "")); } }
+  else { for(p = cs.length - 1; p >= 0; p--){ if(!qIs0(cs[p])) ts.push(termL(cs[p], p ? v + vsup(p) : "")); } }
+  return joinL(ts);
+}
+function binom(j, k){ return [[1],[1,1],[1,2,1],[1,3,3,1]][j][k]; }
+function fOf(c, x){ var s = qInt(0), j; for(j = 0; j < 4; j++){ s = qAdd(s, qMul(c[j], qPow(x, j))); } return s; }
+function hCoefs(c, a){
+  return [ fOf(c, a),
+    qAdd(qAdd(c[1], qMul(qInt(2), qMul(c[2], a))), qMul(qInt(3), qMul(c[3], qMul(a, a)))),
+    qAdd(c[2], qMul(qInt(3), qMul(c[3], a))),
+    c[3] ];
+}
+function fpCs(c){ return [c[1], qMul(qInt(2), c[2]), qMul(qInt(3), c[3])]; }
+function fpOf(c, x){ var f = fpCs(c); return qAdd(qAdd(qMul(f[0], qPow(x, 0)), qMul(f[1], qPow(x, 1))), qMul(f[2], qPow(x, 2))); }
+function expandAhL(a, j){
+  var ts = [], k;
+  for(k = 0; k <= j; k++){
+    var v = qMul(qInt(binom(j, k)), qPow(a, j - k));
+    if(!qIs0(v)) ts.push(termL(v, k ? hv(k) : ""));
+  }
+  return joinL(ts);
+}
+function timesAhL(co, a, j){
+  var ts = [], k;
+  for(k = 0; k <= j; k++){
+    var v = qMul(co, qMul(qInt(binom(j, k)), qPow(a, j - k)));
+    if(!qIs0(v)) ts.push(termL(v, k ? hv(k) : ""));
+  }
+  return joinL(ts);
+}
+function aDisp(a){ return a.n < 0 ? "(" + qStr(a) + ")" : qStr(a); }
+function substL(c, a, deg){
+  var ts = [], j;
+  for(j = deg; j >= 0; j--){
+    if(qIs0(c[j])) continue;
+    var s = j ? ((qIsInt1(qAbs(c[j])) ? "" : qMag(c[j])) + "(" + qStr(a) + "+h)" + vsup(j))
+              : qMag(c[j]);
+    ts.push({ neg: c[j].n < 0, s: s });
+  }
+  return joinL(ts);
+}
+function substNumL(c, a, deg){
+  var ts = [], j;
+  for(j = deg; j >= 0; j--){
+    if(qIs0(c[j])) continue;
+    var s = j ? ((qIsInt1(qAbs(c[j])) ? "" : qMag(c[j]) + "\\times ") + aDisp(a) + vsup(j))
+              : qMag(c[j]);
+    ts.push({ neg: c[j].n < 0, s: s });
+  }
+  return joinL(ts);
+}
+function valsL(c, a, deg){
+  var ts = [], j;
+  for(j = deg; j >= 0; j--){ if(!qIs0(c[j])) ts.push(termL(qMul(c[j], qPow(a, j)), "")); }
+  return joinL(ts);
+}
+function bracketsL(c, a, deg){
+  var ts = [], j;
+  for(j = deg; j >= 1; j--){
+    if(qIs0(c[j])) continue;
+    ts.push({ neg: c[j].n < 0, s: "(" + timesAhL(qAbs(c[j]), a, j) + ")" });
+  }
+  if(!qIs0(c[0])) ts.push({ neg: c[0].n < 0, s: qMag(c[0]) });
+  return joinL(ts);
+}
+function regroupL(c, a){
+  var out = [], k;
+  for(k = 0; k < 4; k++){
+    var ts = [], s = qInt(0), j;
+    for(j = 3; j >= k; j--){
+      if(qIs0(c[j])) continue;
+      var v = qMul(c[j], qMul(qInt(binom(j, k)), qPow(a, j - k)));
+      if(qIs0(v)) continue;
+      ts.push(termL(v, k ? hv(k) : ""));
+      s = qAdd(s, v);
+    }
+    if(!ts.length) continue;
+    var sumStr = (s.n < 0 ? "-" : "") + qMag(s) + (k ? hv(k) : "");
+    var lab = k === 0 ? "\\text{Constantes : } " : "\\text{En } " + hv(k) + " \\text{ : } ";
+    out.push(lab + (ts.length > 1 ? joinL(ts) + " = " + sumStr : joinL(ts)));
+  }
+  return out;
+}
+function method2L(c, a){
+  var out = [], j;
+  for(j = 1; j < 4; j++){
+    if(qIs0(c[j])) continue;
+    if(j === 1){
+      out.push("((" + qStr(a) + "+h) - " + aDisp(a) + ") = h");
+    } else {
+      var parenTs = [], k;
+      for(k = 0; k < j; k++){
+        parenTs.push(termL(qMul(qInt(binom(j, k + 1)), qPow(a, j - 1 - k)), k ? hv(k) : ""));
+      }
+      var diffTs = [], kk;
+      for(kk = 0; kk < j; kk++){
+        diffTs.push(termL(qMul(c[j], qMul(qInt(binom(j, kk + 1)), qPow(a, j - 1 - kk))), hv(kk + 1)));
+      }
+      var coefPart = (c[j].n < 0 ? "-" : "") + (qIsInt1(qAbs(c[j])) ? "" : qMag(c[j]) + "\\times ");
+      var id = "(" + qStr(a) + "+h)" + vsup(j) + " - " + aDisp(a) + vsup(j);
+      out.push("(" + id + ") = h(" + joinL(parenTs) + ")");
+      out.push("\\text{donc } " + coefPart + "(" + id + ") = " + joinL(diffTs));
+    }
+  }
+  return out;
+}
+function expandXhL(j){
+  var ts = [], k;
+  for(k = 0; k <= j; k++){
+    var vs = (j - k ? "x" + vsup(j - k) : "") + (k ? hv(k) : "");
+    ts.push(termL(qInt(1), vs));
+  }
+  return joinL(ts);
+}
+function symCalcL(c){
+  var diffTs = [], tauTs = [], kLines = [], k;
+  for(k = 1; k < 4; k++){
+    var csx = [qInt(0), qInt(0), qInt(0), qInt(0)], j, has = false;
+    for(j = k; j < 4; j++){
+      if(qIs0(c[j])) continue;
+      var v = qMul(c[j], qInt(binom(j, k)));
+      if(qIs0(v)) continue;
+      csx[j - k] = qAdd(csx[j - k], v);
+      has = true;
+    }
+    if(!has) continue;
+    var isConst = qIs0(csx[1]) && qIs0(csx[2]) && qIs0(csx[3]);
+    if(isConst){
+      diffTs.push(termL(csx[0], hv(k)));
+      tauTs.push(termL(csx[0], k === 1 ? "" : hv(k - 1)));
+      kLines.push("\\text{En } " + hv(k) + " \\text{ : terme constant}");
+    } else {
+      var ps = "(" + polyL(csx, "x") + ")";
+      diffTs.push({ neg: false, s: ps + hv(k) });
+      tauTs.push({ neg: false, s: ps + (k === 1 ? "" : hv(k - 1)) });
+      var contribs = [], jj;
+      for(jj = 3; jj >= k; jj--){
+        if(qIs0(c[jj])) continue;
+        var vv = qMul(c[jj], qInt(binom(jj, k)));
+        if(qIs0(vv)) continue;
+        var vs2 = (jj - k ? "x" + vsup(jj - k) : "") + hv(k);
+        contribs.push(termL(vv, vs2));
+      }
+      kLines.push("\\text{En } " + hv(k) + " \\text{ : } " + joinL(contribs) + " = " + ps + hv(k));
+    }
+  }
+  return { diff: joinL(diffTs), tau: joinL(tauTs), kLines: kLines };
+}
+function ruleLineL(c, j){
+  var EX = "\\text{l'expression de la dérivée de } ";
+  if(j === 0) return "\\text{l'expression de la dérivée de la constante } " + qStr(c) + " \\text{ est } 0";
+  var base = (c.n < 0 ? "-" : "") + (qIsInt1(qAbs(c)) ? "" : qMag(c)) + "x" + vsup(j);
+  var ruleStr = j === 1 ? "1" : lnum(j) + "x" + vsup(j - 1);
+  var res = qMul(qInt(j), c);
+  var resStr = (j === 1) ? qStr(res) : (res.n < 0 ? "-" : "") + (qIsInt1(qAbs(res)) ? "" : qMag(res)) + "x" + vsup(j - 1);
+  if(qIsInt1(qAbs(c))) return EX + "x \\mapsto " + base + " \\text{ est } " + resStr;
+  return EX + "x \\mapsto " + base + " \\text{ est } " + (c.n < 0 ? "-" : "") + qMag(c) + "\\times " + ruleStr + " = " + resStr;
+}
+function substFpL(fp, a){
+  var ts = [], p;
+  for(p = 2; p >= 0; p--){
+    if(qIs0(fp[p])) continue;
+    var s;
+    if(p === 0){ s = qMag(fp[0]); ts.push({ neg: fp[0].n < 0, s: s }); }
+    else { s = (qIsInt1(qAbs(fp[p])) ? "" : qMag(fp[p]) + "\\times ") + aDisp(a) + vsup(p); ts.push({ neg: fp[p].n < 0, s: s }); }
+  }
+  return joinL(ts);
+}
+function valsFpL(fp, a){
+  var ts = [], p;
+  for(p = 2; p >= 0; p--){
+    if(qIs0(fp[p])) continue;
+    ts.push(termL(qMul(fp[p], qPow(a, p)), ""));
+  }
+  return joinL(ts);
+}
+/*__PURE_END__*/
+
+/* ============ Mini-TeX : rendu de $...$ ============ */
+function texMath(s){
+  var pos = 0;
+  function charH(c){
+    if(/[a-zA-Z]/.test(c)) return "<i>" + c + "</i>";
+    if(c === "-") return "−";
+    if(c === "'") return "′";
+    if(c === "<") return "&lt;";
+    if(c === ">") return "&gt;";
+    return c;
+  }
+  function expr(stop){
+    var out = "";
+    while(pos < s.length){
+      var c = s[pos];
+      if(stop && c === "}"){ pos++; return out; }
+      if(c === "}"){ pos++; continue; }
+      if(c === "{"){ pos++; out += expr(true); }
+      else if(c === "^"){ pos++; out += "<sup>" + atom() + "</sup>"; }
+      else if(c === "_"){ pos++; out += "<sub>" + atom() + "</sub>"; }
+      else if(c === "\\"){ out += cmd(); }
+      else if(c === "~"){ pos++; out += "&nbsp;"; }
+      else { pos++; out += charH(c); }
+    }
+    return out;
+  }
+  function atom(){
+    if(s[pos] === "{"){ pos++; return expr(true); }
+    if(s[pos] === "\\"){ return cmd(); }
+    var ch = s[pos]; pos++; return charH(ch);
+  }
+  function frac(){
+    if(s[pos] === "{") pos++;
+    var n = expr(true);
+    if(s[pos] === "{") pos++;
+    var d = expr(true);
+    return "<span class=\"mfrac\"><span>" + n + "</span><span>" + d + "</span></span>";
+  }
+  function rawGroup(){
+    var d = 1, out = "";
+    while(pos < s.length && d > 0){
+      if(s[pos] === "{") d++;
+      else if(s[pos] === "}"){ d--; if(!d){ pos++; break; } }
+      out += s[pos]; pos++;
+    }
+    return out;
+  }
+  function cmd(){
+    pos++;
+    var m = /^[a-zA-Z]+/.exec(s.slice(pos));
+    var name = m ? m[0] : s[pos];
+    pos += m ? m[0].length : 1;
+    switch(name){
+      case "frac": case "dfrac": case "tfrac": return frac();
+      case "lim": {
+        var h = "<span class=\"mlimwrap\"><span class=\"mlim\">lim</span>";
+        if(s[pos] === "_"){ pos++; if(s[pos] === "{") pos++; h += "<span class=\"mlimsub\">" + expr(true) + "</span>"; }
+        return h + "</span>";
+      }
+      case "text": { if(s[pos] === "{") pos++; return "<span class=\"mrm\">" + rawGroup() + "</span>"; }
+      case "to": case "rightarrow": return "→";
+      case "ne": case "neq": return "≠";
+      case "leq": case "le": case "lq": return "≤";
+      case "geq": case "ge": return "≥";
+      case "lt": return "&lt;";
+      case "gt": return "&gt;";
+      case "times": return "×";
+      case "cdot": return "·";
+      case "pi": return "π";
+      case "approx": return "≈";
+      case "infty": return "∞";
+      case "Rightarrow": return "⇒";
+      case "iff": return "⇔";
+      case "tau": return "τ";
+      case "checkmark": return "✓";
+      case "mapsto": return "&thinsp;↦&thinsp;";
+      case "quad": return "&emsp;";
+      case "sqrt": { if(s[pos] === "{") pos++; var r = expr(true); return "<span class=\"msqrt\">√<span class=\"mrad\">" + r + "</span></span>"; }
+      case "left": case "right": case "!": return "";
+      case ",": case ";": return "&thinsp;";
+      case " ": return " ";
+      default: return name;
+    }
+  }
+  return expr(false);
+}
+function renderMath(html){
+  return html.replace(/\$([^$]+)\$/g, function(_, m){ return "<span class=\"mmath\">" + texMath(m) + "</span>"; });
+}
+
+/* ============ État ============ */
+var PRESETS = {
+  1: { c: [qInt(-1), qInt(3), qInt(0), qInt(0)], a: qInt(2) },
+  2: { c: [qInt(5), qInt(-3), qInt(2), qInt(0)], a: qInt(1) },
+  3: { c: [qInt(4), qInt(1), qInt(-2), qInt(1)], a: qInt(2) }
+};
+var HVALS = [2, 1.5, 1, 0.8, 0.6, 0.4, 0.3, 0.2, 0.15, 0.1, 0.07, 0.05, 0.03, 0.02, 0.01, 0.001, 0.0001, 0.00001, 0.000001, 0.0000001, 0.00000001, 0.000000001, 0.0000000001];
+var S = { deg: 3, lvl: "int", c: PRESETS[3].c.slice(), a: PRESETS[3].a, ans: [false, false, false, false, false, false], hIdx: 6 };
+
+function fx(x){ return qNum(S.c[0]) + qNum(S.c[1]) * x + qNum(S.c[2]) * x * x + qNum(S.c[3]) * x * x * x; }
+function hLbl(h){
+  if(h > 0 && h < 1){
+    var k = Math.round(-Math.log(h) / Math.LN10);
+    if(k >= 1 && Math.abs(h * Math.pow(10, k) - 1) < 1e-9) return "10<sup>−" + k + "</sup>";
+  }
+  return String(h).replace(".", ",");
+}
+function dec(n, p){ return n.toFixed(p).replace(".", ",").replace("-", "−"); }
+function M(s){ return "$" + s + "$"; }
+
+var HINTS = [
+  "Remplace $x$ par la valeur de $a$ dans chaque terme de $f$, puis additionne.",
+  "Utilise $(a+b)^{2}$ et $(a+b)^{3}$ : leur lettre $a$ vaut notre nombre, leur lettre $b$ vaut $h$.",
+  "Soustrais TOUTE la valeur de $f(a)$, en distribuant le signe moins. Les termes constants doivent s'éliminer.",
+  "Factorise la différence par $h$, puis simplifie la fraction : c'est licite car $h \\ne 0$.",
+  "Dans l'expression de $\\tau$, regarde ce qui reste quand $h$ est très proche de 0 : tous les termes qui contiennent $h$ disparaissent.",
+  "Dérive terme à terme : l'expression de la dérivée de $x \\mapsto x^{3}$ est $3x^{2}$, celle de $x \\mapsto x^{2}$ est $2x$, celle d'une constante est $0$."
+];
+function dynHint5(){
+  var parts = [], j;
+  for(j = 3; j >= 1; j--){
+    if(!qIs0(S.c[j])) parts.push((parts.length ? "celle de " : "l'expression de la dérivée de ") + "$x \\mapsto x" + vsup(j) + "$ est $" + (j === 1 ? "1" : j + "x" + vsup(j - 1)) + "$");
+  }
+  if(!qIs0(S.c[0])) parts.push("celle d'une constante est $0$");
+  return "Dérive terme à terme : " + parts.join(", ") + ".";
+}
+
+function result(latex){
+  return "<div class=\"result\"><span class=\"rlab\">Résultat de l'étape</span>" + M(latex) + "</div>";
+}
+function sub(n, txt, maths){
+  var mm = (maths || []).map(function(l){ return "<div class=\"math\">" + M(l) + "</div>"; }).join("");
+  return "<div class=\"sub\"><span class=\"sn\">" + n + "</span><div class=\"sbody\"><div class=\"stxt\">" + txt + "</div>" + mm + "</div></div>";
+}
+
+/* ============ Contenu des étapes ============ */
+function buildSteps(){
+  var c = S.c, a = S.a, deg = S.deg;
+  var hc = hCoefs(c, a), fa = hc[0], A1 = hc[1], A2 = hc[2], A3 = hc[3];
+  var fL = polyL(c, "x");
+  var hL = polyL(hc, "h", true);
+  var dL = polyL([qInt(0), A1, A2, A3], "h", true);
+  var tL = polyL([A1, A2, A3], "h", true);
+  var fp = fpCs(c), fpStr = polyL(fp, "x"), fpa = fpOf(c, a);
+  var aa = aDisp(a), an = qStr(a);
+  var tas = "\\tau(" + aa + "~;~" + aa + "+h)";
+
+  /* --- Étape 1 : f(a) --- */
+  var e1 = "Calcule l'image de " + M(an) + " par la fonction " + M("f") + ".";
+  var a1 = result("f(" + aa + ") = " + qStr(fa));
+  a1 += sub("①", "On remplace " + M("x") + " par " + M(an) + " dans chaque terme :", ["f(" + aa + ") = " + substNumL(c, a, deg)]);
+  a1 += sub("②", "On calcule chaque terme :", ["f(" + aa + ") = " + valsL(c, a, deg)]);
+  a1 += sub("③", "On additionne :", ["f(" + aa + ") = " + qStr(fa)]);
+  a1 += "<p class=\"note\">Conserve bien cette valeur : elle sert à chaque étape suivante.</p>";
+
+  /* --- Étape 2 : f(a+h) --- */
+  var e2 = "Pour " + M("h \\ne 0") + ", calcule l'image de " + M(aa + "+h") + " : développe avec les identités $(a+b)^{2}$ et $(a+b)^{3}$, puis réduis.";
+  var ids = [], j2, first = true;
+  for(j2 = 2; j2 <= 3; j2++){
+    if(qIs0(c[j2])) continue;
+    ids.push((first ? "" : "\\text{De même, }") + "(" + aa + "+h)" + vsup(j2) + " = " + expandAhL(a, j2));
+    first = false;
+    if(!qIsInt1(qAbs(c[j2]))){
+      ids.push("\\text{puis }" + (c[j2].n < 0 ? "-" : "") + qMag(c[j2]) + "\\times(" + expandAhL(a, j2) + ") = " + timesAhL(c[j2], a, j2));
+    }
+  }
+  if(deg === 1 && !qIs0(c[1])){
+    ids.push((c[1].n < 0 ? "-" : "") + (qIsInt1(qAbs(c[1])) ? "" : qMag(c[1])) + "(" + aa + "+h) = " + timesAhL(c[1], a, 1));
+  }
+  var a2 = result("f(" + aa + "+h) = " + hL);
+  a2 += sub("①", "On remplace " + M("x") + " par " + M(aa + "+h") + " :", ["f(" + aa + "+h) = " + substL(c, a, deg)]);
+  a2 += sub("②", deg === 1 ? "Au degré 1, on développe directement, sans identité :" : "On développe avec les identités (lettre $a$ = notre nombre, lettre $b$ = $h$) :", ids);
+  a2 += sub("③", "On remplace chaque parenthèse par son développement :", ["f(" + aa + "+h) = " + bracketsL(c, a, deg)]);
+  a2 += sub("④", "On regroupe : d'abord les constantes, puis les termes en $h$, $h^{2}$, $h^{3}$ :", regroupL(c, a));
+  a2 += sub("⑤", "On conclut :", ["f(" + aa + "+h) = " + hL]);
+  a2 += "<p class=\"note\">Le terme constant redonne $f(" + aa + ") = " + qStr(fa) + "$ (étape 1) : normal, car pour $h = 0$, le point d'abscisse $(" + aa + "+h)$ est le point d'abscisse $(" + aa + ")$.</p>";
+
+  /* --- Étape 3 : f(a+h) − f(a) --- */
+  var e3 = "Calcule la différence entre l'image de " + M(aa + "+h") + " et celle de " + M(aa) + ", puis réduis.";
+  var a3 = result("f(" + aa + "+h) - f(" + aa + ") = " + dL);
+  a3 += sub("①", "On écrit la différence :", ["f(" + aa + "+h) - f(" + aa + ") = (" + hL + ") - " + aDisp(fa)]);
+  a3 += sub("②", "Les termes constants s'éliminent (" + M(qStr(fa) + " - " + qStr(fa) + " = 0") + ") :", ["f(" + aa + "+h) - f(" + aa + ") = " + dL]);
+  a3 += sub("③", "Chaque terme restant contient " + M("h") + " : on le met en facteur, cela servira à l'étape suivante :", ["f(" + aa + "+h) - f(" + aa + ") = h(" + tL + ")"]);
+  var m2 = method2L(c, a);
+  var m2html = "<details class=\"meth\"><summary>Deuxième méthode : factoriser dès le départ avec $a^{n} - b^{n}$</summary><div class=\"mbody\">";
+  m2html += "<p class=\"note\" style=\"margin-top:0\">Avec $a^{2} - b^{2} = (a-b)(a+b)$ et $a^{3} - b^{3} = (a-b)(a^{2}+ab+b^{2})$, chaque différence se factorise par $h$, car $(" + aa + "+h) - " + aDisp(a) + " = h$ :</p>";
+  m2html += m2.map(function(l, i){ return "<div class=\"math\">" + M((i === 0 || l.indexOf("\\text{") === 0 ? "" : "\\text{De même, }") + l) + "</div>"; }).join("");
+  m2html += "<p class=\"note\">En additionnant ces lignes, on retrouve : $f(" + aa + "+h) - f(" + aa + ") = " + dL + "$.</p></div></details>";
+  a3 += m2html;
+
+  /* --- Étape 4 : taux de variation --- */
+  var e4 = "Calcule le taux de variation de $f$ entre " + M(aa) + " et " + M(aa + "+h") + ", puis simplifie.";
+  var a4 = result(tas + " = " + tL);
+  a4 += sub("①", "Par définition, le taux de variation (ou taux d'accroissement) vaut :", ["\\tau(a~;~a+h) = \\dfrac{f(a+h) - f(a)}{(a+h) - a} = \\dfrac{f(a+h) - f(a)}{h}"]);
+  a4 += sub("②", "On remplace par les résultats des étapes 2 et 3 :", [tas + " = \\dfrac{" + dL + "}{h}"]);
+  a4 += sub("③", "On factorise le numérateur par " + M("h") + ", puis on simplifie (" + M("h \\ne 0") + ") :", [tas + " = \\dfrac{h(" + tL + ")}{h} = " + tL]);
+  a4 += "<p class=\"note\">Ce taux dépend encore de $h$ : c'est la pente de la droite qui joint les deux points de la courbe d'abscisses $(" + aa + ")$ et $(" + aa + "+h)$.</p>";
+
+  /* --- Étape 5 : nombre dérivé --- */
+  var e5 = "Fais tendre $h$ vers $0$ et déduis la limite du taux : c'est le nombre dérivé de $f$ en " + M(aa) + ". Aide-toi de la figure : bouge le curseur et observe la pente de la sécante.";
+  var vanishTxt, vanishMath;
+  if(qIs0(A2) && qIs0(A3)){
+    vanishTxt = "Ici $\\tau$ ne dépend pas de $h$ : il n'y a pas de terme en $h$ à négliger, la limite est déjà atteinte !";
+    vanishMath = [tL + " = " + qStr(A1)];
+  } else {
+    var vlist = [];
+    if(!qIs0(A2)) vlist.push(M(qStr(A2) + "h \\to 0"));
+    if(!qIs0(A3)) vlist.push(M("h^{2} \\to 0"));
+    vanishTxt = "Quand $h$ tend vers zéro, dans l'expression finale du taux de variation de $f$ entre $a$ et $a+h$, tous les termes qui contiennent $h$ deviennent quasiment égaux à zéro : " + vlist.join(" et ") + ". Ces termes en fonction de $h$ sont donc <b>négligeables</b> : pour le voir, pousse le curseur de la figure jusqu'à $h = 10^{-10}$, ils pèsent alors au plus quelques dix-milliardièmes.";
+    var v10 = qStr(A1);
+    if(!qIs0(A2)) v10 += (qNum(A2) < 0 ? " - " : " + ") + qStr(qAbs(A2)) + " \\times 10^{-10}";
+    if(!qIs0(A3)) v10 += (qNum(A3) < 0 ? " - " : " + ") + qStr(qAbs(A3)) + " \\times 10^{-20}";
+    v10 += " = " + qStr(A1);
+    vanishMath = [tL + " \\;\\to\\; " + qStr(A1), "\\text{quand } h = 10^{-10}~:~" + tas + " = " + v10];
+  }
+  var a5 = result("f'(" + aa + ") = " + qStr(A1));
+  a5 += sub("①", vanishTxt, vanishMath);
+  a5 += sub("②", "Donc le nombre dérivé de $f$ en " + M(aa) + " vaut :", ["f'(" + aa + ") = \\lim_{h \\to 0} \\dfrac{f(" + aa + "+h) - f(" + aa + ")}{h} = " + qStr(A1)]);
+  var HLIST = [1, 0.5, 0.1, 0.01, 0.001, 0.0001, 0.00001, 0.000001, 0.0000001, 0.00000001, 0.000000001, 0.0000000001], rows = "";
+  HLIST.forEach(function(hh){
+    rows += "<tr><td>" + hLbl(hh) + "</td><td>" + dec(qNum(A1) + qNum(A2) * hh + qNum(A3) * hh * hh, 4) + "</td></tr>";
+  });
+  a5 += sub("③", "Le tableau le confirme : plus $h$ est proche de $0$, plus $\\tau$ se rapproche de $f'(" + aa + ")$ ; dès $h = 10^{-10}$, les termes en $h$ sont au plus de l'ordre du dix-milliardième : $\\tau$ est indiscernable de $f'(" + aa + ")$ :", []);
+  a5 += "<div class=\"tblwrap\"><table class=\"tbl\"><tr><th>$h$</th><th>" + M(tas) + "</th></tr>" + rows +
+    "<tr class=\"last\"><td>$h \\to 0$</td><td>$f'(" + aa + ") = " + qStr(A1) + "$</td></tr></table></div>";
+  a5 += "<div class=\"callout\"><b>Définition.</b> Le nombre dérivé de $f$ en $a$ est la limite du taux de variation, quand cette limite existe et est finie :<div class=\"math disp\">$f'(a) = \\lim_{h \\to 0} \\dfrac{f(a+h) - f(a)}{h}$</div>C'est la pente de la tangente à la courbe au point d'abscisse $a$.</div>";
+  a5 += "<p class=\"note\">La limite est la même que $h$ tende vers $0$ par valeurs positives ou négatives.</p>";
+
+  /* --- Étape 6 : fonction dérivée --- */
+  var e6 = "Le même travail est possible pour n'importe quel $x$ : à tout $x$, on peut associer le nombre dérivé $f'(x)$. Trouve la fonction dérivée $f'$, puis vérifie qu'en $x = " + aa + "$, elle redonne le nombre de l'étape 5.";
+  var rules = [], jr;
+  for(jr = 3; jr >= 0; jr--){ if(!qIs0(c[jr])) rules.push(ruleLineL(c[jr], jr)); }
+  rules = rules.map(function(l, i){ return (i === 0 ? "" : "\\text{puis }") + l; });
+  var a6 = result("f'(x) = " + fpStr);
+  var rlines = [], jr2;
+  for(jr2 = 3; jr2 >= 1; jr2--){
+    if(!qIs0(c[jr2])) rlines.push("\\text{l'expression de la dérivée de } x \\mapsto x" + vsup(jr2) + " \\text{ est } " + (jr2 === 1 ? "1" : lnum(jr2) + "x" + vsup(jr2 - 1)));
+  }
+  if(!qIs0(c[0])) rlines.push("\\text{l'expression de la dérivée d'une constante est } 0");
+  rlines.push("\\text{pour une somme, les expressions des dérivées s'additionnent : } u + v \\mapsto u' + v'");
+  rlines.push("\\text{pour un multiple d'une fonction : } k\\,u \\mapsto k\\,u'");
+  a6 += sub("①", "Règles de dérivation, valables pour tout $x$ :", rlines.map(function(l, i){
+    return (i === 0 ? "" : (i === rlines.length - 1 ? "\\text{enfin, }" : "\\text{de même, }")) + l;
+  }));
+  a6 += sub("②", "On dérive $f(x) = " + fL + "$ terme à terme :", rules);
+  a6 += sub("③", "On additionne :", ["f'(x) = " + fpStr]);
+  a6 += sub("④", "Vérification en $x = " + aa + "$ : on retrouve l'étape 5.", ["f'(" + aa + ") = " + substFpL(fp, a) + " = " + valsFpL(fp, a) + " = " + qStr(fpa) + " \\;\\checkmark"]);
+  var sym = symCalcL(c);
+  var sy = "<details class=\"meth\"><summary>Voir le même calcul par la limite, pour un $x$ quelconque</summary><div class=\"mbody\">";
+  var js, firstX = true;
+  for(js = 2; js <= 3; js++){
+    if(!qIs0(c[js])){ sy += "<div class=\"math\">" + M((firstX ? "" : "\\text{De même, }") + "(x+h)" + vsup(js) + " = " + expandXhL(js)) + "</div>"; firstX = false; }
+  }
+  sy += "<div class=\"math\">" + M("\\text{Donc } f(x+h) - f(x) = " + sym.diff) + "</div>";
+  sy += "<div class=\"math\">" + M("\\text{puis } \\tau(x~;~x+h) = \\dfrac{" + sym.diff + "}{h} = " + sym.tau + " \\quad (h \\ne 0)") + "</div>";
+  sy += "<div class=\"math\">" + M("\\text{Quand } h \\to 0 \\text{ : } f'(x) = " + fpStr) + "</div>";
+  sy += "</div></details>";
+  a6 += sy;
+  a6 += "<div class=\"callout amber\"><b>🎯 Ce qu'il faut retenir.</b><ul class=\"retenir\">" +
+    "<li><b>Taux de variation</b> entre $a$ et $a+h$, la pente de la sécante :<div class=\"math disp\">$\\tau(a~;~a+h) = \\dfrac{f(a+h) - f(a)}{h}$</div>Ici : $" + tas + " = " + tL + "$.</li>" +
+    "<li><b>Nombre dérivé</b> en $a$ : $f'(a) = \\lim_{h \\to 0} \\tau(a~;~a+h)$, la pente de la tangente. Ici : $f'(" + aa + ") = " + qStr(A1) + "$.</li>" +
+    "<li><b>Fonction dérivée</b> : $x \\mapsto f'(x)$, qui à tout $x$ associe le nombre dérivé en $x$. Ici : $f'(x) = " + fpStr + "$, et le nombre dérivé $f'(" + aa + ") = " + qStr(fpa) + "$ est l'image de $(" + aa + ")$ par $f'$.</li>" +
+    "</ul></div>";
+  a6 += "<div class=\"btnrow\"><button class=\"btn\" onclick=\"APP.rand()\">🎲 Nouvel exemple</button><button class=\"btn ghost\" onclick=\"APP.restart()\">↻ Recommencer les étapes</button></div>";
+
+  return [
+    { t: "Calculer f(a)", ph: "Phase 1 · taux de variation", en: e1, tg: "f(" + aa + ")", an: a1 },
+    { t: "Calculer f(a+h)", ph: "Phase 1 · taux de variation", en: e2, tg: "f(" + aa + "+h)", an: a2 },
+    { t: "Calculer f(a+h) − f(a)", ph: "Phase 1 · taux de variation", en: e3, tg: "f(" + aa + "+h) - f(" + aa + ")", an: a3 },
+    { t: "Calculer le taux de variation", ph: "Phase 1 · taux de variation", en: e4, tg: tas, an: a4 },
+    { t: "h vers 0 : le nombre dérivé f′(a)", ph: "Phase 2 · nombre dérivé", en: e5, tg: "\\lim_{h \\to 0} " + tas, an: a5 },
+    { t: "Généraliser : la fonction dérivée f′", ph: "Phase 3 · fonction dérivée", en: e6, tg: "f'(x)", an: a6 }
+  ];
+}
+
+/* ============ Figure ============ */
+function graphHTML(){
+  var h = HVALS[S.hIdx];
+  return "<button class=\"tgl\" data-on=\"Masquer l'animation ▲\" data-off=\"Afficher l'animation ▼\" onclick=\"APP.tgl('gwrap', this)\">" + (TOG.gwrap ? "Afficher l'animation ▼" : "Masquer l'animation ▲") + "</button>" +
+    "<div class=\"graphWrap" + (TOG.gwrap ? " toff" : "") + "\" id=\"gwrap\">" +
+    "<svg id=\"gv\" viewBox=\"0 0 520 320\" preserveAspectRatio=\"xMidYMid meet\"></svg>" +
+    "<div class=\"gctl\"><label class=\"gslab\">$h$ = <b id=\"hval\">" + hLbl(h) + "</b></label>" +
+    "<input type=\"range\" id=\"hsl\" min=\"0\" max=\"" + (HVALS.length - 1) + "\" step=\"1\" value=\"" + S.hIdx + "\" oninput=\"APP.hslide(this.value)\">" +
+    "<span id=\"slopeTxt\" class=\"gsl\"></span></div>" +
+    "<div class=\"gcap\" id=\"ptTxt\"></div>" +
+    "<p class=\"gcap\">$A$ est le point fixe d'abscisse $a$ ; $M$ est le point mobile d'abscisse $a+h$. La droite $(AM)$ est la <b>sécante</b> : sa pente est le taux de variation $\\tau$. En diminuant $h$, $M$ se rapproche de $A$ et la sécante pivote vers la <b>tangente</b>. Le curseur descend jusqu'à $h = 10^{-10}$ : $M$ devient indiscernable de $A$, sans jamais coïncider avec lui, car $h$ reste strictement différent de $0$.</p>" +
+    "</div>";
+}
+/* pente de la sécante (AM) calculée sur la forme développée du taux :
+   tau = somme des c_k · somme_{j=1..k} C(k,j) a^{k-j} h^{j-1}, sans soustraction
+   de nombres presque égaux : précise même pour h = 10^{-10} */
+function slopeTau(a, h){
+  var CB = [[0],[0,1],[0,2,1],[0,3,3,1]], s = 0, k, j;
+  for(k = 1; k <= 3; k++){
+    var ck = qNum(S.c[k]);
+    if(!ck) continue;
+    for(j = 1; j <= k; j++) s += ck * CB[k][j] * Math.pow(a, k - j) * Math.pow(h, j - 1);
+  }
+  return s;
+}
+function drawGraph(){
+  var gv = document.getElementById("gv");
+  if(!gv) return;
+  var W = 520, Ht = 320, P = 40;
+  var a = qNum(S.a), h = HVALS[S.hIdx];
+  var x0 = a - 4, x1 = a + 4;
+  var ys = [], i;
+  for(i = 0; i <= 100; i++){ ys.push(fx(x0 + (x1 - x0) * i / 100)); }
+  var fa = fx(a), fm = fx(a + h);
+  var y0 = Math.min(fa, fm), y1 = Math.max(fa, fm);
+  for(i = 0; i <= 100; i++){ y0 = Math.min(y0, ys[i]); y1 = Math.max(y1, ys[i]); }
+  var dy = Math.max((y1 - y0) * 0.15, 1);
+  y0 -= dy; y1 += dy;
+  function CX(v){ return P + (v - x0) / (x1 - x0) * (W - 2 * P); }
+  function CY(v){ return Ht - P - (v - y0) / (y1 - y0) * (Ht - 2 * P); }
+  var m = slopeTau(a, h);
+  var mtQ = fpOf(S.c, S.a), mt = qNum(mtQ);
+  var ax = "";
+  if(0 >= x0 && 0 <= x1) ax += "<line class=\"axis\" x1=\"" + CX(0).toFixed(1) + "\" y1=\"12\" x2=\"" + CX(0).toFixed(1) + "\" y2=\"" + (Ht - 12) + "\"/>";
+  if(0 >= y0 && 0 <= y1) ax += "<line class=\"axis\" x1=\"" + (P - 16) + "\" y1=\"" + CY(0).toFixed(1) + "\" x2=\"" + (W - P + 16) + "\" y2=\"" + CY(0).toFixed(1) + "\"/>";
+  var d = "M";
+  for(i = 0; i <= 100; i++){ d += CX(x0 + (x1 - x0) * i / 100).toFixed(1) + " " + CY(ys[i]).toFixed(1) + (i < 100 ? " L" : ""); }
+  var sec = "<line class=\"sec\" x1=\"" + CX(x0).toFixed(1) + "\" y1=\"" + CY(fa + m * (x0 - a)).toFixed(1) + "\" x2=\"" + CX(x1).toFixed(1) + "\" y2=\"" + CY(fa + m * (x1 - a)).toFixed(1) + "\"/>";
+  var tg = "";
+  if(S.ans[4]) tg = "<line class=\"tg\" x1=\"" + CX(x0).toFixed(1) + "\" y1=\"" + CY(fa + mt * (x0 - a)).toFixed(1) + "\" x2=\"" + CX(x1).toFixed(1) + "\" y2=\"" + CY(fa + mt * (x1 - a)).toFixed(1) + "\"/>";
+  var dots = "<circle class=\"dotA\" cx=\"" + CX(a).toFixed(1) + "\" cy=\"" + CY(fa).toFixed(1) + "\" r=\"5.5\"/>" +
+    "<circle class=\"dotM\" cx=\"" + CX(a + h).toFixed(1) + "\" cy=\"" + CY(fm).toFixed(1) + "\" r=\"5.5\"/>";
+  var lbl = "<text x=\"" + (CX(a) - 14).toFixed(1) + "\" y=\"" + (CY(fa) - 11).toFixed(1) + "\">A</text>" +
+    "<text x=\"" + (CX(a + h) + 9).toFixed(1) + "\" y=\"" + (CY(fm) - 11).toFixed(1) + "\">M</text>";
+  gv.innerHTML = "<clipPath id=\"gcp\"><rect x=\"" + (P - 16) + "\" y=\"12\" width=\"" + (W - 2 * P + 32) + "\" height=\"" + (Ht - 24) + "\"/></clipPath>" +
+    "<g clip-path=\"url(#gcp)\">" + ax + "<path class=\"curve\" d=\"" + d + "\"/>" + sec + tg + "</g>" + dots + lbl;
+  var hv = document.getElementById("hval");
+  if(hv) hv.innerHTML = hLbl(h);
+  var st = document.getElementById("slopeTxt");
+  if(st) st.innerHTML = renderMath("pente $(AM) \\approx " + dec(m, 4) + "$" + (S.ans[4] ? " <span class=\"gsl2\">; tangente : $f'(" + aDisp(S.a) + ") = " + qStr(mtQ) + "$</span>" : ""));
+  var pt = document.getElementById("ptTxt");
+  if(pt) pt.innerHTML = renderMath("Points : $A(" + aDisp(S.a) + "~;~" + dec(fa, 2) + ")$ et $M(" + dec(a + h, 2) + "~;~" + dec(fm, 2) + ")$" + (h <= 5e-4 ? " — à cette échelle, $M$ est confondu avec $A$" : ""));
+}
+
+/* ============ Rendu ============ */
+function hintHTML(i){
+  var t = (i === 5) ? dynHint5() : HINTS[i];
+  return "<details class=\"hint\"><summary>💡 Besoin d'un indice ?</summary><div class=\"hbody\">" + renderMath(t) + "</div></details>";
+}
+function cardHTML(i, D){
+  var cur = S.ans.indexOf(false);
+  var cls = S.ans[i] ? "done" : (i === cur ? "active" : "locked");
+  var b = "";
+  if(cls === "locked"){
+    b = "<p class=\"lockmsg\">🔒 Termine l'étape " + i + " pour continuer.</p>";
+  } else {
+    b = "<div class=\"ctx\">Données : $f(x) = " + polyL(S.c, "x") + "$ , $a = " + qStr(S.a) + "$ , $h \\ne 0$</div>";
+    b += "<div class=\"cons\"><span class=\"clab\">Consigne</span><p>" + D.en + "</p>" +
+      "<div class=\"target\"><span>À calculer :</span>" + M(D.tg) + "</div></div>";
+    if(i === 4) b += graphHTML();
+    b += hintHTML(i);
+    if(!S.ans[i]){
+      b += "<button class=\"btn reveal\" onclick=\"APP.reveal(" + i + ")\">✍️ J'ai fait le calcul : afficher la réponse</button>";
+    } else {
+      b += "<div class=\"ans\"><div class=\"anshead\">✔ Réponse détaillée, étape par étape</div>" + D.an + "</div>";
+      if(i < 5) b += "<button class=\"btn next\" onclick=\"APP.next(" + (i + 1) + ")\">Étape suivante ↓</button>";
+    }
+  }
+  return "<section class=\"card " + cls + "\" id=\"step" + i + "\"><div class=\"shead\"><span class=\"snum\">" + (i + 1) + "</span><h3>" + D.t + "</h3><span class=\"ph\">" + D.ph + "</span></div>" + b + "</section>";
+}
+function phaseHTML(){
+  var cur = S.ans.indexOf(false);
+  function st(f, l){
+    if(cur === -1 || cur > l) return "done";
+    if(cur >= f) return "active";
+    return "";
+  }
+  return "<div class=\"phases\">" +
+    "<div class=\"phase " + st(0, 3) + "\"><span class=\"pnum\">1</span><div><b>Taux de variation</b><span class=\"ps\">entre a et a+h · étapes 1 à 4</span></div></div>" +
+    "<span class=\"parrow\">→</span>" +
+    "<div class=\"phase " + st(4, 4) + "\"><span class=\"pnum\">2</span><div><b>Nombre dérivé f′(a)</b><span class=\"ps\">limite quand h → 0 · étape 5</span></div></div>" +
+    "<span class=\"parrow\">→</span>" +
+    "<div class=\"phase " + st(5, 5) + "\"><span class=\"pnum\">3</span><div><b>Fonction dérivée f′</b><span class=\"ps\">à tout x, le nombre dérivé f′(x) · étape 6</span></div></div>" +
+    "</div>";
+}
+function renderAll(){
+  DISP = S.lvl;
+  var done = S.ans.filter(Boolean).length;
+  document.getElementById("recap").innerHTML = renderMath(
+    "<span class=\"mm\">$f(x) = " + polyL(S.c, "x") + "$</span><span class=\"mm\">$a = " + qStr(S.a) + "$</span>" +
+    "<div class=\"pwrap\"><div class=\"pfill\" style=\"width:" + (done / 6 * 100).toFixed(1) + "%\"></div></div>" +
+    "<span class=\"ptxt\">Étape " + Math.min(done + 1, 6) + "/6</span>" +
+    "<button class=\"btn ghost\" style=\"margin:0;padding:5px 12px\" onclick=\"APP.restart()\" title=\"Recommencer les étapes\">↻</button>");
+  document.getElementById("phases").innerHTML = renderMath(phaseHTML());
+  document.getElementById("preview").innerHTML = renderMath("Fonction choisie : $f(x) = " + polyL(S.c, "x") + "$ , $a = " + qStr(S.a) + "$");
+  var D = buildSteps(), html = "", i;
+  for(i = 0; i < 6; i++){ html += cardHTML(i, D[i]); }
+  document.getElementById("steps").innerHTML = renderMath(html);
+  drawGraph();
+  document.querySelectorAll("#degseg button").forEach(function(btn){
+    btn.classList.toggle("on", +btn.dataset.d === S.deg);
+  });
+  document.querySelectorAll("#lvlseg button").forEach(function(btn){
+    btn.classList.toggle("on", btn.dataset.l === S.lvl);
+  });
+}
+/* ============ Interactions ============ */
+var APP = {};
+/* Masquer / démasquer l'animation (état conservé d'un rendu à l'autre) */
+var TOG = { gwrap:true };
+APP.tgl = function(id, btn){
+  TOG[id] = !TOG[id];
+  var t = document.getElementById(id);
+  if(t){
+    if(t.classList && t.classList.add){
+      if(TOG[id]) t.classList.add("toff"); else t.classList.remove("toff");
+    } else {
+      t.className = TOG[id] ? String(t.className || "") + " toff" : String(t.className || "").replace(/\s*\btoff\b/g, "");
+    }
+  }
+  if(btn && btn.getAttribute) btn.innerHTML = TOG[id] ? btn.getAttribute("data-off") : btn.getAttribute("data-on");
+};
+APP.reveal = function(i){
+  S.ans[i] = true;
+  renderAll();
+  var el = document.getElementById("step" + i);
+  if(el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+};
+APP.next = function(i){
+  var el = document.getElementById("step" + i);
+  if(el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+};
+APP.restart = function(){
+  S.ans = [false, false, false, false, false, false];
+  renderAll();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+APP.setDeg = function(d){
+  S.deg = d;
+  newExample(false);
+};
+function buildFuncLine(){
+  DISP = S.lvl;
+  var el = document.getElementById("funcLine");
+  if(el) el.innerHTML = renderMath("<span class=\"mm\">Fonction au hasard :</span> $f(x) = " + polyL(S.c, "x") + "$ , $a = " + qStr(S.a) + "$");
+}
+function ri(lo, hi){ return lo + Math.floor(Math.random() * (hi - lo + 1)); }
+function sgn(){ return Math.random() < 0.5 ? -1 : 1; }
+function randCoef(lvl, dominant){
+  if(lvl === "int") return qInt(dominant ? sgn() * ri(1, 5) : ri(-5, 5));
+  if(lvl === "dec"){
+    var d0 = [2, 4, 5, 10, 20, 25, 50, 100][ri(0, 7)];
+    var n0 = (dominant || Math.random() >= 0.25) ? sgn() * ri(1, 3 * d0) : 0;
+    return q(n0, d0);
+  }
+  var dd = ri(2, 12);
+  var nn = (dominant || Math.random() >= 0.25) ? sgn() * ri(1, 12) : 0;
+  return q(nn, dd);
+}
+function randA(lvl){
+  if(lvl === "int") return qInt(ri(-3, 3));
+  if(lvl === "dec"){
+    var d0 = [1, 2, 4, 5, 10, 20, 25, 50][ri(0, 7)];
+    return q(sgn() * ri(0, 2 * d0), d0);
+  }
+  return q(ri(0, 5) * (Math.random() < 0.5 ? -1 : 1), ri(2, 6));
+}
+function newExample(randomize){
+  DISP = S.lvl;
+  if(S.lvl === "int" && !randomize){
+    S.c = PRESETS[S.deg].c.slice();
+    S.a = PRESETS[S.deg].a;
+  } else {
+    S.c = [qInt(0), qInt(0), qInt(0), qInt(0)];
+    S.c[S.deg] = randCoef(S.lvl, true);
+    var j;
+    for(j = 0; j < S.deg; j++){ S.c[j] = randCoef(S.lvl, false); }
+    S.a = randA(S.lvl);
+  }
+  buildFuncLine();
+  APP.restart();
+}
+APP.setLvl = function(l){
+  S.lvl = l;
+  newExample(true);
+};
+APP.rand = function(){ newExample(true); };
+APP.hslide = function(v){
+  S.hIdx = +v;
+  drawGraph();
+};
+
+/* ============ Init ============ */
+(function(){
+  DISP = S.lvl;
+  buildFuncLine();
+  renderAll();
+  var ids = document.querySelector(".ids");
+  if(ids) ids.innerHTML = renderMath(ids.innerHTML);
+})();
+</script>
+<script>
+/* Suivi d'usage anonyme et invisible v4 (compteurs publics CountAPI, aucune donnee personnelle, aucune inscription).
+   Incremente 15 compteurs d'usage : document, depot et global, chacun sur 5 periodes (total, annee, mois, semaine ISO, jour).
+   Ajoute 6 compteurs de dispersion : un identifiant aleatoire LOCAL (localStorage, jamais transmis) range anonymement
+   dans 1 panier parmi 64 (total, annee, mois, jour) et, par document, le cumul et le jour du panier,
+   pour estimer le nombre de postes distincts et dater leurs visites par document, sans donnee personnelle.
+   v4 : 2 compteurs supplementaires par document et par panier (cumul, jour) pour dater les visites de chaque poste.
+   v3 : exclusion du poste de l'auteur. Ouvrir une fois une page avec ?nocount (ou #nocount) installe un marqueur local
+   qui desactive le comptage pour ce navigateur ; ?recompte le reactive. Effet futur uniquement, par navigateur.
+   Page d'analyse : STATISTIQUES_GITHUB.html a la racine de SEPT2026-JUIN2027. Rien ne s'affiche sur la page. */
+(function(){
+  try{
+    var B="ymc7k2x9";
+    var q=(location.search+"#"+location.hash).toLowerCase();
+    var msg="";
+    if(q.indexOf("nocount")>-1){
+      try{localStorage.setItem(B+"_off","1")}catch(e2){}
+      msg="Comptage d\xE9sactiv\xE9 sur ce navigateur : vos futures visites ne compteront plus. R\xE9activation : ?recompte.";
+    }else if(q.indexOf("recompte")>-1){
+      try{localStorage.removeItem(B+"_off")}catch(e2){}
+      msg="Comptage r\xE9activ\xE9 sur ce navigateur.";
+    }
+    if(msg){
+      try{
+        var nb=document.createElement("div");
+        nb.textContent=msg;
+        nb.setAttribute("style","position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483647;background:#101632;color:#fff;padding:10px 16px;border-radius:10px;font:13px/1.45 system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.35);max-width:90vw;text-align:center");
+        (document.body||document.documentElement).appendChild(nb);
+        setTimeout(function(){if(nb.parentNode)nb.parentNode.removeChild(nb)},9000);
+      }catch(e2){}
+    }
+    var off=false;
+    try{off=localStorage.getItem(B+"_off")==="1"}catch(e2){}
+    if(off)return;
+    var IDS=["h462","r26","GLOBAL"];
+    var seen=B+"_v_"+IDS[0];
+    if(sessionStorage.getItem(seen))return;
+    sessionStorage.setItem(seen,"1");
+    var d=new Date();
+    var y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),j=String(d.getDate()).padStart(2,"0");
+    var t=new Date(Date.UTC(y,d.getMonth(),d.getDate()));
+    t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));
+    var ys=new Date(Date.UTC(t.getUTCFullYear(),0,1));
+    var w=Math.ceil(((t-ys)/86400000+1)/7);
+    var P=["total",String(y),y+"-"+m,y+"-W"+String(w).padStart(2,"0"),y+"-"+m+"-"+j];
+    var U="https://countapi.mileshilliard.com/api/v1/hit/";
+    for(var a=0;a<3;a++)for(var b2=0;b2<5;b2++)
+      fetch(U+B+"_"+IDS[a]+"_"+P[b2]).catch(function(){});
+    try{
+      var L=window.localStorage;
+      var did=L.getItem(B+"_did");
+      if(!did){
+        var h=function(){try{var o=new Uint8Array(1);crypto.getRandomValues(o);return String("0"+o[0].toString(16)).slice(-2);}catch(e){return String("0"+Math.floor(Math.random()*256).toString(16)).slice(-2);}};
+        did=h()+h();
+        L.setItem(B+"_did",did);
+      }
+      var bk="D"+String(parseInt(did.slice(0,2),16)%64).padStart(2,"0");
+      fetch(U+B+"_"+bk).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y+"-"+m).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y+"-"+m+"-"+j).catch(function(){});
+      fetch(U+B+"_"+IDS[0]+"_"+bk).catch(function(){});
+      fetch(U+B+"_"+IDS[0]+"_"+bk+"_"+y+"-"+m+"-"+j).catch(function(){});
+    }catch(e){}
+  }catch(e){}
+})();
+</script>
+<!-- DROITS_AUTEUR v1 : bandeau de droits d'auteur - ne pas supprimer (insertion automatique idempotente) -->
+<style id="daStyle">
+#daBand{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.35em 1.1em;margin:0;padding:.6em 1em;background:#141a2e;color:#eef1fb;font-family:system-ui,"Segoe UI",Arial,sans-serif;font-size:13px;line-height:1.5;text-align:center;border-top:2px solid #2e3d6b}
+#daBand *{box-sizing:border-box}
+#daBand a{color:#a9c4ff;text-decoration:none}
+#daBand a:hover{text-decoration:underline}
+#daBand button{cursor:pointer;font:inherit;font-size:12.5px;color:#fff;background:#33479c;border:1px solid #6b83d9;border-radius:999px;padding:.3em 1em;margin:.15em 0}
+#daBand button:hover{background:#4258b8}
+#daModal{position:fixed;inset:0;z-index:2147483000;background:rgba(10,14,26,.6);display:flex;align-items:center;justify-content:center;padding:1em}
+#daModal[hidden]{display:none}
+#daCard{background:#fbfbf8;color:#181d31;max-width:660px;width:100%;max-height:84vh;overflow:auto;border-radius:12px;padding:1.3em 1.5em;font:14px/1.6 system-ui,"Segoe UI",Arial,sans-serif;box-shadow:0 14px 44px rgba(0,0,0,.4)}
+#daCard h2{margin:0 0 .4em;font-size:1.15em}
+#daCard h3{margin:1em 0 .3em;font-size:1em}
+#daCard p,#daCard li{margin:.35em 0}
+#daCard ul{margin:.3em 0;padding-left:1.25em}
+#daCard .daClose{float:right;cursor:pointer;border:none;background:#e7e9f2;color:#181d31;border-radius:8px;padding:.28em .8em;font:inherit;font-size:.9em;margin:.1em .2em .6em 0}
+#daCard .daClose:hover{background:#d9dcea}
+#daCard .daLoi{font-size:.88em;color:#2c3247}
+#daCard .daLoi li{margin:.45em 0}
+</style>
+<footer id="daBand">
+ <span><strong>&copy; 2026 Yann Merdy</strong> &mdash; Tous droits r&eacute;serv&eacute;s</span>
+ <span>Utilisation libre &agrave; des fins &eacute;ducatives uniquement &middot; toute commercialisation du code et du contenu, totale ou partielle, est interdite</span>
+ <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a>
+ <button type="button" id="daBtn">&copy; Droits d&#39;auteur &amp; textes de loi</button>
+</footer>
+<div id="daModal" hidden>
+ <div id="daCard" role="dialog" aria-modal="true" aria-label="Droits d&#39;auteur et textes de loi">
+  <button class="daClose" type="button" id="daClose">Fermer</button>
+  <h2>&copy; 2026 Yann Merdy &mdash; Tous droits r&eacute;serv&eacute;s</h2>
+  <p>Contact : <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a></p>
+  <h3>Utilisation autoris&eacute;e</h3>
+  <p>Seule l&#39;utilisation &agrave; des fins strictement &eacute;ducatives, p&eacute;dagogiques ou personnelles est autoris&eacute;e librement et gratuitement, dans le respect des licences de ce type (licence d&#39;usage non commercial avec attribution de l&#39;auteur, du type Creative Commons BY-NC).</p>
+  <h3>Commercialisation interdite</h3>
+  <p>Toute commercialisation, totale ou partielle, du code et du contenu, de quelque mani&egrave;re que ce soit (vente, location, abonnement, mon&eacute;tisation directe ou indirecte, incorporation dans un produit ou un service payant), est strictement interdite sans autorisation &eacute;crite pr&eacute;alable de l&#39;auteur : yann.merdy@gmail.com.</p>
+  <h3>Textes de loi en vigueur (Code de la propri&eacute;t&eacute; intellectuelle fran&ccedil;ais)</h3>
+  <ul class="daLoi">
+   <li><strong>Article L.111-1</strong> : l&#39;auteur d&#39;une &oelig;uvre de l&#39;esprit jouit, du seul fait de sa cr&eacute;ation, d&#39;un droit de propri&eacute;t&eacute; incorporelle exclusif et opposable &agrave; tous.</li>
+   <li><strong>Articles L.112-1 et L.112-2</strong> : les &oelig;uvres de l&#39;esprit sont prot&eacute;g&eacute;es, quel qu&#39;en soit le genre, la forme d&#39;expression, le m&eacute;rite ou la destination ; le code source est prot&eacute;g&eacute; au m&ecirc;me titre.</li>
+   <li><strong>Article L.121-1</strong> : l&#39;auteur jouit perp&eacute;tuellement du droit au respect de son nom, de sa qualit&eacute; et de son &oelig;uvre (droit moral).</li>
+   <li><strong>Article L.122-4</strong> : toute repr&eacute;sentation ou reproduction, int&eacute;grale ou partielle, faite sans le consentement de l&#39;auteur ou de ses ayants droit est illicite ; il en est de m&ecirc;me de la traduction, de l&#39;adaptation ou de la transformation, par un art ou un proc&eacute;d&eacute; quelconques.</li>
+   <li><strong>Article L.123-1</strong> : les droits patrimoniaux durent soixante-dix ans apr&egrave;s le d&eacute;c&egrave;s de l&#39;auteur.</li>
+   <li><strong>Articles L.335-2 et L.335-3</strong> : toute atteinte port&eacute;e aux droits d&#39;auteur constitue un d&eacute;lit de contrefa&ccedil;on, puni de trois ans d&#39;emprisonnement et de 300 000 euros d&#39;amende.</li>
+  </ul>
+ </div>
+</div>
+<script>
+(function(){
+ "use strict";
+ var b=document.getElementById("daBtn"),m=document.getElementById("daModal"),c=document.getElementById("daClose");
+ if(!b||!m||!c){return;}
+ function open(e){if(e){e.preventDefault();}m.hidden=false;}
+ function close(){m.hidden=true;}
+ b.addEventListener("click",open);
+ c.addEventListener("click",function(e){e.preventDefault();close();});
+ m.addEventListener("click",function(e){if(e.target===m){close();}});
+ document.addEventListener("keydown",function(e){if(e.key==="Escape"){close();}});
+})();
+</script>
+<!-- /DROITS_AUTEUR -->
+</body>
+</html>

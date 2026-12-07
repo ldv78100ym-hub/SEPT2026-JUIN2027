@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>🧭 GPS GitHub — carte complète du compte ldv78100ym-hub</title>
+<title>🧭 GPS GitHub : carte complète du compte ldv78100ym-hub</title>
 <style>
 :root{
   --bg:#0a1020; --panel:#111a30; --panel2:#0d1526; --line:#23345a; --txt:#e8edfa;
@@ -196,6 +196,7 @@ button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
     <li><b>📋 :</b> copie le chemin complet (prêt à coller) ; cliquer directement sur la ligne du chemin fait la même chose.</li>
     <li><b>🗺️ :</b> trace l'itinéraire depuis votre position, la carte se cale exactement sur la destination (comme un GPS de voiture) ; <b>🧭</b> : guidage direct (itinéraire + lancement). À l'arrivée, le lieu d'arrivée prend le centre exact de la carte.</li>
     <li><b>▶ :</b> lancer le guidage, 🔊 : guidage vocal, 🎯 : recentrer, 🗺️ : voir tout le compte. Survol d'un point de la carte : résumé du document.</li>
+    <li><b>Éventails :</b> dès que la carte se centre sur un lieu (destination, arrivée, 🎯, étape d'itinéraire), tous ses satellites se déploient en éventails réguliers autour de lui, animés, pour une lisibilité maximale.</li>
     <li><b>Carte :</b> molette = zoom fluide exactement sous le curseur (comme un GPS de voiture), double-clic = zoom avant sur place, glisser = déplacer la carte, clic = sélectionner.</li>
     <li><b>Partage :</b> l'URL contient votre destination (#d=REPO/chemin), rouvrez-la pour retrouver l'itinéraire.</li>
     <li><b>Raccourcis :</b> <span class="hk">/</span> recherche, <span class="hk">Entrée</span> itinéraire vers le premier résultat, <span class="hk">Échap</span> fermer.</li>
@@ -6260,7 +6261,7 @@ const G = {"repos":["SEPT2026-JUIN2027",
 <script>
 "use strict";
 /* ============================================================
-   GPS GitHub — moteur de la carte (pur, testable) + application
+   GPS GitHub : moteur de la carte (pur, testable) + application
    ============================================================ */
 var PI2 = Math.PI * 2;
 var M_PER_PX = 2.4;             /* 1 px carte = 2,4 m (échelle fictive) */
@@ -6557,7 +6558,7 @@ function storeGet(k, dflt){
 function storeSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 
 /* ============================================================
-   Application (DOM) — initialisée seulement dans un navigateur
+   Application (DOM) : initialisée seulement dans un navigateur
    ============================================================ */
 function initApp(G){
   var graph = buildGraph(G);
@@ -6618,6 +6619,51 @@ function initApp(G){
     requestAnimFrame();
   }
   function requestAnimFrame(){ requestAnimationFrame(step); }
+
+  /* ---------- déploiement en éventail des satellites (v6) ----------
+     Dès que la carte se centre sur un nœud (destination, arrivée, 🎯, étape
+     d'itinéraire), ses satellites directs se répartissent en éventail(s)
+     régulier(s) autour de lui : un anneau si ≤ 26 satellites, deux anneaux
+     concentriques au-delà. Chaque satellite emporte son sous-arbre entier
+     (translation rigide) : la structure interne et les arêtes restent
+     cohérentes, et le déploiement est animé comme sur un GPS de voiture. */
+  var fanAnims = null;
+  function fanOut(node){
+    if (!node || !node.children.length) return;
+    var kids = node.children.slice();
+    var n = kids.length;
+    var R1 = Math.max(82, Math.min(165, 46 + n * 3));
+    var twoRings = n > 26;
+    var n1 = twoRings ? Math.ceil(n * 0.6) : n;
+    fanAnims = { t0: Date.now(), list: [] };
+    for (var i = 0; i < n; i++){
+      var ring1 = i < n1;
+      var cnt = ring1 ? n1 : n - n1;
+      var k = ring1 ? i : i - n1;
+      var ang = -Math.PI / 2 + PI2 * k / cnt + (ring1 ? 0 : PI2 / (cnt * 2));
+      var rr = ring1 ? R1 : R1 * 1.55;
+      kids[i].ang = ang;  /* l'étiquette rayonne vers l'extérieur */
+      collectFan(kids[i], node.x + Math.cos(ang) * rr - kids[i].x,
+                           node.y + Math.sin(ang) * rr - kids[i].y);
+    }
+    requestAnimFrame();
+  }
+  function collectFan(n, dx, dy){
+    fanAnims.list.push({ n: n, fx: n.x, fy: n.y, tx: n.x + dx, ty: n.y + dy });
+    for (var i = 0; i < n.children.length; i++) collectFan(n.children[i], dx, dy);
+  }
+  /* l'itinéraire référence les mêmes nœuds : une fois l'éventail déployé,
+     sa géométrie (instructions, longueurs) est recalculée pour rester vraie. */
+  function refreshRouteGeom(){
+    if (!chain) return;
+    instrs = instrsOf(chain);
+    segLensArr = segLens(chain);
+    chainTotal = segLensArr.reduce(function(a, b){ return a + b; }, 0);
+    if (guide.on) guide.segDone = Math.min(guide.segDone, segLensArr[guide.seg] || 0);
+    /* panneaux rerafraîchis seulement si une destination est active :
+       après l'arrivée (dest effacée) la guidebar doit rester fermée. */
+    if (dest){ renderRoute(); showGuideBar(guide.on); }
+  }
 
   /* ---------- dessin ---------- */
   function inView(x, y, m){
@@ -6819,10 +6865,20 @@ function initApp(G){
       view.oy = animView.from.oy + (animView.to.oy - animView.from.oy) * e;
       if (k >= 1) animView = null;
     }
+    if (fanAnims){
+      var kf = Math.min(1, (Date.now() - fanAnims.t0) / 340);
+      var ef = 1 - Math.pow(1 - kf, 3);
+      for (var fi = 0; fi < fanAnims.list.length; fi++){
+        var fa = fanAnims.list[fi];
+        fa.n.x = fa.fx + (fa.tx - fa.fx) * ef;
+        fa.n.y = fa.fy + (fa.ty - fa.fy) * ef;
+      }
+      if (kf >= 1){ fanAnims = null; refreshRouteGeom(); }
+    }
     if (guide.on) tickGuidage(dt);
     guide.animT += dt * 1000;
     draw();
-    if (guide.on || animView) requestAnimationFrame(step);
+    if (guide.on || animView || fanAnims) requestAnimationFrame(step);
     else lastT = 0;
   }
 
@@ -6901,6 +6957,7 @@ function initApp(G){
     toast("🏁 Arrivé à destination : " + node.name);
     selectNode(node);
     centerOn(node.x, node.y, Math.max(view.s, 1.2)); /* GPS de voiture : le lieu d'arrivée prend le centre exact */
+    fanOut(node);  /* ses satellites se déploient en éventail pour rester lisibles */
     elGuide.hidden = true;
     draw();
     try{ location.hash = ""; }catch(e){}
@@ -7004,6 +7061,7 @@ function initApp(G){
     var sum = routeSummary(chain);
     var sFit = Math.min(W, H) / Math.max(260, sum.px * 1.5);
     centerOn(cible.x, cible.y, Math.min(1.8, Math.max(1.2, sFit)));
+    fanOut(cible);  /* les satellites de la destination se déploient en éventail */
   }
   function renderRoute(){
     if (!chain){ elRoute.hidden = true; return; }
@@ -7022,6 +7080,7 @@ function initApp(G){
         var k = parseInt(st.getAttribute("data-k"), 10) + 1;
         var node = chain[Math.min(k, chain.length - 1)];
         centerOn(node.x, node.y, Math.max(view.s, 1.2));
+        fanOut(node);  /* étape centrée : éventail de ses satellites */
       };
     });
     elRoute.querySelector(".go").onclick = function(){ startGuidance(); centerOnRoute(); };
@@ -7198,7 +7257,7 @@ function initApp(G){
     }
     var sMax = filtered[0].s || 1;
     var h = "<div class='cnt'><b>" + filtered.length + "</b> destination" + (filtered.length > 1 ? "s" : "") +
-             " pour « " + esc(q) + " » — triées par pertinence</div>";
+             " pour « " + esc(q) + " », triées par pertinence</div>";
     h += "<div class='fchips'>";
     FILTERS.forEach(function(f){
       var n = f[0] === "all" ? scored.length : scored.filter(function(r){ return keepResult(r.l, f[0]); }).length;
@@ -7214,7 +7273,7 @@ function initApp(G){
       else if (n.type === "dir") sb = "<div class='sb'>dossier · " + countLeaves(n) + " fichiers</div>";
       else if (n.type === "repo") sb = "<div class='sb'>dépôt · " + countLeaves(n) + " fichiers</div>";
       var clic = n.type === "file" ? "Ouvrir dans un autre onglet" : "Tracer l'itinéraire";
-      h += "<div class='r" + (i === selRes ? " sel" : "") + "' data-i='" + i + "' title='" + esc(rowTip(n)) + " — " + esc(clic) + "'><span class='ic'>" + iconOf(n) +
+      h += "<div class='r" + (i === selRes ? " sel" : "") + "' data-i='" + i + "' title='" + esc(rowTip(n)) + " · " + esc(clic) + "'><span class='ic'>" + iconOf(n) +
            "</span><span class='txt'><span class='nm'>" + esc(n.name) + ext + "</span>" +
            "<div class='pth'>" + esc(pathLabel(n)) + "</div>" + sb +
            "</span><span class='rel' title='pertinence " + pc + "%'><i style='width:" + pc + "%'></i></span>" +
@@ -7224,7 +7283,7 @@ function initApp(G){
            "<button class='mini go' data-go='" + i + "' title='Guidage direct (itinéraire + lancement)'>🧭</button>" +
            "</span></div>";
     });
-    if (scored.length === 250) h += "<div class='foot'>250 premiers résultats affichés — affinez la recherche.</div>";
+    if (scored.length === 250) h += "<div class='foot'>250 premiers résultats affichés, affinez la recherche.</div>";
     elResults.innerHTML = h;
     elResults.style.display = "block";
     elResults.querySelectorAll(".r").forEach(function(el){
@@ -7280,24 +7339,21 @@ function initApp(G){
 
   /* ---------- interactions carte ---------- */
   function hitTest(mx, my){
-    var best = null, bestD = 1e9;
+    /* une seule passe, score = distance/rayon : le nœud le plus exactement
+       sous le curseur gagne toujours (satellites d'un éventail lisibles) */
+    var s = view.s, best = null, bestScore = 1e9;
     function test(n, r){
       var d = Math.hypot(n.x * view.s + view.ox - mx, n.y * view.s + view.oy - my);
-      if (d < r && d < bestD){ best = n; bestD = d; }
+      if (d >= r) return;
+      var sc = d / r;
+      if (sc < bestScore){ best = n; bestScore = sc; }
     }
-    var s = view.s;
-    if (s >= 0.5){
-      Object.keys(byId).forEach(function(id){
-        var n = byId[id];
-        if (n.type === "file") test(n, 10);
-      });
-    }
-    if (best) return best;
     Object.keys(byId).forEach(function(id){
       var n = byId[id];
-      if (n.type === "dir" && s >= 0.16) test(n, 12);
+      if (n.type === "file"){ if (s >= 0.5) test(n, 10); }
+      else if (n.type === "dir"){ if (s >= 0.16) test(n, 12); }
       else if (n.type === "repo") test(n, 16);
-      else if (n.type === "root") test(n, 20);
+      else test(n, 20);
     });
     return best;
   }
@@ -7412,8 +7468,9 @@ function initApp(G){
   }
   $("btnFit").onclick = fit;
   $("btnCenter").onclick = function(){
-    if (guide.on && chain){ var b = chain[guide.seg + 1]; centerOn(b.x, b.y, Math.max(1.4, view.s)); }
-    else centerOn(position.x, position.y, Math.max(1.4, view.s));
+    var b = (guide.on && chain) ? chain[guide.seg + 1] : position;
+    centerOn(b.x, b.y, Math.max(1.4, view.s));
+    fanOut(b);  /* 🎯 : la carte centrée déploie les satellites en éventail */
   };
   $("btnVoice").onclick = toggleVoice;
   $("btnRand").onclick = function(){

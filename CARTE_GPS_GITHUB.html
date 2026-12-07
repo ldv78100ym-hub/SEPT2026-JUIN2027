@@ -45,13 +45,14 @@ button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
 #results .r .ic{width:22px;text-align:center;flex:none}
 #results .r .nm{font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #results .r .nm .xt{font-style:normal;font-size:10px;color:#0a1020;border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:1px}
-#results .r .pth{color:#8fa3c8;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
+#results .r .pth{color:#8fa3c8;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px;cursor:copy}
 #results .r .sb{color:#6d80a6;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
 #results .r .txt{min-width:0;flex:1}
 #results .r .rel{flex:none;width:52px;height:6px;border-radius:99px;background:#0a1224;border:1px solid var(--line);overflow:hidden}
 #results .r .rel i{display:block;height:100%;background:linear-gradient(90deg,#2e63c9,#ffb020)}
-#results .r .mini{flex:none;border:1px solid var(--line);background:#16224a;border-radius:8px;padding:4px 8px;font-size:12px}
+#results .r .mini{flex:none;border:1px solid var(--line);background:#16224a;border-radius:8px;padding:4px 7px;font-size:12px}
 #results .r .mini:hover{background:#1d2d5c;color:var(--accent)}
+#results .r .minis{display:flex;gap:4px;flex:none}
 #results .none{padding:14px;color:var(--dim);font-size:13px}
 #results .foot{padding:8px 14px 6px;color:var(--dim);font-size:11px}
 #btnHelp{width:34px;height:34px;border-radius:10px;background:var(--panel);border:1px solid var(--line);
@@ -145,7 +146,7 @@ button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
 #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#101632;color:#fff;border:1px solid #2c4275;
   border-radius:10px;padding:9px 18px;font-size:13px;z-index:80;box-shadow:var(--shadow);display:none}
 #tip{position:fixed;background:#0d1730;border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:12px;
-  z-index:45;pointer-events:none;display:none;box-shadow:var(--shadow);max-width:280px}
+  z-index:45;pointer-events:none;display:none;box-shadow:var(--shadow);max-width:340px}
 @media (max-width:900px){
   #hud{display:none}
   #routePanel{right:14px;width:min(300px,calc(100vw - 28px))}
@@ -190,11 +191,13 @@ button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
   <ul>
     <li><b>Recherche :</b> insensible à la casse et aux accents. Tapez par ex. <b>second degré</b>, « SECOND DEGRÉ » ou « Second Degré » : tous les documents concernés sont listés par pertinence décroissante, avec leur chemin complet.</li>
     <li><b>Filtres :</b> sous la recherche, filtrez par type (Tout, HTML, PDF, TeX, Dossiers, ⭐ Analysés).</li>
-    <li><b>Clic sur un résultat :</b> trace l'itinéraire depuis votre position actuelle.</li>
-    <li><b>Bouton 🧭 :</b> guidage immédiat vers ce document (équivalent d'un « Y aller »).</li>
-    <li><b>▶ :</b> lancer le guidage, 🔊 : guidage vocal, 🎯 : recentrer, 🗺️ : voir tout le compte.</li>
+    <li><b>Clic sur un résultat :</b> ouvre le document dans un <b>autre onglet</b> (dossiers et dépôts : trace l'itinéraire).</li>
+    <li><b>Survol d'un résultat :</b> résumé précis du contenu (titre réel, notions, niveau, thème, type, résumé, chemin complet).</li>
+    <li><b>📋 :</b> copie le chemin complet (prêt à coller) ; cliquer directement sur la ligne du chemin fait la même chose.</li>
+    <li><b>🗺️ :</b> trace l'itinéraire depuis votre position ; <b>🧭</b> : guidage direct (itinéraire + lancement).</li>
+    <li><b>▶ :</b> lancer le guidage, 🔊 : guidage vocal, 🎯 : recentrer, 🗺️ : voir tout le compte. Survol d'un point de la carte : résumé du document.</li>
     <li><b>Partage :</b> l'URL contient votre destination (#d=REPO/chemin), rouvrez-la pour retrouver l'itinéraire.</li>
-    <li><b>Raccourcis :</b> <span class="hk">/</span> recherche, <span class="hk">Entrée</span> premier résultat, <span class="hk">Échap</span> fermer.</li>
+    <li><b>Raccourcis :</b> <span class="hk">/</span> recherche, <span class="hk">Entrée</span> itinéraire vers le premier résultat, <span class="hk">Échap</span> fermer.</li>
   </ul>
 </div>
 <div id="tip"></div>
@@ -7120,6 +7123,58 @@ function initApp(G){
   var elClear = $("searchClear"), elHelp = $("btnHelp"), elHelpPanel = $("helpPanel");
   var FILTERS = [ ["all","Tout"], ["html","HTML"], ["pdf","PDF"], ["tex","TeX"],
                   ["dir","Dossiers"], ["poi","⭐ Analysés"] ];
+  function rowTip(n){
+    if (n.type === "file"){
+      var parts = [];
+      if (n.poi){
+        if (n.poi[0]) parts.push("📌 " + n.poi[0]);
+        if (n.poi[1]) parts.push("🏷️ " + n.poi[1]);
+        var meta = [];
+        if (n.poi[2]) meta.push(n.poi[2]);
+        if (n.poi[3]) meta.push(n.poi[3]);
+        if (n.poi[4]) meta.push(n.poi[4]);
+        if (meta.length) parts.push("🎓 " + meta.join(" · "));
+        if (n.poi[5]) parts.push(n.poi[5]);
+      }
+      if (!parts.length) parts.push(fmtSize(n.size));
+      parts.push("📄 " + n.repo + "/" + n.path);
+      return parts.join("\n");
+    }
+    if (n.type === "dir") return "📁 dossier · " + countLeaves(n) + " fichiers\n" + n.repo + "/" + n.path;
+    if (n.type === "repo") return "🏛️ dépôt · " + countLeaves(n) + " fichiers";
+    return "🚩 point de départ du compte";
+  }
+  function legacyCopy(t){
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = t;
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return ok;
+    } catch(e){ return false; }
+  }
+  function copyPath(n){
+    var t = n.type === "repo" ? n.repo : n.repo + "/" + n.path;
+    var done = function(){ toast("📋 Chemin copié : " + t); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(t).then(done, function(){ if (legacyCopy(t)) done(); });
+        return;
+      }
+    } catch(e){}
+    if (legacyCopy(t)) done();
+  }
+  function openResult(l){
+    if (!l) return;
+    var n = l.node;
+    if (n.type === "file"){
+      try { window.open(pagesUrl(n), "_blank", "noopener"); return; } catch(e){}
+    }
+    pickResult(l);
+  }
   function renderResults(){
     var q = elSearch.value.trim();
     elClear.style.display = q ? "block" : "none";
@@ -7150,11 +7205,16 @@ function initApp(G){
       if (n.type === "file" && n.poi && n.poi[0]) sb = "<div class='sb'>" + esc(n.poi[0]) + "</div>";
       else if (n.type === "dir") sb = "<div class='sb'>dossier · " + countLeaves(n) + " fichiers</div>";
       else if (n.type === "repo") sb = "<div class='sb'>dépôt · " + countLeaves(n) + " fichiers</div>";
-      h += "<div class='r" + (i === selRes ? " sel" : "") + "' data-i='" + i + "'><span class='ic'>" + iconOf(n) +
+      var clic = n.type === "file" ? "Ouvrir dans un autre onglet" : "Tracer l'itinéraire";
+      h += "<div class='r" + (i === selRes ? " sel" : "") + "' data-i='" + i + "' title='" + esc(rowTip(n)) + " — " + esc(clic) + "'><span class='ic'>" + iconOf(n) +
            "</span><span class='txt'><span class='nm'>" + esc(n.name) + ext + "</span>" +
            "<div class='pth'>" + esc(pathLabel(n)) + "</div>" + sb +
            "</span><span class='rel' title='pertinence " + pc + "%'><i style='width:" + pc + "%'></i></span>" +
-           "<button class='mini' data-go='" + i + "' title='Guidage direct vers ce document'>🧭</button></div>";
+           "<span class='minis'>" +
+           "<button class='mini cp' data-cp='" + i + "' title='Copier le chemin complet (à coller où vous voulez)'>📋</button>" +
+           "<button class='mini rt' data-rt='" + i + "' title='Tracer l&#39;itinéraire depuis ma position'>🗺️</button>" +
+           "<button class='mini go' data-go='" + i + "' title='Guidage direct (itinéraire + lancement)'>🧭</button>" +
+           "</span></div>";
     });
     if (scored.length === 250) h += "<div class='foot'>250 premiers résultats affichés — affinez la recherche.</div>";
     elResults.innerHTML = h;
@@ -7163,13 +7223,30 @@ function initApp(G){
       el.onmousedown = function(ev){
         ev.preventDefault();
         if (ev.target.closest && ev.target.closest(".mini")) return;
-        pickResult(curRes[parseInt(el.getAttribute("data-i"), 10)].l);
+        var r = curRes[parseInt(el.getAttribute("data-i"), 10)];
+        if (!r) return;
+        if (ev.target.closest && ev.target.closest(".pth")){ copyPath(r.l.node); return; }
+        openResult(r.l);
       };
     });
     elResults.querySelectorAll(".fchip").forEach(function(ch){
       ch.onmousedown = function(ev){ ev.preventDefault(); resFilter = ch.getAttribute("data-f"); selRes = -1; renderResults(); };
     });
-    elResults.querySelectorAll(".mini").forEach(function(b){
+    elResults.querySelectorAll(".mini.cp").forEach(function(b){
+      b.onmousedown = function(ev){
+        ev.preventDefault(); ev.stopPropagation();
+        var r = curRes[parseInt(b.getAttribute("data-cp"), 10)];
+        if (r) copyPath(r.l.node);
+      };
+    });
+    elResults.querySelectorAll(".mini.rt").forEach(function(b){
+      b.onmousedown = function(ev){
+        ev.preventDefault(); ev.stopPropagation();
+        var r = curRes[parseInt(b.getAttribute("data-rt"), 10)];
+        if (r) pickResult(r.l);
+      };
+    });
+    elResults.querySelectorAll(".mini.go").forEach(function(b){
       b.onmousedown = function(ev){
         ev.preventDefault(); ev.stopPropagation();
         var r = curRes[parseInt(b.getAttribute("data-go"), 10)];
@@ -7235,7 +7312,12 @@ function initApp(G){
         elTip.style.left = (e.clientX + 14) + "px";
         elTip.style.top = (e.clientY + 14) + "px";
         var t = iconOf(n) + " <b>" + esc(n.name) + "</b>";
-        if (n.type === "file") t += "<br><span style='color:#8fa3c8'>" + fmtSize(n.size) + (n.poi && n.poi[0] ? " · " + esc(n.poi[0]) : "") + "</span>";
+        if (n.type === "file"){
+          t += "<br><span style='color:#8fa3c8'>" + fmtSize(n.size) + (n.poi && n.poi[0] ? " · " + esc(n.poi[0]) : "") + "</span>";
+          if (n.poi && n.poi[1]) t += "<br><span style='color:#8fa3c8'>🏷️ " + esc(n.poi[1]) + "</span>";
+          if (n.poi && n.poi[5]) t += "<br><span style='color:#aebfe0'>" + esc(n.poi[5].length > 170 ? n.poi[5].slice(0, 170) + "…" : n.poi[5]) + "</span>";
+          t += "<br><span style='color:#5d6f95'>📄 " + esc(n.repo + "/" + n.path) + "</span>";
+        }
         if (n.type === "dir") t += "<br><span style='color:#8fa3c8'>dossier · " + countLeaves(n) + " fichiers</span>";
         if (n.type === "repo") t += "<br><span style='color:#8fa3c8'>dépôt · " + countLeaves(n) + " fichiers</span>";
         elTip.innerHTML = t;

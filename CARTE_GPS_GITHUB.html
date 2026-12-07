@@ -196,7 +196,8 @@ button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
     <li><b>📋 :</b> copie le chemin complet (prêt à coller) ; cliquer directement sur la ligne du chemin fait la même chose.</li>
     <li><b>🗺️ :</b> trace l'itinéraire depuis votre position, la carte se cale exactement sur la destination (comme un GPS de voiture) ; <b>🧭</b> : guidage direct (itinéraire + lancement). À l'arrivée, le lieu d'arrivée prend le centre exact de la carte.</li>
     <li><b>▶ :</b> lancer le guidage, 🔊 : guidage vocal, 🎯 : recentrer, 🗺️ : voir tout le compte. Survol d'un point de la carte : résumé du document.</li>
-    <li><b>Éventails :</b> dès que la carte se centre sur un lieu (destination, arrivée, 🎯, étape d'itinéraire), tous ses satellites se déploient en éventails réguliers autour de lui, animés, pour une lisibilité maximale.</li>
+    <li><b>Éventails :</b> dès que la carte se centre sur un lieu (destination, 🎯, étape d'itinéraire), tous ses satellites se déploient en éventails réguliers autour de lui, animés, pour une lisibilité maximale.</li>
+    <li><b>Nouvelle carte :</b> dès qu'un lieu est choisi (clic sur la carte, résultat de recherche, arrivée), une nouvelle carte interactive du même type se construit autour de lui : il prend la place centrale, ses dossiers s'ouvrent en secteurs, ses fichiers en anneaux, et le reste du compte reste joignable ; cliquer la racine dorée retrouve la carte complète du compte.</li>
     <li><b>Carte :</b> molette = zoom fluide exactement sous le curseur (comme un GPS de voiture), double-clic = zoom avant sur place, glisser = déplacer la carte, clic = sélectionner.</li>
     <li><b>Partage :</b> l'URL contient votre destination (#d=REPO/chemin), rouvrez-la pour retrouver l'itinéraire.</li>
     <li><b>Raccourcis :</b> <span class="hk">/</span> recherche, <span class="hk">Entrée</span> itinéraire vers le premier résultat, <span class="hk">Échap</span> fermer.</li>
@@ -6665,6 +6666,95 @@ function initApp(G){
     if (dest){ renderRoute(); showGuideBar(guide.on); }
   }
 
+  /* ---------- v7 : nouvelle carte centrée sur le nœud choisi ----------
+     Dès qu'un nœud est choisi (clic sur la carte, résultat de recherche,
+     arrivée), une nouvelle carte interactive du même type se construit
+     autour de lui : l'arbre est ré-enraciné sur le nœud, il prend la
+     place centrale (0,0) comme ldv78100ym-hub à l'ouverture, ses dossiers
+     s'ouvrent en secteurs pondérés, ses fichiers en anneaux, et le reste
+     du compte reste joignable par la branche parent. Cliquer la racine
+     dorée retrouve la carte complète du compte. */
+  function blvOf(b, from){
+    /* feuilles du côté de b quand l'arête b-from est coupée */
+    if (b.type === "file") return 1;
+    if (from === b.parent) return Math.max(1, countLeaves(b));
+    return Math.max(1, countLeaves(root) - countLeaves(from));
+  }
+  function resetDepths(){
+    (function walk(n, d){
+      n.depth = d;
+      for (var i = 0; i < n.children.length; i++) walk(n.children[i], d + 1);
+    })(root, 0);
+  }
+  function layoutAround(node){
+    if (!node || node.type === "root"){ resetDepths(); layout(root); return; }
+    node.x = 0; node.y = 0; node.depth = 0;
+    var dirs = node.children.filter(function(c){ return c.type !== "file"; });
+    var up = node.parent ? [node.parent] : [];
+    var all = dirs.concat(up);
+    var wts = all.map(function(b){ return Math.min(108, Math.pow(blvOf(b, node), 0.72)) + 4; });
+    var tot = wts.reduce(function(a, b){ return a + b; }, 0);
+    var a = -Math.PI / 2 - (wts[0] / tot) * PI2 / 2;
+    all.forEach(function(b, i){
+      var span = wts[i] / tot * PI2 * 0.995;
+      var a0 = a, a1 = a + span; a = a1;
+      b.sector = [a0, a1]; b.ang = (a0 + a1) / 2;
+      var p = polar(430, b.ang);
+      b.x = node.x + p.x; b.y = node.y + p.y;
+      layoutBranch(b, node, a0, a1, 430, 1);
+    });
+    /* fichiers directs du nouveau centre : anneaux réguliers autour de lui */
+    var files = node.children.filter(function(c){ return c.type === "file"; });
+    var nf = files.length;
+    files.forEach(function(f, j){
+      var ring = Math.floor(j / 12), k = j % 12;
+      var cnt = Math.min(12, nf - ring * 12);
+      var ang = (cnt === 1) ? -Math.PI / 2 : -Math.PI / 2 + PI2 * k / cnt;
+      var rr = (node.type === "repo" ? 42 : 30) + ring * 16;
+      f.x = node.x + Math.cos(ang) * rr;
+      f.y = node.y + Math.sin(ang) * rr;
+    });
+  }
+  function layoutBranch(b, from, a0, a1, r, depth){
+    /* branche b atteinte depuis from : sous-secteurs comme placeDirs,
+       la branche « vers le haut » (parent) reste une branche comme les autres */
+    b.depth = depth;
+    placeFiles(b, b.ang, a1 - a0);
+    var subs = b.children.filter(function(c){ return c !== from && c.type !== "file"; });
+    var up = (b.parent && b.parent !== from) ? [b.parent] : [];
+    var dirs = subs.concat(up);
+    if (!dirs.length) return;
+    var wds = dirs.map(function(d){ return Math.pow(blvOf(d, b), 0.75) + 0.6; });
+    var wtot = wds.reduce(function(x, y){ return x + y; }, 0);
+    var span = (a1 - a0) * 0.92;
+    var ca = a0 + (a1 - a0) * 0.04;
+    dirs.forEach(function(d, j){
+      var ds = span * wds[j] / wtot;
+      d.sector = [ca, ca + ds]; d.ang = ca + ds / 2;
+      var rr = r + (RING_GAP[Math.min(depth + 1, RING_GAP.length - 1)] || 52);
+      d.x = b.x + Math.cos(d.ang) * rr;
+      d.y = b.y + Math.sin(d.ang) * rr;
+      layoutBranch(d, b, ca, ca + ds, rr, depth + 1);
+      ca += ds;
+    });
+  }
+  function newMapAt(node){
+    /* photographie des positions courantes puis ré-enracinement animé :
+       chaque nœud vole de sa position actuelle à sa place dans la nouvelle
+       carte (même mécanique que les éventails v6, durée un peu plus longue) */
+    var snap = {};
+    Object.keys(byId).forEach(function(id){ var n = byId[id]; snap[id] = { x: n.x, y: n.y }; });
+    layoutAround(node);
+    var list = [];
+    Object.keys(byId).forEach(function(id){
+      var n = byId[id], s0 = snap[id];
+      if (n.x !== s0.x || n.y !== s0.y) list.push({ n: n, fx: s0.x, fy: s0.y, tx: n.x, ty: n.y });
+    });
+    fanAnims = { t0: Date.now(), dur: 460, list: list };
+    /* vue d'ouverture de la nouvelle carte : centrage exact sur le nœud choisi */
+    centerOn(node.x, node.y, Math.max(0.05, Math.min(W, H) / 1180));
+  }
+
   /* ---------- dessin ---------- */
   function inView(x, y, m){
     var sx = x * view.s + view.ox, sy = y * view.s + view.oy;
@@ -6723,15 +6813,16 @@ function initApp(G){
   function drawNodes(s){
     ctx.textAlign = "left"; ctx.textBaseline = "middle";
     var nFiles = 0;
-    /* racine */
-    if (inView(0, 0, 80)){
+    /* racine (v7 : dessinée à sa position réelle, elle bouge quand la carte
+       est ré-enracinée sur un autre nœud) */
+    if (inView(root.x, root.y, 80)){
       ctx.fillStyle = "#ffb020";
-      ctx.beginPath(); ctx.arc(0, 0, 13, 0, PI2); ctx.fill();
+      ctx.beginPath(); ctx.arc(root.x, root.y, 13, 0, PI2); ctx.fill();
       ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5 / s; ctx.stroke();
       ctx.fillStyle = "#eef2ff";
       ctx.font = "700 " + (14 / s) + "px system-ui";
       ctx.textAlign = "center";
-      ctx.fillText("ldv78100ym-hub", 0, -24 / s * 1 - 13 / s - 8 / s);
+      ctx.fillText("ldv78100ym-hub", root.x, root.y - 24 / s * 1 - 13 / s - 8 / s);
       ctx.textAlign = "left";
     }
     root.children.forEach(function(repo){
@@ -6866,7 +6957,7 @@ function initApp(G){
       if (k >= 1) animView = null;
     }
     if (fanAnims){
-      var kf = Math.min(1, (Date.now() - fanAnims.t0) / 340);
+      var kf = Math.min(1, (Date.now() - fanAnims.t0) / (fanAnims.dur || 340));
       var ef = 1 - Math.pow(1 - kf, 3);
       for (var fi = 0; fi < fanAnims.list.length; fi++){
         var fa = fanAnims.list[fi];
@@ -6955,9 +7046,7 @@ function initApp(G){
     guide.on = false; position = node; dest = null;
     speak("Vous êtes arrivé à destination.");
     toast("🏁 Arrivé à destination : " + node.name);
-    selectNode(node);
-    centerOn(node.x, node.y, Math.max(view.s, 1.2)); /* GPS de voiture : le lieu d'arrivée prend le centre exact */
-    fanOut(node);  /* ses satellites se déploient en éventail pour rester lisibles */
+    selectNode(node);  /* v7 : nouvelle carte centrée sur le lieu d'arrivée */
     elGuide.hidden = true;
     draw();
     try{ location.hash = ""; }catch(e){}
@@ -7003,6 +7092,7 @@ function initApp(G){
   function selectNode(node){
     sel = node;
     renderCard(node);
+    if (node) newMapAt(node);  /* v7 : tout nœud choisi devient le centre d'une nouvelle carte */
     draw();
   }
   function renderCard(node){

@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Les primitives — Terminale STI2D</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: clamp(11px, 1.7vh + 0.3vw, 21px); }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: #f6f8fc; color: #1f2937; overflow: hidden;
+    height: 100vh; cursor: pointer; user-select: none;
+  }
+  /* ---------- barre de progression ---------- */
+  #barre { position: fixed; top: 0; left: 0; height: .35vh; min-height: 3px;
+    background: linear-gradient(90deg,#0284c7,#d97706); width: 0; z-index: 50;
+    transition: width .3s; }
+  #pastilles { position: fixed; bottom: .8vh; left: 50%; transform: translateX(-50%);
+    display: flex; gap: .55em; z-index: 50; }
+  #pastilles button { width: .55em; height: .55em; border-radius: 50%;
+    border: none; background: #cbd5e1; cursor: pointer; padding: 0; }
+  #pastilles button.on { background: #d97706; transform: scale(1.35); }
+  #compteur { position: fixed; bottom: .6vh; right: 1vw; font-size: .75rem;
+    color: #64748b; z-index: 50; }
+  #fleches { position: fixed; bottom: .6vh; left: 1vw; font-size: .7rem;
+    color: #64748b; z-index: 50; }
+  #regen { position: fixed; top: 1.2vh; right: 1vw; z-index: 60;
+    background: #e8f2fd; color: #075985; border: 1px solid #0369a1;
+    border-radius: .5em; padding: .35em .8em; font-size: .8rem;
+    cursor: pointer; font-family: inherit; }
+  #regen:hover { background: #d0e6fa; }
+  /* ---------- diapositives ---------- */
+  .slide { position: absolute; inset: 0; display: flex; flex-direction: column;
+    justify-content: center; padding: 3.2vh 4vw 7vh;
+    opacity: 0; visibility: hidden; transition: opacity .35s ease; }
+  .slide.active { opacity: 1; visibility: visible; }
+  h1 { font-size: 2.2rem; font-weight: 800; letter-spacing: .04em; }
+  h2 { font-size: 1.55rem; font-weight: 700; color: #0369a1;
+    margin-bottom: 1em; border-left: .18em solid #d97706; padding-left: .5em; }
+  .surtitre { color: #b45309; font-weight: 600; letter-spacing: .25em;
+    text-transform: uppercase; font-size: .9rem; margin-bottom: 1em; }
+  .encadre { border: 2px solid #d97706; border-radius: .5em; background: #fdf3d6;
+    padding: .9em 1.3em; margin: .9em 0; }
+  .encadre .etq { color: #b45309; font-weight: 700; letter-spacing: .15em;
+    text-transform: uppercase; font-size: .75rem; }
+  .attention { border: 2px solid #b91c1c; border-radius: .5em; background: #fee2e266;
+    padding: .9em 1.3em; margin: .9em 0; }
+  .attention .etq { color: #b91c1c; font-weight: 700; letter-spacing: .15em;
+    text-transform: uppercase; font-size: .75rem; }
+  .remarque { color: #0e7490; }
+  ul.pts { list-style: none; font-size: 1.05rem; line-height: 1.5; }
+  ul.pts li { margin: .5em 0; padding-left: 1.6em; position: relative; }
+  ul.pts li::before { content: "▸"; position: absolute; left: 0; color: #d97706; }
+  /* ---------- fragments ---------- */
+  .frag { opacity: 0; transform: translateY(.8em); transition: all .4s ease; }
+  .frag.on { opacity: 1; transform: none; }
+  .sol { border-left: .25em solid #059669; background: #d1fae566;
+    padding: .35em .8em; border-radius: .3em; margin-top: .35em; }
+  .sol::before { content: "✔ "; color: #059669; font-weight: 700; }
+  .sol.faux { border-left-color: #b91c1c; background: #fee2e266; }
+  .sol.faux::before { content: "✘ "; color: #b91c1c; }
+  /* ---------- math ---------- */
+  .m { font-family: Georgia, "Times New Roman", serif; font-size: 1.15em;
+    font-style: normal; white-space: nowrap; }
+  .m i { font-style: italic; }
+  .frac { display: inline-flex; flex-direction: column; vertical-align: middle;
+    text-align: center; margin: 0 .12em; font-size: .92em; }
+  .frac > span:first-child { border-bottom: 2px solid currentColor; padding: 0 .25em; }
+  .frac > span:last-child { padding: 0 .25em; }
+  /* ---------- tableaux ---------- */
+  table { border-collapse: collapse; margin: .7em auto; font-size: 1rem; }
+  th, td { border: 1px solid #cbd5e1; padding: .45em 1em; text-align: center; }
+  th { background: #e8f2fd; color: #075985; font-weight: 700; }
+  td { background: #ffffff; }
+  tr td:first-child, tr td:first-child + td + td { color: #9a3412; }
+  .ex-titre { color: #b45309; font-weight: 700; font-size: 1.1rem; margin: .8em 0 .2em; }
+  .exo { font-size: 1rem; line-height: 1.6; }
+  .exo p { margin: .4em 0; }
+  .num { display: inline-flex; width: 1.5em; height: 1.5em; border-radius: 50%;
+    background: #d97706; color: #ffffff; font-weight: 800; align-items: center;
+    justify-content: center; font-size: .85em; margin-right: .45em; font-family: inherit; }
+  .deux-cols { display: flex; gap: 4vw; align-items: center; }
+  .deux-cols > div { flex: 1; }
+  .legende { display: flex; gap: 1.3em; justify-content: center;
+    font-size: .95rem; margin-top: .3em; }
+  .leg-point { display: inline-block; width: .6em; height: .6em; border-radius: 50%;
+    margin-right: .35em; vertical-align: middle; }
+  #aide { margin-top: 2em; font-size: .9rem; color: #64748b; line-height: 1.9; }
+  kbd { background: #e2e8f0; border: 1px solid #94a3b8; border-radius: .3em;
+    padding: .1em .5em; font-family: inherit; color: #1e293b; }
+  @media print {
+    body { overflow: visible; height: auto; cursor: default; background: #fff; color: #111; }
+    #barre, #pastilles, #compteur, #fleches, #regen { display: none; }
+    .slide { position: relative; opacity: 1; visibility: visible; page-break-after: always; }
+    .frag { opacity: 1; transform: none; }
+    .encadre { background: #fff; } th { background: #eee; color: #0369a1; }
+  }
+</style>
+</head>
+<body>
+<div id="barre"></div>
+<button id="regen" title="Tirer de nouveaux nombres">🎲 Nouveaux nombres&nbsp;·&nbsp;<kbd>R</kbd></button>
+
+<!-- 1 · TITRE -->
+<section class="slide active">
+  <p class="surtitre">Mathématiques · Terminale STI2D / STL</p>
+  <h1>LES&nbsp;PRIMITIVES</h1>
+  <p style="font-size:1.3rem; margin-top:.6em; color:#0369a1;">
+    Dériver… mais dans l’autre sens&nbsp;!
+  </p>
+  <div id="aide">
+    <p>🖱️ Clic&nbsp;: afficher la suite&nbsp;&nbsp;·&nbsp;&nbsp;<kbd>→</kbd> ou <kbd>Espace</kbd>&nbsp;: élément suivant&nbsp;&nbsp;·&nbsp;&nbsp;<kbd>←</kbd>&nbsp;: revenir</p>
+    <p>🎲 <kbd>R</kbd>&nbsp;: tirer de nouveaux nombres dans tout le document (énoncés et solutions recalculés).</p>
+    <p>Les réponses apparaissent progressivement, pour la correction en classe.</p>
+  </div>
+</section>
+
+<!-- 2 · ACTIVITÉ -->
+<section class="slide">
+  <h2>Activité — remonter la dérivation</h2>
+  <p class="exo">Jusqu’ici, connaissant une fonction <span class="m"><i>F</i></span>, on savait calculer sa dérivée <span class="m"><i>f</i>&nbsp;=&nbsp;<i>F</i>′</span>.<br />
+  Aujourd’hui, on part de la fonction <span class="m"><i>f</i></span>… et on cherche une fonction <span class="m"><i>F</i></span> telle que <span class="m"><i>F</i>′&nbsp;=&nbsp;<i>f</i></span>.</p>
+  <table>
+    <tr><th>Si <span class="m"><i>f</i></span> est définie par <span class="m"><i>f</i>(<i>x</i>)</span> =</th><th>une primitive <span class="m"><i>F</i></span> peut être définie par <span class="m"><i>F</i>(<i>x</i>)</span> =</th></tr>
+    <tr><td><span class="m" id="act_f1"></span></td><td class="frag"><span class="m" id="act_F1"></span></td></tr>
+    <tr><td><span class="m" id="act_f2"></span></td><td class="frag"><span class="m" id="act_F2"></span></td></tr>
+    <tr><td><span class="m" id="act_f3"></span></td><td class="frag"><span class="m" id="act_F3"></span></td></tr>
+    <tr><td><span class="m" id="act_f4"></span></td><td class="frag"><span class="m" id="act_F4"></span></td></tr>
+    <tr><td><span class="m">e<sup><i>x</i></sup></span></td><td class="frag"><span class="m">e<sup><i>x</i></sup></span> <span class="remarque">(elle-même&nbsp;!)</span></td></tr>
+  </table>
+  <p class="exo frag remarque">Chercher une primitive, c’est répondre à la question&nbsp;: «&nbsp;quelle fonction, quand je la dérive, me donne <span class="m"><i>f</i></span>&nbsp;?&nbsp;»</p>
+</section>
+
+<!-- 3 · DÉFINITION -->
+<section class="slide">
+  <h2>Définition</h2>
+  <div class="encadre">
+    <p class="etq">Définition</p>
+    <p style="font-size:1.1rem; line-height:1.6;">Soit <span class="m"><i>f</i></span> une fonction définie sur un intervalle <span class="m"><i>I</i></span>.
+    <span class="m"><i>F</i></span> est une <b style="color:#b45309">primitive</b> de <span class="m"><i>f</i></span> sur <span class="m"><i>I</i></span> lorsque&nbsp;:
+    <span class="m"><i>F</i></span> est dérivable sur <span class="m"><i>I</i></span> et, pour tout <span class="m"><i>x</i></span> de <span class="m"><i>I</i></span>&nbsp;:</p>
+    <p style="text-align:center; font-size:1.55rem; margin-top:.4em;">
+      <span class="m"><i>F</i>′(<i>x</i>) = <i>f</i>(<i>x</i>)</span>
+    </p>
+  </div>
+  <p class="exo frag"><span class="num">1</span><b>Exemple.</b> La fonction <span class="m"><i>F</i></span> définie par <span class="m" id="def_F"></span> est une primitive de la fonction <span class="m"><i>f</i></span> définie par <span class="m"><i>f</i>(<i>x</i>) = 2<i>x</i></span> sur ℝ, car <span class="m"><i>F</i>′(<i>x</i>) = 2<i>x</i> = <i>f</i>(<i>x</i>)</span>.</p>
+  <p class="exo frag"><span class="num">2</span><b>Contrôle qualité&nbsp;!</b> Pour vérifier qu’une fonction <span class="m"><i>F</i></span> est une primitive de <span class="m"><i>f</i></span>, <b>on dérive <span class="m"><i>F</i></span></b> et on compare <span class="m"><i>F</i>′</span> et <span class="m"><i>f</i></span>.</p>
+  <p class="exo frag remarque">On dit «&nbsp;<b>une</b>&nbsp;primitive&nbsp;», jamais «&nbsp;<b>la</b>&nbsp;primitive&nbsp;»… pourquoi&nbsp;? Au suivant&nbsp;!</p>
+</section>
+
+<!-- 4 · INFINITÉ -->
+<section class="slide">
+  <h2>Une infinité de primitives</h2>
+  <div class="deux-cols">
+    <div>
+      <p class="exo">Si <span class="m"><i>F</i></span> est une primitive de <span class="m"><i>f</i></span>, alors pour tout réel <span class="m"><i>k</i></span>&nbsp;:
+      <span class="m">(<i>F</i> + <i>k</i>)′ = <i>F</i>′ + 0 = <i>f</i></span>.</p>
+      <p class="exo">Donc la fonction <span class="m"><i>F</i> + <i>k</i></span> est <b>encore</b> une primitive de <span class="m"><i>f</i></span>.</p>
+      <div class="encadre frag">
+        <p class="etq">À retenir</p>
+        <p style="font-size:1.15rem;">Toutes les primitives de <span class="m"><i>f</i></span> sur <span class="m"><i>I</i></span> s’écrivent
+        <span class="m" style="font-size:1.3em;"><i>F</i> + <i>k</i></span>, avec <span class="m"><i>k</i></span> constante réelle.</p>
+      </div>
+      <p class="exo frag remarque">Graphiquement&nbsp;: les courbes des fonctions <span class="m"><i>x</i>&nbsp;↦&nbsp;<i>x</i><sup>2</sup>+<i>k</i></span> se déduisent les unes des autres par translation verticale. Elles ont… la même dérivée&nbsp;!</p>
+    </div>
+    <div class="frag">
+      <svg viewBox="-3.7 -8 7.4 15" width="100%" style="max-height:40vh; display:block;">
+        <line x1="-3.3" y1="0" x2="3.3" y2="0" stroke="#94a3b8" stroke-width=".05"/>
+        <line x1="0" y1="-7.7" x2="0" y2="7.6" stroke="#94a3b8" stroke-width=".05"/>
+        <path id="par_p1" d="" fill="none" stroke="#0284c7" stroke-width=".09"/>
+        <path id="par_p2" d="" fill="none" stroke="#d97706" stroke-width=".09"/>
+        <path id="par_p3" d="" fill="none" stroke="#059669" stroke-width=".09"/>
+      </svg>
+      <div class="legende">
+        <span><span class="leg-point" style="background:#0284c7"></span><span class="m" id="par_l1"></span></span>
+        <span><span class="leg-point" style="background:#d97706"></span><span class="m" id="par_l2"></span></span>
+        <span><span class="leg-point" style="background:#059669"></span><span class="m" id="par_l3"></span></span>
+      </div>
+      <p style="text-align:center; color:#64748b; font-size:.85rem;">Trois primitives de la fonction <span class="m"><i>f</i></span> définie par <span class="m"><i>f</i>(<i>x</i>) = 2<i>x</i></span></p>
+    </div>
+  </div>
+</section>
+
+<!-- 5 · TABLEAU USUELLES -->
+<section class="slide">
+  <h2>Primitives des fonctions usuelles</h2>
+  <p class="exo" style="text-align:center;"><span class="m"><i>k</i></span> désigne une constante réelle quelconque.</p>
+  <table>
+    <tr><th>Si <span class="m"><i>f</i></span> est définie par <span class="m"><i>f</i>(<i>x</i>)</span> =</th><th>une primitive <span class="m"><i>F</i></span> est définie par <span class="m"><i>F</i>(<i>x</i>)</span> =</th><th>sur</th></tr>
+    <tr><td><span class="m">a</span> (constante)</td><td class="frag"><span class="m">a<i>x</i> + <i>k</i></span></td><td>ℝ</td></tr>
+    <tr><td><span class="m"><i>x</i><sup><i>n</i></sup></span> <span class="remarque">(n entier ≥ 1)</span></td><td class="frag"><span class="m"><span class="frac"><span><i>x</i><sup>n+1</sup></span><span>n+1</span></span> + <i>k</i></span></td><td>ℝ</td></tr>
+    <tr><td><span class="m"><span class="frac"><span>1</span><span><i>x</i></span></span></span></td><td class="frag"><span class="m">ln&nbsp;<i>x</i> + <i>k</i></span></td><td>]0&nbsp;;&nbsp;+∞[</td></tr>
+    <tr><td><span class="m"><span class="frac"><span>1</span><span><i>x</i><sup>2</sup></span></span></span></td><td class="frag"><span class="m">−<span class="frac"><span>1</span><span><i>x</i></span></span> + <i>k</i></span></td><td>]−∞&nbsp;;&nbsp;0[ ou ]0&nbsp;;&nbsp;+∞[</td></tr>
+    <tr><td><span class="m">e<sup><i>x</i></sup></span></td><td class="frag"><span class="m">e<sup><i>x</i></sup> + <i>k</i></span></td><td>ℝ</td></tr>
+    <tr><td><span class="m">cos&nbsp;<i>x</i></span></td><td class="frag"><span class="m">sin&nbsp;<i>x</i> + <i>k</i></span></td><td>ℝ</td></tr>
+    <tr><td><span class="m">sin&nbsp;<i>x</i></span></td><td class="frag"><span class="m">−cos&nbsp;<i>x</i> + <i>k</i></span></td><td>ℝ</td></tr>
+  </table>
+  <p class="exo frag remarque">Ce tableau se lit comme le tableau de dérivation… dans l’autre sens.</p>
+</section>
+
+<!-- 5bis · OPÉRATIONS -->
+<section class="slide">
+  <h2>Opérations sur les primitives</h2>
+  <p class="exo">Là encore, les règles s’obtiennent en lisant à l’envers les règles de dérivation :</p>
+  <table>
+    <tr><th>Règle</th><th>Pourquoi&nbsp;? (on dérive&nbsp;!)</th></tr>
+    <tr>
+      <td class="frag">Si <span class="m"><i>F</i></span> est une primitive de <span class="m"><i>f</i></span> et <span class="m"><i>G</i></span> une primitive de <span class="m"><i>g</i></span>, alors <span class="m"><i>F</i>&nbsp;+&nbsp;<i>G</i></span> est une primitive de <span class="m"><i>f</i>&nbsp;+&nbsp;<i>g</i></span>.</td>
+      <td class="frag"><span class="m">(<i>F</i>&nbsp;+&nbsp;<i>G</i>)′ = <i>F</i>′&nbsp;+&nbsp;<i>G</i>′ = <i>f</i>&nbsp;+&nbsp;<i>g</i></span></td>
+    </tr>
+    <tr>
+      <td class="frag">Si <span class="m"><i>F</i></span> est une primitive de <span class="m"><i>f</i></span> et <span class="m"><i>λ</i></span> un réel, alors <span class="m"><i>λ</i><i>F</i></span> est une primitive de <span class="m"><i>λ</i><i>f</i></span>.</td>
+      <td class="frag"><span class="m">(<i>λ</i><i>F</i>)′ = <i>λ</i><i>F</i>′ = <i>λ</i><i>f</i></span></td>
+    </tr>
+  </table>
+  <p class="exo frag"><b>Exemple.</b> Pour <span class="m" id="op_f1"></span>, on traite chaque terme avec le tableau usuel, d’où
+  <span class="m" id="op_F1"></span>.</p>
+  <p class="exo frag"><b>Exemple.</b> Pour <span class="m" id="op_f2"></span>, d’où
+  <span class="m" id="op_F2"></span>.</p>
+  <div class="attention frag">
+    <p class="etq">Attention</p>
+    <p class="exo">Il n’y a <b>pas de règle</b> pour le produit ni pour le quotient&nbsp;: la primitive d’un produit n’est pas le produit des primitives.<br />
+    Contre-exemple&nbsp;: pour <span class="m"><i>f</i>&nbsp;=&nbsp;<i>g</i>&nbsp;:&nbsp;<i>x</i>&nbsp;↦&nbsp;<i>x</i></span>, une primitive de <span class="m"><i>f</i>·<i>g</i></span> (c’est-à-dire de <span class="m"><i>x</i>&nbsp;↦&nbsp;<i>x</i>²</span>) est <span class="m"><i>x</i>&nbsp;↦&nbsp;<span class="frac"><span><i>x</i>³</span><span>3</span></span></span>, et non <span class="m"><i>F</i>·<i>G</i></span>.</p>
+  </div>
+</section>
+
+<!-- 6 · FORMES COMPOSÉES -->
+<section class="slide">
+  <h2>Formes composées : repérer u et u′</h2>
+  <p class="exo">Dans les fonctions «&nbsp;emboîtées&nbsp;», on repère une fonction <span class="m"><i>u</i></span> et sa dérivée <span class="m"><i>u</i>′</span> qui apparaît en facteur. Les formules de dérivation lues à l’envers donnent&nbsp;:</p>
+  <table>
+    <tr><th>Si <span class="m"><i>f</i></span> est de la forme</th><th>une primitive <span class="m"><i>F</i></span> est de la forme</th></tr>
+    <tr><td><span class="m"><i>u</i>′&nbsp;<i>u</i><sup><i>n</i></sup></span> <span class="remarque">(n entier ≠ −1)</span></td><td class="frag"><span class="m"><span class="frac"><span><i>u</i><sup>n+1</sup></span><span>n+1</span></span> + <i>k</i></span></td></tr>
+    <tr><td><span class="m"><i>u</i>′&nbsp;e<sup><i>u</i></sup></span></td><td class="frag"><span class="m">e<sup><i>u</i></sup> + <i>k</i></span></td></tr>
+    <tr><td><span class="m"><i>u</i>′&nbsp;cos&nbsp;<i>u</i></span></td><td class="frag"><span class="m">sin&nbsp;<i>u</i> + <i>k</i></span></td></tr>
+    <tr><td><span class="m"><i>u</i>′&nbsp;sin&nbsp;<i>u</i></span></td><td class="frag"><span class="m">−cos&nbsp;<i>u</i> + <i>k</i></span></td></tr>
+  </table>
+  <p class="exo frag"><b>Exemple.</b> <span class="m" id="cmp_ex1"></span></p>
+  <p class="exo frag"><b>Exemple.</b> <span class="m" id="cmp_ex2"></span></p>
+</section>
+
+<!-- 7 · MÉTHODE -->
+<section class="slide">
+  <h2>Méthode : comment chercher une primitive&nbsp;?</h2>
+  <ul class="pts">
+    <li class="frag"><span class="num">1</span><b>Reconnaître la forme</b>&nbsp;: somme de termes, fonction usuelle simple, ou forme composée <span class="m"><i>u</i>′&nbsp;<i>g</i>(<i>u</i>)</span>&nbsp;?</li>
+    <li class="frag"><span class="num">2</span><b>Identifier les fonctions <span class="m"><i>u</i></span> et <span class="m"><i>u</i>′</span></b>&nbsp;: écrire <span class="m"><i>f</i>(<i>x</i>)</span> comme «&nbsp;<span class="m"><i>u</i>′(<i>x</i>)</span> fois une expression de <span class="m"><i>u</i>(<i>x</i>)</span>&nbsp;» (quitte à ajuster une constante).</li>
+    <li class="frag"><span class="num">3</span><b>Appliquer le tableau</b> des formes composées.</li>
+    <li class="frag"><span class="num">4</span><b>Vérifier en dérivant</b>&nbsp;: le réflexe qui garantit les points&nbsp;!</li>
+  </ul>
+  <div class="encadre frag">
+    <p class="etq">Exemple complet</p>
+    <p class="exo">Pour <span class="m" id="met_f"></span>, on propose <span class="m" id="met_F"></span>.<br />
+    Contrôle&nbsp;: <span class="m" id="met_ctrl"></span> ✔ c’est bien une primitive.</p>
+  </div>
+</section>
+
+<!-- 8 · EX 1 VRAI/FAUX -->
+<section class="slide">
+  <h2>Exercice 1 — Vrai ou faux&nbsp;? <span style="font-size:.7em; color:#64748b;">(justifiez oralement)</span></h2>
+  <div class="exo">
+    <p class="vf-faux">a) La fonction <span class="m" id="vf_a_f"></span> est une primitive de la fonction <span class="m" id="vf_a_g"></span> sur ℝ.</p>
+    <p class="frag sol"><span class="m" id="vf_a_sol"></span> → <b>VRAI</b></p>
+    <p class="vf-faux">b) La fonction <span class="m"><i>x</i>&nbsp;↦&nbsp;ln&nbsp;<i>x</i></span> est une primitive de la fonction <span class="m"><i>x</i>&nbsp;↦&nbsp;<span class="frac"><span>1</span><span><i>x</i></span></span></span> sur ]0&nbsp;;&nbsp;+∞[.</p>
+    <p class="frag sol"><span class="m"><i>F</i>&nbsp;:&nbsp;<i>x</i>&nbsp;↦&nbsp;ln&nbsp;<i>x</i> ⟹ <i>F</i>′&nbsp;:&nbsp;<i>x</i>&nbsp;↦&nbsp;<span class="frac"><span>1</span><span><i>x</i></span></span></span> sur ]0&nbsp;;&nbsp;+∞[ → <b>VRAI</b></p>
+    <p class="vf-faux">c) La fonction <span class="m" id="vf_c_f"></span> est une primitive de la fonction <span class="m"><i>x</i>&nbsp;↦&nbsp;e<sup><i>x</i></sup></span>.</p>
+    <p class="frag sol faux"><span class="m" id="vf_c_sol"></span>, et non <span class="m"><i>x</i>&nbsp;↦&nbsp;e<sup><i>x</i></sup></span> → <b>FAUX</b></p>
+    <p class="vf-faux">d) Si <span class="m"><i>F</i></span> est une primitive de <span class="m"><i>f</i></span>, alors <span class="m" id="vf_d_f"></span> aussi.</p>
+    <p class="frag sol"><span class="m" id="vf_d_sol"></span> → <b>VRAI</b></p>
+    <p class="vf-faux">e) La fonction <span class="m"><i>x</i>&nbsp;↦&nbsp;−cos&nbsp;<i>x</i></span> est une primitive de la fonction <span class="m"><i>x</i>&nbsp;↦&nbsp;sin&nbsp;<i>x</i></span> sur ℝ.</p>
+    <p class="frag sol"><span class="m"><i>F</i>&nbsp;:&nbsp;<i>x</i>&nbsp;↦&nbsp;−cos&nbsp;<i>x</i> ⟹ <i>F</i>′&nbsp;:&nbsp;<i>x</i>&nbsp;↦&nbsp;sin&nbsp;<i>x</i></span> → <b>VRAI</b></p>
+  </div>
+</section>
+
+<!-- 9 · EX 2 TABLEAU -->
+<section class="slide">
+  <h2>Exercice 2 — complétez le tableau</h2>
+  <table>
+    <tr><th>Si <span class="m"><i>f</i></span> est définie par <span class="m"><i>f</i>(<i>x</i>)</span> =</th><th>une primitive <span class="m"><i>F</i></span> est définie par <span class="m"><i>F</i>(<i>x</i>)</span> =</th>
+        <th>Si <span class="m"><i>f</i></span> est définie par <span class="m"><i>f</i>(<i>x</i>)</span> =</th><th>une primitive <span class="m"><i>F</i></span> est définie par <span class="m"><i>F</i>(<i>x</i>)</span> =</th></tr>
+    <tr>
+      <td><span class="m" id="t2_f1"></span></td><td class="frag"><span class="m" id="t2_F1"></span></td>
+      <td><span class="m" id="t2_f2"></span></td><td class="frag"><span class="m" id="t2_F2"></span></td>
+    </tr>
+    <tr>
+      <td><span class="m" id="t2_f3"></span> <span class="remarque">(x&gt;0)</span></td><td class="frag"><span class="m" id="t2_F3"></span></td>
+      <td><span class="m" id="t2_f4"></span></td><td class="frag"><span class="m" id="t2_F4"></span></td>
+    </tr>
+    <tr>
+      <td><span class="m" id="t2_f5"></span></td><td class="frag"><span class="m" id="t2_F5"></span></td>
+      <td><span class="m"><span class="frac"><span>1</span><span><i>x</i><sup>2</sup></span></span></span></td><td class="frag"><span class="m">−<span class="frac"><span>1</span><span><i>x</i></span></span></span></td>
+    </tr>
+    <tr>
+      <td><span class="m" id="t2_f7"></span></td><td class="frag"><span class="m" id="t2_F7"></span></td>
+      <td><span class="m" id="t2_f8"></span></td><td class="frag"><span class="m" id="t2_F8"></span></td>
+    </tr>
+  </table>
+  <p class="exo frag remarque" id="astuce"></p>
+</section>
+
+<!-- 10 · EX 3 COMPOSÉES -->
+<section class="slide">
+  <h2>Exercice 3 — formes composées</h2>
+  <p class="exo" style="margin-bottom:.4em;">Pour chaque fonction <span class="m"><i>f</i></span>, identifier les fonctions <span class="m"><i>u</i></span> et <span class="m"><i>u</i>′</span>, puis donner une primitive <span class="m"><i>F</i></span>.</p>
+  <div class="exo">
+    <p class="ex-titre">a) <span class="m" id="ex3_a_f"></span></p>
+    <p class="frag sol"><span class="m" id="ex3_a_sol"></span></p>
+    <p class="ex-titre">b) <span class="m"><i>f</i>&nbsp;:&nbsp;<i>x</i>&nbsp;↦&nbsp;4<i>x</i>³&nbsp;e<sup><i>x</i>⁴</sup></span></p>
+    <p class="frag sol"><span class="m"><i>u</i>&nbsp;:&nbsp;<i>x</i>&nbsp;↦&nbsp;<i>x</i>⁴</span>, <span class="m"><i>u</i>′&nbsp;:&nbsp;<i>x</i>&nbsp;↦&nbsp;4<i>x</i>³</span> → <span class="m"><i>F</i>&nbsp;:&nbsp;<i>x</i>&nbsp;↦&nbsp;e<sup><i>x</i>⁴</sup></span></p>
+    <p class="ex-titre">c) <span class="m" id="ex3_c_f"></span></p>
+    <p class="frag sol"><span class="m" id="ex3_c_sol"></span></p>
+    <p class="ex-titre">d) <span class="m" id="ex3_d_f"></span></p>
+    <p class="frag sol"><span class="m" id="ex3_d_sol"></span></p>
+  </div>
+</section>
+
+<!-- 11 · EX 4 PROBLÈME -->
+<section class="slide">
+  <h2>Exercice 4 — problème de physique <span style="font-size:.7em; color:#64748b;">(contexte STI2D)</span></h2>
+  <p class="exo">Dans un circuit, la charge <span class="m"><i>q</i>(<i>t</i>)</span> d’un condensateur (en coulombs) vérifie
+  <span class="m"><i>q</i>′(<i>t</i>) = <i>i</i>(<i>t</i>)</span>, où <span class="m"><i>i</i>(<i>t</i>)</span> est l’intensité du courant (en ampères), et <span class="m"><i>t</i></span> le temps (en secondes).</p>
+  <div class="encadre">
+    <p class="exo">On mesure <span class="m" id="pr_i"></span> (en A) et, à l’instant <span class="m"><i>t</i> = 0</span>, la charge vaut <span class="m" id="pr_q0"></span>&nbsp;C.</p>
+  </div>
+  <ul class="pts">
+    <li class="exo frag"><span class="num">1</span>Vérifier que la fonction <span class="m"><i>q</i></span> définie par <span class="m" id="pr_q"></span> convient.</li>
+    <li class="exo frag sol" style="color:#065f46;">La dérivée de <span class="m"><i>q</i></span> est <span class="m"><i>q</i>′</span>, définie par <span class="m" id="pr_sol1"></span> ✔ et <span class="m" id="pr_q0b"></span> ✔</li>
+    <li class="exo frag"><span class="num">2</span>En déduire la charge à l’instant <span class="m" id="pr_T"></span>&nbsp;s.</li>
+    <li class="exo frag sol" style="color:#065f46;"><span class="m" id="pr_sol2"></span>&nbsp;C</li>
+    <li class="exo frag"><span class="num">3</span>Pourquoi existe-t-il une seule primitive vérifiant cette condition initiale&nbsp;?</li>
+    <li class="exo frag sol" style="color:#065f46;">Deux primitives de <span class="m"><i>i</i></span> diffèrent d’une constante <span class="m"><i>k</i></span>&nbsp;: la condition initiale impose <span class="m"><i>k</i></span>, donc la fonction est unique.</li>
+  </ul>
+</section>
+
+<!-- 12 · BILAN -->
+<section class="slide">
+  <h2>Bilan — à retenir</h2>
+  <ul class="pts">
+    <li class="frag">La fonction <span class="m"><i>F</i></span> est une primitive de <span class="m"><i>f</i></span> sur <span class="m"><i>I</i></span> ⟺ <span class="m"><i>F</i>′ = <i>f</i></span> sur <span class="m"><i>I</i></span>.</li>
+    <li class="frag">Toutes les primitives s’écrivent <span class="m"><i>F</i> + <i>k</i></span>, <span class="m"><i>k</i></span> constante réelle.</li>
+    <li class="frag">Somme et multiple&nbsp;: une primitive de <span class="m"><i>f</i>&nbsp;+&nbsp;<i>g</i></span> est <span class="m"><i>F</i>&nbsp;+&nbsp;<i>G</i></span>, une primitive de <span class="m"><i>λ</i><i>f</i></span> est <span class="m"><i>λ</i><i>F</i></span>&nbsp;; mais <b>pas de règle</b> pour le produit ni le quotient.</li>
+    <li class="frag">Tableau des formes usuelles&nbsp;: <span class="m"><i>x</i><sup>n</sup></span>, <span class="m"><span class="frac"><span>1</span><span><i>x</i></span></span></span>, <span class="m"><span class="frac"><span>1</span><span><i>x</i>²</span></span></span></span>, <span class="m">e<sup><i>x</i></sup></span>, <span class="m">cos</span>, <span class="m">sin</span>.</li>
+    <li class="frag">Formes composées&nbsp;: repérer <span class="m"><i>u</i>′</span> en facteur → <span class="m"><i>u</i>′<i>u</i><sup>n</sup></span>, <span class="m"><i>u</i>′e<sup><i>u</i></sup></span>, <span class="m"><i>u</i>′cos(<i>u</i>)</span>, <span class="m"><i>u</i>′sin(<i>u</i>)</span>.</li>
+    <li class="frag">Une condition initiale (<span class="m"><i>F</i>(<i>x</i>₀) = <i>y</i>₀</span>) fixe <span class="m"><i>k</i></span>&nbsp;: primitive unique.</li>
+    <li class="frag"><b>Le réflexe</b>&nbsp;: toujours vérifier en <b>dérivant</b>.</li>
+  </ul>
+  <div class="encadre frag">
+    <p class="etq">Prochaine étape</p>
+    <p class="exo">Primitive + aire sous la courbe = <b>intégrale</b>… au programme de la séance suivante.</p>
+  </div>
+</section>
+
+<div id="pastilles"></div>
+<div id="compteur"></div>
+<div id="fleches">← / → &nbsp;·&nbsp; clic pour afficher&nbsp;&nbsp;·&nbsp;&nbsp;R&nbsp;: nouveaux nombres</div>
+
+<script>
+  /* ================= outils ================= */
+  const $ = id => document.getElementById(id);
+  const rint = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+  const rch = a => a[rint(0, a.length - 1)];
+  const xi = e => e === 1 ? "<i>x</i>" : `<i>x</i><sup>${e}</sup>`;
+  const ct = c => c === 1 ? "" : String(c);
+  const term = (c, e) => ct(c) + xi(e);
+  const fr = (n, d) => `<span class="frac"><span>${n}</span><span>${d}</span></span>`;
+  const exp = inner => `e<sup>${inner}</sup>`;
+  const K = ` + <i>k</i>`;
+  const fleche = (f, t) => `<i>${f}</i>&nbsp;:&nbsp;<i>x</i>&nbsp;↦&nbsp;${t}`;
+  const flecheT = (f, t) => `<i>${f}</i>&nbsp;:&nbsp;<i>t</i>&nbsp;↦&nbsp;${t}`;
+  const dec = x => {
+    let s = (Math.round(x * 100) / 100).toFixed(2).replace(".", ",");
+    if (s.endsWith("0")) s = s.slice(0, -1);
+    if (s.endsWith(",")) s = s.slice(0, -1);
+    return s;
+  };
+
+  /* ================= tirage ================= */
+  function gen() {
+    /* --- diapo 2 : activité --- */
+    const a1 = 2 * rint(1, 3);
+    $("act_f1").innerHTML = term(a1, 1); $("act_F1").innerHTML = term(a1 / 2, 2);
+    const m2 = rch([1, 2, 3]);
+    $("act_f2").innerHTML = term(3 * m2, 2); $("act_F2").innerHTML = term(m2, 3);
+    const a3 = rch([1, 3, 5]);
+    $("act_f3").innerHTML = term(a3, 1);
+    $("act_F3").innerHTML = (a3 === 1 ? "" : a3 + "&nbsp;") + fr(xi(2), "2");
+    const m4 = rch([1, 2]);
+    $("act_f4").innerHTML = term(4 * m4, 3); $("act_F4").innerHTML = term(m4, 4);
+
+    /* --- diapo 3 : définition, exemple --- */
+    const c3 = rint(3, 9);
+    $("def_F").innerHTML = `<i>F</i>(<i>x</i>) = <i>x</i><sup>2</sup> + ${c3}`;
+
+    /* --- diapo 4 : paraboles x²+k --- */
+    const kA = rch([-2, -1]), kB = rch([0, 1]), kC = rch([2, 3]);
+    const fmtK = k => k === 0 ? xi(2) : (k > 0 ? `${xi(2)}+${k}` : `${xi(2)}−${-k}`);
+    const par = k => `M -3 ${-(4.5 + k)} Q 0 ${4.5 - k} 3 ${-(4.5 + k)}`;
+    $("par_p1").setAttribute("d", par(kA));
+    $("par_p2").setAttribute("d", par(kB));
+    $("par_p3").setAttribute("d", par(kC));
+    $("par_l1").innerHTML = fmtK(kA);
+    $("par_l2").innerHTML = fmtK(kB);
+    $("par_l3").innerHTML = fmtK(kC);
+
+    /* --- diapo 5bis : opérations, exemples --- */
+    const oa = rint(2, 5), ob = rint(2, 5);
+    $("op_f1").innerHTML = fleche("f", `${term(oa, 2)} + ${term(ob, 1)}`);
+    $("op_F1").innerHTML = fleche("F", `${oa}&nbsp;${fr(xi(3), "3")} + ${ob}&nbsp;${fr(xi(2), "2")}${K}`);
+    const oc = rint(2, 4), od = rint(2, 3);
+    $("op_f2").innerHTML = fleche("f", `${oc}&nbsp;${exp("<i>x</i>")} − ${od}&nbsp;sin&nbsp;<i>x</i>`);
+    $("op_F2").innerHTML = fleche("F", `${oc}&nbsp;${exp("<i>x</i>")} + ${od}&nbsp;cos&nbsp;<i>x</i>${K}`);
+
+    /* --- diapo 6 : composées, exemples --- */
+    const ca = rint(1, 4);
+    const eA = ct(ca) + xi(2);
+    $("cmp_ex1").innerHTML = `${fleche("f", `${term(2 * ca, 1)}&nbsp;${exp(eA)}`)}&nbsp;: ici ${fleche("u", eA)} et <i>u</i>′&nbsp;:&nbsp;<i>x</i>&nbsp;↦&nbsp;${term(2 * ca, 1)}, donc ${fleche("F", exp(eA) + K)}.`;
+    const cc = rint(1, 5), cn = rint(2, 4);
+    const pU = `${xi(3)}+${cc}`;
+    $("cmp_ex2").innerHTML = `${fleche("f", `${term(3, 2)}(${pU})<sup>${cn}</sup>`)}&nbsp;: ${fleche("u", pU)}, <i>u</i>′&nbsp;:&nbsp;<i>x</i>&nbsp;↦&nbsp;${term(3, 2)}, donc ${fleche("F", fr(`(${pU})<sup>${cn + 1}</sup>`, cn + 1) + K)}.`;
+
+    /* --- diapo 7 : méthode, exemple --- */
+    const ma = rint(1, 4), mb = rint(1, 6);
+    $("met_f").innerHTML = fleche("f", `${term(ma, 2)} + ${mb}`);
+    $("met_F").innerHTML = fleche("F", `${ma}&nbsp;${fr(xi(3), "3")} + ${term(mb, 1)}`);
+    $("met_ctrl").innerHTML = `<i>F</i>′(<i>x</i>) = ${term(ma, 2)} + ${mb} = <i>f</i>(<i>x</i>)`;
+
+    /* --- diapo 8 : vrai/faux --- */
+    const n8 = rint(2, 4);
+    $("vf_a_f").innerHTML = `<i>x</i>&nbsp;↦&nbsp;${xi(n8)}`;
+    $("vf_a_g").innerHTML = `<i>x</i>&nbsp;↦&nbsp;${term(n8, n8 - 1)}`;
+    $("vf_a_sol").innerHTML = `<i>F</i>&nbsp;:&nbsp;<i>x</i>&nbsp;↦&nbsp;${xi(n8)} ⟹ <i>F</i>′&nbsp;:&nbsp;<i>x</i>&nbsp;↦&nbsp;${term(n8, n8 - 1)}`;
+    const m8 = rint(2, 4);
+    const e8 = exp(`${m8}<i>x</i>`);
+    $("vf_c_f").innerHTML = `<i>x</i>&nbsp;↦&nbsp;${e8}`;
+    $("vf_c_sol").innerHTML = `<i>F</i>&nbsp;:&nbsp;<i>x</i>&nbsp;↦&nbsp;${e8} ⟹ <i>F</i>′&nbsp;:&nbsp;<i>x</i>&nbsp;↦&nbsp;${m8}&nbsp;${e8}`;
+    const d8 = rint(2, 9);
+    $("vf_d_f").innerHTML = `<i>F</i>&nbsp;+&nbsp;${d8}`;
+    $("vf_d_sol").innerHTML = `(<i>F</i>+${d8})′ = <i>F</i>′ = <i>f</i>`;
+
+    /* --- diapo 9 : tableau --- */
+    const c5 = rint(1, 4);
+    $("t2_f1").innerHTML = term(5 * c5, 4); $("t2_F1").innerHTML = term(c5, 5);
+    const ta = rch([2, 4, 6]), tb = rint(1, 9);
+    $("t2_f2").innerHTML = `${term(ta, 1)} + ${tb}`; $("t2_F2").innerHTML = `${term(ta / 2, 2)} + ${term(tb, 1)}`;
+    const tc = rint(2, 6);
+    $("t2_f3").innerHTML = `${tc}&nbsp;${fr("1", xi(1))}`; $("t2_F3").innerHTML = `${tc}&nbsp;ln&nbsp;<i>x</i>`;
+    const td = rint(2, 5);
+    $("t2_f4").innerHTML = `${td}&nbsp;${exp("<i>x</i>")}`; $("t2_F4").innerHTML = `${td}&nbsp;${exp("<i>x</i>")}`;
+    const tm = rint(1, 3), tn = rint(1, 3);
+    $("t2_f5").innerHTML = `${term(3 * tm, 2)} − ${term(2 * tn, 1)}`; $("t2_F5").innerHTML = `${term(tm, 3)} − ${term(tn, 2)}`;
+    const tb7 = rint(1, 5), p7 = `2<i>x</i>+${tb7}`;
+    $("t2_f7").innerHTML = `(${p7})<sup>3</sup>`; $("t2_F7").innerHTML = fr(`(${p7})<sup>4</sup>`, "8");
+    const tm8 = rint(2, 4), cos8 = `cos(${tm8}<i>x</i>)`;
+    $("t2_f8").innerHTML = cos8; $("t2_F8").innerHTML = fr(`sin(${tm8}<i>x</i>)`, tm8);
+    $("astuce").innerHTML = `Astuce pour <span class="m">${cos8}</span>&nbsp;: <span class="m">${cos8} = ${fr("1", tm8)} · ${tm8} · ${cos8}</span>, forme <span class="m"><i>u</i>′&nbsp;cos&nbsp;<i>u</i></span> avec <span class="m">${fleche("u", `${tm8}<i>x</i>`)}</span>.`;
+
+    /* --- diapo 10 : composées --- */
+    const ea = rint(1, 5), en = rint(2, 4), puA = `${xi(2)}+${ea}`;
+    $("ex3_a_f").innerHTML = fleche("f", `${term(2, 1)}(${puA})<sup>${en}</sup>`);
+    $("ex3_a_sol").innerHTML = `${fleche("u", puA)}, <i>u</i>′&nbsp;:&nbsp;<i>x</i>&nbsp;↦&nbsp;${term(2, 1)} → ${fleche("F", fr(`(${puA})<sup>${en + 1}</sup>`, en + 1))}`;
+    const ec = rint(2, 4), ecb = rint(1, 5), pc = `${ec}<i>x</i>+${ecb}`;
+    $("ex3_c_f").innerHTML = fleche("f", `${ec}&nbsp;cos(${pc})`);
+    $("ex3_c_sol").innerHTML = `${fleche("u", pc)}, <i>u</i>′&nbsp;:&nbsp;<i>x</i>&nbsp;↦&nbsp;${ec} → ${fleche("F", `sin(${pc})`)}`;
+    const lam = rch([2, 4, 6]), pd = `(<i>x</i>+1)<sup>2</sup>`;
+    $("ex3_d_f").innerHTML = fleche("f", `${lam}(${term(1, 1)}+1)&nbsp;sin(${pd})`);
+    $("ex3_d_sol").innerHTML = `${fleche("u", pd)}, <i>u</i>′&nbsp;:&nbsp;<i>x</i>&nbsp;↦&nbsp;2(<i>x</i>+1) → ${fleche("F", `−${ct(lam / 2)}cos(${pd})`)}`;
+
+    /* --- diapo 11 : problème --- */
+    const pm = rint(2, 4), pn = rint(1, 6);
+    const A = 0.3 * pm, B = 0.1 * pn, C1 = A / 3;
+    const q0 = rch([0.01, 0.02, 0.05]), T = rch([2, 3, 5]);
+    const q0s = dec(q0);
+    $("pr_i").innerHTML = `<i>i</i>(<i>t</i>) = ${dec(A)}<i>t</i>² + ${dec(B)}`;
+    $("pr_q0").innerHTML = `<i>q</i>(0) = ${q0s}`;
+    $("pr_q").innerHTML = `<i>q</i>(<i>t</i>) = ${dec(C1)}<i>t</i>³ + ${dec(B)}<i>t</i> + ${q0s}`;
+    $("pr_sol1").innerHTML = `<i>q</i>′(<i>t</i>) = ${dec(A)}<i>t</i>² + ${dec(B)} = <i>i</i>(<i>t</i>)`;
+    $("pr_q0b").innerHTML = `<i>q</i>(0) = ${q0s}`;
+    $("pr_T").innerHTML = `<i>t</i> = ${T}`;
+    const somme = C1 * T ** 3 + B * T + q0;
+    $("pr_sol2").innerHTML = `<i>q</i>(${T}) = ${dec(C1)}×${T ** 3} + ${dec(B)}×${T} + ${q0s} = ${dec(somme)}`;
+  }
+
+  /* ================= navigation ================= */
+  const slides = [...document.querySelectorAll(".slide")];
+  let cur = 0;
+  const dots = document.getElementById("pastilles");
+  slides.forEach((s, i) => {
+    const b = document.createElement("button");
+    b.title = "Diapo " + (i + 1);
+    b.addEventListener("click", e => { e.stopPropagation(); goTo(i); });
+    dots.appendChild(b);
+  });
+  const dotEls = [...dots.children];
+
+  function fragsOf(s, shown) {
+    return [...s.querySelectorAll(".frag")].filter(f =>
+      shown ? f.classList.contains("on") : !f.classList.contains("on"));
+  }
+  function render() {
+    slides.forEach((s, i) => s.classList.toggle("active", i === cur));
+    dotEls.forEach((d, i) => d.classList.toggle("on", i === cur));
+    document.getElementById("barre").style.width =
+      ((cur + 1) / slides.length * 100) + "%";
+    document.getElementById("compteur").textContent =
+      (cur + 1) + " / " + slides.length;
+  }
+  function next() {
+    const f = fragsOf(slides[cur], false)[0];
+    if (f) { f.classList.add("on"); return; }
+    if (cur < slides.length - 1) { cur++; render(); }
+  }
+  function prev() {
+    const shown = fragsOf(slides[cur], true);
+    if (shown.length) { shown[shown.length - 1].classList.remove("on"); return; }
+    if (cur > 0) { cur--; render(); }
+    fragsOf(slides[cur], false).forEach(f => f.classList.add("on"));
+  }
+  function goTo(i) {
+    const forward = i > cur;
+    cur = i;
+    render();
+    fragsOf(slides[cur], false).forEach(f => f.classList.toggle("on", !forward));
+  }
+  document.addEventListener("keydown", e => {
+    if (["ArrowRight", " ", "Enter", "PageDown"].includes(e.key)) { e.preventDefault(); next(); }
+    else if (["ArrowLeft", "Backspace", "PageUp"].includes(e.key)) { e.preventDefault(); prev(); }
+    else if (e.key === "Home") goTo(0);
+    else if (e.key === "End") goTo(slides.length - 1);
+    else if (e.key === "r" || e.key === "R") gen();
+  });
+  document.body.addEventListener("click", next);
+  document.getElementById("regen").addEventListener("click", e => { e.stopPropagation(); gen(); });
+  let x0 = null;
+  document.body.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; }, { passive: true });
+  document.body.addEventListener("touchend", e => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0;
+    if (Math.abs(dx) > 40) { dx < 0 ? next() : prev(); }
+    x0 = null;
+  });
+  gen();
+  render();
+</script>
+<script>
+/* Suivi d'usage anonyme et invisible v4 (compteurs publics CountAPI, aucune donnee personnelle, aucune inscription).
+   Incremente 15 compteurs d'usage : document, depot et global, chacun sur 5 periodes (total, annee, mois, semaine ISO, jour).
+   Ajoute 6 compteurs de dispersion : un identifiant aleatoire LOCAL (localStorage, jamais transmis) range anonymement
+   dans 1 panier parmi 64 (total, annee, mois, jour) et, par document, le cumul et le jour du panier,
+   pour estimer le nombre de postes distincts et dater leurs visites par document, sans donnee personnelle.
+   v4 : 2 compteurs supplementaires par document et par panier (cumul, jour) pour dater les visites de chaque poste.
+   v3 : exclusion du poste de l'auteur. Ouvrir une fois une page avec ?nocount (ou #nocount) installe un marqueur local
+   qui desactive le comptage pour ce navigateur ; ?recompte le reactive. Effet futur uniquement, par navigateur.
+   Page d'analyse : STATISTIQUES_GITHUB.html a la racine de SEPT2026-JUIN2027. Rien ne s'affiche sur la page. */
+(function(){
+  try{
+    var B="ymc7k2x9";
+    var q=(location.search+"#"+location.hash).toLowerCase();
+    var msg="";
+    if(q.indexOf("nocount")>-1){
+      try{localStorage.setItem(B+"_off","1")}catch(e2){}
+      msg="Comptage d\xE9sactiv\xE9 sur ce navigateur : vos futures visites ne compteront plus. R\xE9activation : ?recompte.";
+    }else if(q.indexOf("recompte")>-1){
+      try{localStorage.removeItem(B+"_off")}catch(e2){}
+      msg="Comptage r\xE9activ\xE9 sur ce navigateur.";
+    }
+    if(msg){
+      try{
+        var nb=document.createElement("div");
+        nb.textContent=msg;
+        nb.setAttribute("style","position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483647;background:#101632;color:#fff;padding:10px 16px;border-radius:10px;font:13px/1.45 system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.35);max-width:90vw;text-align:center");
+        (document.body||document.documentElement).appendChild(nb);
+        setTimeout(function(){if(nb.parentNode)nb.parentNode.removeChild(nb)},9000);
+      }catch(e2){}
+    }
+    var off=false;
+    try{off=localStorage.getItem(B+"_off")==="1"}catch(e2){}
+    if(off)return;
+    var IDS=["h464","r26","GLOBAL"];
+    var seen=B+"_v_"+IDS[0];
+    if(sessionStorage.getItem(seen))return;
+    sessionStorage.setItem(seen,"1");
+    var d=new Date();
+    var y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),j=String(d.getDate()).padStart(2,"0");
+    var t=new Date(Date.UTC(y,d.getMonth(),d.getDate()));
+    t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));
+    var ys=new Date(Date.UTC(t.getUTCFullYear(),0,1));
+    var w=Math.ceil(((t-ys)/86400000+1)/7);
+    var P=["total",String(y),y+"-"+m,y+"-W"+String(w).padStart(2,"0"),y+"-"+m+"-"+j];
+    var U="https://countapi.mileshilliard.com/api/v1/hit/";
+    for(var a=0;a<3;a++)for(var b2=0;b2<5;b2++)
+      fetch(U+B+"_"+IDS[a]+"_"+P[b2]).catch(function(){});
+    try{
+      var L=window.localStorage;
+      var did=L.getItem(B+"_did");
+      if(!did){
+        var h=function(){try{var o=new Uint8Array(1);crypto.getRandomValues(o);return String("0"+o[0].toString(16)).slice(-2);}catch(e){return String("0"+Math.floor(Math.random()*256).toString(16)).slice(-2);}};
+        did=h()+h();
+        L.setItem(B+"_did",did);
+      }
+      var bk="D"+String(parseInt(did.slice(0,2),16)%64).padStart(2,"0");
+      fetch(U+B+"_"+bk).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y+"-"+m).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y+"-"+m+"-"+j).catch(function(){});
+      fetch(U+B+"_"+IDS[0]+"_"+bk).catch(function(){});
+      fetch(U+B+"_"+IDS[0]+"_"+bk+"_"+y+"-"+m+"-"+j).catch(function(){});
+    }catch(e){}
+  }catch(e){}
+})();
+</script>
+
+<!-- DROITS_AUTEUR v1 : bandeau de droits d'auteur - ne pas supprimer (insertion automatique idempotente) -->
+<style id="daStyle">
+#daBand{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.35em 1.1em;margin:0;padding:.6em 1em;background:#141a2e;color:#eef1fb;font-family:system-ui,"Segoe UI",Arial,sans-serif;font-size:13px;line-height:1.5;text-align:center;border-top:2px solid #2e3d6b}
+#daBand *{box-sizing:border-box}
+#daBand a{color:#a9c4ff;text-decoration:none}
+#daBand a:hover{text-decoration:underline}
+#daBand button{cursor:pointer;font:inherit;font-size:12.5px;color:#fff;background:#33479c;border:1px solid #6b83d9;border-radius:999px;padding:.3em 1em;margin:.15em 0}
+#daBand button:hover{background:#4258b8}
+#daModal{position:fixed;inset:0;z-index:2147483000;background:rgba(10,14,26,.6);display:flex;align-items:center;justify-content:center;padding:1em}
+#daModal[hidden]{display:none}
+#daCard{background:#fbfbf8;color:#181d31;max-width:660px;width:100%;max-height:84vh;overflow:auto;border-radius:12px;padding:1.3em 1.5em;font:14px/1.6 system-ui,"Segoe UI",Arial,sans-serif;box-shadow:0 14px 44px rgba(0,0,0,.4)}
+#daCard h2{margin:0 0 .4em;font-size:1.15em}
+#daCard h3{margin:1em 0 .3em;font-size:1em}
+#daCard p,#daCard li{margin:.35em 0}
+#daCard ul{margin:.3em 0;padding-left:1.25em}
+#daCard .daClose{float:right;cursor:pointer;border:none;background:#e7e9f2;color:#181d31;border-radius:8px;padding:.28em .8em;font:inherit;font-size:.9em;margin:.1em .2em .6em 0}
+#daCard .daClose:hover{background:#d9dcea}
+#daCard .daLoi{font-size:.88em;color:#2c3247}
+#daCard .daLoi li{margin:.45em 0}
+</style>
+<footer id="daBand">
+ <span><strong>&copy; 2026 Yann Merdy</strong> &mdash; Tous droits r&eacute;serv&eacute;s</span>
+ <span>Utilisation libre &agrave; des fins &eacute;ducatives uniquement &middot; toute commercialisation du code et du contenu, totale ou partielle, est interdite</span>
+ <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a>
+ <button type="button" id="daBtn">&copy; Droits d&#39;auteur &amp; textes de loi</button>
+</footer>
+<div id="daModal" hidden>
+ <div id="daCard" role="dialog" aria-modal="true" aria-label="Droits d&#39;auteur et textes de loi">
+  <button class="daClose" type="button" id="daClose">Fermer</button>
+  <h2>&copy; 2026 Yann Merdy &mdash; Tous droits r&eacute;serv&eacute;s</h2>
+  <p>Contact : <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a></p>
+  <h3>Utilisation autoris&eacute;e</h3>
+  <p>Seule l&#39;utilisation &agrave; des fins strictement &eacute;ducatives, p&eacute;dagogiques ou personnelles est autoris&eacute;e librement et gratuitement, dans le respect des licences de ce type (licence d&#39;usage non commercial avec attribution de l&#39;auteur, du type Creative Commons BY-NC).</p>
+  <h3>Commercialisation interdite</h3>
+  <p>Toute commercialisation, totale ou partielle, du code et du contenu, de quelque mani&egrave;re que ce soit (vente, location, abonnement, mon&eacute;tisation directe ou indirecte, incorporation dans un produit ou un service payant), est strictement interdite sans autorisation &eacute;crite pr&eacute;alable de l&#39;auteur : yann.merdy@gmail.com.</p>
+  <h3>Textes de loi en vigueur (Code de la propri&eacute;t&eacute; intellectuelle fran&ccedil;ais)</h3>
+  <ul class="daLoi">
+   <li><strong>Article L.111-1</strong> : l&#39;auteur d&#39;une &oelig;uvre de l&#39;esprit jouit, du seul fait de sa cr&eacute;ation, d&#39;un droit de propri&eacute;t&eacute; incorporelle exclusif et opposable &agrave; tous.</li>
+   <li><strong>Articles L.112-1 et L.112-2</strong> : les &oelig;uvres de l&#39;esprit sont prot&eacute;g&eacute;es, quel qu&#39;en soit le genre, la forme d&#39;expression, le m&eacute;rite ou la destination ; le code source est prot&eacute;g&eacute; au m&ecirc;me titre.</li>
+   <li><strong>Article L.121-1</strong> : l&#39;auteur jouit perp&eacute;tuellement du droit au respect de son nom, de sa qualit&eacute; et de son &oelig;uvre (droit moral).</li>
+   <li><strong>Article L.122-4</strong> : toute repr&eacute;sentation ou reproduction, int&eacute;grale ou partielle, faite sans le consentement de l&#39;auteur ou de ses ayants droit est illicite ; il en est de m&ecirc;me de la traduction, de l&#39;adaptation ou de la transformation, par un art ou un proc&eacute;d&eacute; quelconques.</li>
+   <li><strong>Article L.123-1</strong> : les droits patrimoniaux durent soixante-dix ans apr&egrave;s le d&eacute;c&egrave;s de l&#39;auteur.</li>
+   <li><strong>Articles L.335-2 et L.335-3</strong> : toute atteinte port&eacute;e aux droits d&#39;auteur constitue un d&eacute;lit de contrefa&ccedil;on, puni de trois ans d&#39;emprisonnement et de 300 000 euros d&#39;amende.</li>
+  </ul>
+ </div>
+</div>
+<script>
+(function(){
+ "use strict";
+ var b=document.getElementById("daBtn"),m=document.getElementById("daModal"),c=document.getElementById("daClose");
+ if(!b||!m||!c){return;}
+ function open(e){if(e){e.preventDefault();}m.hidden=false;}
+ function close(){m.hidden=true;}
+ b.addEventListener("click",open);
+ c.addEventListener("click",function(e){e.preventDefault();close();});
+ m.addEventListener("click",function(e){if(e.target===m){close();}});
+ document.addEventListener("keydown",function(e){if(e.key==="Escape"){close();}});
+})();
+</script>
+<!-- /DROITS_AUTEUR -->
+</body>
+</html>

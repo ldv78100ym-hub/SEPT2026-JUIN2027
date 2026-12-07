@@ -196,6 +196,7 @@ button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
     <li><b>📋 :</b> copie le chemin complet (prêt à coller) ; cliquer directement sur la ligne du chemin fait la même chose.</li>
     <li><b>🗺️ :</b> trace l'itinéraire depuis votre position ; <b>🧭</b> : guidage direct (itinéraire + lancement).</li>
     <li><b>▶ :</b> lancer le guidage, 🔊 : guidage vocal, 🎯 : recentrer, 🗺️ : voir tout le compte. Survol d'un point de la carte : résumé du document.</li>
+    <li><b>Carte :</b> molette = zoom fluide exactement sous le curseur (comme un GPS de voiture), double-clic = zoom avant sur place, glisser = déplacer la carte, clic = sélectionner.</li>
     <li><b>Partage :</b> l'URL contient votre destination (#d=REPO/chemin), rouvrez-la pour retrouver l'itinéraire.</li>
     <li><b>Raccourcis :</b> <span class="hk">/</span> recherche, <span class="hk">Entrée</span> itinéraire vers le premier résultat, <span class="hk">Échap</span> fermer.</li>
   </ul>
@@ -6808,14 +6809,14 @@ function initApp(G){
     var dt = Math.min(0.1, (ts - (lastT || ts)) / 1000);
     lastT = ts;
     if (animView){
-      var k = Math.min(1, (Date.now() - animView.t0) / 280);
+      var k = Math.min(1, (Date.now() - animView.t0) / (animView.dur || 280));
       var e = 1 - Math.pow(1 - k, 3);
       view.s = animView.from.s + (animView.to.s - animView.from.s) * e;
       view.ox = animView.from.ox + (animView.to.ox - animView.from.ox) * e;
       view.oy = animView.from.oy + (animView.to.oy - animView.from.oy) * e;
       if (k >= 1) animView = null;
     }
-    if (guide.on) tickGuidance(dt);
+    if (guide.on) tickGuidage(dt);
     guide.animT += dt * 1000;
     draw();
     if (guide.on || animView) requestAnimationFrame(step);
@@ -7295,17 +7296,19 @@ function initApp(G){
   }
   var dragging = false, moved = 0, px = 0, py = 0;
   cv.addEventListener("pointerdown", function(e){
-    dragging = true; moved = 0; px = e.clientX; py = e.clientY;
+    var p = localXY(e);
+    dragging = true; moved = 0; px = p.x; py = p.y;
     cv.classList.add("drag"); cv.setPointerCapture(e.pointerId);
   });
   cv.addEventListener("pointermove", function(e){
+    var p = localXY(e);
     if (dragging){
-      var dx = e.clientX - px, dy = e.clientY - py;
+      var dx = p.x - px, dy = p.y - py;
       moved += Math.abs(dx) + Math.abs(dy);
-      view.ox += dx; view.oy += dy; px = e.clientX; py = e.clientY;
+      view.ox += dx; view.oy += dy; px = p.x; py = p.y;
       draw();
     } else {
-      var n = hitTest(e.clientX, e.clientY);
+      var n = hitTest(p.x, p.y);
       hover = n;
       if (n){
         elTip.style.display = "block";
@@ -7328,27 +7331,20 @@ function initApp(G){
   cv.addEventListener("pointerup", function(e){
     dragging = false; cv.classList.remove("drag");
     if (moved < 6){
-      var n = hitTest(e.clientX, e.clientY);
+      var p = localXY(e);
+      var n = hitTest(p.x, p.y);
       if (n) selectNode(n);
     }
   });
   cv.addEventListener("pointerleave", function(){ hover = null; elTip.style.display = "none"; draw(); });
   cv.addEventListener("wheel", function(e){
     e.preventDefault();
-    var f = Math.exp(-e.deltaY * 0.0012);
-    var ns = Math.min(40, Math.max(0.05, view.s * f));
-    var k = ns / view.s;
-    view.ox = e.clientX - (e.clientX - view.ox) * k;
-    view.oy = e.clientY - (e.clientY - view.oy) * k;
-    view.s = ns;
-    draw();
+    var p = localXY(e);
+    zoomAnim(p.x, p.y, Math.exp(-e.deltaY * 0.0012), 140);
   }, { passive:false });
   cv.addEventListener("dblclick", function(e){
-    var f = 1.6, ns = Math.min(40, view.s * f), k = ns / view.s;
-    view.ox = e.clientX - (e.clientX - view.ox) * k;
-    view.oy = e.clientY - (e.clientY - view.oy) * k;
-    view.s = ns;
-    draw();
+    var p = localXY(e);
+    zoomAnim(p.x, p.y, 1.6, 240);
   });
 
   /* ---------- recherche : événements ---------- */
@@ -7386,11 +7382,26 @@ function initApp(G){
   });
 
   /* ---------- boutons ---------- */
-  $("btnZoomIn").onclick = function(){ zoomAt(W / 2, H / 2, 1.35); };
-  $("btnZoomOut").onclick = function(){ zoomAt(W / 2, H / 2, 1 / 1.35); };
-  function zoomAt(x, y, f){
-    var ns = Math.min(40, Math.max(0.05, view.s * f)), k = ns / view.s;
-    view.ox = x - (x - view.ox) * k; view.oy = y - (y - view.oy) * k; view.s = ns; draw();
+  $("btnZoomIn").onclick = function(){ zoomAnim(W / 2, H / 2, 1.35); };
+  $("btnZoomOut").onclick = function(){ zoomAnim(W / 2, H / 2, 1 / 1.35); };
+  /* coordonnées locales du canvas : la carte commence SOUS la barre du haut,
+     clientX/Y sont des coordonnées fenêtre → il faut retirer le rect du canvas,
+     sinon tout ce qu'on pointe est trouvé trop bas (décalage de la barre). */
+  function localXY(e){
+    var r = cv.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  /* zoom fluide (comme un GPS de voiture) ancré exactement sous le curseur ;
+     les molettes rapides s'accumulent sur la cible en cours. */
+  function zoomAnim(x, y, f, dur){
+    var s0 = animView ? animView.to.s : view.s;
+    var ox0 = animView ? animView.to.ox : view.ox;
+    var oy0 = animView ? animView.to.oy : view.oy;
+    var ns = Math.min(40, Math.max(0.05, s0 * f)), k = ns / s0;
+    animView = { from:{ s:view.s, ox:view.ox, oy:view.oy },
+                 to:{ s:ns, ox:x - (x - ox0) * k, oy:y - (y - oy0) * k },
+                 t0:Date.now(), dur:dur || 160 };
+    requestAnimFrame();
   }
   $("btnFit").onclick = fit;
   $("btnCenter").onclick = function(){

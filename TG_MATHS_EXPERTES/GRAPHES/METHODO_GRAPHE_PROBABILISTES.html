@@ -62,6 +62,18 @@ input[type=text]:focus{outline:2px solid #0f766e}
 .badge{display:inline-block;background:rgba(255,255,255,.16);border:1px solid rgba(209,250,229,.55);border-radius:999px;padding:1px 11px;font-weight:700;font-size:12.5px;margin-left:10px;vertical-align:middle}
 footer{max-width:940px;margin:0 auto;padding:0 18px 30px;font-size:12.5px;color:#64748b}
 .ctl{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#334155}
+.vg{position:relative}
+.vgx{position:absolute;top:.15rem;right:.15rem;background:#fff;border:1px solid #cbd5e1;border-radius:7px;cursor:pointer;font-size:12px;line-height:1;padding:4px 7px;color:#64748b;z-index:2}
+.vgx:hover{background:#f1f5f9;color:#b91c1c}
+#vgbig{right:2.35rem;color:#0f766e}
+#vgbig:hover{background:#ecfdf5;color:#0f766e}
+/* vignette agrandie : overlay plein écran (indépendant du zoom de page) */
+.vg.grand{position:fixed;inset:0;z-index:99;background:rgba(15,23,42,.62);margin:0;padding:5vh 4vw;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.vg.grand #vignette{background:#fff;border-radius:14px 14px 0 0;padding:26px 30px 10px;width:min(92vw,940px);box-shadow:0 24px 70px rgba(0,0,0,.35)}
+.vg.grand #vignette svg{width:100%!important;max-width:100%!important;height:auto}
+.vg.grand figcaption{background:#fff;border-radius:0 0 14px 14px;width:min(92vw,940px);padding:12px 30px 18px;color:#334155;box-shadow:0 24px 70px rgba(0,0,0,.35)}
+.vg.grand .vgx{top:16px;right:16px}
+.vg.grand #vgbig{top:16px;right:54px}
 </style>
 </head>
 <body>
@@ -92,17 +104,12 @@ footer{max-width:940px;margin:0 auto;padding:0 18px 30px;font-size:12.5px;color:
     <li><b>Pₙ</b> l'<b>état</b> au rang n : la ligne des parts de chaque état (elles somment à 1).</li>
   </ul>
   <div class="cle"><b>Convention (à respecter dans tout le sujet)</b> : les <b>lignes</b> de T sont l'état de <b>départ</b>, les colonnes l'état d'<b>arrivée</b>. La somme des coefficients d'une <b>ligne</b> vaut 1, et <b>Pₙ₊₁ = Pₙ × T</b> (ligne × matrice, dans cet ordre).</div>
-  <figure>
-    <svg viewBox="0 0 500 150" width="100%" style="max-width:520px">
-      <defs><marker id="fl0" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#334155"/></marker></defs>
-      <circle cx="95" cy="95" r="32" fill="#ccfbf1" stroke="#0f766e" stroke-width="2.5"/><text x="95" y="102" text-anchor="middle" font-size="19" font-weight="700" fill="#134e4a">A</text>
-      <circle cx="405" cy="95" r="32" fill="#ffedd5" stroke="#ea580c" stroke-width="2.5"/><text x="405" y="102" text-anchor="middle" font-size="19" font-weight="700" fill="#7c2d12">B</text>
-      <path d="M132,88 Q250,66 368,88" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#fl0)"/>
-      <text x="250" y="64" text-anchor="middle" font-size="13" fill="#334155">p(A→B)</text>
-      <path d="M368,102 Q250,124 132,102" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#fl0)"/>
-      <text x="250" y="138" text-anchor="middle" font-size="13" fill="#334155">p(B→A)</text>
-    </svg>
-    <figcaption>Un graphe probabiliste : chaque sommet envoie des flèches de poids total 1, boucles comprises.</figcaption>
+  <figure class="vg" id="vgfig">
+    <button class="vgx" id="vgbig" type="button" title="Agrandir la vignette">⛶</button>
+    <button class="vgx" id="vgx" type="button" title="Masquer la vignette">✕</button>
+    <div id="vignette"></div>
+    <figcaption>Un graphe probabiliste : chaque sommet envoie des flèches de poids total 1, boucles comprises — 2 ou 3 états selon le réglage choisi ci-dessus. Bouton ⛶ = agrandir en plein écran.</figcaption>
+  </figure>
   </figure>
 </section>
 
@@ -244,6 +251,10 @@ function sujetAlea(k, presOpt){
         T.push(row);
       }
     }
+    /* anti-ambiguïté : rejeter si une colonne somme aussi à 1 */
+    var amb=false;
+    for (j=0;j<k;j++){ var sc=0; for (i=0;i<k;i++) sc+=T[i][j]; if (Math.abs(sc-1)<0.03){ amb=true; break; } }
+    if (amb) continue;
     var st=resoudStable(T);
     if (!st) continue;
     var p0;
@@ -329,7 +340,7 @@ function svgGraphe(s, valeurs){
   if (valeurs === undefined) valeurs = true;
   var c=s.ctx, k=s.k, P, r, W, H, i, j;
   if (k===2){ P=[{x:110,y:150},{x:390,y:150}]; r=34; W=500; H=215; }
-  else { P=[{x:130,y:85},{x:370,y:85},{x:250,y:225}]; r=30; W=500; H=272; }
+  else { P=[{x:130,y:85},{x:370,y:85},{x:250,y:225}]; r=30; W=500; H=320; }
   var h='<svg viewBox="0 0 '+W+" "+H+'" width="100%" style="max-width:540px">';
   h+='<defs>';
   for (i=0;i<3;i++) h+='<marker id="mk'+i+'" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="'+(i<k?COLS[i]:"#94a3b8")+'"/></marker>';
@@ -667,6 +678,25 @@ function quizRender(fresh){
   $("quizZone").innerHTML=h;
 }
 
+/* vignette de la section 1 : schéma générique, 2 ou 3 états selon le mode */
+function vignetteRender(){
+  var VB=(MODE===3)?"0 0 500 280":"0 0 500 150";
+  var h='<svg viewBox="'+VB+'" width="100%" style="max-width:520px">'
+  +'<defs><marker id="fl0" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#334155"/></marker></defs>';
+  function nd(x,y,le,fi,st,tx){ return '<circle cx="'+x+'" cy="'+y+'" r="32" fill="'+fi+'" stroke="'+st+'" stroke-width="2.5"/>'
+    +'<text x="'+x+'" y="'+(y+7)+'" text-anchor="middle" font-size="19" font-weight="700" fill="'+tx+'">'+le+'</text>'; }
+  function ar(x1,y1,x2,y2,lx,ly,lt,bn){ return '<path d="M'+x1+','+y1+' Q'+((x1+x2)/2).toFixed(0)+','+((y1+y2)/2+bn).toFixed(0)+' '+x2+','+y2+'" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#fl0)"/>'
+    +'<text x="'+lx+'" y="'+ly+'" text-anchor="middle" font-size="13" fill="#334155">'+lt+'</text>'; }
+  if (MODE===3){
+    h+=nd(250,60,"A","#ccfbf1","#0f766e","#134e4a")+nd(110,215,"B","#ffedd5","#ea580c","#7c2d12")+nd(390,215,"C","#ede9fe","#7c3aed","#4c1d95");
+    h+=ar(227,85,134,188,158,120,"p(A→B)",-24)+ar(160,215,340,215,250,245,"p(B→C)",-22)+ar(367,186,273,87,348,118,"p(C→A)",-24);
+  } else {
+    h+=nd(95,95,"A","#ccfbf1","#0f766e","#134e4a")+nd(405,95,"B","#ffedd5","#ea580c","#7c2d12");
+    h+=ar(132,88,368,88,250,64,"p(A→B)",-22)+ar(368,102,132,102,250,138,"p(B→A)",22);
+  }
+  $("vignette").innerHTML=h+"</svg>";
+}
+
 /* ==================== pilotage global ==================== */
 var RENDERS={ s2:sec2Render, s3:sec3Render, s4:sec4Render, s5:sec5Render, s7:sec7Render, q:function(){ quizRender(true); } };
 /* s2 et s7 = exercices de CONSTRUCTION : présentation tirée au hasard
@@ -679,6 +709,7 @@ function setMode(m){
   MODE=m;
   ["s2","s3","s4","s5","s7","q"].forEach(nouveauSujet);
   RENDERS.s2(); RENDERS.s3(); RENDERS.s4(); RENDERS.s5(); RENDERS.s7(); RENDERS.q();
+  vignetteRender();
   ["m2","m3"].forEach(function(id){ $(id).classList.remove("actif"); });
   $(m===2?"m2":"m3").classList.add("actif");
 }
@@ -723,134 +754,31 @@ document.addEventListener("click", function(e){
 document.addEventListener("input", function(e){
   if (e.target && e.target.id==="nSel3"){ NVAL=+e.target.value; sec3Dyn(); }
 });
+/* vignette de la section 1 : ✕ masque/réaffiche, ⛶ agrandit/réduit (overlay, sans toucher au zoom) */
+(function(){
+  var vgx=$("vgx"), vb=$("vgbig"), fig=$("vgfig");
+  function reduire(){ fig.classList.remove("grand"); vb.textContent="⛶"; vb.title="Agrandir la vignette"; }
+  function montrer(){ var vg=$("vignette"); vg.style.display=""; vgx.textContent="✕"; vgx.title="Masquer la vignette"; delete vgx.dataset.hid; }
+  if (vgx) vgx.onclick=function(e){
+    if (e && e.stopPropagation) e.stopPropagation();
+    var vg=$("vignette");
+    if (vgx.dataset.hid){ montrer(); }
+    else { reduire(); vg.style.display="none"; vgx.textContent="↺"; vgx.title="Réafficher la vignette"; vgx.dataset.hid="1"; }
+  };
+  if (vb) vb.onclick=function(e){
+    if (e && e.stopPropagation) e.stopPropagation();
+    montrer();
+    var g=fig.classList.toggle("grand");
+    vb.textContent=g?"⤡":"⛶"; vb.title=g?"Réduire la vignette":"Agrandir la vignette";
+  };
+  if (fig) fig.addEventListener("click", function(e){
+    if (fig.classList.contains("grand") && e.target===fig) reduire();
+  });
+  document.addEventListener("keydown", function(e){
+    if (e && e.key==="Escape" && fig.classList && fig.classList.contains("grand")) reduire();
+  });
+})();
 setMode(2);
 </script>
-<script>
-/* Suivi d'usage anonyme et invisible v4 (compteurs publics CountAPI, aucune donnee personnelle, aucune inscription).
-   Incremente 15 compteurs d'usage : document, depot et global, chacun sur 5 periodes (total, annee, mois, semaine ISO, jour).
-   Ajoute 6 compteurs de dispersion : un identifiant aleatoire LOCAL (localStorage, jamais transmis) range anonymement
-   dans 1 panier parmi 64 (total, annee, mois, jour) et, par document, le cumul et le jour du panier,
-   pour estimer le nombre de postes distincts et dater leurs visites par document, sans donnee personnelle.
-   v4 : 2 compteurs supplementaires par document et par panier (cumul, jour) pour dater les visites de chaque poste.
-   v3 : exclusion du poste de l'auteur. Ouvrir une fois une page avec ?nocount (ou #nocount) installe un marqueur local
-   qui desactive le comptage pour ce navigateur ; ?recompte le reactive. Effet futur uniquement, par navigateur.
-   Page d'analyse : STATISTIQUES_GITHUB.html a la racine de SEPT2026-JUIN2027. Rien ne s'affiche sur la page. */
-(function(){
-  try{
-    var B="ymc7k2x9";
-    var q=(location.search+"#"+location.hash).toLowerCase();
-    var msg="";
-    if(q.indexOf("nocount")>-1){
-      try{localStorage.setItem(B+"_off","1")}catch(e2){}
-      msg="Comptage d\xE9sactiv\xE9 sur ce navigateur : vos futures visites ne compteront plus. R\xE9activation : ?recompte.";
-    }else if(q.indexOf("recompte")>-1){
-      try{localStorage.removeItem(B+"_off")}catch(e2){}
-      msg="Comptage r\xE9activ\xE9 sur ce navigateur.";
-    }
-    if(msg){
-      try{
-        var nb=document.createElement("div");
-        nb.textContent=msg;
-        nb.setAttribute("style","position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483647;background:#101632;color:#fff;padding:10px 16px;border-radius:10px;font:13px/1.45 system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.35);max-width:90vw;text-align:center");
-        (document.body||document.documentElement).appendChild(nb);
-        setTimeout(function(){if(nb.parentNode)nb.parentNode.removeChild(nb)},9000);
-      }catch(e2){}
-    }
-    var off=false;
-    try{off=localStorage.getItem(B+"_off")==="1"}catch(e2){}
-    if(off)return;
-    var IDS=["h459","r26","GLOBAL"];
-    var seen=B+"_v_"+IDS[0];
-    if(sessionStorage.getItem(seen))return;
-    sessionStorage.setItem(seen,"1");
-    var d=new Date();
-    var y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),j=String(d.getDate()).padStart(2,"0");
-    var t=new Date(Date.UTC(y,d.getMonth(),d.getDate()));
-    t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));
-    var ys=new Date(Date.UTC(t.getUTCFullYear(),0,1));
-    var w=Math.ceil(((t-ys)/86400000+1)/7);
-    var P=["total",String(y),y+"-"+m,y+"-W"+String(w).padStart(2,"0"),y+"-"+m+"-"+j];
-    var U="https://countapi.mileshilliard.com/api/v1/hit/";
-    for(var a=0;a<3;a++)for(var b2=0;b2<5;b2++)
-      fetch(U+B+"_"+IDS[a]+"_"+P[b2]).catch(function(){});
-    try{
-      var L=window.localStorage;
-      var did=L.getItem(B+"_did");
-      if(!did){
-        var h=function(){try{var o=new Uint8Array(1);crypto.getRandomValues(o);return String("0"+o[0].toString(16)).slice(-2);}catch(e){return String("0"+Math.floor(Math.random()*256).toString(16)).slice(-2);}};
-        did=h()+h();
-        L.setItem(B+"_did",did);
-      }
-      var bk="D"+String(parseInt(did.slice(0,2),16)%64).padStart(2,"0");
-      fetch(U+B+"_"+bk).catch(function(){});
-      fetch(U+B+"_"+bk+"_"+y).catch(function(){});
-      fetch(U+B+"_"+bk+"_"+y+"-"+m).catch(function(){});
-      fetch(U+B+"_"+bk+"_"+y+"-"+m+"-"+j).catch(function(){});
-      fetch(U+B+"_"+IDS[0]+"_"+bk).catch(function(){});
-      fetch(U+B+"_"+IDS[0]+"_"+bk+"_"+y+"-"+m+"-"+j).catch(function(){});
-    }catch(e){}
-  }catch(e){}
-})();
-</script>
-<!-- DROITS_AUTEUR v1 : bandeau de droits d'auteur - ne pas supprimer (insertion automatique idempotente) -->
-<style id="daStyle">
-#daBand{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.35em 1.1em;margin:0;padding:.6em 1em;background:#141a2e;color:#eef1fb;font-family:system-ui,"Segoe UI",Arial,sans-serif;font-size:13px;line-height:1.5;text-align:center;border-top:2px solid #2e3d6b}
-#daBand *{box-sizing:border-box}
-#daBand a{color:#a9c4ff;text-decoration:none}
-#daBand a:hover{text-decoration:underline}
-#daBand button{cursor:pointer;font:inherit;font-size:12.5px;color:#fff;background:#33479c;border:1px solid #6b83d9;border-radius:999px;padding:.3em 1em;margin:.15em 0}
-#daBand button:hover{background:#4258b8}
-#daModal{position:fixed;inset:0;z-index:2147483000;background:rgba(10,14,26,.6);display:flex;align-items:center;justify-content:center;padding:1em}
-#daModal[hidden]{display:none}
-#daCard{background:#fbfbf8;color:#181d31;max-width:660px;width:100%;max-height:84vh;overflow:auto;border-radius:12px;padding:1.3em 1.5em;font:14px/1.6 system-ui,"Segoe UI",Arial,sans-serif;box-shadow:0 14px 44px rgba(0,0,0,.4)}
-#daCard h2{margin:0 0 .4em;font-size:1.15em}
-#daCard h3{margin:1em 0 .3em;font-size:1em}
-#daCard p,#daCard li{margin:.35em 0}
-#daCard ul{margin:.3em 0;padding-left:1.25em}
-#daCard .daClose{float:right;cursor:pointer;border:none;background:#e7e9f2;color:#181d31;border-radius:8px;padding:.28em .8em;font:inherit;font-size:.9em;margin:.1em .2em .6em 0}
-#daCard .daClose:hover{background:#d9dcea}
-#daCard .daLoi{font-size:.88em;color:#2c3247}
-#daCard .daLoi li{margin:.45em 0}
-</style>
-<footer id="daBand">
- <span><strong>&copy; 2026 Yann Merdy</strong> &mdash; Tous droits r&eacute;serv&eacute;s</span>
- <span>Utilisation libre &agrave; des fins &eacute;ducatives uniquement &middot; toute commercialisation du code et du contenu, totale ou partielle, est interdite</span>
- <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a>
- <button type="button" id="daBtn">&copy; Droits d&#39;auteur &amp; textes de loi</button>
-</footer>
-<div id="daModal" hidden>
- <div id="daCard" role="dialog" aria-modal="true" aria-label="Droits d&#39;auteur et textes de loi">
-  <button class="daClose" type="button" id="daClose">Fermer</button>
-  <h2>&copy; 2026 Yann Merdy &mdash; Tous droits r&eacute;serv&eacute;s</h2>
-  <p>Contact : <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a></p>
-  <h3>Utilisation autoris&eacute;e</h3>
-  <p>Seule l&#39;utilisation &agrave; des fins strictement &eacute;ducatives, p&eacute;dagogiques ou personnelles est autoris&eacute;e librement et gratuitement, dans le respect des licences de ce type (licence d&#39;usage non commercial avec attribution de l&#39;auteur, du type Creative Commons BY-NC).</p>
-  <h3>Commercialisation interdite</h3>
-  <p>Toute commercialisation, totale ou partielle, du code et du contenu, de quelque mani&egrave;re que ce soit (vente, location, abonnement, mon&eacute;tisation directe ou indirecte, incorporation dans un produit ou un service payant), est strictement interdite sans autorisation &eacute;crite pr&eacute;alable de l&#39;auteur : yann.merdy@gmail.com.</p>
-  <h3>Textes de loi en vigueur (Code de la propri&eacute;t&eacute; intellectuelle fran&ccedil;ais)</h3>
-  <ul class="daLoi">
-   <li><strong>Article L.111-1</strong> : l&#39;auteur d&#39;une &oelig;uvre de l&#39;esprit jouit, du seul fait de sa cr&eacute;ation, d&#39;un droit de propri&eacute;t&eacute; incorporelle exclusif et opposable &agrave; tous.</li>
-   <li><strong>Articles L.112-1 et L.112-2</strong> : les &oelig;uvres de l&#39;esprit sont prot&eacute;g&eacute;es, quel qu&#39;en soit le genre, la forme d&#39;expression, le m&eacute;rite ou la destination ; le code source est prot&eacute;g&eacute; au m&ecirc;me titre.</li>
-   <li><strong>Article L.121-1</strong> : l&#39;auteur jouit perp&eacute;tuellement du droit au respect de son nom, de sa qualit&eacute; et de son &oelig;uvre (droit moral).</li>
-   <li><strong>Article L.122-4</strong> : toute repr&eacute;sentation ou reproduction, int&eacute;grale ou partielle, faite sans le consentement de l&#39;auteur ou de ses ayants droit est illicite ; il en est de m&ecirc;me de la traduction, de l&#39;adaptation ou de la transformation, par un art ou un proc&eacute;d&eacute; quelconques.</li>
-   <li><strong>Article L.123-1</strong> : les droits patrimoniaux durent soixante-dix ans apr&egrave;s le d&eacute;c&egrave;s de l&#39;auteur.</li>
-   <li><strong>Articles L.335-2 et L.335-3</strong> : toute atteinte port&eacute;e aux droits d&#39;auteur constitue un d&eacute;lit de contrefa&ccedil;on, puni de trois ans d&#39;emprisonnement et de 300 000 euros d&#39;amende.</li>
-  </ul>
- </div>
-</div>
-<script>
-(function(){
- "use strict";
- var b=document.getElementById("daBtn"),m=document.getElementById("daModal"),c=document.getElementById("daClose");
- if(!b||!m||!c){return;}
- function open(e){if(e){e.preventDefault();}m.hidden=false;}
- function close(){m.hidden=true;}
- b.addEventListener("click",open);
- c.addEventListener("click",function(e){e.preventDefault();close();});
- m.addEventListener("click",function(e){if(e.target===m){close();}});
- document.addEventListener("keydown",function(e){if(e.key==="Escape"){close();}});
-})();
-</script>
-<!-- /DROITS_AUTEUR -->
 </body>
 </html>

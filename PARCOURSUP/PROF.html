@@ -1028,6 +1028,50 @@ function dateFr(iso) {
   if (!iso) return '—';
   return iso.slice(0, 10).split('-').reverse().join('/');
 }
+function dateHeureFr(iso) {
+  if (!iso) return '—';
+  var d = iso.slice(0, 10).split('-').reverse().join('/');
+  var h = iso.slice(11, 16);
+  return h ? d + ' à ' + h + ' UTC' : d;
+}
+var DECISIONS_P = {
+  voeu: '🎯 Vœu Parcoursup possible',
+  creuser: '🧐 À creuser encore',
+  ecarte: '❌ Écarté : pas pour moi'
+};
+function renderAnneesHtml(f) {
+  var enq = (f && f.enquetes) || [];
+  if (!enq.length) return '';
+  var items = enq.map(function (x) {
+    var nReps = Array.isArray(x.reps) ? x.reps.length : (x.reps || 0);
+    return '<li style="margin-bottom:6px"><b>' + esc(x.titre || '(sans titre)') + '</b> — ' +
+      (DECISIONS_P[x.decision] || esc(x.decision || '—')) +
+      ' · classée le ' + dateFr(x.d) + ' · ' + nReps + ' répétition(s)' +
+      (typeof x.pct === 'number' ? ' · protocole ' + x.pct + ' %' : '') +
+      (x.oral ? ' · oral : ' + esc(x.oral) : '') +
+      (x.bilan ? '<br><span class="sub">' + esc(x.bilan) + '</span>' : '') + '</li>';
+  }).join('');
+  return '<div class="detail"><b>🗂 Enquêtes classées cette année (' + enq.length + ')</b>' +
+    '<ul style="margin:6px 0;padding-left:18px">' + items + '</ul>' +
+    '<p class="sub">L\'élève peut reprendre l\'un de ces sujets à tout moment depuis sa page.</p></div>';
+}
+function renderAuditHtml(f, idFallback) {
+  var audit = (f && f.audit) || [];
+  var ident = esc((f && f.pseudo) || '(pseudo inconnu)') +
+    (f && f.id ? ' · ID ' + esc(f.id) : (idFallback ? ' · ID ' + esc(idFallback) : ''));
+  var lignes = audit.slice(-10).reverse().map(function (x) {
+    return '<li><b>' + dateHeureFr(x.d) + '</b> — ' + esc(x.a || '') + '</li>';
+  }).join('');
+  var corps = lignes
+    ? '<ul style="margin:6px 0;padding-left:18px">' + lignes + '</ul>' +
+      (audit.length > 10 ? '<p class="sub">' + audit.length + ' événement(s) enregistré(s) au total, 10 plus récents affichés.</p>' : '')
+    : (f && f.maj
+        ? '<p class="sub">Historique détaillé indisponible (fiche publiée avant le 08/12/2026). Dernière modification enregistrée : ' + dateHeureFr(f.maj) + '.</p>'
+        : '<p class="sub">Historique détaillé indisponible (fiche publiée avant le 08/12/2026).</p>');
+  return '<div class="detail"><b>📅 Traçabilité — modifications de la fiche</b>' +
+    '<p class="sub">Fiche remplie en ligne par l\'élève ' + ident + '. Chaque sauvegarde, clôture ou reprise d\'enquête ' +
+    'et changement de mot de passe de l\'élève est horodaté ci-dessous (heure universelle UTC).</p>' + corps + '</div>';
+}
 
 /* ================= Tableau de bord ================= */
 $('btnCharger').onclick = function () {
@@ -1070,13 +1114,15 @@ $('btnCharger').onclick = function () {
       var nComs = (COMS_CACHE[r.e.id] || '').split(/\r?\n/)
         .filter(function (l) { return l.indexOf('AVISC|') === 0; }).length;
       var nNotes = (r.fiche.notes || []).length;
+      var nEnq = (r.fiche.enquetes || []).length;
       d.innerHTML =
         '<div class="statligne"><b style="flex:1">' + esc(r.e.pseudo) + '</b>' +
         '<span class="pill" style="margin-right:6px">🧭 ' + statutGuidageP(r.fiche).ok + '/6</span>' +
         '<span class="pill" style="margin-right:6px">📓 ' + nNotes + '</span>' +
+        '<span class="pill" style="margin-right:6px">🗂 ' + nEnq + '</span>' +
         '<span class="pill" style="margin-right:6px">💬 ' + nComs + '</span>' +
         '<span class="pill ' + (st.pct >= 85 ? 'ok' : st.pct >= 40 ? 'warn' : 'bad') + '">' + st.pct + ' %</span></div>' +
-        '<div class="sub">ID ' + esc(r.e.id) + ' · maj ' + dateFr(r.fiche.maj) + '</div>' +
+        '<div class="sub">ID ' + esc(r.e.id) + ' · dernière modif. ' + dateHeureFr(r.fiche.maj) + '</div>' +
         '<div class="pbar"><div style="width:' + st.pct + '%"></div></div>' +
         '<div class="sub" style="font-size:.72rem">' + st.details.map(function (x) {
           return (x[1] ? '✅' : '⬜') + x[0];
@@ -1208,7 +1254,7 @@ function afficherSecours() {
       '<div class="k">Cahier</div><div>' + (f.notes || []).length + ' note(s)</div>' +
       '<div class="k">Sources</div><div>' + (f.sources || []).length + '</div>' +
       '<div class="k">Répétitions</div><div>' + (f.reps || []).length + '</div>' +
-      '<div class="k">Dernière modif. élève</div><div>' + dateFr(f.maj) + '</div>' +
+      '<div class="k">Dernière modif. élève</div><div>' + dateHeureFr(f.maj) + '</div>' +
     '</div>' +
     renderGuidageHtml(f) + renderNotesHtml(f);
   $('secActions').hidden = false;
@@ -1288,8 +1334,10 @@ function voirDetail(r) {
         '<div class="k">IA</div><div>' + (f.ia.utilise ? 'utilisée · déclarée : ' + (f.ia.declare ? 'oui' : 'non') +
           ' · vérifiée : ' + (f.ia.verifie ? 'oui' : 'non') : 'non utilisée') + '</div>' +
         '<div class="k">Répétitions</div><div class="reps">' + reps + '</div>' +
-        '<div class="k">Dernière modif.</div><div>' + dateFr(f.maj) + '</div>' +
+        '<div class="k">Identifiant élève</div><div>' + esc(f.id || id) + '</div>' +
+        '<div class="k">Dernière modif.</div><div>' + dateHeureFr(f.maj) + '</div>' +
       '</div>' +
+      renderAnneesHtml(f) + renderAuditHtml(f, id) +
       '<div class="detail"><b>Journal</b><div class="kv">' +
         ['j1','j2','j3','j4','j5','j6','j7'].map(function (j) {
           return '<div class="k">' + j.toUpperCase() + '</div><div>' + esc(f.journal[j] || '—') + '</div>';

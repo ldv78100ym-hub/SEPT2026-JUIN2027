@@ -483,6 +483,50 @@ function dateFr(iso) {
   if (!iso) return '—';
   return iso.slice(0, 10).split('-').reverse().join('/');
 }
+function dateHeureFr(iso) {
+  if (!iso) return '—';
+  var d = iso.slice(0, 10).split('-').reverse().join('/');
+  var h = iso.slice(11, 16);
+  return h ? d + ' à ' + h + ' UTC' : d;
+}
+var DECISIONS_C = {
+  voeu: '🎯 Vœu Parcoursup possible',
+  creuser: '🧐 À creuser encore',
+  ecarte: '❌ Écarté : pas pour moi'
+};
+function renderAnneesHtml(f) {
+  var enq = (f && f.enquetes) || [];
+  if (!enq.length) return '';
+  var items = enq.map(function (x) {
+    var nReps = Array.isArray(x.reps) ? x.reps.length : (x.reps || 0);
+    return '<li style="margin-bottom:6px"><b>' + esc(x.titre || '(sans titre)') + '</b> — ' +
+      (DECISIONS_C[x.decision] || esc(x.decision || '—')) +
+      ' · classée le ' + dateFr(x.d) + ' · ' + nReps + ' répétition(s)' +
+      (typeof x.pct === 'number' ? ' · protocole ' + x.pct + ' %' : '') +
+      (x.oral ? ' · oral : ' + esc(x.oral) : '') +
+      (x.bilan ? '<br><span class="sub">' + esc(x.bilan) + '</span>' : '') + '</li>';
+  }).join('');
+  return '<div class="detail"><b>🗂 Enquêtes classées cette année (' + enq.length + ')</b>' +
+    '<ul style="margin:6px 0;padding-left:18px">' + items + '</ul>' +
+    '<p class="sub">L\'élève peut reprendre l\'un de ces sujets à tout moment depuis sa page.</p></div>';
+}
+function renderAuditHtml(f, idFallback) {
+  var audit = (f && f.audit) || [];
+  var ident = esc((f && f.pseudo) || '(pseudo inconnu)') +
+    (f && f.id ? ' · ID ' + esc(f.id) : (idFallback ? ' · ID ' + esc(idFallback) : ''));
+  var lignes = audit.slice(-10).reverse().map(function (x) {
+    return '<li><b>' + dateHeureFr(x.d) + '</b> — ' + esc(x.a || '') + '</li>';
+  }).join('');
+  var corps = lignes
+    ? '<ul style="margin:6px 0;padding-left:18px">' + lignes + '</ul>' +
+      (audit.length > 10 ? '<p class="sub">' + audit.length + ' événement(s) enregistré(s) au total, 10 plus récents affichés.</p>' : '')
+    : (f && f.maj
+        ? '<p class="sub">Historique détaillé indisponible (fiche publiée avant le 08/12/2026). Dernière modification enregistrée : ' + dateHeureFr(f.maj) + '.</p>'
+        : '<p class="sub">Historique détaillé indisponible (fiche publiée avant le 08/12/2026).</p>');
+  return '<div class="detail"><b>📅 Traçabilité — modifications de la fiche</b>' +
+    '<p class="sub">Fiche remplie en ligne par l\'élève ' + ident + '. Chaque sauvegarde, clôture ou reprise d\'enquête ' +
+    'et changement de mot de passe de l\'élève est horodaté ci-dessous (heure universelle UTC).</p>' + corps + '</div>';
+}
 
 /* ---- renderNotesHtml (repris de la console enseignant) ---- */
 function renderNotesHtml(f) {
@@ -739,14 +783,17 @@ function chargerClasse() {
       d.className = 'elv';
       if (r.fiche) {
         var st = statutFiche(r.fiche);
-        var fresher = (r.fiche.maj || '') > (r.date || '');
+        var majPub = r.e.maj || '';
+        var fresher = majPub > (r.date || '');
+        var nEnq = (r.fiche.enquetes || []).length;
         d.innerHTML = '<b>' + esc(r.fiche.pseudo || r.e.pseudo) + '</b>' +
           '<span class="pill ' + (st.pct >= 85 ? 'ok' : 'warn') + '" style="float:right">' + st.pct + ' %</span>' +
           '<div class="pbar"><div style="width:' + st.pct + '%"></div></div>' +
           '<span class="pill" style="margin:6px 6px 0 0">🧭 ' + statutGuidageP(r.fiche).ok + '/6</span>' +
+          '<span class="pill" style="margin:6px 6px 0 0">🗂 ' + nEnq + '</span>' +
           '<span class="pill" style="margin:6px 6px 0 0">💬 ' + ((COMS_CACHE[r.e.id] || '').split(/\r?\n/).filter(function (l) { return l.indexOf('AVISC|') === 0; }).length) + '</span>' +
-          (fresher ? '<span class="pill warn" style="margin:6px 0 0 0">vue à actualiser</span>' : '') +
-          '<p class="sub" style="margin:8px 0 0">vue du ' + dateFr(r.date) + ' · fiche modifiée le ' + dateFr(r.fiche.maj) + '</p>';
+          (fresher ? '<span class="pill warn" style="margin:6px 0 0 0">maj publiée le ' + dateFr(majPub) + '</span>' : '') +
+          '<p class="sub" style="margin:8px 0 0">vue du ' + dateFr(r.date) + ' · dernière modif. élève ' + dateHeureFr(r.fiche.maj) + '</p>';
         d.style.cursor = 'pointer';
         d.onclick = function () { voirDetail(r); };
       } else {
@@ -773,13 +820,14 @@ function voirDetail(r) {
   var srcs = (f.sources || []).map(function (s) {
     return '<li>' + esc(s.t) + ' <span class="sub">(' + esc(s.k) + ')</span> — ' + esc(s.d || '') + '</li>';
   }).join('') || '<li>—</li>';
-  var fresher = (f.maj || '') > (r.date || '');
+  var fresher = (r.e.maj || '') > (r.date || '');
   var h =
     '<div class="card" id="detailCard">' +
       '<h2>Fiche de ' + esc(f.pseudo || r.e.pseudo) + ' <span class="pill ' +
       (st.pct >= 85 ? 'ok' : 'warn') + '" style="margin-left:6px">' + st.pct + ' %</span></h2>' +
       (fresher ? '<div class="msg warn">Cette vue équipe date du ' + dateFr(r.date) +
-        ' ; l\'élève a modifié sa fiche le ' + dateFr(f.maj) + ' : demandez au professeur de l\'actualiser si besoin.</div>' : '') +
+        ' ; l\'élève a publié une mise à jour de sa fiche le ' + dateFr(r.e.maj) +
+        ' : demandez au professeur d\'actualiser la vue si besoin.</div>' : '') +
       '<div class="kv">' +
         '<div class="k">Sujet</div><div>' + esc(f.sujet.type || '—') + ' : ' + esc(f.sujet.titre || '—') + '</div>' +
         '<div class="k">Motivation</div><div>' + esc(f.sujet.motivation || '—') + '</div>' +

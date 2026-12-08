@@ -339,7 +339,8 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
     <h2><span class="num">7</span>Mes enquêtes de l'année <span id="stAnnee" class="pill bad">0</span></h2>
     <p class="hint">L'année ne s'arrête pas à une seule enquête : tu vas en mener <b>plusieurs</b>,
     jusqu'à ton inscription sur Parcoursup. Quand une enquête est terminée (oral passé ou sujet
-    épuisé), classe-la ici avec ton bilan, puis passe au sujet suivant. Au moment de tes vœux sur
+    épuisé), classe-la ici avec ton bilan, puis passe au sujet suivant. Tu peux <b>revenir à tout
+    moment sur un sujet antérieur</b> avec le bouton «&nbsp;Reprendre ce sujet&nbsp;». Au moment de tes vœux sur
     parcoursup.fr, commence par tes enquêtes classées «&nbsp;vœu possible&nbsp;».</p>
     <div id="anneeSynthese"></div>
     <div style="margin-top:8px">
@@ -467,7 +468,15 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
     <div id="saveZone" hidden>
       <div id="saveMsg"></div>
       <div class="hint" id="saveTaille"></div>
-      <details style="margin-top:8px"><summary class="hint">Gestes avancés (uniquement si le professeur vous le demande)</summary>
+    <details style="margin-top:8px"><summary class="hint">🕘 Historique de ma fiche (traçabilité)</summary>
+      <p class="hint">Chaque action importante (sauvegarde, clôture ou reprise d'une enquête, changement
+      de mot de passe) est datée et enregistrée <b>dans votre fiche chiffrée</b>. Votre professeur et
+      l'équipe pédagogique peuvent donc savoir <b>quand</b> votre fiche a été modifiée et <b>par
+      qui</b> : elle porte votre pseudo et votre ID, et seuls vous et votre professeur pouvez la
+      produire. C'est une garantie de confiance, dans les deux sens.</p>
+      <div id="histZone"></div>
+    </details>
+    <details style="margin-top:8px"><summary class="hint">Gestes avancés (uniquement si le professeur vous le demande)</summary>
         <div style="margin-top:8px">
           <button class="btn ghost small" id="btnSecoursManuel">🛟 Retélécharger ma sauvegarde .json</button>
           <button class="btn ghost small" id="btnTelecharger">⬇️ Télécharger mon fichier chiffré</button>
@@ -706,7 +715,8 @@ var chrono = { t0: null, timer: null };
 
 function ficheVide() {
   return {
-    v: 1, pseudo: CFG.pseudo, classe: CFG.classe, cc: b64Alea(32), notes: [],
+    v: 1, id: CFG.id, pseudo: CFG.pseudo, classe: CFG.classe, cc: b64Alea(32), notes: [],
+    audit: [],
     guidage: guidageVide(),
     sujet: { type: "", titre: "", motivation: "" },
     enquetes: [],
@@ -861,10 +871,13 @@ function construireFiche() {
   $('iaZone').hidden = !ET.ia.utilise;
   ET.notes = ET.notes || [];
   ET.enquetes = ET.enquetes || [];
+  ET.audit = ET.audit || [];
+  if (!ET.id) ET.id = CFG.id;
   construireGuidage();
   renderNotes();
   majNotesStats();
   renderAnnee();
+  renderHistorique();
   majStatut();
 }
 
@@ -914,6 +927,31 @@ function majStatut() {
 }
 
 /* ================= Enquêtes de l'année (plusieurs sujets jusqu'à Parcoursup) ================= */
+/* Traçabilité : chaque action importante de l'élève est datée et voyage chiffrée
+   dans la fiche (professeur + équipe pédagogique peuvent lire qui a fait quoi, et quand). */
+var MAX_AUDIT = 40;
+function auditAjouter(action) {
+  if (!ET) return;
+  ET.audit = ET.audit || [];
+  ET.audit.push({ d: aujourdhui(), a: String(action).slice(0, 120) });
+  if (ET.audit.length > MAX_AUDIT) ET.audit = ET.audit.slice(-MAX_AUDIT);
+}
+function dateHeureFr(iso) {
+  if (!iso) return '—';
+  return iso.slice(0, 10).split('-').reverse().join('/') + ' à ' + iso.slice(11, 16);
+}
+function renderHistorique() {
+  if (!ET || !$('histZone')) return;
+  ET.audit = ET.audit || [];
+  $('histZone').innerHTML = ET.audit.length ?
+    '<ul style="margin:6px 0;padding-left:18px;font-size:.85rem">' +
+      ET.audit.slice(-8).reverse().map(function (x) {
+        return '<li><b>' + esc(dateHeureFr(x.d)) + '</b> — ' + esc(x.a) + '</li>';
+      }).join('') + '</ul>' +
+    (ET.audit.length > 8 ? '<p class="hint">' + ET.audit.length + ' événement(s) enregistré(s) au total (8 plus récents affichés).</p>' : '') :
+    '<p class="hint">Aucun événement pour l\'instant : le premier apparaîtra à votre prochaine sauvegarde.</p>';
+}
+
 var TYPES_SUJET = { metier: 'Un métier', formation: 'Une formation', parcours: 'Un parcours complet' };
 var DECISIONS = {
   voeu: '🎯 Vœu Parcoursup possible',
@@ -956,6 +994,7 @@ function renderAnnee() {
     var cls = e.decision === 'voeu' ? 'ok' : (e.decision === 'ecarte' ? 'bad' : 'warn');
     var ch = (e.chiffres && (e.chiffres[0] || e.chiffres[1]))
       ? ' · chiffres : ' + esc((e.chiffres[0] || '—') + ' · ' + (e.chiffres[1] || '—')) : '';
+    var nReps = Array.isArray(e.reps) ? e.reps.length : (e.reps || 0);
     return '<div class="card" style="border-left:4px solid var(--accent);margin-bottom:10px">' +
       '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
       '<b style="flex:1">' + (TYPES_SUJET[e.type] ? esc(TYPES_SUJET[e.type]) + ' — ' : '') + esc(e.titre || '(sans titre)') + '</b>' +
@@ -965,7 +1004,8 @@ function renderAnnee() {
       (e.bilan ? '<p style="margin:6px 0;white-space:pre-wrap">' + esc(e.bilan) + '</p>' : '') +
       (e.oral ? '<div class="hint">🎤 Mon oral : ' + esc(e.oral) + '</div>' : '') +
       (typeof e.pct === 'number'
-        ? '<div class="hint">Protocole mené à ' + e.pct + ' % · ' + (e.reps || 0) + ' répétition(s) chronométrée(s)' + ch + '</div>' : '') +
+        ? '<div class="hint">Protocole mené à ' + e.pct + ' % · ' + nReps + ' répétition(s) chronométrée(s)' + ch + '</div>' : '') +
+      '<button class="btn small violet" data-rep="' + i + '" type="button">↩️ Reprendre ce sujet</button> ' +
       '<button class="btn ghost small" data-supe="' + i + '" type="button">🗑 Retirer de ma liste</button></div>';
   }).join('') : '';
   Array.prototype.forEach.call(l.querySelectorAll('button[data-supe]'), function (b) {
@@ -977,6 +1017,67 @@ function renderAnnee() {
       sauvegardeLocale();
     };
   });
+  Array.prototype.forEach.call(l.querySelectorAll('button[data-rep]'), function (b) {
+    b.onclick = function () { reprendreEnquete(parseInt(b.dataset.rep, 10)); };
+  });
+}
+
+function reprendreEnquete(i) {
+  lireFiche();
+  var e = ET.enquetes[i];
+  if (!e || typeof e !== 'object') return;
+  var courant = ET.sujet && ET.sujet.titre;
+  var msg = 'Reprendre l\'enquête « ' + (e.titre || '') + ' » ?\n\n' +
+    'Son sujet, son plan en 5 parties, ses chiffres clés, sa déclaration IA et ses répétitions ' +
+    'chronométrées reviennent dans ta fiche (les enquêtes classées avant le 08/12/2026 n\'ont pas ' +
+    'de plan conservé), et elle quitte la liste des enquêtes classées.\n' +
+    'Les sources et le journal (Jours 1 à 7) sont remis à zéro : tout reste consultable dans ton cahier 📓.';
+  if (courant) msg += '\n\nTon enquête en cours « ' + courant + ' » sera automatiquement classée « à creuser » pour ne rien perdre.';
+  if (!window.confirm(msg)) return;
+  var sauvReprise = JSON.stringify(ET);
+  var ancien = {
+    sujet: { type: ET.sujet.type, titre: ET.sujet.titre, motivation: ET.sujet.motivation },
+    plan: { accroche: ET.plan.accroche || '', concret: ET.plan.concret || '',
+            chemin: ET.plan.chemin || '', surprise: ET.plan.surprise || '', avis: ET.plan.avis || '' },
+    chiffres: (ET.chiffres || []).slice(),
+    reps: (ET.reps || []).slice(0, 10),
+    ia: { utilise: !!ET.ia.utilise, declare: !!ET.ia.declare, verifie: !!ET.ia.verifie },
+    pct: statutFiche(ET).pct
+  };
+  ET.enquetes.splice(i, 1);
+  if (ancien.sujet.titre) {
+    ET.enquetes.push({
+      d: aujourdhui(), type: ancien.sujet.type, titre: ancien.sujet.titre,
+      motivation: ancien.sujet.motivation, bilan: '', decision: 'creuser', oral: '',
+      pct: ancien.pct, reps: ancien.reps,
+      chiffres: [ancien.chiffres[0] || '', ancien.chiffres[1] || ''],
+      plan: ancien.plan, ia: ancien.ia
+    });
+  }
+  ET.sujet = { type: e.type || '', titre: e.titre || '', motivation: e.motivation || '' };
+  ET.plan = (e.plan && typeof e.plan === 'object')
+    ? { accroche: e.plan.accroche || '', concret: e.plan.concret || '', chemin: e.plan.chemin || '',
+        surprise: e.plan.surprise || '', avis: e.plan.avis || '' }
+    : { accroche: '', concret: '', chemin: '', surprise: '', avis: '' };
+  ET.chiffres = [e.chiffres && e.chiffres[0] || '', e.chiffres && e.chiffres[1] || ''];
+  ET.reps = Array.isArray(e.reps) ? e.reps.slice() : [];
+  ET.ia = (e.ia && typeof e.ia === 'object')
+    ? { utilise: !!e.ia.utilise, declare: !!e.ia.declare, verifie: !!e.ia.verifie }
+    : { utilise: false, declare: false, verifie: false };
+  ET.sources = [];
+  ET.journal = { j1: '', j2: '', j3: '', j4: '', j5: '', j6: '', j7: '' };
+  if (JSON.stringify(ET).length > 55000) {
+    ET = JSON.parse(sauvReprise);
+    construireFiche();
+    $('clotureMsg').innerHTML = '<div class="msg bad">Ta fiche dépasserait la taille maximale (60 000 caractères) : retire une enquête classée ou allège ton cahier de recherche, puis réessaie.</div>';
+    return;
+  }
+  auditAjouter('reprise de l\'enquête « ' + String(e.titre || '').slice(0, 60) + ' »');
+  construireFiche();
+  sauvegardeLocale();
+  $('formCloture').hidden = true;
+  $('clotureMsg').innerHTML = '<div class="msg ok">↩️ Enquête « ' + esc(e.titre || '') + ' » reprise : elle est de retour dans «&nbsp;Mon sujet&nbsp;», avec son plan. Publie (onglet 🔐) pour l\'envoyer au professeur.</div>';
+  $('cardSujet').scrollIntoView({ behavior: 'smooth' });
 }
 
 $('btnCloturer').onclick = function () {
@@ -1009,9 +1110,12 @@ $('btnClotureOk').onclick = function () {
     return;
   }
   if (!window.confirm('Classer cette enquête et basculer sur un nouveau sujet ?\n\n' +
-      'Sujet, sources, journal (Jours 1 à 7), plan, chiffres clés, déclaration IA et répétitions ' +
-      'de l\'enquête en cours seront remis à zéro.\n' +
+      'Sujet, sources et journal (Jours 1 à 7) de l\'enquête en cours seront remis à zéro.\n' +
+      'Le plan en 5 parties, les chiffres clés, la déclaration IA et les répétitions sont conservés ' +
+      'dans la trace classée : tu pourras revenir sur ce sujet à tout moment (bouton « Reprendre ce sujet »).\n' +
       'Ton cahier de recherche 📓 et tes enquêtes déjà classées sont conservés.')) return;
+  var sauvCloture = JSON.stringify(ET);
+  var titreCloture = ET.sujet.titre;
   ET.enquetes.push({
     d: aujourdhui(),
     type: ET.sujet.type,
@@ -1021,8 +1125,11 @@ $('btnClotureOk').onclick = function () {
     decision: $('clDecision').value,
     oral: txt('clOral', 120),
     pct: statutFiche(ET).pct,
-    reps: (ET.reps || []).length,
-    chiffres: [ET.chiffres[0] || '', ET.chiffres[1] || '']
+    reps: (ET.reps || []).slice(0, 10),
+    chiffres: [ET.chiffres[0] || '', ET.chiffres[1] || ''],
+    plan: { accroche: ET.plan.accroche || '', concret: ET.plan.concret || '',
+            chemin: ET.plan.chemin || '', surprise: ET.plan.surprise || '', avis: ET.plan.avis || '' },
+    ia: { utilise: !!ET.ia.utilise, declare: !!ET.ia.declare, verifie: !!ET.ia.verifie }
   });
   ET.sujet = { type: '', titre: '', motivation: '' };
   ET.sources = [];
@@ -1031,6 +1138,13 @@ $('btnClotureOk').onclick = function () {
   ET.chiffres = ['', ''];
   ET.ia = { utilise: false, declare: false, verifie: false };
   ET.reps = [];
+  if (JSON.stringify(ET).length > 55000) {
+    ET = JSON.parse(sauvCloture);
+    construireFiche();
+    $('clotureMsg').innerHTML = '<div class="msg bad">Ta fiche dépasserait la taille maximale (60 000 caractères) : retire une enquête classée ou allège ton cahier de recherche, puis réessaie.</div>';
+    return;
+  }
+  auditAjouter('clôture de l\'enquête « ' + String(titreCloture).slice(0, 60) + ' »');
   construireFiche();
   sauvegardeLocale();
   $('formCloture').hidden = true;
@@ -1186,7 +1300,7 @@ function chiffrerEtSauvegarder() {
   });
 }
 
-$('btnSauvegarder').onclick = function () { chiffrerEtSauvegarder(); };
+$('btnSauvegarder').onclick = function () { auditAjouter('fiche sauvegardée en ligne et en local'); chiffrerEtSauvegarder(); };
 $('btnTelecharger').onclick = function () {
   if (!DERNIER_BLOCS) {
     $('saveMsg').innerHTML = '<div class="msg warn">Cliquez d\'abord sur ☁️ Sauvegarder en ligne et en local.</div>';
@@ -1387,6 +1501,7 @@ $('btnMdp').onclick = function () {
   if (n !== n2) { m.innerHTML = '<div class="msg bad">La confirmation ne correspond pas.</div>'; return; }
   MDP = n;
   m.innerHTML = '<div class="msg ok">Nouveau mot de passe actif : votre fiche va être rechiffrée et sauvegardée.</div>';
+  auditAjouter('changement de mot de passe (fiche rechiffrée)');
   montrer('save');
   chiffrerEtSauvegarder();
 };

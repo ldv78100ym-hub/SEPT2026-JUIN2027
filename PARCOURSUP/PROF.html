@@ -95,7 +95,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
   <div>
     <h1>Console enseignant PARCOURSUP</h1>
     <div class="sub">Modération, validation et lecture des fiches chiffrées — tout se passe dans votre navigateur</div>
-    <div class="sub" style="font-size:.72rem">Console <b>v4</b> · publiée le 08/12/2026 à 19:30</div>
+    <div class="sub" style="font-size:.72rem">Console <b>v5</b> · publiée le 08/12/2026 à 19:50</div>
   </div>
 </header>
 
@@ -254,9 +254,17 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
     ci-dessous, puis attribuez chaque pseudo à son élève. Les noms sont conservés
     <b>uniquement dans ce navigateur</b> : jamais envoyés, jamais écrits dans un fichier, absents du
     dépôt GitHub. Une fois enregistrés, la console affiche les vrais noms à la place des pseudos
-    dans le tableau de bord, l&#39;implication, les fiches et les listes.</p>
+    dans le tableau de bord, l&#39;implication, les fiches et les listes. Pour que la correspondance reste
+    <b>pérenne</b> : chaque enregistrement télécharge une copie de secours (fichier local, jamais envoyé) ;
+    en cas de nettoyage du navigateur ou de changement d&#39;ordinateur, restaurez-la d&#39;un clic ci-dessous.</p>
     <div class="statligne" style="margin:8px 0">
       <input type="file" id="nomsCsv" accept=".csv,.txt" style="max-width:340px">
+    </div>
+    <div class="statligne" style="margin:8px 0;gap:8px;flex-wrap:wrap">
+      <button class="btn ghost small" type="button" id="btnNomsFichier">💾 Copie de secours (.json)</button>
+      <label class="btn ghost small" style="margin:0">♻️ Restaurer une copie
+        <input type="file" id="nomsRestaurer" accept=".json,.txt" hidden>
+      </label>
     </div>
     <div class="sub" id="nomsStatut"></div>
     <div id="nomsZone"></div>
@@ -661,8 +669,8 @@ var PSUP = (function () {
 if (typeof module !== 'undefined' && module.exports) module.exports = PSUP;
 </script>
 <script>
-var VERSION_NUM = 4;
-var VERSION_TXT = 'v4 · publiée le 08/12/2026 à 19:30 (heure de Paris)';
+var VERSION_NUM = 5;
+var VERSION_TXT = 'v5 · publiée le 08/12/2026 à 19:50 (heure de Paris)';
 function lireVersionTexte(page) {
   var p = page.indexOf('var VERSION_TXT = ');
   if (p < 0) return '';
@@ -2244,8 +2252,9 @@ function rendreNomsZone() {
       });
       try { localStorage.setItem(CLE_NOMS_REELS, JSON.stringify(m)); } catch (e) {}
       NOMS_REELS = m;
+      if (n) telechargerNomsReels();
       rendreNomsZone();
-      rendNomsMsg('<div class="msg ok">✔ ' + n + ' nom(s) réel(s) enregistré(s) dans ce navigateur : rien n&#39;a été envoyé ni écrit dans un fichier. Cliquez sur 🔄 Actualiser dans le tableau de bord pour voir les noms.</div>');
+      rendNomsMsg('<div class="msg ok">✔ ' + n + ' nom(s) réel(s) enregistré(s) dans ce navigateur. <b>Copie de secours téléchargée</b> (PARCOURSUP_noms_reels.json, fichier local à conserver) : elle restaure les noms en un clic si le navigateur est nettoyé. Cliquez sur 🔄 Actualiser dans le tableau de bord pour voir les noms.</div>');
     };
     $('btnNomsCsvOff').onclick = function () {
       NOMS_CSV_NOMS = [];
@@ -2263,6 +2272,55 @@ function rendreNomsZone() {
     zone.innerHTML = '<div class="msg bad">Liste des élèves introuvable : vérifiez votre connexion internet puis rouvrez cet onglet.</div>';
   });
 }
+function telechargerNomsReels() {
+  var noms = {}, nb = 0;
+  Object.keys(NOMS_REELS).forEach(function (k) { if (NOMS_REELS[k]) { noms[k] = NOMS_REELS[k]; nb++; } });
+  if (!nb) {
+    rendNomsMsg('<div class="msg warn">Aucun nom enregistré pour le moment : il n&#39;y a rien à sauvegarder.</div>');
+    return;
+  }
+  var paquet = { __parcoursup_noms: 1, sauvegarde: new Date().toISOString(), noms: noms };
+  var blob = new Blob([JSON.stringify(paquet, null, 2)], { type: 'application/json' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'PARCOURSUP_noms_reels.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+}
+function restaurerNomsReels(texte) {
+  var o = null;
+  try { o = JSON.parse(texte); } catch (e) { return { ok: false, message: 'Fichier illisible : ce n&#39;est pas une sauvegarde des noms.' }; }
+  var noms = (o && o.noms && typeof o.noms === 'object') ? o.noms : ((o && typeof o === 'object') ? o : null);
+  if (!noms) return { ok: false, message: 'Structure inconnue : utilisez le fichier PARCOURSUP_noms_reels.json produit par la console.' };
+  var m = {}, n = 0;
+  Object.keys(noms).forEach(function (k) {
+    var v = noms[k];
+    if (k && typeof v === 'string' && v) { m[k] = v; n++; }
+  });
+  if (!n) return { ok: false, message: 'Aucun nom trouvé dans ce fichier.' };
+  try { localStorage.setItem(CLE_NOMS_REELS, JSON.stringify(m)); } catch (e) {}
+  NOMS_REELS = m;
+  return { ok: true, n: n };
+}
+$('btnNomsFichier').onclick = telechargerNomsReels;
+$('nomsRestaurer').addEventListener('change', function () {
+  var f = this.files && this.files[0];
+  if (!f) return;
+  var fr = new FileReader();
+  fr.onload = function () {
+    var res = restaurerNomsReels(String(fr.result || ''));
+    rendreNomsZone();
+    if (res.ok) {
+      rendNomsMsg('<div class="msg ok">✔ ' + res.n + ' nom(s) réel(s) restauré(s) depuis votre copie de secours. Cliquez sur 🔄 Actualiser dans le tableau de bord pour voir les noms.</div>');
+    } else {
+      rendNomsMsg('<div class="msg bad">' + res.message + '</div>');
+    }
+    $('nomsRestaurer').value = '';
+  };
+  fr.readAsText(f, 'utf-8');
+});
 $('nomsCsv').addEventListener('change', function () {
   var f = this.files && this.files[0];
   if (!f) return;

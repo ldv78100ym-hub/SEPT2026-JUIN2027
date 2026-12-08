@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Derniere verification automatique : 2026-12-07
-"""
+"""Relance 2026-12-08
+
 Bandeau « Droits d'auteur » v1 - ajout idempotent sur tous les fichiers HTML du depot.
 
 - Insere en bas de chaque page (avant </body>, sinon avant </html>, sinon a la fin)

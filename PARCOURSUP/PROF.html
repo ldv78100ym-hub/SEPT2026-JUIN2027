@@ -144,8 +144,15 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
     <button class="btn" id="btnCharger">🔄 Actualiser maintenant</button>
     <span id="bordStats" class="sub"></span>
     <div id="bordMsg"></div>
+    <div id="alertesSession"></div>
   </div>
   <div class="grid" id="bordGrid"></div>
+  <div class="card" id="cardImplication" hidden>
+    <h2>📈 Implication des élèves</h2>
+    <p class="sub">Synthèse de ce que chaque élève a réellement fait dans sa page (fiche déchiffrée localement). Barres triées de la plus forte implication à la plus faible.</p>
+    <div id="chartImplication"></div>
+    <p class="sub" style="font-size:.72rem">Implication sur 100 : protocole 35 % + guidage 15 % + journal 7 jours 10 % + sources 10 % + répétitions 10 % + enquêtes classées 10 % + cahier 5 % + activité traçable 5 %. Fiches antérieures au 08/12/2026 : activité non comptée.</p>
+  </div>
   <div id="bordDetail"></div>
 </div>
 
@@ -1073,6 +1080,53 @@ function renderAuditHtml(f, idFallback) {
     'et changement de mot de passe de l\'élève est horodaté ci-dessous (heure universelle UTC).</p>' + corps + '</div>';
 }
 
+/* ================= Alertes de session + implication ================= */
+/* La console mémorise sur ce navigateur (localStorage) une signature de chaque fiche
+   à chaque affichage du tableau de bord : à la visite suivante, chaque fiche modifiée
+   (ou inchangée) est signalée. Signature = traçabilité (audit) si présente, sinon
+   date de dernière modification (vue équipe : date de publication élève). */
+var CLE_VISITE_SESSION = 'psupDerniereVisiteProf';
+function lireVisite() {
+  try { return JSON.parse(localStorage.getItem(CLE_VISITE_SESSION) || '{}'); } catch (e) { return {}; }
+}
+function ecrireVisite(v) {
+  try { localStorage.setItem(CLE_VISITE_SESSION, JSON.stringify(v)); } catch (e) {}
+}
+function signatureFiche(f) {
+  var a = (f && f.audit) || [];
+  return a.length ? (a.length + ':' + (a[a.length - 1].d || '')) : ((f && f.maj) || '');
+}
+function scoreImplication(f, st) {
+  var jr = ['j1','j2','j3','j4','j5','j6','j7'].filter(function (j) { return (f.journal || {})[j]; }).length;
+  var src = (f.sources || []).filter(function (x) { return x && x.t && x.k; }).length;
+  return Math.round(Math.min(100,
+    0.35 * st.pct +
+    15 * Math.min(statutGuidageP(f).ok, 6) / 6 +
+    10 * Math.min(jr, 7) / 7 +
+    10 * Math.min(src, 4) / 4 +
+    10 * Math.min((f.reps || []).length, 3) / 3 +
+    5 * Math.min((f.notes || []).length, 3) / 3 +
+    10 * Math.min((f.enquetes || []).length, 3) / 3 +
+    5 * Math.min((f.audit || []).length, 10) / 10));
+}
+function svgImplication(entrees) {
+  var l = entrees.slice().sort(function (a, b) { return b.score - a.score; });
+  if (!l.length) return '<p class="sub">Aucune fiche lisible pour le graphique.</p>';
+  var W = 760, RH = 30, H = l.length * RH + 36;
+  var s = [];
+  l.forEach(function (x, i) {
+    var y = i * RH + 26;
+    var col = x.score >= 70 ? '#047857' : (x.score >= 40 ? '#b45309' : '#b91c1c');
+    s.push('<text x="0" y="' + (y + 11) + '" font-size="12" font-weight="bold">' + esc(String(x.nom).slice(0, 18)) + '</text>' +
+      '<rect x="150" y="' + y + '" width="' + (W - 230) + '" height="14" rx="7" fill="#e8edf7"></rect>' +
+      '<rect x="150" y="' + y + '" width="' + Math.max(2, Math.round((W - 230) * x.score / 100)) + '" height="14" rx="7" fill="' + col + '"></rect>' +
+      '<text x="' + (W - 64) + '" y="' + (y + 11) + '" font-size="12" font-weight="bold">' + x.score + '</text>');
+  });
+  s.push('<text x="150" y="' + (H - 5) + '" font-size="10" fill="#66708a">0</text>' +
+    '<text x="' + (W - 80) + '" y="' + (H - 5) + '" font-size="10" fill="#66708a" text-anchor="end">100 = implication maximale</text>');
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;max-width:880px" role="img" aria-label="Implication des élèves">' + s.join('') + '</svg>';
+}
+
 /* ================= Tableau de bord ================= */
 $('btnCharger').onclick = function () {
   if (!CLEPRIV) {
@@ -1107,6 +1161,12 @@ $('btnCharger').onclick = function () {
       complets + ' au protocole complet · ' + ko.length + ' en échec.';
     var g = $('bordGrid');
     g.innerHTML = '';
+    var ancienne = lireVisite();
+    var nouvelle = {};
+    var modifiees = [];
+    var pourChart = [];
+    var premiereVisite = Object.keys(ancienne).length === 0;
+    var maintenant = new Date().toISOString();
     ok.forEach(function (r, idx) {
       var st = statutFiche(r.fiche);
       var d = document.createElement('div');
@@ -1115,6 +1175,17 @@ $('btnCharger').onclick = function () {
         .filter(function (l) { return l.indexOf('AVISC|') === 0; }).length;
       var nNotes = (r.fiche.notes || []).length;
       var nEnq = (r.fiche.enquetes || []).length;
+      var sig = signatureFiche(r.fiche);
+      var vu = ancienne[r.e.id];
+      nouvelle[r.e.id] = { sig: sig, date: maintenant };
+      pourChart.push({ nom: r.e.pseudo, score: scoreImplication(r.fiche, st) });
+      var badgeSession;
+      if (!vu) badgeSession = '<span class="pill" style="margin:6px 6px 0 0">🆕 première visite : comparaison dès la prochaine actualisation</span>';
+      else if (vu.sig === sig) badgeSession = '<span class="pill" style="margin:6px 6px 0 0">😴 inchangée depuis votre dernière visite</span>';
+      else {
+        modifiees.push(r.e.pseudo);
+        badgeSession = '<span class="pill ok" style="margin:6px 6px 0 0">🔔 modifiée depuis votre dernière visite</span>';
+      }
       d.innerHTML =
         '<div class="statligne"><b style="flex:1">' + esc(r.e.pseudo) + '</b>' +
         '<span class="pill" style="margin-right:6px">🧭 ' + statutGuidageP(r.fiche).ok + '/6</span>' +
@@ -1127,6 +1198,7 @@ $('btnCharger').onclick = function () {
         '<div class="sub" style="font-size:.72rem">' + st.details.map(function (x) {
           return (x[1] ? '✅' : '⬜') + x[0];
         }).join(' ') + '</div>' +
+        '<div style="margin-top:6px">' + badgeSession + '</div>' +
         '<div style="margin-top:8px" class="noprint">' +
         '<button class="btn small" data-i="' + idx + '">👁 Lire & commenter</button> ' +
         '<a class="btn ghost small" target="_blank" rel="noopener" href="' + CFG.base + 'ELEVES/' +
@@ -1142,6 +1214,15 @@ $('btnCharger').onclick = function () {
         '</div><div class="sub" style="font-size:.72rem">Clé privée obsolète ou fichier endommagé ? Mot de passe perdu ? Demandez son fichier PSUP_secours_ELEVExx.json à l\'élève (onglet 🛟 Restaurer).</div>';
       g.appendChild(d);
     });
+    ko.forEach(function (r) { if (ancienne[r.e.id]) nouvelle[r.e.id] = ancienne[r.e.id]; });
+    ecrireVisite(nouvelle);
+    $('alertesSession').innerHTML = !ok.length ? '' : (premiereVisite
+      ? '<div class="msg warn">Première visite enregistrée sur ce navigateur : chaque modification de fiche sera signalée ici à partir de maintenant.</div>'
+      : (modifiees.length
+        ? '<div class="msg warn">🔔 ' + modifiees.length + ' fiche(s) modifiée(s) depuis votre dernière session : ' + modifiees.map(esc).join(', ') + '</div>'
+        : '<div class="msg ok">Aucune fiche modifiée depuis votre dernière session.</div>'));
+    $('cardImplication').hidden = !pourChart.length;
+    $('chartImplication').innerHTML = svgImplication(pourChart);
     $('bordMsg').innerHTML = ok.length ? '<div class="msg ok">Lecture locale terminée.</div>' : '';
   }).catch(function (e) {
     $('bordMsg').innerHTML = '<div class="msg bad">' + esc(e.message) + '</div>';

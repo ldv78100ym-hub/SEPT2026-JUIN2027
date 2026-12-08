@@ -83,7 +83,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
     <div class="sub">Lecture des fiches que le professeur vous a partagées, co-évaluation du guidage et commentaires
     signés aux élèves — tout se déchiffre dans votre navigateur, rien ne circule en clair.<br>
     Vous ne pouvez pas modifier les fiches : elles restent chiffrées pour l'élève et le professeur.</div>
-    <div class="sub" style="font-size:.72rem">Console <b>v2</b> · publiée le 08/12/2026 à 19:05</div>
+    <div class="sub" style="font-size:.72rem">Console <b>v3</b> · publiée le 08/12/2026 à 19:15</div>
   </div>
 </header>
 
@@ -171,6 +171,19 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
     <p class="sub">Ces réglages sont mémorisés uniquement dans ce navigateur. Le mot de passe équipe ne permet
     que de publier des commentaires chiffrés : il ne donne aucun autre pouvoir.</p>
     <div id="regStatut" style="margin-top:8px"></div>
+  </div>
+  <div class="card" id="cardNomsReels">
+    <h2>🧑‍🎓 Vrais noms des élèves (import PRONOTE)</h2>
+    <p class="sub">Exportez depuis PRONOTE la liste des élèves de la classe (fichier CSV), importez-la
+    ci-dessous, puis attribuez chaque pseudo à son élève. Les noms sont conservés
+    <b>uniquement dans ce navigateur</b> : jamais envoyés, jamais écrits dans un fichier, absents du
+    dépôt GitHub. Une fois enregistrés, la console affiche les vrais noms à la place des pseudos
+    dans le tableau de bord, l&#39;implication et les fiches.</p>
+    <div class="statligne" style="margin:8px 0">
+      <input type="file" id="nomsCsv" accept=".csv,.txt" style="max-width:340px">
+    </div>
+    <div class="sub" id="nomsStatut"></div>
+    <div id="nomsZone"></div>
   </div>
 </div>
 
@@ -430,8 +443,8 @@ var PSUP = (function () {
 })();
 </script>
 <script>
-var VERSION_NUM = 2;
-var VERSION_TXT = 'v2 · publiée le 08/12/2026 à 19:05 (heure de Paris)';
+var VERSION_NUM = 3;
+var VERSION_TXT = 'v3 · publiée le 08/12/2026 à 19:15 (heure de Paris)';
 function lireVersionTexte(page) {
   var p = page.indexOf('var VERSION_TXT = ');
   if (p < 0) return '';
@@ -450,6 +463,15 @@ function esc(s) {
   });
 }
 
+/* ---------- Vrais noms des élèves (stockage navigateur uniquement) ---------- */
+var CLE_NOMS_REELS = "psup_noms_reels";
+function lireNomsReels() {
+  try { return JSON.parse(localStorage.getItem(CLE_NOMS_REELS) || "{}") || {}; } catch (e) { return {}; }
+}
+var NOMS_REELS = lireNomsReels();
+function nomVrai(p) { return (p && NOMS_REELS[p]) || p; }
+function nomEtPseudo(p) { return NOMS_REELS[p] ? (NOMS_REELS[p] + " (" + p + ")") : p; }
+
 /* ---------- État ---------- */
 var CLEQ = null, MON_NOM = '', DERNIERE_LISTE = [], COMS_CACHE = {};
 var RELAIS_URL = '', RELAIS_MDP_EQ = '';
@@ -464,6 +486,7 @@ function montrer(t) {
   });
   if (t === 'imp') { $('impVide').hidden = !$('cardImplication').hidden; }
   if (t === 'bord' && CLEQ) chargerClasse();
+  if (t === 'reglages') rendreNomsZone();
 }
 Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
   b.onclick = function () { montrer(b.dataset.t); };
@@ -573,7 +596,7 @@ function renderAnneesHtml(f) {
 }
 function renderAuditHtml(f, idFallback) {
   var audit = (f && f.audit) || [];
-  var ident = esc((f && f.pseudo) || '(pseudo inconnu)') +
+  var ident = esc(nomVrai((f && f.pseudo) || '(pseudo inconnu)')) +
     (f && f.id ? ' · ID ' + esc(f.id) : (idFallback ? ' · ID ' + esc(idFallback) : ''));
   var lignes = audit.slice(-10).reverse().map(function (x) {
     return '<li><b>' + dateHeureFr(x.d) + '</b> — ' + esc(x.a || '') + '</li>';
@@ -752,6 +775,180 @@ function initAcces() {
     $('regMdp').value = localStorage.getItem('col_mdp_eq') || premdp;
   } catch (e) {}
 }
+/* ================= Vrais noms des élèves (import PRONOTE) ================= */
+var URL_LISTE_NOMS = CFG.liste;
+var NOMS_CSV_NOMS = [];
+function sansAccentsNoms(s) { return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+function couperLigneCsv(l, sep) {
+  var ch = [], cur = '', q = false;
+  for (var i = 0; i < l.length; i++) {
+    var c = l.charAt(i);
+    if (q) {
+      if (c === '"') { if (l.charAt(i + 1) === '"') { cur += '"'; i++; } else { q = false; } }
+      else { cur += c; }
+    } else if (c === '"') { q = true; }
+    else if (c === sep) { ch.push(cur); cur = ''; }
+    else { cur += c; }
+  }
+  ch.push(cur);
+  return ch.map(function (s) { return s.trim(); });
+}
+function parserCsvNoms(texte) {
+  var brut = String(texte || '');
+  if (brut.charCodeAt(0) === 0xFEFF) brut = brut.slice(1);
+  var lignes = brut.replace(/\r/g, '\n').split('\n').filter(function (l) {
+    return l.replace(/[\s;,\t]/g, '') !== '';
+  });
+  if (!lignes.length) return [];
+  var sep = ';';
+  var nPv = 0, nVg = 0, nTb = 0;
+  lignes.slice(0, 3).forEach(function (l) {
+    nPv += l.split(';').length - 1;
+    nVg += l.split(',').length - 1;
+    nTb += l.split('\t').length - 1;
+  });
+  if (nTb > nPv && nTb > nVg) sep = '\t';
+  else if (nVg > nPv) sep = ',';
+  var ent = couperLigneCsv(lignes[0], sep).map(sansAccentsNoms);
+  var iEleve = -1, iNom = -1, iPrenom = -1, debut = 1;
+  ent.forEach(function (s, i) {
+    if (iEleve < 0 && s === 'eleve') iEleve = i;
+    if (iNom < 0 && s === 'nom') iNom = i;
+    if (iPrenom < 0 && (s === 'prenom' || s === 'prenom usuel')) iPrenom = i;
+  });
+  if (iEleve < 0 && (iNom < 0 || iPrenom < 0)) { iNom = 0; iPrenom = 1; debut = 0; }
+  var vus = {}, noms = [];
+  lignes.slice(debut).forEach(function (l) {
+    var ch = couperLigneCsv(l, sep);
+    var nom = '', prenom = '';
+    if (iEleve >= 0) {
+      var complet = ch[iEleve] || '';
+      if (!complet) return;
+      var sp = complet.indexOf(' ');
+      if (sp < 0) { nom = complet; }
+      else { nom = complet.slice(0, sp); prenom = complet.slice(sp + 1).trim(); }
+    } else {
+      nom = ch[iNom] || '';
+      prenom = ch[iPrenom] || '';
+    }
+    if (!nom && !prenom) return;
+    var aff = (nom + ' ' + prenom).trim();
+    if (!aff) return;
+    var cle = sansAccentsNoms(aff);
+    if (vus[cle]) return;
+    vus[cle] = 1;
+    noms.push(aff);
+  });
+  return noms;
+}
+function chargerPseudosNoms() {
+  if (DERNIERE_LISTE && DERNIERE_LISTE.length) return Promise.resolve(DERNIERE_LISTE);
+  return fetchTexte(URL_LISTE_NOMS).then(function (t) {
+    return JSON.parse(t).eleves || [];
+  });
+}
+function rendNomsMsg(html) {
+  var m = $('nomsMsg');
+  if (m) m.innerHTML = html;
+}
+function rendreNomsZone() {
+  var zone = $('nomsZone');
+  if (!zone) return;
+  var nb = 0;
+  Object.keys(NOMS_REELS).forEach(function (k) { if (NOMS_REELS[k]) nb++; });
+  var st = $('nomsStatut');
+  if (st) st.textContent = nb ? nb + ' nom(s) réel(s) enregistré(s) dans ce navigateur.' : '';
+  if (!NOMS_CSV_NOMS.length) {
+    zone.innerHTML = (nb ? '<div class="statligne" style="margin-top:8px">' +
+      '<button class="btn ghost small" id="btnNomsEffacer">🗑 Effacer les noms réels</button></div>' : '') +
+      '<div id="nomsMsg"></div>';
+    var be = $('btnNomsEffacer');
+    if (be) be.onclick = function () {
+      try { localStorage.removeItem(CLE_NOMS_REELS); } catch (e) {}
+      NOMS_REELS = {};
+      rendreNomsZone();
+      rendNomsMsg('<div class="msg ok">Noms réels effacés : la console affiche à nouveau les pseudos.</div>');
+    };
+    return;
+  }
+  chargerPseudosNoms().then(function (eleves) {
+    var tries = NOMS_CSV_NOMS.slice().sort(function (a, b) { return a.localeCompare(b, 'fr'); });
+    var opts = '<option value="">— garder le pseudo —</option>' + tries.map(function (n) {
+      return '<option value="' + esc(n) + '">' + esc(n) + '</option>';
+    }).join('');
+    zone.innerHTML = '<p class="sub" style="margin:10px 0 4px">Pour chaque pseudo, choisissez l&#39;élève correspondant dans la liste PRONOTE, puis enregistrez. Vérifiez chaque ligne : le nom remplacera le pseudo partout dans la console.</p>' +
+      eleves.map(function (e) {
+        return '<div class="statligne" style="margin:4px 0;gap:10px">' +
+          '<span class="sub" style="flex:none;min-width:110px"><b>' + esc(e.pseudo) + '</b></span>' +
+          '<select data-nompseudo="' + esc(e.pseudo) + '" style="flex:1">' + opts + '</select></div>';
+      }).join('') +
+      '<div class="statligne" style="margin-top:10px">' +
+      '<button class="btn ghost small" id="btnNomsOrdre">⚡ Attribuer par ordre</button>' +
+      '<button class="btn small" id="btnNomsSave">💾 Enregistrer</button>' +
+      '<button class="btn ghost small" id="btnNomsCsvOff">↩ Autre fichier CSV</button>' +
+      (nb ? '<button class="btn ghost small" id="btnNomsEffacer">🗑 Effacer</button>' : '') +
+      '</div><div id="nomsMsg"></div>';
+    Array.prototype.forEach.call(zone.querySelectorAll('select[data-nompseudo]'), function (s) {
+      var p = s.getAttribute('data-nompseudo');
+      if (NOMS_REELS[p]) s.value = NOMS_REELS[p];
+    });
+    $('btnNomsOrdre').onclick = function () {
+      var sels = zone.querySelectorAll('select[data-nompseudo]');
+      Array.prototype.forEach.call(sels, function (s, i) {
+        s.value = (i < NOMS_CSV_NOMS.length) ? NOMS_CSV_NOMS[i] : '';
+      });
+      rendNomsMsg('<div class="msg warn">Attribution par ordre proposée : <b>vérifiez chaque ligne</b> avant d&#39;enregistrer (l&#39;ordre du fichier PRONOTE ne suit pas forcément celui des pseudos).</div>');
+    };
+    $('btnNomsSave').onclick = function () {
+      var m = {}, n = 0;
+      Array.prototype.forEach.call(zone.querySelectorAll('select[data-nompseudo]'), function (s) {
+        if (s.value) { m[s.getAttribute('data-nompseudo')] = s.value; n++; }
+      });
+      try { localStorage.setItem(CLE_NOMS_REELS, JSON.stringify(m)); } catch (e) {}
+      NOMS_REELS = m;
+      rendreNomsZone();
+      rendNomsMsg('<div class="msg ok">✔ ' + n + ' nom(s) réel(s) enregistré(s) dans ce navigateur : rien n&#39;a été envoyé ni écrit dans un fichier. Cliquez sur 🔄 Actualiser dans le tableau de bord pour voir les noms.</div>');
+    };
+    $('btnNomsCsvOff').onclick = function () {
+      NOMS_CSV_NOMS = [];
+      $('nomsCsv').value = '';
+      rendreNomsZone();
+    };
+    var b2 = $('btnNomsEffacer');
+    if (b2) b2.onclick = function () {
+      try { localStorage.removeItem(CLE_NOMS_REELS); } catch (e) {}
+      NOMS_REELS = {};
+      rendreNomsZone();
+      rendNomsMsg('<div class="msg ok">Noms réels effacés : la console affiche à nouveau les pseudos.</div>');
+    };
+  }).catch(function () {
+    zone.innerHTML = '<div class="msg bad">Liste des élèves introuvable : vérifiez votre connexion internet puis rouvrez cet onglet.</div>';
+  });
+}
+$('nomsCsv').addEventListener('change', function () {
+  var f = this.files && this.files[0];
+  if (!f) return;
+  var fr = new FileReader();
+  fr.onload = function () {
+    var u8 = new Uint8Array(fr.result);
+    var texte = '';
+    try { texte = new TextDecoder('utf-8', { fatal: true }).decode(u8); }
+    catch (e) {
+      try { texte = new TextDecoder('windows-1252').decode(u8); }
+      catch (e2) { texte = ''; }
+    }
+    NOMS_CSV_NOMS = parserCsvNoms(texte);
+    if (!NOMS_CSV_NOMS.length) {
+      rendreNomsZone();
+      rendNomsMsg('<div class="msg bad">Aucun nom trouvé dans ce fichier : exportez depuis PRONOTE la liste des élèves au format CSV, puis réessayez.</div>');
+      return;
+    }
+    rendreNomsZone();
+    rendNomsMsg('<div class="msg ok">' + NOMS_CSV_NOMS.length + ' élève(s) lu(s) dans le fichier. Attribuez chaque pseudo ci-dessous puis enregistrez.</div>');
+  };
+  fr.readAsArrayBuffer(f);
+});
+
 $('btnMaJConsole').onclick = function () {
   var msg = $('majMsg');
   var blocPerso = null;
@@ -1033,7 +1230,7 @@ function chargerClasse() {
         var vu = ancienne[r.e.id];
         nouvelle[r.e.id] = { sig: sig, date: maintenant, pct: st.pct, sec: signaturesSections(r.fiche) };
         var delta = (vu && typeof vu.pct === 'number') ? (st.pct - vu.pct) : null;
-        pourChart.push({ nom: (r.fiche.pseudo || r.e.pseudo), score: scoreImplication(r.fiche, st),
+        pourChart.push({ nom: nomVrai(r.fiche.pseudo || r.e.pseudo), score: scoreImplication(r.fiche, st),
           pct: st.pct, delta: delta, dates: datesTravaux(r.fiche),
           sujet: (r.fiche.sujet && r.fiche.sujet.titre)
             ? ((r.fiche.sujet.type ? r.fiche.sujet.type + ' : ' : '') + r.fiche.sujet.titre)
@@ -1046,11 +1243,11 @@ function chargerClasse() {
         else if (vu.sig === sig) badgeSession = '<span class="pill" style="margin:6px 6px 0 0">😴 inchangée depuis votre dernière visite</span>';
         else {
           var detailSec = secNouv ? ' — ✨ ' + libellesSections(secNouv).join(', ') : '';
-          modifiees.push({ nom: (r.fiche.pseudo || r.e.pseudo), detail: dernierEvent(r.fiche) + detailSec });
+          modifiees.push({ nom: nomVrai(r.fiche.pseudo || r.e.pseudo), detail: dernierEvent(r.fiche) + detailSec });
           badgeSession = '<span class="pill ok" style="margin:6px 6px 0 0">🔔 modifiée depuis votre dernière visite</span>' +
             (secNouv ? '<span class="pill warn" style="margin:6px 6px 0 0">✨ ' + esc(libellesSections(secNouv).join(', ')) + '</span>' : '');
         }
-        d.innerHTML = '<b>' + esc(r.fiche.pseudo || r.e.pseudo) + '</b>' +
+        d.innerHTML = '<b>' + esc(nomVrai(r.fiche.pseudo || r.e.pseudo)) + '</b>' +
           '<span class="pill ' + (st.pct >= 85 ? 'ok' : 'warn') + '" style="float:right">' + st.pct + ' %</span>' +
           '<div class="pbar"><div style="width:' + st.pct + '%"></div></div>' +
           '<span class="pill" style="margin:6px 6px 0 0">🧭 ' + statutGuidageP(r.fiche).ok + '/6</span>' +
@@ -1062,7 +1259,7 @@ function chargerClasse() {
         d.style.cursor = 'pointer';
         d.onclick = function () { voirDetail(r); };
       } else {
-        d.innerHTML = '<b>' + esc(r.e.pseudo) + '</b>' +
+        d.innerHTML = '<b>' + esc(nomVrai(r.e.pseudo)) + '</b>' +
           '<span class="pill warn" style="float:right">non partagée</span>' +
           '<p class="sub" style="margin:8px 0 0">Le professeur n\'a pas (encore) publié de vue équipe pour cet élève.</p>';
         d.style.opacity = '.55';
@@ -1107,7 +1304,7 @@ function voirDetail(r) {
   var fresher = (r.e.maj || '') > (r.date || '');
   var h =
     '<div class="card" id="detailCard">' +
-      '<h2>Fiche de ' + esc(f.pseudo || r.e.pseudo) + ' <span class="pill ' +
+      '<h2>Fiche de ' + esc(nomVrai(f.pseudo || r.e.pseudo)) + ' <span class="pill ' +
       (st.pct >= 85 ? 'ok' : 'warn') + '" style="margin-left:6px">' + st.pct + ' %</span></h2>' +
       blocNouveautes(id) +
       (fresher ? '<div class="msg warn">Cette vue équipe date du ' + dateFr(r.date) +
@@ -1137,19 +1334,19 @@ function voirDetail(r) {
       '<p class="sub noprint">Impression : Ctrl+P (cette fiche seule sera imprimable proprement).</p>' +
     '</div>' +
     '<div class="card" id="guideCard">' +
-      '<h2>🧭 Auto-portrait &amp; guidage de ' + esc(f.pseudo || r.e.pseudo) + ' <span class="pill" style="margin-left:6px">' +
+      '<h2>🧭 Auto-portrait &amp; guidage de ' + esc(nomVrai(f.pseudo || r.e.pseudo)) + ' <span class="pill" style="margin-left:6px">' +
         statutGuidageP(f).ok + ' / 6 étape(s)</span></h2>' +
       '<p class="sub">L\'auto-portrait et les pistes de l\'élève, pour co-évaluer sa démarche. Tout est chiffré.</p>' +
       renderGuidageHtml(f) +
     '</div>' +
     '<div class="card" id="notesCard">' +
-      '<h2>📓 Cahier de recherche de ' + esc(f.pseudo || r.e.pseudo) + ' <span class="pill" style="margin-left:6px">' +
+      '<h2>📓 Cahier de recherche de ' + esc(nomVrai(f.pseudo || r.e.pseudo)) + ' <span class="pill" style="margin-left:6px">' +
         (f.notes || []).length + ' note(s)</span></h2>' +
       '<p class="sub">Brouillon complet de l\'élève : trouvailles, idées et questions, avec leurs sources.</p>' +
       renderNotesHtml(f) +
     '</div>' +
     '<div class="card" id="comCard">' +
-      '<h2>💬 Commentaires pour ' + esc(f.pseudo || r.e.pseudo) + '</h2>' +
+      '<h2>💬 Commentaires pour ' + esc(nomVrai(f.pseudo || r.e.pseudo)) + '</h2>' +
       '<p class="sub">Vos commentaires sont chiffrés avec la clé de commentaires de l\'élève : seuls lui et ' +
       'l\'équipe peuvent les lire. Ils seront signés « ' + esc(MON_NOM) + ' ».</p>' +
       '<div id="comListe">Chargement des commentaires…</div>' +

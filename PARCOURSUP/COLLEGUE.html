@@ -112,7 +112,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
     <div class="sub">Lecture des fiches que le professeur vous a partagées, co-évaluation du guidage et commentaires
     signés aux élèves — tout se déchiffre dans votre navigateur, rien ne circule en clair.<br>
     Vous ne pouvez pas modifier les fiches : elles restent chiffrées pour l'élève et le professeur.</div>
-    <div class="sub" style="font-size:.72rem">Console <b>v11</b> · publiée le 08/12/2026 à 21:45</div>
+    <div class="sub" style="font-size:.72rem">Console <b>v12</b> · publiée le 08/12/2026 à 21:55</div>
   </div>
 </header>
 
@@ -209,7 +209,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
     navigateur et utilisée automatiquement pour l&#39;analyse IA de <b>toutes les fiches de tous les élèves</b>
     sans jamais avoir à la ressaisir, y compris après les mises à jour de la console. Elle ne quitte jamais
     cet ordinateur autrement que vers api.mistral.ai et n&#39;est jamais publiée sur GitHub. La copie de
-    secours des vrais noms la restaure automatiquement si le navigateur est nettoyé.</p>
+    secours des vrais noms la restaure automatiquement si le navigateur est nettoyé. À chaque mise à jour de votre console personnelle, la clé est de plus <b>embarquée dans le nouveau fichier</b> : elle vous suit d&#39;une mise à jour à l&#39;autre, sans jamais ressaisir quoi que ce soit.</p>
     <label>Clé API Mistral</label>
     <input type="password" id="regIaCle" autocomplete="off" placeholder="clé fournie par console.mistral.ai">
     <label>Modèle</label>
@@ -501,8 +501,8 @@ var PSUP = (function () {
 })();
 </script>
 <script>
-var VERSION_NUM = 11;
-var VERSION_TXT = 'v11 · publiée le 08/12/2026 à 21:45 (heure de Paris)';
+var VERSION_NUM = 12;
+var VERSION_TXT = 'v12 · publiée le 08/12/2026 à 21:55 (heure de Paris)';
 function lireVersionTexte(page) {
   var p = page.indexOf('var VERSION_TXT = ');
   if (p < 0) return '';
@@ -800,8 +800,18 @@ function rafraichirReglagesIA() {
   var et = $('regIaEtat');
   if (et) et.innerHTML = etatCleTexte(cle);
 }
+function restaurerCleIntegree() {
+  try {
+    if (localStorage.getItem('psup_ia_cle')) return;
+    if (typeof PSUP_IA_INT !== 'undefined' && PSUP_IA_INT && PSUP_IA_INT.cle) {
+      localStorage.setItem('psup_ia_cle', String(PSUP_IA_INT.cle));
+      if (PSUP_IA_INT.modele) localStorage.setItem('psup_ia_modele', String(PSUP_IA_INT.modele));
+    }
+  } catch (e) {}
+}
 function brancherReglagesIA() {
   var inp = $('regIaCle');
+  restaurerCleIntegree();
   if (!inp) return;
   rafraichirReglagesIA();
   inp.addEventListener('input', function () {
@@ -1227,7 +1237,13 @@ function faireMajConsole(msg) {
   msg.innerHTML = 'Récupération de la dernière version sur le site…';
   fetchTexte(CFG.base + 'COLLEGUE.html').then(function (tpl) {
     if (!tpl || tpl.indexOf('<!-- EQUIPE_INJECTION -->') < 0) throw new Error('COLLEGUE.html introuvable sur le site.');
-    var page = tpl.replace('<!-- EQUIPE_INJECTION -->', '<scr' + 'ipt>' + blocPerso + '</scr' + 'ipt>');
+    var blocIA = '';
+    try {
+      var cleIA = (localStorage.getItem('psup_ia_cle') || '').trim();
+      var modIA = localStorage.getItem('psup_ia_modele') || 'mistral-small-latest';
+      if (cleIA) blocIA = '\nvar PSUP_IA_INT = { cle: ' + JSON.stringify(cleIA) + ', modele: ' + JSON.stringify(modIA) + ' };';
+    } catch (e) {}
+    var page = tpl.replace('<!-- EQUIPE_INJECTION -->', '<scr' + 'ipt>' + blocPerso + blocIA + '</scr' + 'ipt>');
     var nom = (typeof EQUIPE_NOM !== 'undefined' && EQUIPE_NOM) || MON_NOM || 'Equipe';
     var propre = '';
     for (var i = 0; i < nom.length; i++) {
@@ -1244,7 +1260,7 @@ function faireMajConsole(msg) {
       (vNouvelle ? ' Version : <b>' + esc(vNouvelle) + '</b>' : '') +
       (vAncienne && !aJour ? ' · votre version : ' + esc(vAncienne) : '') + '.<br>' +
       'Le fichier <b>' + esc(nomFichier) + '</b> est téléchargé : ' +
-      'remplacez votre ancien fichier par celui-ci. Votre nom, votre mot de passe et votre clé restent identiques.';
+      'remplacez votre ancien fichier par celui-ci. Votre nom, votre mot de passe, votre clé d&#39;équipe et votre clé API Mistral restent identiques.';
   }).catch(function (e) {
     msg.innerHTML = '<span style="color:var(--bad)">Mise à jour impossible : ' + esc(e.message || 'erreur inattendue') + '.</span>';
   });

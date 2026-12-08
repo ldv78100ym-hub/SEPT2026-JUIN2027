@@ -38,6 +38,9 @@ cursor:pointer;background:var(--accent);color:#fff;text-decoration:none}
 padding:7px 14px;cursor:pointer;font-weight:600;font-size:.85rem;color:var(--dim)}
 .tab.on{background:var(--violet);border-color:var(--violet);color:#fff}
 .tbadge{background:var(--warn);color:#fff;border-radius:999px;padding:1px 9px;font-size:.72rem;margin-left:8px;white-space:nowrap}
+.soustabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
+.sousbtn{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:600;font-size:.82rem;color:var(--dim)}
+.sousbtn.on{background:var(--violet);border-color:var(--violet);color:#fff}
 @media(min-width:960px){
 .wrap{max-width:1180px;display:grid;grid-template-columns:230px minmax(0,1fr);gap:0 28px;align-items:start}
 header.top{grid-column:1 / -1}
@@ -78,13 +81,14 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
   <div>
     <h1>Console enseignant PARCOURSUP</h1>
     <div class="sub">Modération, validation et lecture des fiches chiffrées — tout se passe dans votre navigateur</div>
-    <div class="sub" style="font-size:.72rem">Console <b>v1</b> · publiée le 08/12/2026 à 19:00</div>
+    <div class="sub" style="font-size:.72rem">Console <b>v2</b> · publiée le 08/12/2026 à 19:05</div>
   </div>
 </header>
 
 <div class="tabs">
   <button class="tab on" data-t="cles">🔑 Clés</button>
   <button class="tab" data-t="bord">📊 Suivi & commentaires <span class="tbadge" id="badgeBord" hidden>0</span></button>
+  <button class="tab" data-t="imp">📈 Implication des élèves</button>
   <button class="tab" data-t="classe">🌿 Classe</button>
   <button class="tab" data-t="inscr">📥 Inscriptions</button>
   <button class="tab" data-t="manuel">✍️ Valider sans GitHub</button>
@@ -157,16 +161,26 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
     <div id="bordMsg"></div>
   </div>
   <div class="grid" id="bordGrid"></div>
-  <div class="card" id="cardImplication" hidden>
-    <h2>📈 Implication des élèves</h2>
-    <p class="sub">Synthèse de ce que chaque élève a réellement fait dans sa page (fiche déchiffrée localement). Barres triées de la plus forte implication à la plus faible.</p>
-    <div id="chartImplication"></div>
-    <div id="tableImplication" style="margin-top:14px"></div>
-    <p class="sub" style="font-size:.72rem">Implication sur 100 : protocole 35 % + guidage 15 % + journal 7 jours 10 % + sources 10 % + répétitions 10 % + enquêtes classées 10 % + cahier 5 % + activité traçable 5 %. Fiches antérieures au 08/12/2026 : activité non comptée.</p>
-  </div>
+
   <div id="bordDetail"></div>
 </div>
 
+<div id="tab-imp" hidden>
+  <div class="msg warn" id="impVide" hidden>Ouvrez d'abord l'onglet 📊 Suivi &amp; commentaires puis cliquez « Actualiser » : l'implication de chaque élève s'affichera ici.</div>
+  <div class="card" id="cardImplication" hidden>
+    <h2>📈 Implication des élèves</h2>
+    <p class="sub">Synthèse de ce que chaque élève a réellement fait dans sa page (fiche déchiffrée localement). Barres triées de la plus forte implication à la plus faible.</p>
+    <div class="soustabs">
+      <button class="sousbtn on" id="sousBtnGraph" type="button">📊 Graphique</button>
+      <button class="sousbtn" id="sousBtnChrono" type="button">📅 Chronologie élève</button>
+    </div>
+    <div id="zoneGraphImp"><div id="chartImplication"></div></div>
+    <div id="zoneChronoImp" hidden><div id="tableImplication"></div></div>
+    <p class="sub" style="font-size:.72rem">Implication sur 100 : protocole 35 % + guidage 15 % + journal 7 jours 10 % + sources 10 % + répétitions 10 % + enquêtes classées 10 % + cahier 5 % + activité traçable 5 %. Fiches antérieures au 08/12/2026 : activité non comptée.</p>
+  </div>
+</div>
+
+<!-- ================= IMPLICATION ================= -->
 <!-- ================= INSCRIPTIONS EN ATTENTE ================= -->
 <div id="tab-inscr" hidden>
   <div class="card">
@@ -618,8 +632,8 @@ var PSUP = (function () {
 if (typeof module !== 'undefined' && module.exports) module.exports = PSUP;
 </script>
 <script>
-var VERSION_NUM = 1;
-var VERSION_TXT = 'v1 · publiée le 08/12/2026 à 19:00 (heure de Paris)';
+var VERSION_NUM = 2;
+var VERSION_TXT = 'v2 · publiée le 08/12/2026 à 19:05 (heure de Paris)';
 function lireVersionTexte(page) {
   var p = page.indexOf('var VERSION_TXT = ');
   if (p < 0) return '';
@@ -656,12 +670,13 @@ var PUB_AFFICHE = '';    // ligne PUBK1 pour upload
 
 /* ================= Onglets ================= */
 function montrer(t) {
-  ['cles','bord','inscr','classe','manuel','secours','equipe','guide'].forEach(function (k) {
+  ['cles','bord','imp','inscr','classe','manuel','secours','equipe','guide'].forEach(function (k) {
     $('tab-' + k).hidden = (k !== t);
   });
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
     b.classList.toggle('on', b.dataset.t === t);
   });
+  if (t === 'imp') { $('impVide').hidden = !$('cardImplication').hidden; }
   if (t === 'inscr') chargerAttente();
   if (t === 'equipe') chargerEquipe();
   if (t === 'classe') chargerClasse();
@@ -673,6 +688,20 @@ function montrer(t) {
 Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
   b.onclick = function () { montrer(b.dataset.t); };
 });
+
+$('sousBtnGraph').onclick = function () {
+  $('sousBtnGraph').classList.add('on');
+  $('sousBtnChrono').classList.remove('on');
+  $('zoneGraphImp').hidden = false;
+  $('zoneChronoImp').hidden = true;
+};
+$('sousBtnChrono').onclick = function () {
+  $('sousBtnChrono').classList.add('on');
+  $('sousBtnGraph').classList.remove('on');
+  $('zoneChronoImp').hidden = false;
+  $('zoneGraphImp').hidden = true;
+};
+
 
 /* ================= Clés ================= */
 $('btnGenerer').onclick = function () {

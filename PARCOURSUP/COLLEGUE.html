@@ -99,6 +99,11 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
       <button class="btn violet" id="btnOuvrir">🔓 Déverrouiller</button>
     </div>
     <div id="colMsg"></div>
+    <div id="zoneMaj" hidden style="margin-top:10px;border-top:1px dashed var(--line);padding-top:10px">
+      <p class="sub" style="margin:0 0 8px">Votre console peut se mettre à jour elle-même :</p>
+      <button class="btn ghost small" id="btnMaJConsole" type="button">🔄 Mettre à jour ma console</button>
+      <div id="majMsg" class="sub" style="margin-top:6px"></div>
+    </div>
     <details style="margin-top:12px">
       <summary class="sub" style="cursor:pointer;font-weight:700">🔑 Mot de passe oublié ?</summary>
       <label>Votre code de secours (remis avec votre console)</label>
@@ -111,13 +116,13 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
 
 <!-- ================= BORD ================= -->
 <div id="tab-bord" hidden>
+  <div id="alertesSession"></div>
   <div class="card">
     <h2>📊 Élèves accompagnés <span class="pill ok" style="margin-left:6px" id="bordClasse">—</span></h2>
     <p class="sub">Fiches publiées par le professeur pour l'équipe pédagogique. La date de publication et la date de
     dernière modification de la fiche vous permettent de savoir si la vue est à jour.</p>
     <div class="statligne" style="margin:8px 0"><span id="bordStats" class="sub"></span></div>
     <div id="bordMsg"></div>
-    <div id="alertesSession"></div>
     <div style="margin-top:8px"><button class="btn small" id="btnCharger">🔄 Actualiser</button></div>
     <div class="grid" id="bordGrid" style="margin-top:10px"></div>
   </div>
@@ -125,6 +130,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
     <h2>📈 Implication des élèves (vues équipe)</h2>
     <p class="sub">Synthèse de ce que chaque élève a réellement fait dans sa page, sur la base de la dernière vue équipe publiée. Barres triées de la plus forte implication à la plus faible.</p>
     <div id="chartImplication"></div>
+    <div id="tableImplication" style="margin-top:14px"></div>
     <p class="sub" style="font-size:.72rem">Implication sur 100 : protocole 35 % + guidage 15 % + journal 7 jours 10 % + sources 10 % + répétitions 10 % + enquêtes classées 10 % + cahier 5 % + activité traçable 5 %. Vues antérieures au 08/12/2026 : activité non comptée.</p>
   </div>
   <div id="bordDetail"></div>
@@ -689,6 +695,7 @@ function blobDispo() {
 function initAcces() {
   var integre = (typeof EQUIPE_INT !== 'undefined' && EQUIPE_INT);
   $('zoneBlob').hidden = !!integre;
+  $('zoneMaj').hidden = !integre;
   if (!integre) $('accesIntro').textContent = 'Collez la clé d\'équipe reçue du professeur (une ligne PRIV1|…), votre nom et votre mot de passe.';
   try {
     $('colNom').value = localStorage.getItem('col_nom') || (typeof EQUIPE_NOM !== 'undefined' ? EQUIPE_NOM : '');
@@ -697,6 +704,35 @@ function initAcces() {
     $('regMdp').value = localStorage.getItem('col_mdp_eq') || premdp;
   } catch (e) {}
 }
+$('btnMaJConsole').onclick = function () {
+  var msg = $('majMsg');
+  var blocPerso = null;
+  Array.prototype.forEach.call(document.querySelectorAll('script'), function (s) {
+    if (!blocPerso && s.textContent && s.textContent.indexOf('var EQUIPE_INT = ') >= 0) blocPerso = s.textContent;
+  });
+  if (!blocPerso) {
+    msg.innerHTML = '<span style="color:var(--bad)">Clé intégrée introuvable : la console publique en ligne est déjà à jour.</span>';
+    return;
+  }
+  msg.innerHTML = 'Récupération de la dernière version sur le site…';
+  fetchTexte(CFG.base + 'COLLEGUE.html').then(function (tpl) {
+    if (!tpl || tpl.indexOf('<!-- EQUIPE_INJECTION -->') < 0) throw new Error('COLLEGUE.html introuvable sur le site.');
+    var page = tpl.replace('<!-- EQUIPE_INJECTION -->', '<scr' + 'ipt>' + blocPerso + '</scr' + 'ipt>');
+    var nom = (typeof EQUIPE_NOM !== 'undefined' && EQUIPE_NOM) || MON_NOM || 'Equipe';
+    var propre = '';
+    for (var i = 0; i < nom.length; i++) {
+      var c = nom.charAt(i);
+      propre += ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c === '.' || c === '_') ? c : '_';
+    }
+    var nomFichier = 'COLLEGUE_PERSONNEL_' + (propre || 'Equipe') + '.html';
+    telecharger(nomFichier, page);
+    msg.innerHTML = '<b>✔ Console mise à jour.</b> Le fichier <b>' + esc(nomFichier) + '</b> est téléchargé : ' +
+      'remplacez votre ancien fichier par celui-ci. Votre nom, votre mot de passe et votre clé restent identiques.';
+  }).catch(function (e) {
+    msg.innerHTML = '<span style="color:var(--bad)">Mise à jour impossible : ' + esc(e.message || 'erreur inattendue') + '.</span>';
+  });
+};
+
 $('btnOuvrir').onclick = function () {
   var msg = $('colMsg');
   var blob = blobDispo();
@@ -803,6 +839,48 @@ function svgImplication(entrees) {
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;max-width:880px" role="img" aria-label="Implication des élèves">' + s.join('') + '</svg>';
 }
 
+function dernierEvent(f) {
+  var a = (f && f.audit) || [];
+  if (a.length) {
+    var x = a[a.length - 1];
+    return esc(dateHeureFr(x.d)) + ' : ' + esc(String(x.a || '').slice(0, 70));
+  }
+  return (f && f.maj) ? (dateHeureFr(f.maj) + ' : dernière modification') : 'aucune trace disponible';
+}
+function datesTravaux(f) {
+  var a = (f && f.audit) || [];
+  if (a.length) {
+    return a.slice(-3).reverse().map(function (x) {
+      return esc(dateHeureFr(x.d)) + ' : ' + esc(String(x.a || '').slice(0, 70));
+    }).join('<br>');
+  }
+  return (f && f.maj) ? (dateHeureFr(f.maj) + ' : dernière modification enregistrée') : '—';
+}
+function texteEvolution(pct, delta) {
+  var t = pct + ' %';
+  if (delta === null) return t + ' · premier relevé';
+  if (delta > 0) return t + ' · ▲ +' + delta + ' pts depuis la dernière visite';
+  if (delta < 0) return t + ' · ▼ ' + delta + ' pts depuis la dernière visite';
+  return t + ' · stable depuis la dernière visite';
+}
+function tableImplication(lignes) {
+  if (!lignes.length) return '<p class="sub">Aucune fiche lisible pour le tableau.</p>';
+  var rows = lignes.map(function (x) {
+    return '<tr style="border-bottom:1px solid var(--line)">' +
+      '<td style="padding:6px 8px 6px 0"><b>' + esc(x.nom) + '</b></td>' +
+      '<td style="padding:6px 8px;font-size:.78rem;line-height:1.4">' + x.dates + '</td>' +
+      '<td style="padding:6px 8px;white-space:nowrap">' + texteEvolution(x.pct, x.delta) + '</td>' +
+      '<td style="padding:6px 8px">' + esc(x.sujet) + '</td></tr>';
+  }).join('');
+  return '<table style="width:100%;border-collapse:collapse;font-size:.85rem">' +
+    '<thead><tr style="text-align:left;border-bottom:2px solid var(--line)">' +
+    '<th style="padding:6px 8px 6px 0">Élève</th>' +
+    '<th style="padding:6px 8px">Dates de mise à jour de ses travaux</th>' +
+    '<th style="padding:6px 8px">Évolution des travaux</th>' +
+    '<th style="padding:6px 8px">Sujet en cours</th></tr></thead>' +
+    '<tbody>' + rows + '</tbody></table>';
+}
+
 /* ---------- Chargement de la classe (vues équipe) ---------- */
 function chargerClasse() {
   if (!CLEQ) return;
@@ -848,13 +926,18 @@ function chargerClasse() {
         var nEnq = (r.fiche.enquetes || []).length;
         var sig = r.e.maj || '';
         var vu = ancienne[r.e.id];
-        nouvelle[r.e.id] = { sig: sig, date: maintenant };
-        pourChart.push({ nom: (r.fiche.pseudo || r.e.pseudo), score: scoreImplication(r.fiche, st) });
+        nouvelle[r.e.id] = { sig: sig, date: maintenant, pct: st.pct };
+        var delta = (vu && typeof vu.pct === 'number') ? (st.pct - vu.pct) : null;
+        pourChart.push({ nom: (r.fiche.pseudo || r.e.pseudo), score: scoreImplication(r.fiche, st),
+          pct: st.pct, delta: delta, dates: datesTravaux(r.fiche),
+          sujet: (r.fiche.sujet && r.fiche.sujet.titre)
+            ? ((r.fiche.sujet.type ? r.fiche.sujet.type + ' : ' : '') + r.fiche.sujet.titre)
+            : 'aucun sujet en cours' });
         var badgeSession;
         if (!vu) badgeSession = '<span class="pill" style="margin:6px 6px 0 0">🆕 première visite : comparaison dès la prochaine actualisation</span>';
         else if (vu.sig === sig) badgeSession = '<span class="pill" style="margin:6px 6px 0 0">😴 inchangée depuis votre dernière visite</span>';
         else {
-          modifiees.push(r.fiche.pseudo || r.e.pseudo);
+          modifiees.push({ nom: (r.fiche.pseudo || r.e.pseudo), detail: dernierEvent(r.fiche) });
           badgeSession = '<span class="pill ok" style="margin:6px 6px 0 0">🔔 modifiée depuis votre dernière visite</span>';
         }
         d.innerHTML = '<b>' + esc(r.fiche.pseudo || r.e.pseudo) + '</b>' +
@@ -878,13 +961,20 @@ function chargerClasse() {
     });
     ko.forEach(function (r) { if (ancienne[r.e.id]) nouvelle[r.e.id] = ancienne[r.e.id]; });
     ecrireVisite(nouvelle);
+    var listeModif = modifiees.map(function (m) {
+      return '<li style="margin:4px 0"><b>' + esc(m.nom) + '</b> — ' + m.detail + '</li>';
+    }).join('');
     $('alertesSession').innerHTML = !ok.length ? '' : (premiereVisite
-      ? '<div class="msg warn">Première visite enregistrée sur ce navigateur : chaque publication de fiche sera signalée ici à partir de maintenant.</div>'
+      ? '<div class="msg ok">Première visite sur ce navigateur : les fiches modifiées par les élèves seront listées ici à partir de maintenant.</div>'
       : (modifiees.length
-        ? '<div class="msg warn">🔔 ' + modifiees.length + ' fiche(s) publiée(s) par les élèves depuis votre dernière session : ' + modifiees.map(esc).join(', ') + '</div>'
-        : '<div class="msg ok">Aucune fiche publiée depuis votre dernière session.</div>'));
+        ? '<div class="card" style="border-left:4px solid var(--warn)">' +
+          '<h2>🔔 Fiches modifiées depuis votre dernière visite (' + modifiees.length + ')</h2>' +
+          '<ul style="margin:6px 0;padding-left:20px">' + listeModif + '</ul>' +
+          '<p class="sub">Les fiches inchangées ne sont pas listées ici.</p></div>'
+        : '<div class="msg ok">Aucune fiche modifiée depuis votre dernière visite.</div>'));
     $('cardImplication').hidden = !pourChart.length;
     $('chartImplication').innerHTML = svgImplication(pourChart);
+    $('tableImplication').innerHTML = tableImplication(pourChart);
     $('bordMsg').innerHTML = '';
   }).catch(function (e) {
     $('bordMsg').innerHTML = '<div class="msg bad">LISTE.txt introuvable ou illisible.</div>';

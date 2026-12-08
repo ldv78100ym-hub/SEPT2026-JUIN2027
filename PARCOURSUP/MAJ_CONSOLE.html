@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PARCOURSUP — Mise à jour de votre console</title>
+<style>
+:root{--bg:#eef2fb;--panel:#fff;--txt:#171c3d;--dim:#43506f;--line:#c9d3ec;--accent:#0e7490;--accent2:#155e75;--ok:#047857;--okbg:#e7f6ef;--bad:#b91c1c;--badbg:#fdeaea;--warn:#b45309;--warnbg:#fdf3e3}
+*{box-sizing:border-box}body{margin:0;padding:24px;background:var(--bg);color:var(--txt);
+font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
+h1{font-size:1.35rem;color:var(--accent2);margin:0 0 8px}
+h2{font-size:1.02rem;color:var(--accent2);margin:0 0 10px}
+.sub{color:var(--dim);font-size:.9rem}
+label{display:block;font-weight:600;font-size:.85rem;margin:12px 0 6px}
+input[type=file]{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:9px;background:#fbfcff;font:inherit}
+.btn{display:inline-block;border:none;border-radius:9px;padding:11px 18px;cursor:pointer;background:var(--accent);color:#fff;font:inherit;text-decoration:none}
+.btn:hover{background:var(--accent2)}
+.btn.ghost{background:#e8eefb;color:var(--accent2)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.msg{border-radius:9px;padding:10px 14px;margin:10px 0;font-size:.9rem}
+.msg.ok{background:var(--okbg);color:var(--ok)}
+.msg.bad{background:var(--badbg);color:var(--bad)}
+.msg.warn{background:var(--warnbg);color:var(--warn)}
+ol li,ul li{margin:6px 0}
+footer{text-align:center;color:var(--dim);font-size:.78rem;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <h1>🔄 Mettre à jour votre console PARCOURSUP</h1>
+    <p class="sub">Cet outil ajoute à <b>votre console de collègue</b> (le fichier
+    COLLEGUE_PERSONNEL_xxx.html que vous a transmis le professeur) les dernières fonctions,
+    <b>sans rien changer d'autre</b> : votre nom, votre mot de passe et votre clé restent identiques.</p>
+    <ol class="sub">
+      <li>Sélectionnez ci-dessous <b>votre fichier de console</b> (celui que vous ouvrez d'habitude).</li>
+      <li>Cliquez sur « Mettre à jour » : la nouvelle version de votre console est téléchargée.</li>
+      <li>Remplacez votre ancien fichier par le fichier téléchargé (gardez le même endroit).
+      Ouvrez-le et tapez votre <b>mot de passe habituel</b> : tout est en place.</li>
+    </ol>
+    <p class="sub"><b>Usage unique :</b> la console mise à jour comporte désormais son propre bouton
+    « 🔄 Mettre à jour ma console ». Une fois cette mise à jour faite, le présent outil n'a plus
+    d'utilité et refusera de fonctionner.</p>
+  </div>
+  <div class="card">
+    <h2>1 · Votre console actuelle</h2>
+    <label for="fichierConsole">Fichier de votre console (COLLEGUE_PERSONNEL_xxx.html)</label>
+    <input type="file" id="fichierConsole" accept=".html,.htm">
+    <h2 style="margin-top:18px">2 · Mettre à jour</h2>
+    <button class="btn" id="btnMaJ" type="button" disabled>Mettre à jour ma console</button>
+    <div id="majZoneMsg"></div>
+  </div>
+  <div class="card">
+    <h2>Ce que cet outil ne fait pas</h2>
+    <ul class="sub">
+      <li>Il n'envoie rien : tout se passe dans votre navigateur, votre clé et votre mot de passe
+      ne quittent jamais votre ordinateur.</li>
+      <li>Il ne fonctionne que sur une console de collègue préparée par le professeur
+      (clé intégrée). Il ne modifie aucune autre page.</li>
+      <li>Il refuse une console déjà équipée du bouton de mise à jour.</li>
+    </ul>
+  </div>
+  <footer>PARCOURSUP · outil de transition, usage unique</footer>
+</main>
+<script>
+var BASE = 'https://ldv78100ym-hub.github.io/SEPT2026-JUIN2027/PARCOURSUP/';
+function $(x) { return document.getElementById(x); }
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function extraireInjection(t) {
+  var p = t.indexOf('var EQUIPE_INT = ');
+  if (p < 0) return null;
+  var debut = t.lastIndexOf('<script>', p);
+  var fin = t.indexOf('</script>', p);
+  if (debut < 0 || fin < 0) return null;
+  return t.slice(debut, fin + 9);
+}
+function extraireNom(bloc) {
+  var p = bloc.indexOf('var EQUIPE_NOM = ');
+  if (p < 0) return '';
+  var eg = bloc.indexOf('=', p);
+  var fin = bloc.indexOf(';', eg);
+  if (eg < 0 || fin < 0) return '';
+  try { return JSON.parse(bloc.slice(eg + 1, fin).trim()) || ''; } catch (e) { return ''; }
+}
+function nomFichierConsole(nom) {
+  var propre = '';
+  for (var i = 0; i < nom.length; i++) {
+    var c = nom.charAt(i);
+    propre += ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c === '.' || c === '_') ? c : '_';
+  }
+  return 'COLLEGUE_PERSONNEL_' + (propre || 'Equipe') + '.html';
+}
+function majDepuisTexte(texteConsole, tplDistant) {
+  if (texteConsole.indexOf('id="btnMaJConsole"') >= 0) {
+    return { ok: false, message: 'Votre console comporte déjà le bouton « 🔄 Mettre à jour ma console » : elle est à jour. Cet outil de transition est terminé : ouvrez simplement votre console et utilisez son bouton intégré.' };
+  }
+  if (texteConsole.indexOf('id="colNom"') < 0) {
+    return { ok: false, message: 'Ce fichier ne semble pas être une console de collègue (page d\'accès absente). Sélectionnez le fichier COLLEGUE_PERSONNEL_xxx.html que vous a transmis le professeur.' };
+  }
+  var bloc = extraireInjection(texteConsole);
+  if (!bloc) {
+    return { ok: false, message: 'Clé intégrée introuvable dans ce fichier. Utilisez le fichier COLLEGUE_PERSONNEL_xxx.html que vous a transmis le professeur (pas une copie renommée ni un autre document).' };
+  }
+  if (!tplDistant || tplDistant.indexOf('<!-- EQUIPE_INJECTION -->') < 0) {
+    return { ok: false, message: 'La dernière version de la console est introuvable sur le site. Vérifiez votre connexion internet puis réessayez.' };
+  }
+  var page = tplDistant.replace('<!-- EQUIPE_INJECTION -->', bloc);
+  var nom = extraireNom(bloc);
+  return { ok: true, page: page, nomFichier: nomFichierConsole(nom) };
+}
+var texteFichier = '';
+$('fichierConsole').addEventListener('change', function () {
+  var f = this.files && this.files[0];
+  texteFichier = '';
+  $('btnMaJ').disabled = true;
+  $('majZoneMsg').innerHTML = '';
+  if (!f) return;
+  var fr = new FileReader();
+  fr.onload = function () { texteFichier = String(fr.result || ''); $('btnMaJ').disabled = false; };
+  fr.onerror = function () { $('majZoneMsg').innerHTML = '<div class="msg bad">Lecture du fichier impossible.</div>'; };
+  fr.readAsText(f, 'utf-8');
+});
+$('btnMaJ').onclick = function () {
+  if (!texteFichier) return;
+  $('majZoneMsg').innerHTML = '<div class="msg warn">Récupération de la dernière version sur le site…</div>';
+  fetch(BASE + 'COLLEGUE.html?t=' + Date.now()).then(function (r) {
+    if (!r.ok) throw new Error('site injoignable (' + r.status + ')');
+    return r.text();
+  }).then(function (tpl) {
+    var res = majDepuisTexte(texteFichier, tpl);
+    if (!res.ok) {
+      $('majZoneMsg').innerHTML = '<div class="msg warn">' + esc(res.message) + '</div>';
+      return;
+    }
+    var blob = new Blob([res.page], { type: 'text/html;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = res.nomFichier;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+    $('majZoneMsg').innerHTML = '<div class="msg ok"><b>✔ Console mise à jour.</b> Le fichier <b>' + esc(res.nomFichier) +
+      '</b> est téléchargé. Remplacez votre ancien fichier par celui-ci, ouvrez-le et tapez votre mot de passe habituel : ' +
+      'votre nom, votre clé et vos réglages sont identiques. Votre console comporte maintenant son propre bouton ' +
+      '« 🔄 Mettre à jour ma console » : cet outil ne vous servira plus.</div>';
+  }).catch(function (e) {
+    $('majZoneMsg').innerHTML = '<div class="msg bad">Mise à jour impossible : ' + esc(e.message || 'erreur inattendue') +
+      '. Réessayez avec une connexion internet active.</div>';
+  });
+};
+</script>
+</body>
+</html>

@@ -112,7 +112,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
     <div class="sub">Lecture des fiches que le professeur vous a partagées, co-évaluation du guidage et commentaires
     signés aux élèves — tout se déchiffre dans votre navigateur, rien ne circule en clair.<br>
     Vous ne pouvez pas modifier les fiches : elles restent chiffrées pour l'élève et le professeur.</div>
-    <div class="sub" style="font-size:.72rem">Console <b>v9</b> · publiée le 08/12/2026 à 21:17</div>
+    <div class="sub" style="font-size:.72rem">Console <b>v10</b> · publiée le 08/12/2026 à 21:24</div>
   </div>
 </header>
 
@@ -482,8 +482,8 @@ var PSUP = (function () {
 })();
 </script>
 <script>
-var VERSION_NUM = 9;
-var VERSION_TXT = 'v9 · publiée le 08/12/2026 à 21:17 (heure de Paris)';
+var VERSION_NUM = 10;
+var VERSION_TXT = 'v10 · publiée le 08/12/2026 à 21:24 (heure de Paris)';
 function lireVersionTexte(page) {
   var p = page.indexOf('var VERSION_TXT = ');
   if (p < 0) return '';
@@ -751,6 +751,26 @@ function copierPromptIA(r) {
   }
 }
 /* ---- analyserIA ---- */
+function etatCleTexte(cle) {
+  return cle ? '✔ Clé enregistrée dans ce navigateur : inutile de la ressaisir.' : 'Aucune clé enregistrée pour le moment.';
+}
+function brancherCleIA() {
+  var cle = '';
+  try { cle = localStorage.getItem('psup_ia_cle') || ''; } catch (e) {}
+  if (cle) $('iaCle').value = cle;
+  try { $('iaModele').value = localStorage.getItem('psup_ia_modele') || 'mistral-small-latest'; } catch (e) {}
+  var etat = $('iaCleEtat');
+  if (etat) etat.innerHTML = etatCleTexte(cle);
+  $('iaCle').addEventListener('input', function () {
+    var v = this.value.trim();
+    try { if (v) localStorage.setItem('psup_ia_cle', v); } catch (e) {}
+    var ec = $('iaCleEtat');
+    if (ec) ec.innerHTML = etatCleTexte(v);
+  });
+  $('iaModele').addEventListener('change', function () {
+    try { localStorage.setItem('psup_ia_modele', this.value); } catch (e) {}
+  });
+}
 function nettoyerMarkdownIA(t) {
   var s = String(t || '');
   s = s.replace(/```/g, '');
@@ -1678,7 +1698,7 @@ function voirDetail(r) {
       '<div class="row">' +
         '<div style="flex:2"><label>Clé API Mistral (optionnelle)</label>' +
         '<input type="password" id="iaCle" autocomplete="off" placeholder="laisser vide pour le mode copier-coller">' +
-        '<p class="sub" style="font-size:.72rem;margin:2px 0 0">Clé mémorisée une seule fois dans ce navigateur : valable pour toutes les fiches. La copie de secours des noms la restaure si le navigateur est nettoyé.</p></div>' +
+        '<p class="sub" style="font-size:.72rem;margin:2px 0 0">Clé mémorisée une seule fois dans ce navigateur : valable pour toutes les fiches, dès sa saisie. La copie de secours des noms la restaure si le navigateur est nettoyé. <b id="iaCleEtat" style="font-weight:700"></b></p></div>' +
         '<div><label>Modèle</label><select id="iaModele">' +
           '<option value="mistral-small-latest">mistral-small-latest</option>' +
           '<option value="mistral-medium-latest">mistral-medium-latest</option>' +
@@ -1695,10 +1715,7 @@ function voirDetail(r) {
   renderComs(id, f);
   $('btnComPublier').onclick = function () { publierCommentaire(id, f); };
   $('btnComManuel').onclick = function () { voieManuelle(id, f); };
-  var cleStockee = '';
-  try { cleStockee = localStorage.getItem('psup_ia_cle') || ''; } catch (e) {}
-  if (cleStockee) $('iaCle').value = cleStockee;
-  try { $('iaModele').value = localStorage.getItem('psup_ia_modele') || 'mistral-small-latest'; } catch (e) {}
+  brancherCleIA();
   $('btnIAAnalyser').onclick = function () { analyserIA(r); };
   $('btnIAPrompt').onclick = function () { copierPromptIA(r); };
   $('bordListe').hidden = true;

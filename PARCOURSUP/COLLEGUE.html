@@ -38,6 +38,20 @@ cursor:pointer;background:var(--accent);color:#fff;text-decoration:none}
 padding:7px 14px;cursor:pointer;font-weight:600;font-size:.85rem;color:var(--dim)}
 .tab.on{background:var(--violet);border-color:var(--violet);color:#fff}
 .tbadge{background:var(--warn);color:#fff;border-radius:999px;padding:1px 9px;font-size:.72rem;margin-left:8px;white-space:nowrap}
+#lectureBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px}
+#lectureBar .titre{font-size:1.05rem;font-weight:700;color:var(--accent2)}
+#lectureGrid{display:grid;grid-template-columns:230px minmax(0,1fr);gap:18px;align-items:start}
+#lectureMenu{position:sticky;top:14px;display:flex;flex-direction:column;gap:2px}
+.lmitem{display:block;width:100%;text-align:left;border:none;background:none;cursor:pointer;
+padding:8px 10px;border-radius:9px;font:inherit;font-size:.85rem;color:var(--dim);
+border-left:3px solid transparent;line-height:1.35}
+.lmitem:hover{background:rgba(14,116,144,.08)}
+.lmitem.on{background:rgba(14,116,144,.13);color:var(--accent2);border-left-color:var(--accent);font-weight:600}
+.lmsub{display:block;font-size:.68rem;margin-top:2px}
+#lectureCorps .card,#lectureCorps .detail{scroll-margin-top:14px}
+@media(max-width:959px){#lectureGrid{grid-template-columns:1fr}
+#lectureMenu{position:static;flex-direction:row;flex-wrap:wrap;gap:6px}
+.lmitem{border-left:none;border:1px solid var(--line);background:var(--panel);width:auto}}
 .soustabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
 .sousbtn{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:600;font-size:.82rem;color:var(--dim)}
 .sousbtn.on{background:var(--violet);border-color:var(--violet);color:#fff}
@@ -83,7 +97,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
     <div class="sub">Lecture des fiches que le professeur vous a partagées, co-évaluation du guidage et commentaires
     signés aux élèves — tout se déchiffre dans votre navigateur, rien ne circule en clair.<br>
     Vous ne pouvez pas modifier les fiches : elles restent chiffrées pour l'élève et le professeur.</div>
-    <div class="sub" style="font-size:.72rem">Console <b>v3</b> · publiée le 08/12/2026 à 19:15</div>
+    <div class="sub" style="font-size:.72rem">Console <b>v4</b> · publiée le 08/12/2026 à 19:30</div>
   </div>
 </header>
 
@@ -130,6 +144,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
 
 <!-- ================= BORD ================= -->
 <div id="tab-bord" hidden>
+  <div id="bordListe">
   <div id="alertesSession"></div>
   <div class="card">
     <h2>📊 Élèves accompagnés <span class="pill ok" style="margin-left:6px" id="bordClasse">—</span></h2>
@@ -139,6 +154,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
     <div id="bordMsg"></div>
     <div style="margin-top:8px"><button class="btn small" id="btnCharger">🔄 Actualiser</button></div>
     <div class="grid" id="bordGrid" style="margin-top:10px"></div>
+  </div>
   </div>
 
   <div id="bordDetail"></div>
@@ -443,8 +459,8 @@ var PSUP = (function () {
 })();
 </script>
 <script>
-var VERSION_NUM = 3;
-var VERSION_TXT = 'v3 · publiée le 08/12/2026 à 19:15 (heure de Paris)';
+var VERSION_NUM = 4;
+var VERSION_TXT = 'v4 · publiée le 08/12/2026 à 19:30 (heure de Paris)';
 function lireVersionTexte(page) {
   var p = page.indexOf('var VERSION_TXT = ');
   if (p < 0) return '';
@@ -485,7 +501,7 @@ function montrer(t) {
     b.classList.toggle('on', b.dataset.t === t);
   });
   if (t === 'imp') { $('impVide').hidden = !$('cardImplication').hidden; }
-  if (t === 'bord' && CLEQ) chargerClasse();
+  if (t === 'bord') { quitterModeLecture(); if (CLEQ) chargerClasse(); }
   if (t === 'reglages') rendreNomsZone();
 }
 Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
@@ -1050,6 +1066,7 @@ majStatutReglages();
    (ou inchangée) est signalée. Signature = traçabilité (audit) si présente, sinon
    date de dernière modification (vue équipe : date de publication élève). */
 /* ---------- Nouveautes par section depuis la derniere visite ---------- */
+var NOUVEAUX_INFO = {};
 var NOUVEAUX = {};
 function hashCourt(s) {
   s = String(s == null ? '' : s);
@@ -1239,6 +1256,7 @@ function chargerClasse() {
         var rang = !vu ? 1 : (vu.sig === sig ? 2 : 0);
         var secNouv = sectionsNouvelles(r.fiche, vu);
         NOUVEAUX[r.e.id] = secNouv || null;
+        NOUVEAUX_INFO[r.e.id] = { ks: secNouv || null, vuDate: (vu && vu.date) || null, maj: r.fiche.maj || '' };
         if (!vu) badgeSession = '<span class="pill" style="margin:6px 6px 0 0">🆕 première visite : comparaison dès la prochaine actualisation</span>';
         else if (vu.sig === sig) badgeSession = '<span class="pill" style="margin:6px 6px 0 0">😴 inchangée depuis votre dernière visite</span>';
         else {
@@ -1293,6 +1311,13 @@ function chargerClasse() {
 $('btnCharger').onclick = chargerClasse;
 
 /* ---------- Détail d'un élève ---------- */
+function quitterModeLecture() {
+  var l = $('bordListe');
+  if (l) l.hidden = false;
+  var d = $('bordDetail');
+  if (d) d.innerHTML = '';
+  window.scrollTo(0, 0);
+}
 function voirDetail(r) {
   var f = r.fiche;
   var id = r.e.id;
@@ -1302,7 +1327,34 @@ function voirDetail(r) {
     return '<li>' + esc(s.t) + ' <span class="sub">(' + esc(s.k) + ')</span> — ' + esc(s.d || '') + '</li>';
   }).join('') || '<li>—</li>';
   var fresher = (r.e.maj || '') > (r.date || '');
+  var infoN = NOUVEAUX_INFO[id] || {};
+  var majTxt = dateHeureFr(f.maj);
+  var vuTxt = infoN.vuDate ? dateHeureFr(infoN.vuDate) : '';
+  function itemLecture(cible, lib, cles) {
+    var mod = false;
+    (cles || []).forEach(function (k) { if ((infoN.ks || []).indexOf(k) >= 0) mod = true; });
+    var sous = '';
+    if (mod) sous = '<span class="lmsub" style="color:var(--warn)">✨ modifiée · le ' + majTxt + '</span>';
+    else if (cles && cles.length) sous = '<span class="lmsub" style="color:var(--dim)">' + (vuTxt ? 'vue le ' + vuTxt : 'première lecture') + '</span>';
+    return '<button class="lmitem" type="button" data-cible="' + cible + '">' + lib + sous + '</button>';
+  }
+  var menuLecture =
+    itemLecture('detailCard', '📋 Résumé &amp; protocole', ['sujet', 'sources', 'chiffres', 'reps']) +
+    itemLecture('d-journal', '🗓 Journal de bord', ['journal']) +
+    itemLecture('d-plan', '🗺 Plan en 5 parties', ['plan']) +
+    itemLecture('guideCard', '🧭 Auto-portrait &amp; guidage', []) +
+    itemLecture('notesCard', '📓 Cahier de recherche', ['cahier']) +
+    itemLecture('comCard', '💬 Commentaires', []) +
+    itemLecture('iaCard', '🤖 Aide IA', []);
   var h =
+    '<div class="noprint" id="lectureBar">' +
+      '<button class="btn ghost small" type="button" id="btnRetourBord">← Retour au tableau de bord</button>' +
+      '<span class="titre">Fiche de ' + esc(nomVrai(f.pseudo || r.e.pseudo)) + '</span>' +
+      '<span class="pill ' + (st.pct >= 85 ? 'ok' : 'warn') + '">' + st.pct + ' %</span>' +
+      '<span class="sub">dernier enregistrement de l&#39;élève : ' + dateHeureFr(f.maj) + '</span>' +
+    '</div>' +
+    '<div id="lectureGrid"><nav class="noprint" id="lectureMenu">' + menuLecture + '</nav>' +
+    '<div id="lectureCorps">' +
     '<div class="card" id="detailCard">' +
       '<h2>Fiche de ' + esc(nomVrai(f.pseudo || r.e.pseudo)) + ' <span class="pill ' +
       (st.pct >= 85 ? 'ok' : 'warn') + '" style="margin-left:6px">' + st.pct + ' %</span></h2>' +
@@ -1320,11 +1372,11 @@ function voirDetail(r) {
         '<div class="k">Répétitions</div><div class="reps">' + reps + '</div>' +
         '<div class="k">Dernière modif.</div><div>' + dateFr(f.maj) + '</div>' +
       '</div>' +
-      '<div class="detail"><b>Journal</b><div class="kv">' +
+      '<div class="detail" id="d-journal"><b>Journal</b><div class="kv">' +
         ['j1','j2','j3','j4','j5','j6','j7'].map(function (j) {
           return '<div class="k">' + j.toUpperCase() + '</div><div>' + esc(f.journal[j] || '—') + '</div>';
         }).join('') + '</div></div>' +
-      '<div class="detail"><b>Plan imposé</b><div class="kv">' +
+      '<div class="detail" id="d-plan"><b>Plan imposé</b><div class="kv">' +
         '<div class="k">1. Accroche</div><div>' + esc(f.plan.accroche || '—') + '</div>' +
         '<div class="k">2. Le concret</div><div>' + esc(f.plan.concret || '—') + '</div>' +
         '<div class="k">3. Le chemin</div><div>' + esc(f.plan.chemin || '—') + '</div>' +
@@ -1377,7 +1429,7 @@ function voirDetail(r) {
       '</div>' +
       '<div id="iaMsg"></div>' +
       '<div id="iaResultat"></div>' +
-    '</div>';
+    '</div></div></div>';
   $('bordDetail').innerHTML = h;
   renderComs(id, f);
   $('btnComPublier').onclick = function () { publierCommentaire(id, f); };
@@ -1388,7 +1440,19 @@ function voirDetail(r) {
   try { $('iaModele').value = localStorage.getItem('psup_ia_modele') || 'mistral-small-latest'; } catch (e) {}
   $('btnIAAnalyser').onclick = function () { analyserIA(r); };
   $('btnIAPrompt').onclick = function () { copierPromptIA(r); };
-  $('bordDetail').scrollIntoView({ behavior: 'smooth' });
+  $('bordListe').hidden = true;
+  window.scrollTo(0, 0);
+  var itemsMenu = Array.prototype.slice.call(document.querySelectorAll('#lectureMenu .lmitem'));
+  Array.prototype.forEach.call(itemsMenu, function (b) {
+    b.onclick = function () {
+      Array.prototype.forEach.call(itemsMenu, function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+      var c = document.getElementById(b.dataset.cible);
+      if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+  });
+  if (itemsMenu.length) itemsMenu[0].classList.add('on');
+  $('btnRetourBord').onclick = quitterModeLecture;
 }
 
 /* ---------- Commentaires chiffrés équipe → élève ---------- */

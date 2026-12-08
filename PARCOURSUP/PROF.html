@@ -38,6 +38,10 @@ cursor:pointer;background:var(--accent);color:#fff;text-decoration:none}
 padding:7px 14px;cursor:pointer;font-weight:600;font-size:.85rem;color:var(--dim)}
 .tab.on{background:var(--violet);border-color:var(--violet);color:#fff}
 .tbadge{background:var(--warn);color:#fff;border-radius:999px;padding:1px 9px;font-size:.72rem;margin-left:8px;white-space:nowrap}
+.iaRendu h3{margin:14px 0 6px;font-size:1.02rem;color:var(--accent2)}
+.iaRendu p{margin:8px 0}
+.iaRendu ul{margin:6px 0;padding-left:22px}
+.iaRendu li{margin:4px 0}
 #lectureBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px}
 #lectureBar .titre{font-size:1.05rem;font-weight:700;color:var(--accent2)}
 #lectureGrid{display:grid;grid-template-columns:230px minmax(0,1fr);gap:18px;align-items:start}
@@ -95,7 +99,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
   <div>
     <h1>Console enseignant PARCOURSUP</h1>
     <div class="sub">Modération, validation et lecture des fiches chiffrées — tout se passe dans votre navigateur</div>
-    <div class="sub" style="font-size:.72rem">Console <b>v5</b> · publiée le 08/12/2026 à 19:50</div>
+    <div class="sub" style="font-size:.72rem">Console <b>v6</b> · publiée le 08/12/2026 à 20:10</div>
   </div>
 </header>
 
@@ -669,8 +673,8 @@ var PSUP = (function () {
 if (typeof module !== 'undefined' && module.exports) module.exports = PSUP;
 </script>
 <script>
-var VERSION_NUM = 5;
-var VERSION_TXT = 'v5 · publiée le 08/12/2026 à 19:50 (heure de Paris)';
+var VERSION_NUM = 6;
+var VERSION_TXT = 'v6 · publiée le 08/12/2026 à 20:10 (heure de Paris)';
 function lireVersionTexte(page) {
   var p = page.indexOf('var VERSION_TXT = ');
   if (p < 0) return '';
@@ -1731,7 +1735,8 @@ function voirDetail(r) {
       'le bouton prépare un prompt à copier vers n\'importe quelle IA.</p>' +
       '<div class="row">' +
         '<div style="flex:2"><label>Clé API Mistral (optionnelle)</label>' +
-        '<input type="password" id="iaCle" autocomplete="off" placeholder="laisser vide pour le mode copier-coller"></div>' +
+        '<input type="password" id="iaCle" autocomplete="off" placeholder="laisser vide pour le mode copier-coller">' +
+        '<p class="sub" style="font-size:.72rem;margin:2px 0 0">Clé mémorisée une seule fois dans ce navigateur : valable pour toutes les fiches. La copie de secours des noms la restaure si le navigateur est nettoyé.</p></div>' +
         '<div><label>Modèle</label><select id="iaModele">' +
           '<option value="mistral-small-latest">mistral-small-latest</option>' +
           '<option value="mistral-medium-latest">mistral-medium-latest</option>' +
@@ -2279,7 +2284,10 @@ function telechargerNomsReels() {
     rendNomsMsg('<div class="msg warn">Aucun nom enregistré pour le moment : il n&#39;y a rien à sauvegarder.</div>');
     return;
   }
+  var iaCle = '', iaModele = '';
+  try { iaCle = localStorage.getItem('psup_ia_cle') || ''; iaModele = localStorage.getItem('psup_ia_modele') || ''; } catch (e) {}
   var paquet = { __parcoursup_noms: 1, sauvegarde: new Date().toISOString(), noms: noms };
+  if (iaCle) paquet.ia = { cle: iaCle, modele: iaModele };
   var blob = new Blob([JSON.stringify(paquet, null, 2)], { type: 'application/json' });
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -2300,9 +2308,17 @@ function restaurerNomsReels(texte) {
     if (k && typeof v === 'string' && v) { m[k] = v; n++; }
   });
   if (!n) return { ok: false, message: 'Aucun nom trouvé dans ce fichier.' };
+  var cleIa = false;
+  if (o && o.ia && typeof o.ia.cle === 'string' && o.ia.cle) {
+    try {
+      localStorage.setItem('psup_ia_cle', o.ia.cle);
+      if (o.ia.modele) localStorage.setItem('psup_ia_modele', o.ia.modele);
+      cleIa = true;
+    } catch (e) {}
+  }
   try { localStorage.setItem(CLE_NOMS_REELS, JSON.stringify(m)); } catch (e) {}
   NOMS_REELS = m;
-  return { ok: true, n: n };
+  return { ok: true, n: n, cleIa: cleIa };
 }
 $('btnNomsFichier').onclick = telechargerNomsReels;
 $('nomsRestaurer').addEventListener('change', function () {
@@ -2313,7 +2329,7 @@ $('nomsRestaurer').addEventListener('change', function () {
     var res = restaurerNomsReels(String(fr.result || ''));
     rendreNomsZone();
     if (res.ok) {
-      rendNomsMsg('<div class="msg ok">✔ ' + res.n + ' nom(s) réel(s) restauré(s) depuis votre copie de secours. Cliquez sur 🔄 Actualiser dans le tableau de bord pour voir les noms.</div>');
+      rendNomsMsg('<div class="msg ok">✔ ' + res.n + ' nom(s) réel(s) restauré(s) depuis votre copie de secours.' + (res.cleIa ? ' Clé API IA également restaurée : elle servira pour toutes les fiches.' : '') + ' Cliquez sur 🔄 Actualiser dans le tableau de bord pour voir les noms.</div>');
     } else {
       rendNomsMsg('<div class="msg bad">' + res.message + '</div>');
     }
@@ -2365,6 +2381,67 @@ function promptIA(r) {
     "vérifier et où.";
 }
 
+function formaterAnalyseIA(t) {
+  var lignes = String(t || '').split(/\r?\n/);
+  var html = [], liste = null, para = [];
+  function enligne(s) {
+    var m = esc(s).split('**'), out = '';
+    for (var i = 0; i < m.length; i++) out += (i % 2 ? '<b>' + m[i] + '</b>' : m[i]);
+    return out;
+  }
+  function cloturer() {
+    if (liste !== null) { html.push('<ul>' + liste + '</ul>'); liste = null; }
+    if (para.length) { html.push('<p>' + para.join(' ') + '</p>'); para = []; }
+  }
+  lignes.forEach(function (l) {
+    var s = String(l || '').trim();
+    if (!s) { cloturer(); return; }
+    var mt = s.match(/^#{1,6}\s+(.+)$/);
+    if (mt) { cloturer(); html.push('<h3>' + enligne(mt[1]) + '</h3>'); return; }
+    var mp = s.match(/^([-•*])\s+(.+)$/);
+    if (mp) {
+      if (para.length) { html.push('<p>' + para.join(' ') + '</p>'); para = []; }
+      if (liste === null) liste = '';
+      liste += '<li>' + enligne(mp[2]) + '</li>';
+      return;
+    }
+    var mn = s.match(/^(\d+)[.)]\s+(.+)$/);
+    if (mn) {
+      if (para.length) { html.push('<p>' + para.join(' ') + '</p>'); para = []; }
+      if (liste === null) liste = '';
+      liste += '<li><b>' + mn[1] + '.</b> ' + enligne(mn[2]) + '</li>';
+      return;
+    }
+    para.push(enligne(s));
+  });
+  cloturer();
+  return html.join('');
+}
+function imprimerAnalyseIA(t, nomAffiche) {
+  var cadre = document.createElement('iframe');
+  cadre.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;opacity:0;border:0';
+  document.body.appendChild(cadre);
+  var d = cadre.contentDocument || cadre.contentWindow.document;
+  d.open();
+  d.write("<!DOCTYPE html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>PARCOURSUP : bilan de la démarche</title>" +
+    "<style>body{font:15px/1.6 Georgia,serif;color:#17203c;margin:0;padding:26px}" +
+    ".entete{border-bottom:3px solid #0e7490;padding-bottom:10px;margin-bottom:14px}" +
+    "h1{font:700 1.25rem/1.2 Georgia,serif;color:#0e7490;margin:0 0 3px}" +
+    ".sub{color:#43506f;font-size:.85rem}" +
+    "h3{font:700 1.02rem/1.3 Georgia,serif;color:#155e75;margin:16px 0 5px}" +
+    "p{margin:7px 0}ul{margin:6px 0;padding-left:22px}li{margin:4px 0}" +
+    ".note{margin-top:22px;border-top:1px solid #c9d3ec;padding-top:8px;color:#66708a;font-size:.75rem}</style></head><body>" +
+    "<div class=\"entete\"><h1>🎯 PARCOURSUP : bilan de ta démarche</h1>" +
+    "<div class=\"sub\">Pour " + esc(nomAffiche || "") + " · établi le " + dateHeureFr(new Date().toISOString()) + "</div></div>" +
+    formaterAnalyseIA(t) +
+    "<p class=\"note\">Document produit par la console enseignante pour l&#39;élève concerné ; à relire ensemble avant l&#39;oral.</p>" +
+    "</body></html>");
+  d.close();
+  setTimeout(function () {
+    try { cadre.contentWindow.focus(); cadre.contentWindow.print(); } catch (e) {}
+    setTimeout(function () { if (cadre.parentNode) cadre.parentNode.removeChild(cadre); }, 1000);
+  }, 250);
+}
 function analyserIA(r) {
   var msg = $('iaMsg');
   var cle = $('iaCle').value.trim();
@@ -2384,9 +2461,9 @@ function analyserIA(r) {
     body: JSON.stringify({
       model: $('iaModele').value,
       temperature: 0.3,
-      max_tokens: 900,
+      max_tokens: 1400,
       messages: [
-        { role: 'system', content: 'Tu es un relecteur pédagogique rigoureux, concret et bienveillant.' },
+        { role: "system", content: "Tu es un relecteur pédagogique rigoureux, concret et bienveillant. Tu écris directement à l'élève, sur le ton du tuteur qui le tutoie. Réponds en Markdown, exactement dans cet ordre : un titre « ## 🎯 Bilan de ta démarche », une phrase d'accroche, puis les sections « ## ✅ Ce qui est réussi », « ## 🔧 À améliorer », « ## 🗣 Conseils pour ton oral de 3 à 4 minutes », et une conclusion encourageante d'une ligne. Utilise des listes à puces (tiret) et du gras **ainsi** pour l'essentiel ; reste concret et appuie-toi sur les éléments de la fiche. Ne mentionne aucun pseudo ni identifiant, aucune note chiffrée. Maximum 450 mots." },
         { role: 'user', content: promptIA(r) }
       ]
     })
@@ -2396,11 +2473,29 @@ function analyserIA(r) {
   }).then(function (j) {
     var t = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
     if (!t) throw new Error('réponse vide');
-    msg.innerHTML = '<div class="msg ok">Analyse reçue.</div>';
+    msg.innerHTML = '<div class="msg ok">Analyse reçue. Elle est mise en forme ci-dessous : imprimez-la pour l&#39;élève, copiez-la ou reprenez-la en commentaire.</div>';
+    var nomIA = nomVrai((r.fiche && r.fiche.pseudo) || r.e.pseudo);
     $('iaResultat').innerHTML =
-      '<div style="border:2px dashed var(--line);border-radius:8px;padding:10px 14px;margin-top:8px">' +
-      '<pre style="white-space:pre-wrap;font-family:inherit;margin:0">' + esc(t) + '</pre>' +
-      '<button class="btn small" id="btnIAVersCom" style="margin-top:8px">➤ Reprendre en commentaire (600 premiers caractères)</button></div>';
+      '<div class="card" style="margin-top:10px">' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:8px">' +
+      '<b>🤖 Bilan proposé à ' + esc(nomIA) + '</b><span class="sub">généré le ' + dateHeureFr(new Date().toISOString()) + '</span></div>' +
+      '<div class="iaRendu">' + formaterAnalyseIA(t) + '</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">' +
+      '<button class="btn small" id="btnIAPrint">🖨 Version élève (imprimer / PDF)</button>' +
+      '<button class="btn ghost small" id="btnIACopier">📋 Copier le texte</button>' +
+      '<button class="btn ghost small" id="btnIAVersCom">➤ Reprendre en commentaire (600 premiers caractères)</button></div></div>';
+    $('btnIAPrint').onclick = function () { imprimerAnalyseIA(t, nomIA); };
+    $('btnIACopier').onclick = function () {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(t).then(function () {
+          msg.innerHTML = '<div class="msg ok">Texte de l&#39;analyse copié.</div>';
+        }, function () {
+          msg.innerHTML = '<div class="msg warn">Copie impossible : sélectionnez le texte manuellement.</div>';
+        });
+      } else {
+        msg.innerHTML = '<div class="msg warn">Copie impossible : sélectionnez le texte manuellement.</div>';
+      }
+    };
     $('btnIAVersCom').onclick = function () {
       $('comTexte').value = t.slice(0, 600);
       $('comTexte').scrollIntoView({ behavior: 'smooth', block: 'center' });

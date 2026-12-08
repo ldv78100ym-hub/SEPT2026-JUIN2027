@@ -212,7 +212,10 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
     <p class="hint">Ton sujet peut être un métier, une formation ou un parcours complet.
     Règle d'or : commence par ce qui te rend <b>un peu curieux</b> — même un petit
     « ça a l'air bizarre, je veux comprendre » suffit largement. Un sujet « prestige » qui t'ennuie
-    est un mauvais sujet ; un sujet modeste qui te intrigue est un excellent sujet.</p>
+    est un mauvais sujet ; un sujet modeste qui te intrigue est un excellent sujet.
+    Et tu n'en mèneras pas qu'une : <b>plusieurs enquêtes se succèdent dans l'année</b>, jusqu'à ton
+    inscription sur Parcoursup — quand celle-ci sera terminée, classe-la dans «&nbsp;Mes enquêtes de
+    l'année&nbsp;» (onglet 📝 Ma fiche, carte n°7) et passe à la suivante.</p>
     <details><summary class="hint">👀 Trois exemples de sujets qui marchent bien</summary>
       <p class="hint">« Technicien en robotique : ce que fait vraiment ce métier » ·
       « Devenir pilote de drone professionnel après un BTS » ·
@@ -260,7 +263,10 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
 
   <div class="card" id="cardSujet">
     <h2><span class="num">1</span>Mon sujet <span id="stSujet" class="pill bad">à faire</span></h2>
-    <p class="hint">À valider auprès du professeur au Jour 1. Un seul élève par sujet.</p>
+    <p class="hint">À valider auprès du professeur au Jour 1. Un seul élève par sujet.
+    Tu n'en mèneras pas qu'une : <b>plusieurs enquêtes se succèdent dans l'année</b>, jusqu'à ton
+    inscription sur Parcoursup. Quand celle-ci sera terminée, classe-la dans
+    «&nbsp;Mes enquêtes de l'année&nbsp;» (carte n°7 de cet onglet) et passe à la suivante.</p>
     <div class="row">
       <div>
         <label>Type de sujet</label>
@@ -327,6 +333,37 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
       <label style="display:flex;gap:8px;align-items:center;font-size:.9rem;color:var(--txt);margin-top:6px">
         <input type="checkbox" id="iaVer"> J'ai vérifié chaque information avec une source indépendante</label>
     </div>
+  </div>
+
+  <div class="card" id="cardAnnee">
+    <h2><span class="num">7</span>Mes enquêtes de l'année <span id="stAnnee" class="pill bad">0</span></h2>
+    <p class="hint">L'année ne s'arrête pas à une seule enquête : tu vas en mener <b>plusieurs</b>,
+    jusqu'à ton inscription sur Parcoursup. Quand une enquête est terminée (oral passé ou sujet
+    épuisé), classe-la ici avec ton bilan, puis passe au sujet suivant. Au moment de tes vœux sur
+    parcoursup.fr, commence par tes enquêtes classées «&nbsp;vœu possible&nbsp;».</p>
+    <div id="anneeSynthese"></div>
+    <div style="margin-top:8px">
+      <button class="btn violet" id="btnCloturer" type="button">✅ Mon enquête en cours est terminée : la classer</button>
+    </div>
+    <div id="formCloture" hidden style="margin-top:10px;border:1.5px dashed var(--line);border-radius:10px;padding:12px;background:#fbfcff">
+      <div class="lab">Classer «&nbsp;<span id="clTitre">…</span>&nbsp;»</div>
+      <label>Mon bilan en 2-3 phrases : ce que j'ai appris, ce que je retiens (600 caractères max)</label>
+      <textarea id="clBilan" maxlength="600" rows="3" placeholder="Ex. : ce métier colle à ce que j'aime (…), mais il faut … ; ce qui m'a surpris : …"></textarea>
+      <label style="margin-top:8px">Et maintenant, ce sujet pour moi :</label>
+      <select id="clDecision">
+        <option value="voeu">🎯 Vœu Parcoursup possible</option>
+        <option value="creuser">🧐 À creuser encore</option>
+        <option value="ecarte">❌ Écarté : pas pour moi</option>
+      </select>
+      <label style="margin-top:8px">Mon oral en une ligne (date, ressenti — facultatif, 120 caractères max)</label>
+      <input type="text" id="clOral" maxlength="120" placeholder="Ex. : oral passé le 12/11, à l'aise sur les chiffres">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+        <button class="btn" id="btnClotureOk" type="button">🗂 Classer et garder la trace</button>
+        <button class="btn ghost" id="btnClotureAnnuler" type="button">Annuler</button>
+      </div>
+      <div id="clotureMsg"></div>
+    </div>
+    <div id="listeEnquetes" style="margin-top:10px"></div>
   </div>
 
 </div>
@@ -672,6 +709,7 @@ function ficheVide() {
     v: 1, pseudo: CFG.pseudo, classe: CFG.classe, cc: b64Alea(32), notes: [],
     guidage: guidageVide(),
     sujet: { type: "", titre: "", motivation: "" },
+    enquetes: [],
     sources: [],
     journal: { j1: "", j2: "", j3: "", j4: "", j5: "", j6: "", j7: "" },
     plan: { accroche: "", concret: "", chemin: "", surprise: "", avis: "" },
@@ -822,9 +860,11 @@ function construireFiche() {
   $('iaVer').checked = !!ET.ia.verifie;
   $('iaZone').hidden = !ET.ia.utilise;
   ET.notes = ET.notes || [];
+  ET.enquetes = ET.enquetes || [];
   construireGuidage();
   renderNotes();
   majNotesStats();
+  renderAnnee();
   majStatut();
 }
 
@@ -872,6 +912,133 @@ function majStatut() {
   pi.textContent = iaOk ? 'conforme' : 'à déclarer';
   pi.className = 'pill ' + (iaOk ? 'ok' : 'bad');
 }
+
+/* ================= Enquêtes de l'année (plusieurs sujets jusqu'à Parcoursup) ================= */
+var TYPES_SUJET = { metier: 'Un métier', formation: 'Une formation', parcours: 'Un parcours complet' };
+var DECISIONS = {
+  voeu: '🎯 Vœu Parcoursup possible',
+  creuser: '🧐 À creuser encore',
+  ecarte: '❌ Écarté : pas pour moi'
+};
+var MAX_ENQUETES = 12;   // enquêtes classées maximum (limite de taille du fichier chiffré)
+
+function statutAnnee() {
+  var l = (ET.enquetes || []).filter(function (e) { return e && typeof e === 'object'; });
+  var n = { total: l.length, voeu: 0, creuser: 0, ecarte: 0 };
+  l.forEach(function (e) {
+    if (e.decision === 'voeu') n.voeu++;
+    else if (e.decision === 'ecarte') n.ecarte++;
+    else n.creuser++;
+  });
+  return n;
+}
+
+function renderAnnee() {
+  if (!ET) return;
+  ET.enquetes = (ET.enquetes || []).filter(function (e) { return e && typeof e === 'object'; });
+  var st = statutAnnee();
+  var pill = $('stAnnee');
+  pill.textContent = st.total + ' classée' + (st.total > 1 ? 's' : '');
+  pill.className = 'pill ' + (st.total > 0 ? 'ok' : 'bad');
+  $('anneeSynthese').innerHTML = st.total === 0 ?
+    '<div class="msg warn">📂 Aucune enquête classée pour l\'instant : mène ta première enquête jusqu\'au bout' +
+    ' (semaine 7, oral passé), puis classe-la ici avant de passer au sujet suivant.</div>' :
+    '<div class="msg ok">📂 ' + st.total + ' enquête(s) classée(s) · 🎯 ' + st.voeu + ' vœu(x) possible(s) · 🧐 ' +
+    st.creuser + ' à creuser · ❌ ' + st.ecarte + ' écarté(s).<br>' +
+    (st.voeu > 0
+      ? 'Au moment de tes vœux sur parcoursup.fr, commence par les enquêtes classées « vœu possible ».'
+      : 'Objectif : classer plusieurs enquêtes avant ton inscription sur Parcoursup, pour choisir tes vœux en connaissance de cause.') +
+    '</div>';
+  var l = $('listeEnquetes');
+  l.innerHTML = ET.enquetes.length ? ET.enquetes.map(function (e, i) {
+    var d = (e.d || '').slice(0, 10);
+    var dec = DECISIONS[e.decision] || DECISIONS.creuser;
+    var cls = e.decision === 'voeu' ? 'ok' : (e.decision === 'ecarte' ? 'bad' : 'warn');
+    var ch = (e.chiffres && (e.chiffres[0] || e.chiffres[1]))
+      ? ' · chiffres : ' + esc((e.chiffres[0] || '—') + ' · ' + (e.chiffres[1] || '—')) : '';
+    return '<div class="card" style="border-left:4px solid var(--accent);margin-bottom:10px">' +
+      '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+      '<b style="flex:1">' + (TYPES_SUJET[e.type] ? esc(TYPES_SUJET[e.type]) + ' — ' : '') + esc(e.titre || '(sans titre)') + '</b>' +
+      '<span class="sub">' + esc(d) + '</span>' +
+      '<span class="pill ' + cls + '">' + esc(dec) + '</span></div>' +
+      (e.motivation ? '<div class="hint">Pourquoi ça m\'intéressait : ' + esc(e.motivation) + '</div>' : '') +
+      (e.bilan ? '<p style="margin:6px 0;white-space:pre-wrap">' + esc(e.bilan) + '</p>' : '') +
+      (e.oral ? '<div class="hint">🎤 Mon oral : ' + esc(e.oral) + '</div>' : '') +
+      (typeof e.pct === 'number'
+        ? '<div class="hint">Protocole mené à ' + e.pct + ' % · ' + (e.reps || 0) + ' répétition(s) chronométrée(s)' + ch + '</div>' : '') +
+      '<button class="btn ghost small" data-supe="' + i + '" type="button">🗑 Retirer de ma liste</button></div>';
+  }).join('') : '';
+  Array.prototype.forEach.call(l.querySelectorAll('button[data-supe]'), function (b) {
+    b.onclick = function () {
+      var i = parseInt(b.dataset.supe, 10);
+      if (!window.confirm('Retirer cette enquête classée de ma liste ? (Action définitive)')) return;
+      ET.enquetes.splice(i, 1);
+      renderAnnee();
+      sauvegardeLocale();
+    };
+  });
+}
+
+$('btnCloturer').onclick = function () {
+  lireFiche();
+  if (!ET.sujet.titre) {
+    $('formCloture').hidden = true;
+    $('clotureMsg').innerHTML = '<div class="msg warn">Remplis d\'abord «&nbsp;Mon sujet&nbsp;» (carte n°1 de cet onglet) : il n\'y a pas encore d\'enquête à classer.</div>';
+    return;
+  }
+  $('clTitre').textContent = ET.sujet.titre;
+  $('formCloture').hidden = false;
+  $('clotureMsg').innerHTML = '';
+};
+
+$('btnClotureAnnuler').onclick = function () {
+  $('formCloture').hidden = true;
+  $('clotureMsg').innerHTML = '';
+};
+
+$('btnClotureOk').onclick = function () {
+  lireFiche();
+  if (!ET.sujet.titre) {
+    $('formCloture').hidden = true;
+    $('clotureMsg').innerHTML = '<div class="msg bad">Aucun sujet en cours : rien à classer.</div>';
+    return;
+  }
+  ET.enquetes = ET.enquetes || [];
+  if (ET.enquetes.length >= MAX_ENQUETES) {
+    $('clotureMsg').innerHTML = '<div class="msg bad">Liste complète (' + MAX_ENQUETES + ' enquêtes classées maximum) : retire une enquête avant d\'en classer une nouvelle.</div>';
+    return;
+  }
+  if (!window.confirm('Classer cette enquête et basculer sur un nouveau sujet ?\n\n' +
+      'Sujet, sources, journal (Jours 1 à 7), plan, chiffres clés, déclaration IA et répétitions ' +
+      'de l\'enquête en cours seront remis à zéro.\n' +
+      'Ton cahier de recherche 📓 et tes enquêtes déjà classées sont conservés.')) return;
+  ET.enquetes.push({
+    d: aujourdhui(),
+    type: ET.sujet.type,
+    titre: ET.sujet.titre,
+    motivation: ET.sujet.motivation,
+    bilan: txt('clBilan', 600),
+    decision: $('clDecision').value,
+    oral: txt('clOral', 120),
+    pct: statutFiche(ET).pct,
+    reps: (ET.reps || []).length,
+    chiffres: [ET.chiffres[0] || '', ET.chiffres[1] || '']
+  });
+  ET.sujet = { type: '', titre: '', motivation: '' };
+  ET.sources = [];
+  ET.journal = { j1: '', j2: '', j3: '', j4: '', j5: '', j6: '', j7: '' };
+  ET.plan = { accroche: '', concret: '', chemin: '', surprise: '', avis: '' };
+  ET.chiffres = ['', ''];
+  ET.ia = { utilise: false, declare: false, verifie: false };
+  ET.reps = [];
+  construireFiche();
+  sauvegardeLocale();
+  $('formCloture').hidden = true;
+  $('clotureMsg').innerHTML = '<div class="msg ok">🗂 Enquête classée dans «&nbsp;Mes enquêtes de l\'année&nbsp;». ' +
+    'Choisis ton prochain sujet (carte n°1 ci-dessus) et fais-le valider par ton professeur, ' +
+    'puis publie (onglet 🔐) pour envoyer le tout : ta liste d\'enquêtes part avec ta fiche.</div>';
+  $('cardSujet').scrollIntoView({ behavior: 'smooth' });
+};
 
 /* ================= Onglets ================= */
 function montrer(t) {
@@ -1464,7 +1631,9 @@ function majGuidage() {
   var pa = $('prochaineAction');
   if (idx < 0) {
     pa.innerHTML = '<div class="msg ok">🎉 Les 6 étapes sont franchies : ta démarche de recherche est complète. ' +
-      'Il te reste à soigner les détails (chiffres, sources, répétitions), puis à publier une dernière fois (onglet 🔐).</div>';
+      'Il te reste à soigner les détails (chiffres, sources, répétitions), puis à publier une dernière fois (onglet 🔐). ' +
+      'Ensuite ? Classe cette enquête dans « Mes enquêtes de l\'année » (onglet 📝 Ma fiche, carte n°7) et lance ' +
+      'la suivante : plus tu mènes d\'enquêtes avant ton inscription sur Parcoursup, plus tes vœux seront solides.</div>';
     return;
   }
   pa.innerHTML = '<div class="msg warn">👉 Prochaine action : <b>' + esc(sg.steps[idx][0]) + '</b>' +

@@ -102,7 +102,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
   <div>
     <h1>Console enseignant PARCOURSUP</h1>
     <div class="sub">Modération, validation et lecture des fiches chiffrées — tout se passe dans votre navigateur</div>
-    <div class="sub" style="font-size:.72rem">Console <b>v10</b> · publiée le 08/12/2026 à 21:24</div>
+    <div class="sub" style="font-size:.72rem">Console <b>v11</b> · publiée le 08/12/2026 à 21:45</div>
   </div>
 </header>
 
@@ -115,6 +115,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
   <button class="tab" data-t="manuel">✍️ Valider sans GitHub</button>
   <button class="tab" data-t="secours">🛟 Restaurer</button>
   <button class="tab" data-t="equipe">🤝 Équipe</button>
+  <button class="tab" data-t="reglages">⚙️ Réglages</button>
   <button class="tab" data-t="guide">📖 Guide & sécurité</button>
 </div>
 
@@ -414,6 +415,28 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
   </div>
 </div>
 
+<!-- ================= RÉGLAGES ================= -->
+<div id="tab-reglages" hidden>
+  <div class="card" id="cardRegIa">
+    <h2>🤖 Clé API Mistral (à saisir une seule fois, pour toute l&#39;année)</h2>
+    <p class="sub">Saisissez votre clé API Mistral <b>une seule fois ici</b>. Elle est mémorisée dans ce
+    navigateur et utilisée automatiquement pour l&#39;analyse IA de <b>toutes les fiches de tous les élèves</b>
+    sans jamais avoir à la ressaisir, y compris après les mises à jour de la console. Elle ne quitte jamais
+    cet ordinateur autrement que vers api.mistral.ai et n&#39;est jamais publiée sur GitHub. La copie de
+    secours des vrais noms la restaure automatiquement si le navigateur est nettoyé.</p>
+    <label>Clé API Mistral</label>
+    <input type="password" id="regIaCle" autocomplete="off" placeholder="clé fournie par console.mistral.ai">
+    <label>Modèle</label>
+    <select id="regIaModele">
+      <option value="mistral-small-latest">mistral-small-latest</option>
+      <option value="mistral-medium-latest">mistral-medium-latest</option>
+    </select>
+    <div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button class="btn ghost small" type="button" id="btnRegIaEffacer">🗑️ Effacer la clé mémorisée</button>
+      <span id="regIaEtat" style="font-weight:700"></span>
+    </div>
+  </div>
+</div>
 <!-- ================= GUIDE ================= -->
 <div id="tab-guide" hidden>
   <div class="card">
@@ -676,8 +699,8 @@ var PSUP = (function () {
 if (typeof module !== 'undefined' && module.exports) module.exports = PSUP;
 </script>
 <script>
-var VERSION_NUM = 10;
-var VERSION_TXT = 'v10 · publiée le 08/12/2026 à 21:24 (heure de Paris)';
+var VERSION_NUM = 11;
+var VERSION_TXT = 'v11 · publiée le 08/12/2026 à 21:45 (heure de Paris)';
 function lireVersionTexte(page) {
   var p = page.indexOf('var VERSION_TXT = ');
   if (p < 0) return '';
@@ -723,7 +746,7 @@ var PUB_AFFICHE = '';    // ligne PUBK1 pour upload
 
 /* ================= Onglets ================= */
 function montrer(t) {
-  ['cles','bord','imp','inscr','classe','manuel','secours','equipe','guide'].forEach(function (k) {
+  ['cles','bord','imp','inscr','classe','manuel','secours','equipe','reglages','guide'].forEach(function (k) {
     $('tab-' + k).hidden = (k !== t);
   });
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
@@ -733,6 +756,7 @@ function montrer(t) {
   if (t === 'inscr') chargerAttente();
   if (t === 'equipe') chargerEquipe();
   if (t === 'classe') { chargerClasse(); rendreNomsZone(); }
+  if (t === 'reglages') rafraichirReglagesIA();
   if (t === 'bord') {
     quitterModeLecture();
     if (CLEPRIV) { $('btnCharger').onclick(); }
@@ -1821,7 +1845,7 @@ function voirDetail(r) {
       '<div class="row">' +
         '<div style="flex:2"><label>Clé API Mistral (optionnelle)</label>' +
         '<input type="password" id="iaCle" autocomplete="off" placeholder="laisser vide pour le mode copier-coller">' +
-        '<p class="sub" style="font-size:.72rem;margin:2px 0 0">Clé mémorisée une seule fois dans ce navigateur : valable pour toutes les fiches, dès sa saisie. La copie de secours des noms la restaure si le navigateur est nettoyé. <b id="iaCleEtat" style="font-weight:700"></b></p></div>' +
+        '<p class="sub" style="font-size:.72rem;margin:2px 0 0">À saisir une seule fois dans l&#39;onglet ⚙️ Réglages : ce champ, prérempli automatiquement, reste utilisable au cas par cas. La copie de secours des noms la restaure si le navigateur est nettoyé. <b id="iaCleEtat" style="font-weight:700"></b></p></div>' +
         '<div><label>Modèle</label><select id="iaModele">' +
           '<option value="mistral-small-latest">mistral-small-latest</option>' +
           '<option value="mistral-medium-latest">mistral-medium-latest</option>' +
@@ -2485,6 +2509,41 @@ function brancherCleIA() {
     try { localStorage.setItem('psup_ia_modele', this.value); } catch (e) {}
   });
 }
+function rafraichirReglagesIA() {
+  var cle = '';
+  try { cle = localStorage.getItem('psup_ia_cle') || ''; } catch (e) {}
+  var inp = $('regIaCle');
+  if (!inp) return;
+  inp.value = cle;
+  try { $('regIaModele').value = localStorage.getItem('psup_ia_modele') || 'mistral-small-latest'; } catch (e) {}
+  var et = $('regIaEtat');
+  if (et) et.innerHTML = etatCleTexte(cle);
+}
+function brancherReglagesIA() {
+  var inp = $('regIaCle');
+  if (!inp) return;
+  rafraichirReglagesIA();
+  inp.addEventListener('input', function () {
+    var v = this.value.trim();
+    try { if (v) localStorage.setItem('psup_ia_cle', v); } catch (e) {}
+    var et = $('regIaEtat');
+    if (et) et.innerHTML = etatCleTexte(v);
+    var fc = $('iaCle');
+    if (fc && v) fc.value = v;
+  });
+  $('regIaModele').addEventListener('change', function () {
+    try { localStorage.setItem('psup_ia_modele', this.value); } catch (e) {}
+  });
+  $('btnRegIaEffacer').onclick = function () {
+    try { localStorage.removeItem('psup_ia_cle'); } catch (e) {}
+    inp.value = '';
+    var et = $('regIaEtat');
+    if (et) et.innerHTML = etatCleTexte('');
+    var fc = $('iaCle');
+    if (fc) fc.value = '';
+  };
+}
+brancherReglagesIA();
 function nettoyerMarkdownIA(t) {
   var s = String(t || '');
   s = s.replace(/```/g, '');

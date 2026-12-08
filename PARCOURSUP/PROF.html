@@ -67,6 +67,9 @@ header.top{grid-column:1 / -1}
 .tab .tbadge{margin-left:auto}
 #daBand{grid-column:1 / -1}
 }
+body.enLecture .wrap{grid-template-columns:1fr}
+body.enLecture header.top{grid-column:1}
+body.enLecture .tabs{display:none}
 .msg{border-radius:10px;padding:10px 14px;margin:8px 0;font-size:.9rem}
 .msg.ok{background:var(--okbg);color:var(--ok)}
 .msg.bad{background:var(--badbg);color:var(--bad)}
@@ -99,7 +102,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
   <div>
     <h1>Console enseignant PARCOURSUP</h1>
     <div class="sub">Modération, validation et lecture des fiches chiffrées — tout se passe dans votre navigateur</div>
-    <div class="sub" style="font-size:.72rem">Console <b>v7</b> · publiée le 08/12/2026 à 21:05</div>
+    <div class="sub" style="font-size:.72rem">Console <b>v9</b> · publiée le 08/12/2026 à 21:17</div>
   </div>
 </header>
 
@@ -673,8 +676,8 @@ var PSUP = (function () {
 if (typeof module !== 'undefined' && module.exports) module.exports = PSUP;
 </script>
 <script>
-var VERSION_NUM = 7;
-var VERSION_TXT = 'v7 · publiée le 08/12/2026 à 21:05 (heure de Paris)';
+var VERSION_NUM = 9;
+var VERSION_TXT = 'v9 · publiée le 08/12/2026 à 21:17 (heure de Paris)';
 function lireVersionTexte(page) {
   var p = page.indexOf('var VERSION_TXT = ');
   if (p < 0) return '';
@@ -1347,6 +1350,7 @@ $('btnCharger').onclick = function () {
     }));
   }).then(function (res) {
     var ok = res.filter(function (r) { return r.fiche; });
+    LIGNES_BORD = ok; MODIFIEES_BORD = {};
     var ko = res.filter(function (r) { return !r.fiche; });
     var complets = ok.filter(function (r) { return statutFiche(r.fiche).pct >= 85; }).length;
     $('bordStats').innerHTML = ' ' + ok.length + ' fiche(s) lisible(s) · ' +
@@ -1387,6 +1391,7 @@ $('btnCharger').onclick = function () {
       else {
         var detailSec = secNouv ? ' — ✨ ' + libellesSections(secNouv).join(', ') : '';
         modifiees.push({ nom: nomVrai(r.e.pseudo), detail: dernierEvent(r.fiche) + detailSec });
+          MODIFIEES_BORD[r.e.id] = true;
         badgeSession = '<span class="pill ok" style="margin:6px 6px 0 0">🔔 modifiée depuis votre dernière visite</span>' +
           (secNouv ? '<span class="pill warn" style="margin:6px 6px 0 0">✨ ' + esc(libellesSections(secNouv).join(', ')) + '</span>' : '');
       }
@@ -1612,13 +1617,88 @@ $('btnSecBon').onclick = function () {
 function quitterModeLecture() {
   var l = $('bordListe');
   if (l) l.hidden = false;
+  document.body.classList.remove('enLecture');
   var d = $('bordDetail');
   if (d) d.innerHTML = '';
   window.scrollTo(0, 0);
 }
+/* ---------- Navigation entre élèves (mode lecture) ---------- */
+var LIGNES_BORD = [];
+var MODIFIEES_BORD = {};
+var ELEVE_COURANT = '';
+function normaliserRecherche(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+function elevesNavigables() {
+  return LIGNES_BORD.slice().sort(function (a, b) {
+    var x = normaliserRecherche(nomVrai((a.fiche && a.fiche.pseudo) || a.e.pseudo));
+    var y = normaliserRecherche(nomVrai((b.fiche && b.fiche.pseudo) || b.e.pseudo));
+    return x < y ? -1 : (x > y ? 1 : 0);
+  });
+}
+function allerEleve(id) {
+  var cible = null;
+  LIGNES_BORD.forEach(function (x) { if (x.e.id === id) cible = x; });
+  if (cible) voirDetail(cible);
+}
+function naviguerEleve(sens) {
+  var l = elevesNavigables();
+  if (!l.length) return;
+  var i = 0;
+  l.forEach(function (x, k) { if (x.e.id === ELEVE_COURANT) i = k; });
+  allerEleve(l[(i + (sens > 0 ? 1 : l.length - 1)) % l.length].e.id);
+}
+function rendreRecherche(q) {
+  var zone = $('rechercheResultats');
+  if (!zone) return;
+  var nq = normaliserRecherche(q).trim();
+  if (!nq) { zone.hidden = true; zone.innerHTML = ''; return; }
+  var mots = nq.split(/\s+/);
+  var res = elevesNavigables().filter(function (x) {
+    var motsNom = normaliserRecherche(nomVrai((x.fiche && x.fiche.pseudo) || x.e.pseudo)).split(/[^a-z0-9]+/);
+    return mots.every(function (m) {
+      return motsNom.some(function (w) { return w.indexOf(m) === 0; });
+    });
+  });
+  res.sort(function (a, b) {
+    return (MODIFIEES_BORD[b.e.id] ? 1 : 0) - (MODIFIEES_BORD[a.e.id] ? 1 : 0);
+  });
+  var lignes = res.slice(0, 8).map(function (x) {
+    return '<button type="button" data-id="' + esc(x.e.id) + '" style="display:block;width:100%;text-align:left;border:none;background:none;padding:7px 10px;cursor:pointer;font:inherit;font-size:.85rem' +
+      (x.e.id === ELEVE_COURANT ? ';font-weight:700' : '') + '">' +
+      (MODIFIEES_BORD[x.e.id] ? '✨ ' : '') + esc(nomVrai((x.fiche && x.fiche.pseudo) || x.e.pseudo)) +
+      ' <span class="sub">' + statutFiche(x.fiche).pct + ' %</span></button>';
+  }).join('');
+  zone.innerHTML = lignes || '<div class="sub" style="padding:7px 10px">Aucun élève ne correspond à « ' + esc(q) + ' ».</div>';
+  zone.hidden = false;
+  Array.prototype.forEach.call(zone.querySelectorAll('button'), function (b) {
+    b.onclick = function () {
+      zone.hidden = true;
+      $('rechercheEleve').value = '';
+      allerEleve(b.dataset.id);
+    };
+  });
+}
+function brancherNavigationLecture() {
+  var bp = $('btnPrecEleve'), bs = $('btnSuivEleve'), ch = $('rechercheEleve');
+  if (bp) bp.onclick = function () { naviguerEleve(-1); };
+  if (bs) bs.onclick = function () { naviguerEleve(1); };
+  if (ch) {
+    ch.oninput = function () { rendreRecherche(this.value); };
+    ch.onkeydown = function (ev) {
+      if (ev.key === 'Escape') { $('rechercheResultats').hidden = true; return; }
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        var p = $('rechercheResultats').querySelector('button');
+        if (p) p.onclick();
+      }
+    };
+  }
+}
 function voirDetail(r) {
   var f = r.fiche;
   var id = r.e.id;
+  ELEVE_COURANT = id;
   var st = statutFiche(f);
   var reps = (f.reps || []).map(function (s) { return '<span>⏱ ' + fmt(s) + '</span>'; }).join('') || '—';
   var srcs = (f.sources || []).map(function (s) {
@@ -1650,6 +1730,11 @@ function voirDetail(r) {
     '<div class="noprint" id="lectureBar">' +
       '<button class="btn ghost small" type="button" id="btnRetourBord">← Retour au tableau de bord</button>' +
       '<span class="titre">Fiche de ' + esc(nomVrai(f.pseudo || r.e.pseudo)) + '</span>' +
+      '<button class="btn ghost small" type="button" id="btnPrecEleve" title="Élève précédent">◀</button>' +
+      '<button class="btn ghost small" type="button" id="btnSuivEleve" title="Élève suivant">▶</button>' +
+      '<span style="position:relative;flex:1 1 180px;min-width:150px">' +
+      '<input type="text" id="rechercheEleve" autocomplete="off" placeholder="Rechercher un élève (nom ou prénom)…" style="width:100%;padding:6px 10px;border:1px solid var(--line);border-radius:9px;font:inherit;font-size:.85rem">' +
+      '<div id="rechercheResultats" hidden style="position:absolute;z-index:40;top:105%;left:0;right:0;background:#fff;border:1px solid var(--line);border-radius:9px;box-shadow:0 8px 22px rgba(23,32,60,.18);max-height:280px;overflow:auto"></div></span>' +
       '<span class="pill ' + (st.pct >= 85 ? 'ok' : 'warn') + '">' + st.pct + ' %</span>' +
       '<span class="sub">dernier enregistrement de l&#39;élève : ' + dateHeureFr(f.maj) + '</span>' +
     '</div>' +
@@ -1765,6 +1850,7 @@ function voirDetail(r) {
   $('btnIAAnalyser').onclick = function () { analyserIA(r); };
   $('btnIAPrompt').onclick = function () { copierPromptIA(r); };
   $('bordListe').hidden = true;
+  document.body.classList.add('enLecture');
   window.scrollTo(0, 0);
   var itemsMenu = Array.prototype.slice.call(document.querySelectorAll('#lectureMenu .lmitem'));
   Array.prototype.forEach.call(itemsMenu, function (b) {
@@ -1777,6 +1863,7 @@ function voirDetail(r) {
   });
   if (itemsMenu.length) itemsMenu[0].classList.add('on');
   $('btnRetourBord').onclick = quitterModeLecture;
+  brancherNavigationLecture();
 }
 
 /* ================= Commentaires chiffrés prof → élève ================= */
@@ -2378,9 +2465,19 @@ function promptIA(r) {
     "2. COMPLÉMENTS : idées, chiffres ou questions à faire creuser par l'élève ;\n" +
     "3. Une phrase d'encouragement personnalisée que l'enseignant pourra reprendre en commentaire.\n" +
     "Pour chaque champ vide, signale « à compléter ». N'invente aucune donnée : indique ce qu'il faut " +
-    "vérifier et où.";
+    "vérifier et où. Réponds en texte brut, sans aucun Markdown (pas de ##, pas d'astérisques) : le texte sera copié et collé tel quel.";
 }
 
+function nettoyerMarkdownIA(t) {
+  var s = String(t || '');
+  s = s.replace(/```/g, '');
+  s = s.replace(/`([^`\n]+)`/g, '$1');
+  s = s.replace(/\*\*([^*]+)\*\*/g, '$1');
+  s = s.replace(/\*([^*\n]+)\*/g, '$1');
+  s = s.replace(/__([^_\n]+)__/g, '$1');
+  s = s.replace(/(^|\n)[ \t]{0,3}#{1,6}[ \t]+/g, '$1');
+  return s;
+}
 function formaterAnalyseIA(t) {
   var lignes = String(t || '').split(/\r?\n/);
   var html = [], liste = null, para = [];
@@ -2396,7 +2493,7 @@ function formaterAnalyseIA(t) {
   lignes.forEach(function (l) {
     var s = String(l || '').trim();
     if (!s) { cloturer(); return; }
-    var mt = s.match(/^#{1,6}\s+(.+)$/);
+    var mt = s.match(/^(?:#{1,6}\s+)?([🎯✅🔧🗣].*)$/u);
     if (mt) { cloturer(); html.push('<h3>' + enligne(mt[1]) + '</h3>'); return; }
     var mp = s.match(/^([-•*])\s+(.+)$/);
     if (mp) {
@@ -2463,7 +2560,7 @@ function analyserIA(r) {
       temperature: 0.3,
       max_tokens: 1400,
       messages: [
-        { role: "system", content: "Tu es un relecteur pédagogique rigoureux, concret et bienveillant. Tu écris directement à l'élève, sur le ton du tuteur qui le tutoie. Réponds en Markdown, exactement dans cet ordre : un titre « ## 🎯 Bilan de ta démarche », une phrase d'accroche, puis les sections « ## ✅ Ce qui est réussi », « ## 🔧 À améliorer », « ## 🗣 Conseils pour ton oral de 3 à 4 minutes », et une conclusion encourageante d'une ligne. Utilise des listes à puces (tiret) et du gras **ainsi** pour l'essentiel ; reste concret et appuie-toi sur les éléments de la fiche. Ne mentionne aucun pseudo ni identifiant, aucune note chiffrée. Maximum 450 mots." },
+        { role: "system", content: "Tu es un relecteur pédagogique rigoureux, concret et bienveillant. Tu écris directement à l'élève, sur le ton du tuteur qui le tutoie. Réponds en TEXTE BRUT, sans AUCUN formatage Markdown : pas de #, pas d'astérisques (ni gras ni italique), pas de soulignés doubles, pas de guillemets inversés, pas de tableaux. Le bilan sera copié et collé tel quel pour l'élève : il doit rester parfaitement lisible sans aucune mise en forme. Structure, dans cet ordre : une ligne « 🎯 Bilan de ta démarche » puis une phrase d'accroche ; la ligne « ✅ Ce qui est réussi » ; la ligne « 🔧 À améliorer » ; la ligne « 🗣 Conseils pour ton oral de 3 à 4 minutes » ; sous chaque ligne de section, une liste avec un tiret et une espace en début de ligne ; et une conclusion encourageante d'une ligne. Reste concret et appuie-toi sur les éléments de la fiche. Ne mentionne aucun pseudo ni identifiant, aucune note chiffrée. Maximum 450 mots." },
         { role: 'user', content: promptIA(r) }
       ]
     })
@@ -2473,6 +2570,7 @@ function analyserIA(r) {
   }).then(function (j) {
     var t = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
     if (!t) throw new Error('réponse vide');
+    t = nettoyerMarkdownIA(t);
     msg.innerHTML = '<div class="msg ok">Analyse reçue. Elle est mise en forme ci-dessous : imprimez-la pour l&#39;élève, copiez-la ou reprenez-la en commentaire.</div>';
     var nomIA = nomVrai((r.fiche && r.fiche.pseudo) || r.e.pseudo);
     $('iaResultat').innerHTML =
@@ -2480,21 +2578,23 @@ function analyserIA(r) {
       '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:8px">' +
       '<b>🤖 Bilan proposé à ' + esc(nomIA) + '</b><span class="sub">généré le ' + dateHeureFr(new Date().toISOString()) + '</span></div>' +
       '<div class="iaRendu">' + formaterAnalyseIA(t) + '</div>' +
+      '<textarea id="iaTexteBrut" class="mono" rows="8" hidden style="width:100%;margin-top:10px;font-size:.85rem"></textarea>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">' +
       '<button class="btn small" id="btnIAPrint">🖨 Version élève (imprimer / PDF)</button>' +
-      '<button class="btn ghost small" id="btnIACopier">📋 Copier le texte</button>' +
+      '<button class="btn ghost small" id="btnIACopier">📋 Copier le bilan pour l&#39;élève</button>' +
       '<button class="btn ghost small" id="btnIAVersCom">➤ Reprendre en commentaire (600 premiers caractères)</button></div></div>';
     $('btnIAPrint').onclick = function () { imprimerAnalyseIA(t, nomIA); };
     $('btnIACopier').onclick = function () {
+      var zb = $('iaTexteBrut');
+      function afficherTexteBrut() {
+        if (zb) { zb.value = t; zb.hidden = false; try { zb.select(); } catch (e) {} }
+        msg.innerHTML = '<div class="msg warn">Copie automatique impossible : le bilan en texte brut est affiché ci-dessous, sélectionnez-le puis copiez-le (Ctrl+C).</div>';
+      }
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(t).then(function () {
-          msg.innerHTML = '<div class="msg ok">Texte de l&#39;analyse copié.</div>';
-        }, function () {
-          msg.innerHTML = '<div class="msg warn">Copie impossible : sélectionnez le texte manuellement.</div>';
-        });
-      } else {
-        msg.innerHTML = '<div class="msg warn">Copie impossible : sélectionnez le texte manuellement.</div>';
-      }
+          msg.innerHTML = '<div class="msg ok">Bilan copié : collez-le tel quel à l&#39;élève (ENT, messagerie, commentaire).</div>';
+        }, function () { afficherTexteBrut(); });
+      } else { afficherTexteBrut(); }
     };
     $('btnIAVersCom').onclick = function () {
       $('comTexte').value = t.slice(0, 600);

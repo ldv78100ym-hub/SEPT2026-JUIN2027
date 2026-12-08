@@ -37,6 +37,15 @@ cursor:pointer;background:var(--accent);color:#fff;text-decoration:none}
 .tab{border:1.5px solid var(--line);background:#fff;border-radius:999px;
 padding:7px 14px;cursor:pointer;font-weight:600;font-size:.85rem;color:var(--dim)}
 .tab.on{background:var(--violet);border-color:var(--violet);color:#fff}
+.tbadge{background:var(--warn);color:#fff;border-radius:999px;padding:1px 9px;font-size:.72rem;margin-left:8px;white-space:nowrap}
+@media(min-width:960px){
+.wrap{max-width:1180px;display:grid;grid-template-columns:230px minmax(0,1fr);gap:0 28px;align-items:start}
+header.top{grid-column:1 / -1}
+.tabs{grid-column:1;flex-direction:column;align-items:stretch;gap:5px;margin:0;position:sticky;top:14px}
+.tab{display:flex;align-items:center;text-align:left;border-radius:10px}
+.tab .tbadge{margin-left:auto}
+#daBand{grid-column:1 / -1}
+}
 .msg{border-radius:10px;padding:10px 14px;margin:8px 0;font-size:.9rem}
 .msg.ok{background:var(--okbg);color:var(--ok)}
 .msg.bad{background:var(--badbg);color:var(--bad)}
@@ -76,7 +85,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
 
 <div class="tabs">
   <button class="tab on" data-t="acces">🔓 Accès</button>
-  <button class="tab" data-t="bord" hidden id="tabBtnBord">📊 Suivi &amp; commentaires</button>
+  <button class="tab" data-t="bord" hidden id="tabBtnBord">📊 Suivi &amp; commentaires <span class="tbadge" id="badgeBord" hidden>0</span></button>
   <button class="tab" data-t="reglages">⚙️ Réglages</button>
   <button class="tab" data-t="aide">📖 Manuel d'emploi</button>
 </div>
@@ -797,6 +806,54 @@ majStatutReglages();
    à chaque affichage du tableau de bord : à la visite suivante, chaque fiche modifiée
    (ou inchangée) est signalée. Signature = traçabilité (audit) si présente, sinon
    date de dernière modification (vue équipe : date de publication élève). */
+/* ---------- Nouveautes par section depuis la derniere visite ---------- */
+var NOUVEAUX = {};
+function hashCourt(s) {
+  s = String(s == null ? '' : s);
+  var x = 5381;
+  for (var i = 0; i < s.length; i++) { x = ((x << 5) + x + s.charCodeAt(i)) | 0; }
+  return (x >>> 0).toString(36);
+}
+function signaturesSections(f) {
+  f = f || {};
+  var jour = f.journal || {}, plan = f.plan || {}, sj = f.sujet || {};
+  function liste(t, cle) {
+    return (t || []).map(function (x) { return String(JSON.stringify(x).length) + ':' + ((x && x[cle]) || ''); }).join(';');
+  }
+  return {
+    sujet: hashCourt([sj.type || '', sj.titre || '', sj.motivation || ''].join('|')),
+    journal: hashCourt(['j1','j2','j3','j4','j5','j6','j7'].map(function (j) { return jour[j] || ''; }).join('|')),
+    sources: hashCourt(liste(f.sources, 't')),
+    plan: hashCourt(['accroche','concret','chemin','surprise','avis'].map(function (p) { return plan[p] || ''; }).join('|')),
+    chiffres: hashCourt((f.chiffres || []).join('|')),
+    reps: hashCourt((f.reps || []).join(',')),
+    enquetes: hashCourt(liste(f.enquetes, 'titre')),
+    cahier: hashCourt(liste(f.notes, 'd'))
+  };
+}
+var LIBELLES_SECTIONS = {
+  sujet: 'sujet en cours', journal: 'journal de bord', sources: 'sources citées',
+  plan: 'plan en 5 parties', chiffres: 'chiffres clés', reps: 'répétitions',
+  enquetes: 'enquêtes classées', cahier: 'cahier de bord'
+};
+function sectionsNouvelles(f, vu) {
+  if (!vu || !vu.sec) return null;
+  var actuel = signaturesSections(f), out = [];
+  Object.keys(LIBELLES_SECTIONS).forEach(function (k) {
+    if (!vu.sec[k] || vu.sec[k] !== actuel[k]) out.push(k);
+  });
+  return out.length ? out : null;
+}
+function libellesSections(ks) {
+  return (ks || []).map(function (k) { return LIBELLES_SECTIONS[k] || k; });
+}
+function blocNouveautes(id) {
+  var ks = NOUVEAUX[id];
+  if (!ks || !ks.length) return '';
+  return '<div class="msg warn" style="margin:8px 0"><b>✨ Nouveautés depuis votre dernière visite :</b> ' +
+    esc(libellesSections(ks).join(', ')) + '</div>';
+}
+
 var CLE_VISITE_SESSION = 'psupDerniereVisiteEquipe';
 function lireVisite() {
   try { return JSON.parse(localStorage.getItem(CLE_VISITE_SESSION) || '{}'); } catch (e) { return {}; }
@@ -914,11 +971,13 @@ function chargerClasse() {
     var nouvelle = {};
     var modifiees = [];
     var pourChart = [];
+    var cartes = [];
     var premiereVisite = Object.keys(ancienne).length === 0;
     var maintenant = new Date().toISOString();
     res.forEach(function (r) {
       var d = document.createElement('div');
       d.className = 'elv';
+      var rang = 3;
       if (r.fiche) {
         var st = statutFiche(r.fiche);
         var majPub = r.e.maj || '';
@@ -926,7 +985,7 @@ function chargerClasse() {
         var nEnq = (r.fiche.enquetes || []).length;
         var sig = r.e.maj || '';
         var vu = ancienne[r.e.id];
-        nouvelle[r.e.id] = { sig: sig, date: maintenant, pct: st.pct };
+        nouvelle[r.e.id] = { sig: sig, date: maintenant, pct: st.pct, sec: signaturesSections(r.fiche) };
         var delta = (vu && typeof vu.pct === 'number') ? (st.pct - vu.pct) : null;
         pourChart.push({ nom: (r.fiche.pseudo || r.e.pseudo), score: scoreImplication(r.fiche, st),
           pct: st.pct, delta: delta, dates: datesTravaux(r.fiche),
@@ -934,11 +993,16 @@ function chargerClasse() {
             ? ((r.fiche.sujet.type ? r.fiche.sujet.type + ' : ' : '') + r.fiche.sujet.titre)
             : 'aucun sujet en cours' });
         var badgeSession;
+        var rang = !vu ? 1 : (vu.sig === sig ? 2 : 0);
+        var secNouv = sectionsNouvelles(r.fiche, vu);
+        NOUVEAUX[r.e.id] = secNouv || null;
         if (!vu) badgeSession = '<span class="pill" style="margin:6px 6px 0 0">🆕 première visite : comparaison dès la prochaine actualisation</span>';
         else if (vu.sig === sig) badgeSession = '<span class="pill" style="margin:6px 6px 0 0">😴 inchangée depuis votre dernière visite</span>';
         else {
-          modifiees.push({ nom: (r.fiche.pseudo || r.e.pseudo), detail: dernierEvent(r.fiche) });
-          badgeSession = '<span class="pill ok" style="margin:6px 6px 0 0">🔔 modifiée depuis votre dernière visite</span>';
+          var detailSec = secNouv ? ' — ✨ ' + libellesSections(secNouv).join(', ') : '';
+          modifiees.push({ nom: (r.fiche.pseudo || r.e.pseudo), detail: dernierEvent(r.fiche) + detailSec });
+          badgeSession = '<span class="pill ok" style="margin:6px 6px 0 0">🔔 modifiée depuis votre dernière visite</span>' +
+            (secNouv ? '<span class="pill warn" style="margin:6px 6px 0 0">✨ ' + esc(libellesSections(secNouv).join(', ')) + '</span>' : '');
         }
         d.innerHTML = '<b>' + esc(r.fiche.pseudo || r.e.pseudo) + '</b>' +
           '<span class="pill ' + (st.pct >= 85 ? 'ok' : 'warn') + '" style="float:right">' + st.pct + ' %</span>' +
@@ -957,10 +1021,13 @@ function chargerClasse() {
           '<p class="sub" style="margin:8px 0 0">Le professeur n\'a pas (encore) publié de vue équipe pour cet élève.</p>';
         d.style.opacity = '.55';
       }
-      g.appendChild(d);
+      cartes.push({ el: d, rang: rang });
     });
+    cartes.sort(function (a, b) { return a.rang - b.rang; }).forEach(function (c) { g.appendChild(c.el); });
     ko.forEach(function (r) { if (ancienne[r.e.id]) nouvelle[r.e.id] = ancienne[r.e.id]; });
     ecrireVisite(nouvelle);
+    var bb = $('badgeBord');
+    if (bb) { bb.textContent = String(modifiees.length); bb.hidden = !modifiees.length; }
     var listeModif = modifiees.map(function (m) {
       return '<li style="margin:4px 0"><b>' + esc(m.nom) + '</b> — ' + m.detail + '</li>';
     }).join('');
@@ -996,6 +1063,7 @@ function voirDetail(r) {
     '<div class="card" id="detailCard">' +
       '<h2>Fiche de ' + esc(f.pseudo || r.e.pseudo) + ' <span class="pill ' +
       (st.pct >= 85 ? 'ok' : 'warn') + '" style="margin-left:6px">' + st.pct + ' %</span></h2>' +
+      blocNouveautes(id) +
       (fresher ? '<div class="msg warn">Cette vue équipe date du ' + dateFr(r.date) +
         ' ; l\'élève a publié une mise à jour de sa fiche le ' + dateFr(r.e.maj) +
         ' : demandez au professeur d\'actualiser la vue si besoin.</div>' : '') +

@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 Bandeau « Droits d'auteur » v1 - ajout idempotent sur tous les fichiers HTML du depot.
-Relance 2026-12-09
+Relance 2026-12-10
 
 - Insere en bas de chaque page (avant </body>, sinon avant </html>, sinon a la fin)
   un bandeau complet : (c) 2026 Yann Merdy, contact yann.merdy@gmail.com,

@@ -102,7 +102,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
   <div>
     <h1>Console enseignant PARCOURSUP</h1>
     <div class="sub">Modération, validation et lecture des fiches chiffrées — tout se passe dans votre navigateur</div>
-    <div class="sub" style="font-size:.72rem">Console <b>v13</b> · publiée le 10/12/2026 à 14:15</div>
+    <div class="sub" style="font-size:.72rem">Console <b>v14</b> · publiée le 10/12/2026 à 16:15</div>
   </div>
 </header>
 
@@ -699,8 +699,8 @@ var PSUP = (function () {
 if (typeof module !== 'undefined' && module.exports) module.exports = PSUP;
 </script>
 <script>
-var VERSION_NUM = 13;
-var VERSION_TXT = 'v13 · publiée le 10/12/2026 à 14:15 (heure de Paris)';
+var VERSION_NUM = 14;
+var VERSION_TXT = 'v14 · publiée le 10/12/2026 à 16:15 (heure de Paris)';
 function lireVersionTexte(page) {
   var p = page.indexOf('var VERSION_TXT = ');
   if (p < 0) return '';
@@ -1814,8 +1814,8 @@ function voirDetail(r) {
       'fiche) : seuls lui et vous pouvez les lire. L\'élève les voit sur sa page (onglet 💬) et il est ' +
       'averti que vous pouvez lire et commenter sa fiche.</p>' +
       '<div id="comListe">Chargement des commentaires…</div>' +
-      '<label>Nouveau commentaire (600 caractères max)</label>' +
-      '<textarea id="comTexte" rows="3" maxlength="600" placeholder="Ex. : Ta motivation est trop courte : précise ce qui t&#x27;attire vraiment dans ce métier…"></textarea>' +
+      '<label>Nouveau commentaire (taille libre, jusqu&#39;à 10 000 caractères) <span class="sub" id="comCompteur"></span></label>' +
+      '<textarea id="comTexte" rows="6" maxlength="10000" placeholder="Ex. : Ta motivation est trop courte : précise ce qui t&#x27;attire vraiment dans ce métier…"></textarea>' +
       '<label>Signature (facultative, affichée à l&#x27;élève)</label>' +
       '<input type="text" id="comSignature" maxlength="48" placeholder="Ex. : M. Merdy">' +
       '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">' +
@@ -1863,6 +1863,12 @@ function voirDetail(r) {
   $('btnComPublier').onclick = function () { publierCommentaire(id, f); };
   $('btnComManuel').onclick = function () { voieManuelleCommentaire(id, f); };
   try { $('comSignature').value = localStorage.getItem('psup_signature') || ''; } catch (e) {}
+  var majCompteurCom = function () {
+    var n = ($('comTexte') ? $('comTexte').value.length : 0);
+    if ($('comCompteur')) $('comCompteur').textContent = n + ' / 10 000 caractères';
+  };
+  $('comTexte').addEventListener('input', majCompteurCom);
+  majCompteurCom();
   statutVue(id);
   $('btnEqPublier').onclick = function () { publierVue(id, f); };
   $('btnEqManuel').onclick = function () { vueManuelle(id, f); };
@@ -2719,7 +2725,7 @@ function analyserIA(r) {
     var t = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
     if (!t) throw new Error('réponse vide');
     t = nettoyerMarkdownIA(t);
-    msg.innerHTML = '<div class="msg ok">Analyse reçue. Elle est mise en forme ci-dessous : imprimez-la pour l&#39;élève, copiez-la ou reprenez-la en commentaire.</div>';
+    msg.innerHTML = '<div class="msg ok">Analyse reçue. Elle est mise en forme ci-dessous : enregistrez-la en PDF (bouton 🖨), imprimez-la, copiez-la, reprenez-la en commentaire complet ou publiez-la dans sa fiche.</div>';
     var nomIA = nomVrai((r.fiche && r.fiche.pseudo) || r.e.pseudo);
     $('iaResultat').innerHTML =
       '<div class="card" style="margin-top:10px">' +
@@ -2728,9 +2734,9 @@ function analyserIA(r) {
       '<div class="iaRendu">' + formaterAnalyseIA(t) + '</div>' +
       '<textarea id="iaTexteBrut" class="mono" rows="8" hidden style="width:100%;margin-top:10px;font-size:.85rem"></textarea>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">' +
-      '<button class="btn small" id="btnIAPrint">🖨 Version élève (imprimer / PDF)</button>' +
+      '<button class="btn small" id="btnIAPrint">🖨 Version élève (PDF ou impression)</button>' +
       '<button class="btn ghost small" id="btnIACopier">📋 Copier le bilan pour l&#39;élève</button>' +
-      '<button class="btn ghost small" id="btnIAVersCom">➤ Reprendre en commentaire (600 premiers caractères)</button>' +
+      '<button class="btn ghost small" id="btnIAVersCom">➤ Reprendre en commentaire (texte complet)</button>' +
       '<button class="btn small" id="btnIAPublier">📤 Publier dans la fiche de l&#39;élève (chiffré)</button></div></div>';
     $('btnIAPrint').onclick = function () { imprimerAnalyseIA(t, nomIA); };
     $('btnIACopier').onclick = function () {
@@ -2746,7 +2752,8 @@ function analyserIA(r) {
       } else { afficherTexteBrut(); }
     };
     $('btnIAVersCom').onclick = function () {
-      $('comTexte').value = t.slice(0, 600);
+      $('comTexte').value = t;
+      try { $('comTexte').dispatchEvent(new Event('input')); } catch (e) {}
       $('comTexte').scrollIntoView({ behavior: 'smooth', block: 'center' });
     };
     $('btnIAPublier').onclick = function () { publierBilanIA(r.e.id, r.fiche, t, (r.fiche && r.fiche.pseudo) || r.e.pseudo); };

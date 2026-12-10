@@ -112,7 +112,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
     <div class="sub">Lecture des fiches que le professeur vous a partagées, co-évaluation du guidage et commentaires
     signés aux élèves — tout se déchiffre dans votre navigateur, rien ne circule en clair.<br>
     Vous ne pouvez pas modifier les fiches : elles restent chiffrées pour l'élève et le professeur.</div>
-    <div class="sub" style="font-size:.72rem">Console <b>v12</b> · publiée le 08/12/2026 à 21:55</div>
+    <div class="sub" style="font-size:.72rem">Console <b>v13</b> · publiée le 10/12/2026 à 14:15</div>
   </div>
 </header>
 
@@ -501,8 +501,8 @@ var PSUP = (function () {
 })();
 </script>
 <script>
-var VERSION_NUM = 12;
-var VERSION_TXT = 'v12 · publiée le 08/12/2026 à 21:55 (heure de Paris)';
+var VERSION_NUM = 13;
+var VERSION_TXT = 'v13 · publiée le 10/12/2026 à 14:15 (heure de Paris)';
 function lireVersionTexte(page) {
   var p = page.indexOf('var VERSION_TXT = ');
   if (p < 0) return '';
@@ -949,7 +949,8 @@ function analyserIA(r) {
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">' +
       '<button class="btn small" id="btnIAPrint">🖨 Version élève (imprimer / PDF)</button>' +
       '<button class="btn ghost small" id="btnIACopier">📋 Copier le bilan pour l&#39;élève</button>' +
-      '<button class="btn ghost small" id="btnIAVersCom">➤ Reprendre en commentaire (600 premiers caractères)</button></div></div>';
+      '<button class="btn ghost small" id="btnIAVersCom">➤ Reprendre en commentaire (600 premiers caractères)</button>' +
+      '<button class="btn small" id="btnIAPublier">📤 Publier dans la fiche de l&#39;élève (chiffré)</button></div></div>';
     $('btnIAPrint').onclick = function () { imprimerAnalyseIA(t, nomIA); };
     $('btnIACopier').onclick = function () {
       var zb = $('iaTexteBrut');
@@ -967,6 +968,7 @@ function analyserIA(r) {
       $('comTexte').value = t.slice(0, 600);
       $('comTexte').scrollIntoView({ behavior: 'smooth', block: 'center' });
     };
+    $('btnIAPublier').onclick = function () { publierBilanIA(r.e.id, r.fiche, t, (r.fiche && r.fiche.pseudo) || r.e.pseudo); };
   }).catch(function (e) {
     msg.innerHTML = '<div class="msg bad">Appel impossible (' + esc(e.message) + ') : utilisez « 📋 Copier le prompt » (repli).</div>';
   });
@@ -1806,17 +1808,61 @@ function voirDetail(r) {
 }
 
 /* ---------- Commentaires chiffrés équipe → élève ---------- */
-function chiffrerCommentaire(cc, texte) {
+function chiffrerCommentaire(cc, texte, bilan) {
   var iv = new Uint8Array(12);
   crypto.getRandomValues(iv);
   return crypto.subtle.importKey('raw', PSUP._internes.unb64(cc), { name: 'AES-GCM' }, false, ['encrypt'])
     .then(function (k) {
-      var contenu = JSON.stringify({ d: new Date().toISOString(), t: texte, a: MON_NOM });
+      var o = { d: new Date().toISOString(), t: texte, a: MON_NOM };
+      if (bilan) o.b = 1;
+      var contenu = JSON.stringify(o);
       return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, new TextEncoder().encode(contenu));
     })
     .then(function (ct) {
       return 'AVISC|' + PSUP._internes.b64(iv) + '|' + PSUP._internes.b64(new Uint8Array(ct));
     });
+}
+
+function publierBilanIA(id, f, texte, pseudo) {
+  var msg = $('iaMsg');
+  if (!f || !f.cc) { msg.innerHTML = '<div class="msg bad">Pas de clé de commentaires pour cet élève.</div>'; return; }
+  RELAIS_URL = $('regRelais').value.trim() || (typeof EQUIPE_RELAIS !== 'undefined' ? EQUIPE_RELAIS : '');
+  RELAIS_MDP_EQ = $('regMdp').value || (typeof EQUIPE_MDP !== 'undefined' ? EQUIPE_MDP : '');
+  if (!RELAIS_URL || !RELAIS_MDP_EQ) {
+    msg.innerHTML = '<div class="msg warn">Configurez le relais (onglet ⚙️ Réglages) pour publier le bilan, ou utilisez « ➤ Reprendre en commentaire ».</div>';
+    return;
+  }
+  var t = pseudo ? String(texte).split(pseudo).join('l\'élève') : String(texte);
+  var sig = MON_NOM + ' · analyse IA';
+  msg.innerHTML = '<div class="msg warn">Chiffrement du bilan puis envoi au relais…</div>';
+  var LIGNE_PUBLIEE = '';
+  chiffrerCommentaire(f.cc, t, true).then(function (ligne) {
+    LIGNE_PUBLIEE = ligne;
+    var corps = JSON.stringify({ type: 'comment', mdp: RELAIS_MDP_EQ, id: id, ligne: ligne });
+    var poster = function (aveugle) {
+      var o = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: corps };
+      if (aveugle) o.mode = 'no-cors';
+      return fetch(RELAIS_URL, o);
+    };
+    return poster(false).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.ok) { var e = new Error((j && j.message) || 'refusé par le relais'); e.refus = true; throw e; }
+      return j;
+    }).catch(function (e) {
+      if (e && e.refus) throw e;
+      return poster(true).then(function () { return { ok: true, aveugle: true }; });
+    });
+  }).then(function (j) {
+    msg.innerHTML = '<div class="msg ' + (j.aveugle ? 'warn' : 'ok') + '">' +
+      (j.aveugle ? 'Bilan envoyé sans confirmation lisible : patientez puis actualisez.' :
+        '✔ Bilan chiffré publié dans la fiche de l&#39;élève : il le verra dans son onglet 💬.') + '</div>';
+    if (!j.aveugle) {
+      var ancien = COMS_CACHE[id] || '';
+      COMS_CACHE[id] = (ancien ? ancien.replace(/\n$/, '') + '\n' : '') + LIGNE_PUBLIEE + '\n';
+      renderComs(id, f);
+    }
+  }).catch(function (e) {
+    msg.innerHTML = '<div class="msg bad">' + esc(e.message || 'Erreur inattendue.') + '</div>';
+  });
 }
 
 function renderComs(id, f) {
@@ -1842,7 +1888,18 @@ function renderComs(id, f) {
     }).then(function (cs) {
       var coms = (cs || []).filter(function (c) { return c && c.t; });
       coms.sort(function (a, b) { return (a.d || '').localeCompare(b.d || ''); });
-      cible.innerHTML = coms.length ? coms.map(function (c) {
+      var bilans = coms.filter(function (c) { return c.b; });
+      var simples = coms.filter(function (c) { return !c.b; });
+      var blocBilans = bilans.length ?
+        '<div class="card" style="margin:0 0 10px;padding:8px 12px;border:2px solid var(--line)">' +
+        '<b>🤖 Bilan' + (bilans.length > 1 ? 's' : '') + ' d&#39;analyse IA publié' + (bilans.length > 1 ? 's' : '') + ' pour l&#39;élève</b>' +
+        bilans.map(function (c) {
+          var d = (c.d || '').slice(0, 16).replace('T', ' à ');
+          return '<div class="detail" style="border:2px dashed var(--line);border-radius:8px;padding:8px 12px;margin-top:8px">' +
+            '<b style="float:right" class="sub">' + esc(d) + (c.a ? ' · ' + esc(c.a) : '') + '</b><p style="white-space:pre-wrap;margin:4px 0 0">' +
+            esc(c.t) + '</p></div>';
+        }).join('') + '</div>' : '';
+      cible.innerHTML = coms.length ? blocBilans + simples.map(function (c) {
         var d = (c.d || '').slice(0, 16).replace('T', ' à ');
         return '<div class="detail" style="border:2px dashed var(--line);border-radius:8px;padding:8px 12px">' +
           '<b style="float:right" class="sub">' + esc(d) + (c.a ? ' · ' + esc(c.a) : '') + '</b>' +

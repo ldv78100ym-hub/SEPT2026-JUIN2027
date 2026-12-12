@@ -1193,11 +1193,31 @@ function norm(s){
 }
 /* affichage : convertit la notation de saisie x^n en vrais exposants xⁿ
    (les réponses tapées au clavier gardent le format x^n, accepté aussi) */
+function supTxt(s){
+  /* exposant → superscripts ; null si un caractère n'est pas convertible */
+  let o="";
+  for(const ch of s){
+    if(ch===" ")continue;
+    if(SUPD[ch])o+=SUPD[ch];
+    else if(ch==="x")o+="ˣ";
+    else if(ch==="n")o+="ⁿ";
+    else if(ch==="m")o+="ᵐ";
+    else if(ch==="k")o+="ᵏ";
+    else if(ch==="u")o+="ᵘ";
+    else if(ch==="-"||ch==="−")o+="⁻";
+    else if(ch==="+")o+="⁺";
+    else if("⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿᵐᵏᵘˣ′".indexOf(ch)>=0)o+=ch;
+    else return null;
+  }
+  return o||null;
+}
 function pretty(s){
   return String(s)
     .replace(/\^\(−(\d+)\)/g,(m,n)=>"\u207B"+supDigits(n))
     .replace(/\^\((\d+)\)/g,(m,n)=>supDigits(n))
-    .replace(/\^(\d+)/g,(m,n)=>supDigits(n));
+    .replace(/\^(\d+)/g,(m,n)=>supDigits(n))
+    .replace(/\^\(([^()^]*)\)/g,m=>{const t=supTxt(m.slice(2,-1));return t===null?m:"\u207D"+t+"\u207E";})
+    .replace(/\^([⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿᵐᵏᵘ′]+)/g,"$1");
 }
 const quizContainers={};
 document.querySelectorAll(".quiz").forEach(c=>{if(c.dataset.p)quizContainers["p"+c.dataset.p]=c;});
@@ -2148,7 +2168,7 @@ const CHK=[
    Inséré à la fin du script principal de chaque document.
 ============================================================ */
 /* ---------- 1. Rendu \dfrac : fractions empilées ---------- */
-const DFR_MATHCHARS="0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿᵏ′√.";
+const DFR_MATHCHARS="0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿᵏ′√.ˣ⁽⁾ᵐᵘ";
 const DFR_SUP="⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿᵏ′";
 function dfrSup(s){let n="";for(const ch of s){if(DFR_SUP.indexOf(ch)>=0)n+=ch;else return n;}return n;}
 function dfrWord(s){return /^[a-zéèêëàâùûôîï]{2,}$/.test(s);}
@@ -2464,7 +2484,7 @@ function flShow(){
   if(c.ans!==undefined){
     card.className="fl-chk";
     document.getElementById("flProg").textContent="Carte "+(flPos+1)+" / "+flDeck.length+"   ·   Contrôle vrai / faux";
-    card.innerHTML='<div class="fl-face"><div class="fl-tag ctrl">Carte croisée · vrai ou faux</div><div class="fl-q">'+c.q+'</div><div class="fl-hint">Réponds « Vrai » ou « Faux » : cette carte vérifie ta fiabilité</div></div>';
+    card.innerHTML='<div class="fl-face"><div class="fl-tag ctrl">Carte croisée · vrai ou faux</div><div class="fl-q">'+pretty(c.q)+'</div><div class="fl-hint">Réponds « Vrai » ou « Faux » : cette carte vérifie ta fiabilité</div></div>';
     btns.innerHTML='<button class="checkbtn" style="background:#c13b3b" onclick="flAnswerChk(0)">❌ Faux</button>'+
       '<button class="checkbtn" style="background:#177a45" onclick="flAnswerChk(1)">✅ Vrai</button>';
     dfracify(card);
@@ -2472,7 +2492,7 @@ function flShow(){
   }
   document.getElementById("flProg").textContent="Carte "+(flPos+1)+" / "+flDeck.length+"   ·   Palier "+c.pal+"   ·   "+c.notion;
   card.className="";
-  card.innerHTML='<div class="fl-face"><div class="fl-tag">Question</div><div class="fl-q">'+c.q+'</div><div class="fl-hint">Clique pour afficher la réponse</div></div>';
+  card.innerHTML='<div class="fl-face"><div class="fl-tag">Question</div><div class="fl-q">'+pretty(c.q)+'</div><div class="fl-hint">Clique pour afficher la réponse</div></div>';
   btns.innerHTML="";
   dfracify(card);
 }
@@ -2482,8 +2502,8 @@ function flFlip(){
   const c=FLALL[flDeck[flPos]];
   if(c.ans!==undefined)return;
   if(card.querySelector(".fl-a"))return;
-  card.innerHTML='<div class="fl-face"><div class="fl-tag">Question</div><div class="fl-q">'+c.q+'</div></div>'+
-                 '<div class="fl-face fl-aface"><div class="fl-tag ans">Réponse</div><div class="fl-a">'+flSteps(c.a)+'</div></div>';
+  card.innerHTML='<div class="fl-face"><div class="fl-tag">Question</div><div class="fl-q">'+pretty(c.q)+'</div></div>'+
+                 '<div class="fl-face fl-aface"><div class="fl-tag ans">Réponse</div><div class="fl-a">'+flSteps(pretty(c.a))+'</div></div>';
   document.getElementById("flBtns").innerHTML=
     '<button class="checkbtn" style="background:#c13b3b" onclick="flAnswer(0)">❌ À revoir</button>'+
     '<button class="checkbtn" style="background:#177a45" onclick="flAnswer(1)">✅ Je savais</button>';
@@ -2495,8 +2515,8 @@ function flAnswerChk(v){
   flRecordChk(c.id,ok);
   flSessN++;if(ok)flSessOk++;
   const card=document.getElementById("flCard");
-  card.innerHTML='<div class="fl-face"><div class="fl-tag ctrl">Carte croisée</div><div class="fl-q">'+c.q+'</div></div>'+
-    '<div class="fl-face fl-aface"><div class="fl-tag '+(ok?"ans":"bad")+'">'+(ok?"✅ Bien vu : c'était "+(c.ans?"VRAI":"FAUX"):"❌ C'était "+(c.ans?"VRAI":"FAUX")+" — réponse au hasard ?")+'</div><div class="fl-a">'+flSteps(c.w)+'</div></div>';
+  card.innerHTML='<div class="fl-face"><div class="fl-tag ctrl">Carte croisée</div><div class="fl-q">'+pretty(c.q)+'</div></div>'+
+    '<div class="fl-face fl-aface"><div class="fl-tag '+(ok?"ans":"bad")+'">'+(ok?"✅ Bien vu : c'était "+(c.ans?"VRAI":"FAUX"):"❌ C'était "+(c.ans?"VRAI":"FAUX")+" — réponse au hasard ?")+'</div><div class="fl-a">'+flSteps(pretty(c.w))+'</div></div>';
   document.getElementById("flBtns").innerHTML='<button class="checkbtn" onclick="flNext()">Carte suivante →</button>';
   dfracify(card);
 }

@@ -1,0 +1,2614 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Factoriser une expression littérale - Parcours progressif</title>
+<style>
+  :root{
+    --bg:#f4f6fb; --card:#ffffff; --ink:#16213e; --muted:#5b6b8c;
+    --primary:#3b4fd8; --primary-soft:#e8ebfd; --accent:#e0533d; --gold:#c99700;
+    --ok:#1a9e5c; --ok-soft:#e2f6ec; --bad:#d64545; --bad-soft:#fce8e8;
+    --line:#dde3f0; --radius:14px; --lock:#aab4c8;
+    font-family:'Segoe UI', Inter, system-ui, sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);line-height:1.65}
+  header{background:linear-gradient(135deg,#3b4fd8,#6a3fd8);color:#fff;padding:38px 20px 54px;text-align:center}
+  header h1{margin:0 0 8px;font-size:1.9rem}
+  header p{margin:0;opacity:.92;max-width:760px;margin-inline:auto}
+  .progress-wrap{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:10px 14px}
+  .progress-inner{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .pbar{flex:1;min-width:160px;height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+  .pbar>div{height:100%;width:0%;background:linear-gradient(90deg,#3b4fd8,#1a9e5c);transition:width .5s}
+  .ptxt{font-weight:700;font-size:.9rem;color:var(--primary);white-space:nowrap}
+  main#content{flex:1;min-width:0}
+  section.palier{background:var(--card);border-radius:var(--radius);box-shadow:0 2px 12px rgba(30,40,90,.08);padding:26px 28px;margin-bottom:26px;position:relative;overflow:hidden}
+  .locked{filter:grayscale(1);opacity:.55}
+  .lockover{position:absolute;inset:0;background:rgba(244,246,251,.75);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:5;padding:20px}
+  .lockover .pad{background:#fff;border:2px solid var(--line);border-radius:16px;padding:18px 26px;box-shadow:0 4px 18px rgba(30,40,90,.15);max-width:440px}
+  .lockover h3{margin:6px 0;color:var(--ink)}
+  .lockover p{margin:0;color:var(--muted);font-size:.95rem}
+  .badge{display:inline-block;font-size:.75rem;font-weight:800;border-radius:14px;padding:3px 12px;margin-left:10px;vertical-align:middle}
+  .badge.free{background:var(--ok-soft);color:var(--ok)}
+  .badge.open{background:var(--primary-soft);color:var(--primary)}
+  .badge.lock{background:#eef0f5;color:#77819a}
+  .badge.done{background:var(--ok-soft);color:var(--ok)}
+  h2{margin-top:0;color:var(--primary);font-size:1.3rem;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  h2 .num{background:var(--primary);color:#fff;width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:1rem;flex:none}
+  h3{color:var(--ink);margin:22px 0 6px}
+  h4{margin:16px 0 6px;color:var(--primary)}
+  .def{border-left:4px solid var(--primary);background:var(--primary-soft);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .warn{border-left:4px solid var(--accent);background:#fdeee9;padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+  .formula{background:linear-gradient(135deg,#f0f2ff,#faf0ff);border:1px dashed #b9c2ee;border-radius:10px;padding:12px 16px;margin:12px 0;font-size:1.12rem;text-align:center}
+  .formula b{color:var(--primary)}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.93rem}
+  th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+  th{background:var(--primary-soft)}
+  code,.m{font-family:'Cambria Math',Georgia,serif;background:#eef1fa;padding:1px 6px;border-radius:6px;font-size:1.05em}
+  .ex{background:#fafbff;border:1px solid var(--line);border-radius:10px;padding:12px 15px;margin:12px 0}
+  .ex .steps{margin:6px 0 0;padding-left:0;list-style:none}
+  .ex .steps li{padding:4px 0;border-bottom:1px dashed var(--line)}
+  .ex .steps li:last-child{border-bottom:none}
+  details.angle{border:1px solid var(--line);border-radius:10px;margin:10px 0;background:#fff}
+  details.angle summary{cursor:pointer;font-weight:700;padding:11px 14px;color:var(--primary);list-style:none;display:flex;gap:8px;align-items:center}
+  details.angle summary::before{content:"▸";transition:transform .2s}
+  details.angle[open] summary::before{transform:rotate(90deg)}
+  details.angle .body{padding:2px 16px 14px}
+  .quiz{margin-top:18px;border-top:2px solid var(--primary-soft);padding-top:14px}
+  /* paliers masqués par défaut : seul le palier 1 est affiché au chargement */
+  #p2,#p3,#p4,#p5,#p6,#p7{display:none}
+  .quiz-head{background:var(--primary);color:#fff;border-radius:10px;padding:11px 16px;font-weight:700;margin-bottom:6px}
+  .announce{display:none;border:2px dashed var(--line);border-radius:var(--radius);background:#fff;color:var(--muted);text-align:center;padding:22px;margin-bottom:26px;font-size:.95rem}
+  .id-card{border:2px solid var(--line);border-radius:var(--radius);background:#fff;padding:14px 18px;margin-bottom:24px}
+  .id-title{font-weight:800;font-size:.9rem;margin-bottom:10px;color:var(--primary)}
+  .id-row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+  .id-row label{display:flex;flex-direction:column;gap:4px;font-size:.75rem;font-weight:700;color:var(--muted);flex:1;min-width:150px}
+  .id-row input{padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;font-family:'Cambria Math',Georgia,serif;font-size:1em}
+  .id-row input:disabled{background:#f2f3f7;color:#5a5a66;border-style:dashed}
+  .id-note{font-size:.78rem;color:var(--muted);margin-top:8px}
+  .lockzone{border:2px dashed var(--bad);border-radius:var(--radius);background:#fff;padding:18px;text-align:center;color:var(--muted);margin-top:12px;font-size:.95rem}
+  .quiz-q{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}
+  .quiz-q .qtxt{font-weight:600;margin:0 0 10px}
+  .qstate{font-size:.72rem;font-weight:800;margin-left:6px}
+  .qstate.done{color:var(--ok)}
+  .opts{display:flex;flex-direction:column;gap:8px}
+  .opts button{text-align:left;padding:9px 14px;border:1.5px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;font-family:'Cambria Math',Georgia,serif;font-size:1.02em}
+  .opts button:hover:not(:disabled){border-color:var(--primary);background:var(--primary-soft)}
+  .opts button.good{background:var(--ok-soft);border-color:var(--ok);font-weight:700}
+  .opts button.badd{background:var(--bad-soft);border-color:var(--bad)}
+  .opts button:disabled{cursor:default;opacity:.85}
+  .quiz-q input{width:100%;padding:9px 12px;border:1.5px solid var(--line);border-radius:8px;font-family:'Cambria Math',Georgia,serif;font-size:1.05em}
+  .quiz-q .checkbtn{margin-top:10px;background:var(--primary);color:#fff;border:none;border-radius:8px;padding:8px 18px;cursor:pointer;font-weight:600}
+  .feedback{margin-top:10px;padding:10px 14px;border-radius:8px;display:none;font-size:.95rem}
+  .feedback.ok{display:block;background:var(--ok-soft);color:var(--ok)}
+  .feedback.bad{display:block;background:var(--bad-soft);color:var(--bad)}
+  .feedback .why{display:block;margin-top:4px;color:var(--ink);font-weight:400}
+  .level-status{margin-top:14px;padding:12px 16px;border-radius:10px;font-weight:700;display:none;text-align:center}
+  .level-status.next{display:block;background:var(--ok-soft);color:var(--ok)}
+  .level-status.wait{display:block;background:#eef0f5;color:#77819a}
+  .cert{display:none;background:linear-gradient(135deg,#1a9e5c,#157a45);color:#fff;border-radius:var(--radius);padding:30px;text-align:center;margin-bottom:26px}
+  .cert h2{color:#fff;justify-content:center}
+  .cert .medal{font-size:3rem}
+  footer{text-align:center;color:var(--muted);padding:20px;font-size:.85rem}
+  .copy-btn{background:var(--primary-soft);color:var(--primary);border:1px solid var(--primary);border-radius:22px;padding:9px 22px;font-size:.85rem;font-weight:600;cursor:pointer;margin-bottom:12px}
+  .copy-btn:hover{background:var(--primary);color:#fff}
+  .copy-note{display:none;background:#fff;border:1px dashed var(--line);border-radius:var(--radius);padding:16px;max-width:640px;margin:12px auto 0;color:var(--muted);font-size:.85rem;line-height:1.55}
+  .copy-note.on{display:block}
+  .copy-note a{color:var(--primary);font-weight:600}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 20px;border-radius:24px;font-size:.9rem;opacity:0;transition:opacity .3s;pointer-events:none;z-index:50}
+  .toast.show{opacity:.95}
+  /* ---- Animations et nouveaux types de questions ---- */
+  @keyframes shake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-7px)}40%,60%{transform:translateX(7px)}}
+  .shake{animation:shake .5s}
+  @keyframes pop{0%{transform:scale(.98)}45%{transform:scale(1.02)}100%{transform:scale(1)}}
+  .pop{animation:pop .45s}
+  @keyframes confall{0%{transform:translateY(0) rotate(0deg);opacity:1}100%{transform:translateY(320px) rotate(360deg);opacity:0}}
+  .confetti{position:absolute;top:-4px;width:9px;height:14px;border-radius:2px;z-index:9;animation-name:confall;animation-timing-function:linear;animation-fill-mode:forwards;pointer-events:none}
+  @keyframes trapglow{from{box-shadow:0 0 0 rgba(224,83,61,0)}to{box-shadow:0 0 9px rgba(224,83,61,.6)}}
+  .trapbadge{display:inline-block;background:#fdeee9;color:var(--accent);border:1.5px solid var(--accent);border-radius:12px;padding:1px 10px;font-size:.75rem;font-weight:800;margin-left:8px;animation:trapglow 1.1s infinite alternate}
+  .qzone.frozen{pointer-events:none;opacity:.65}
+  .reset-banner{background:var(--bad-soft);border:2px solid var(--bad);color:#8f2222;border-radius:12px;padding:12px 16px;margin:12px 0;font-weight:600;animation:shake .5s}
+  .seq-wrap{display:flex;gap:14px;flex-wrap:wrap;margin-top:4px}
+  .seq-pool,.seq-done{flex:1;min-width:230px;border:1.5px dashed var(--line);border-radius:10px;padding:10px}
+  .seq-pool>b,.seq-done>b{font-size:.8rem;color:var(--muted)}
+  .stepbtn{display:block;width:100%;text-align:left;margin:6px 0;padding:8px 13px;border:1.5px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;font-family:'Cambria Math',Georgia,serif;font-size:1em}
+  .stepbtn:hover:not(:disabled){border-color:var(--primary);background:var(--primary-soft)}
+  .seq-done ol{margin:6px 0 0;padding-left:22px}
+  .seq-done li{margin:5px 0;font-family:'Cambria Math',Georgia,serif}
+  .fillline{display:inline-flex;gap:6px;align-items:center;margin:0 4px;vertical-align:middle}
+  .mcqin-row{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap;font-weight:600;color:var(--primary)}
+  .fillline input{width:110px;padding:6px 10px;border:1.5px solid var(--line);border-radius:8px;font-family:'Cambria Math',Georgia,serif;font-size:1.05em}
+  .checkbtn.small{padding:6px 14px}
+
+  /* ---- Layout avec menu vertical ---- */
+  .layout{display:flex;align-items:flex-start;gap:22px;max-width:1180px;margin:-24px auto 50px;padding:0 16px}
+  main#content{flex:1;min-width:0}
+  #menu{position:sticky;top:64px;width:240px;flex:none;background:#fff;border-radius:14px;box-shadow:0 2px 12px rgba(30,40,90,.08);padding:16px 12px;max-height:calc(100vh - 92px);overflow:auto}
+  #menu .menu-title{font-weight:800;color:var(--primary);padding:0 8px 8px;border-bottom:1px solid var(--line);margin-bottom:6px}
+  #menu .grp{font-weight:800;color:var(--muted);margin:12px 8px 4px;text-transform:uppercase;font-size:.7rem;letter-spacing:.06em}
+  #menu button{display:block;width:100%;text-align:left;background:none;border:none;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:.86rem;color:var(--ink);font-family:inherit}
+  #menu button:hover:not(:disabled){background:var(--primary-soft)}
+  #menu button:disabled{opacity:.38;cursor:default}
+  #menu .st{font-size:.7rem;font-weight:800;margin-left:6px;color:var(--muted)}
+  #menu .st-bad{color:var(--accent)}
+  /* ---- Révision surprise ---- */
+  #sur-sec{display:none;border:2px solid var(--accent)}
+  #sur-sec.on{display:block;animation:flashsec 1.1s infinite alternate}
+  #sur-sec h2{color:var(--accent)}
+  #sur-sec .num{background:var(--accent)}
+  /* ---- Vis sans fin ---- */
+  #vis-sec{display:none;border:2px solid var(--primary)}
+  #vis-sec h2{color:var(--primary)}
+  #vis-sec .num{background:var(--primary)}
+  @keyframes flashsec{from{box-shadow:0 0 0 rgba(224,83,61,0)}to{box-shadow:0 0 26px rgba(224,83,61,.55)}}
+  @media (max-width:860px){.layout{flex-direction:column}#menu{position:static;width:100%;max-height:none}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>里 Factoriser une expression littérale</h1>
+  <p>Parcours <b>progressif de maîtrise totale</b>, niveau Première, avec menu vertical : <b>Cours</b> et <b>Exercices</b>. Chaque palier possède une <b>banque de plus de 20 exercices différents</b> dont les valeurs sont tirées au hasard : jamais deux fois le même exercice. Dès qu'un palier est validé, une <b>révision surprise</b> de 1 à 5 exercices croisés sur les paliers validés apparaît et <b>bloque toute progression</b> jusqu'à sa réussite. Au palier 8, des <b>clés</b> élémentaires du raisonnement sont proposées dans le désordre, mêlées à des <b>clés étrangères</b> qu'il faut écarter. Une fois les 8 paliers validés, la <b>vis sans fin</b> propose indéfiniment des exercices d'ancrage et d'approfondissement sur toutes les notions du document.</p>
+</header>
+
+<div class="progress-wrap">
+  <div class="progress-inner">
+    <span class="ptxt" id="ptxt">Palier 1 / 8</span>
+    <div class="pbar"><div id="pfill"></div></div>
+    <span class="ptxt" id="pq">0 % maîtrisé</span>
+  </div>
+</div>
+
+<div class="id-card">
+  <div class="id-title" id="id-title"> Élève — saisis ton identification initiale (elle figurera sur le bilan PDF)</div>
+  <div class="id-row">
+    <label>Nom<input type="text" id="id-nom" placeholder="Nom" autocomplete="off"></label>
+    <label>Prénoms<input type="text" id="id-prenoms" placeholder="Prénoms" autocomplete="off"></label>
+    <label>Classe<input type="text" id="id-classe" placeholder="Classe" autocomplete="off"></label>
+    <button class="checkbtn" id="id-save">Valider mon identité</button>
+  </div>
+  <div class="id-note" id="id-note">Saisie unique : sur le bilan, le nom sera converti en <b>majuscules</b>, les prénoms en <b>minuscules sauf les initiales</b> et la classe en <b>majuscules</b>. Une fois validée, l'identification ne pourra plus être modifiée.</div>
+</div>
+
+<div class="layout">
+  <nav id="menu">
+    <div class="menu-title">吝 Sommaire</div>
+    <div id="menu-list"></div>
+  </nav>
+
+  <main id="content">
+<section class="palier" id="p1">
+  <h2><span class="num">1</span>Le principe : formes, vocabulaire, vérification <span class="badge free">accessible dès l'arrivée</span></h2>
+
+  <div class="def"><b>Factoriser</b> une expression littérale, c'est transformer une <b>somme (ou différence) de termes</b> en un <b>produit de facteurs</b>. C'est l'opération inverse du <b>développement</b>.</div>
+
+  <div class="formula"><b>somme de termes</b> &nbsp;⟶&nbsp; <b>produit de facteurs</b><br>x² − 2x − 15 &nbsp;⟶&nbsp; (x + 3)(x − 5)</div>
+
+  <h3>Les trois visages d'une même expression</h3>
+  <table>
+    <tr><th>Forme</th><th>Définition</th><th>Exemple</th></tr>
+    <tr><td><b>Factorisée</b></td><td>Produit de facteurs</td><td><code>(x+1)(x−2)</code></td></tr>
+    <tr><td><b>Développée</b></td><td>Somme de termes, sans parenthèses</td><td><code>x² − x − 2</code></td></tr>
+    <tr><td><b>Développée, réduite, ordonnée</b></td><td>Termes semblables regroupés, classés par exposants décroissants</td><td><code>x³ − 4x² + 7x − 2</code></td></tr>
+  </table>
+  <div class="warn">Une même expression possède une seule forme <b>réduite et ordonnée</b>, mais elle peut posséder <b>plusieurs écritures factorisées équivalentes</b> : <code>(x+1)(x−2)</code>, <code>(x−2)(x+1)</code> ou <code>−(−x−1)(x−2)</code> désignent la même expression.</div>
+
+  <h3>Pourquoi factoriser ?</h3>
+  <table>
+    <tr><th>But</th><th>Exemple</th></tr>
+    <tr><td>Résoudre une équation « produit nul »</td><td><code>x² = 3x</code> s'écrit <code>x(x−3) = 0</code> : les solutions sautent aux yeux</td></tr>
+    <tr><td>Simplifier une fraction</td><td><code>(x²−4)/(x+2) = (x−2)(x+2)/(x+2) = x−2</code></td></tr>
+    <tr><td>Étudier un signe, une variation</td><td>le signe d'un produit se lit facteur par facteur</td></tr>
+    <tr><td>Alléger une expression</td><td><code>2(x+1)² − 3(x+1) = (x+1)(2x−1)</code> est bien plus court</td></tr>
+  </table>
+
+  <h3>Vocabulaire indispensable (chaque mot compte)</h3>
+  <table>
+    <tr><th>Mot</th><th>Sens</th><th>Exemple dans <code>(x − 5)(x + 3)</code> et <code>5x + 15</code></th></tr>
+    <tr><td><b>Terme</b></td><td>Élément séparé par + ou − d'une somme</td><td>dans <code>5x + 15</code> : <code>5x</code> et <code>15</code></td></tr>
+    <tr><td><b>Facteur</b></td><td>Élément d'un produit</td><td><code>(x − 5)</code> et <code>(x + 3)</code> ; dans <code>5 · x</code> : 5 et x</td></tr>
+    <tr><td><b>Facteur commun</b></td><td>Facteur présent dans <b>chaque</b> terme</td><td>5 est commun à <code>5x</code> et <code>15</code> ; <code>(x+1)</code> dans <code>(x+1)x + (x+1)²</code></td></tr>
+    <tr><td><b>Carré parfait</b></td><td>Nombre ou expression qui est le carré d'un autre</td><td><code>9 = 3²</code>, <code>4x² = (2x)²</code>, <code>x²+6x+9 = (x+3)²</code></td></tr>
+    <tr><td><b>Dégré</b></td><td>Exposant le plus élevé après réduction</td><td><code>x² − 2x − 15</code> est de degré 2</td></tr>
+  </table>
+
+  <h3>L'outil roi pour vérifier : la substitution numérique</h3>
+  <div class="ex">Pour vérifier une factorisation, on donne à <code>x</code> une valeur simple (souvent x = 1, x = 0 ou x = 2) dans <b>les deux formes</b> : les résultats doivent coïncider.<br>
+  Exemple : <code>x² − 5x + 6 = (x−2)(x−3)</code> avec x = 1 : <code>1 − 5 + 6 = 2</code> et <code>(−1)(−2) = 2</code> ✓</div>
+  <div class="warn">Choisir x = 1 ne détecte pas toutes les erreurs. En cas de doute, tester aussi x = 2 : <code>4 − 10 + 6 = 0</code> et <code>0 × (−1) = 0</code> ✓. Le réflexe le plus sûr : <b>redévelopper</b> mentalement la forme factorisée.</div>
+
+  <div class="quiz" id="quiz-p1" data-p="1"></div>
+  <div class="level-status"></div>
+</section>
+
+<!-- ============================================================ PALIER 2 -->
+<section class="palier" id="p2">
+  <h2><span class="num">2</span>Facteur commun apparent : ka + kb <span class="badge lock">verrouillé</span></h2>
+
+  <div class="def">Si <b>chaque terme</b> contient un même facteur <code>k</code>, on le met en évidence :<br>
+  <span class="formula"><b>ka + kb = k(a + b)</b> &nbsp;&nbsp;•&nbsp;&nbsp; <b>ka − kb = k(a − b)</b> &nbsp;&nbsp;•&nbsp;&nbsp; <b>ka + kb − kc = k(a + b − c)</b></span>
+  C'est la distributivité <b>lue de droite à gauche</b> : on transforme une somme en produit.</div>
+
+  <h3>Tour d'horizon : un cas simple pour commencer</h3>
+  <div class="ex"><b>Exemple :</b> <code>5x + 15</code>. Le facteur commun est <code>5</code> : <code>5x + 15 = 5(x + 3)</code>.<br>
+  Vérification x = 1 : <code>5 + 15 = 20</code> et <code>5 × 4 = 20</code> ✓</div>
+
+  <h3>Explorer tous les recoins</h3>
+
+  <details class="angle"><summary>Le facteur commun numérique : chercher le PGCD</summary><div class="body">
+    <div class="ex"><code>12x + 20</code> : les coefficients 12 et 20 ont pour PGCD 4, donc <code>12x + 20 = 4(3x + 5)</code>.</div>
+    <div class="warn">Sortir seulement 2 (<code>2(6x+10)</code>) n'est pas <b>faux</b>, mais la factorisation attendue sort <b>le plus grand facteur commun</b> : 4.</div>
+    <div class="ex"><code>15x² − 25x</code> : PGCD de 15 et 25 = 5 → <code>5(3x² − 5x)</code>… mais on peut faire mieux : voir l'angle « facteur commun littéral » !</div>
+  </div></details>
+
+  <details class="angle"><summary>Le facteur commun littéral : x, x², xⁿ</summary><div class="body">
+    <div class="ex"><code>x² + 3x = x(x + 3)</code> : chaque terme contient au moins <code>x</code> ; on sort <b>la plus petite puissance</b> de x commune.</div>
+    <div class="ex"><code>x³ + 2x² = x²(x + 2)</code> : le plus petit exposant commun est 2, pas 1.</div>
+    <div class="ex"><code>5x³ − x² = x²(5x − 1)</code> : dans <code>x²</code>, le coefficient 1 est caché : on écrit <code>−1</code>, jamais 0.</div>
+    <div class="warn">Erreur classique : <code>x² + x = x(x + 1)</code> et NON <code>x(x² + 1)</code> : on sort x, pas x².</div>
+  </div></details>
+
+  <details class="angle"><summary>Facteur commun numérique ET littéral</summary><div class="body">
+    <div class="ex"><code>6x² + 4x = 2x(3x + 2)</code> : PGCD(6,4) = 2 et plus petite puissance x → facteur commun <code>2x</code>.</div>
+    <div class="ex"><code>12x³ − 8x² = 4x²(3x − 2)</code> : PGCD(12,8) = 4, plus petit exposant 2.</div>
+  </div></details>
+
+  <details class="angle"><summary>Trois termes (et plus)</summary><div class="body">
+    <div class="ex"><code>3x² + 6x − 9x³ = 3x(x + 2 − 3x²)</code>, qu'on réordonne : <code>3x(−3x² + x + 2)</code> ou <code>−3x(3x² − x − 2)</code>.</div>
+    <div class="ex">Le facteur commun doit apparaître dans <b>tous</b> les termes : <code>4x² + 8x + 3</code> ne se factorise pas par x (le 3 n'en contient pas) ; ici <code>4x²+8x+3</code> n'a pas de facteur commun apparent.</div>
+  </div></details>
+
+  <details class="angle"><summary>Les signes : −5x − 10 et les jumeaux</summary><div class="body">
+    <div class="ex"><code>−5x − 10 = −5(x + 2)</code> : on sort le signe moins avec le 5.</div>
+    <div class="ex">Autre écriture équivalente : <code>−5x − 10 = 5(−x − 2)</code>. Les deux se redéveloppent en <code>−5x − 10</code>.</div>
+    <div class="warn">Piège : <code>−5x − 10 = −5(x + 2)</code> et NON <code>−5(x − 2)</code>. Vérifie en redéveloppant : <code>−5(x−2) = −5x + 10</code> ✗</div>
+  </div></details>
+
+  <details class="angle"><summary>Le 1 et le 0 cachés</summary><div class="body">
+    <div class="ex">Dans <code>x² + x</code>, le second terme vaut <code>1·x</code> : <code>x² + x = x(x + 1)</code>, il reste un 1 dans la parenthèse.</div>
+    <div class="warn">Écrire <code>x(x+1)</code> → <code>x(x+0)</code> ou <code>x(x)</code> : non. Le reste de la division de x par x est 1.</div>
+  </div></details>
+
+  <details class="angle"><summary>Quand il n'y a PAS de facteur commun</summary><div class="body">
+    <div class="ex"><code>3x + 7</code> : aucun facteur commun (7 est premier, 3 ne divise pas 7) → l'expression est déjà sous forme <b>irréductible</b>.</div>
+    <div class="warn">Forcer une pseudo-factorisation comme <code>3(x+7)</code> change la valeur ! x = 1 : <code>10 ≠ 24</code>. Factoriser n'est jamais une obligation : on ne factorise que si c'est <b>mathématiquement correct</b>.</div>
+  </div></details>
+
+  <div class="quiz" id="quiz-p2" data-p="2"></div>
+  <div class="level-status"></div>
+</section>
+
+<!-- ============================================================ PALIER 3 -->
+<section class="palier" id="p3">
+  <h2><span class="num">3</span>Facteur commun caché et groupement <span class="badge lock">verrouillé</span></h2>
+
+  <div class="def">Le facteur commun n'est pas toujours un nombre ou un x : ce peut être <b>une parenthèse entière</b>. Si la même expression apparaît dans plusieurs termes, elle devient le facteur commun.<br>
+  <span class="formula"><b>A·B + A·C = A(B + C)</b></span></div>
+
+  <h3>Tour d'horizon : une parenthèse comme facteur commun</h3>
+  <div class="ex"><b>Exemple :</b> <code>A = (x + 2)(x + 3) + (x + 2)(x − 5)</code><br>
+  Le facteur commun est <code>(x + 2)</code> :<br>
+  <code>A = (x + 2)[(x + 3) + (x − 5)] = (x + 2)(2x − 2) = 2(x + 2)(x − 1)</code>.<br>
+  Vérification x = 0 : <code>2×3 + 2×(−5) = −4</code> et <code>2×2×(−1) = −4</code> ✓</div>
+
+  <h3>Explorer tous les recoins</h3>
+
+  <details class="angle"><summary>La parenthèse seule : le 1 caché</summary><div class="body">
+    <div class="ex"><code>(x − 3)(x + 1) − (x − 3)</code> : le second terme est <code>1·(x−3)</code> !<br>
+    <code>= (x − 3)[(x + 1) − 1] = (x − 3)·x = x(x − 3)</code></div>
+    <div class="warn">Oublier ce « 1 caché » est l'erreur n°1 : <code>(x−3)(x+1) − (x−3) ≠ (x−3)(x+1)</code>. Vérifie x = 4 : <code>4×1 − 1 = 3</code> alors que <code>4×1 = 4</code> ✗</div>
+  </div></details>
+
+  <details class="angle"><summary>Signes opposés : (2 − x) et (x − 2)</summary><div class="body">
+    <div class="ex"><code>(2 − x)(x + 1) + (x − 2)</code> : <code>x − 2 = −(2 − x)</code>, donc<br>
+    <code>= (2 − x)(x + 1) − 1·(2 − x) = (2 − x)[(x + 1) − 1] = (2 − x)·x</code></div>
+    <div class="ex">Réflexe : <code>b − a = −(a − b)</code>. On peut aussi factoriser par <code>(x−2)</code> : le résultat est <code>x(2−x) = −x(x−2)</code>, même expression au signe près d'un facteur pair… les deux écritures désignent des expressions opposées, on garde celle qui correspond à l'énoncé.</div>
+  </div></details>
+
+  <details class="angle"><summary>Le groupement en deux blocs</summary><div class="body">
+    <div class="ex"><code>ax + ay + bx + by</code> : rien n'est commun aux quatre termes, mais…<br>
+    <code>= a(x + y) + b(x + y) = (a + b)(x + y)</code> : on factorise <b>deux fois</b>, d'abord par x+y caché dans chaque bloc.</div>
+    <div class="ex">Application numérique : <code>x² + 2x + 3x + 6 = x(x + 2) + 3(x + 2) = (x + 2)(x + 3)</code> — souvent on réduit d'abord : <code>x² + 5x + 6</code> et l'on retrouve un trinôme à factoriser « à l'œil ».</div>
+    <div class="warn">Le groupement ne marche que si le <b>même</b> binôme réapparaît dans les deux blocs : sinon, réordonner les termes (le facteur commun n'est pas forcément entre voisins).</div>
+  </div></details>
+
+  <details class="angle"><summary>Puissances d'une même parenthèse</summary><div class="body">
+    <div class="ex"><code>(x + 1)² + (x + 1)³ = (x + 1)²[1 + (x + 1)] = (x + 1)²(x + 2)</code> : on sort la <b>plus petite puissance</b>, exactement comme x² et x³.</div>
+    <div class="ex"><code>(2x − 1)³ − (2x − 1)² = (2x − 1)²[(2x − 1) − 1] = (2x − 1)²(2x − 2) = 2(2x − 1)²(x − 1)</code></div>
+  </div></details>
+
+  <details class="angle"><summary>Réduire d'abord, factoriser ensuite</summary><div class="body">
+    <div class="ex"><code>(x + 4)(x − 1) − (x + 4)(x − 2)</code> : deux stratégies équivalentes,<br>
+    (a) facteur commun direct : <code>(x + 4)[(x−1) − (x−2)] = (x+4)(1) = x + 4</code> ;<br>
+    (b) développer puis réduire : <code>(x²+3x−4) − (x²+2x−8) = x + 4</code>. Même résultat ✓</div>
+  </div></details>
+
+  <div class="quiz" id="quiz-p3" data-p="3"></div>
+  <div class="level-status"></div>
+</section>
+
+<!-- ============================================================ PALIER 4 -->
+<section class="palier" id="p4">
+  <h2><span class="num">4</span>Identité a² − b² : la différence de carrés <span class="badge lock">verrouillé</span></h2>
+
+  <div class="def">Quand une expression est une <b>différence de deux carrés</b>, elle se factorise toujours :<br>
+  <span class="formula"><b>a² − b² = (a + b)(a − b)</b></span></div>
+
+  <h3>Tour d'horizon : le modèle</h3>
+  <div class="ex"><b>Exemple :</b> <code>x² − 16</code>. On voit <code>a = x</code> et <code>b = 4</code> car <code>16 = 4²</code> :<br>
+  <code>x² − 16 = (x + 4)(x − 4)</code>. Vérification x = 2 : <code>4 − 16 = −12</code> et <code>6 × (−2) = −12</code> ✓</div>
+
+  <h3>Explorer tous les recoins</h3>
+
+  <details class="angle"><summary>Reconnaître les carrés parfaits jusqu'à 15²</summary><div class="body">
+    <div class="ex">1, 4, 9, 16, 25, 36, 49, 64, 81, 100, 121, 144, 169, 196, 225. Reflexe : <code>x² − 49 = (x+7)(x−7)</code>, <code>x² − 121 = (x+11)(x−11)</code>.</div>
+  </div></details>
+
+  <details class="angle"><summary>Carrés non parfaits : passer par la racine carrée</summary><div class="body">
+    <div class="ex"><code>x² − 5 = (x + √5)(x − √5)</code> car <code>5 = (√5)²</code>. L'identité s'applique à tout réel positif !</div>
+    <div class="ex"><code>x² − 2 = (x + √2)(x − √2)</code>. Vérification x = 0 : <code>−2</code> et <code>√2 × (−√2) = −2</code> ✓</div>
+  </div></details>
+
+  <details class="angle"><summary>Le coefficient : 4x² − 9</summary><div class="body">
+    <div class="ex"><code>4x² − 9</code> : ici <code>a = 2x</code> (pas seulement x !) et <code>b = 3</code> :<br>
+    <code>4x² − 9 = (2x + 3)(2x − 3)</code>. Vérification x = 1 : <code>−5</code> et <code>5 × (−1) = −5</code> ✓</div>
+    <div class="warn">Écrire <code>(x+3)(x−3)</code> redonne <code>x² − 9</code>, pas <code>4x² − 9</code> : le coefficient doit entrer dans le carré.</div>
+    <div class="ex"><code>9x² − 25 = (3x + 5)(3x − 5)</code> ; <code>16x² − 1 = (4x + 1)(4x − 1)</code>.</div>
+  </div></details>
+
+  <details class="angle"><summary>a et b sont des expressions composées</summary><div class="body">
+    <div class="ex"><code>(x + 1)² − 4 = (x + 1 + 2)(x + 1 − 2) = (x + 3)(x − 1)</code> : ici <code>a = (x+1)</code>, <code>b = 2</code>.</div>
+    <div class="ex"><code>(2x + 3)² − (x − 1)²</code> : <code>a = (2x+3)</code>, <code>b = (x−1)</code>,<br>
+    <code>= (2x + 3 + x − 1)(2x + 3 − x + 1) = (3x + 2)(x + 4)</code>.</div>
+    <div class="warn">Signe : <code>+(x−1)</code> devient <code>−x + 1</code> dans le second facteur, tous les signes changent.</div>
+  </div></details>
+
+  <details class="angle"><summary>L'ordre inversé : 9 − x²</summary><div class="body">
+    <div class="ex"><code>9 − x² = (3 + x)(3 − x)</code> : <code>a = 3</code>, <code>b = x</code>. On peut aussi écrire <code>−(x − 3)(x + 3)</code> : même expression.</div>
+    <div class="warn">Piège de signe : <code>9 − x² ≠ (x − 3)(x + 3)</code> (ce dernier vaut <code>x² − 9</code>). Vérifie x = 1 : <code>8 ≠ −8</code> ✗</div>
+  </div></details>
+
+  <details class="angle"><summary>Ce qui n'est PAS une différence de carrés</summary><div class="body">
+    <div class="ex"><code>x² + 9</code> : une <b>somme</b> de carrés ne se factorise pas dans les réels. <code>x² + 9</code> est irréductible.</div>
+    <div class="ex"><code>x² − 12</code> : factorisable (<code>√12 = 2√3</code>) mais pas en entiers : <code>(x + 2√3)(x − 2√3)</code>.</div>
+    <div class="ex"><code>x² − x</code> : <code>x</code> n'est pas un carré isolé… mais il y a un facteur commun x : <code>x(x − 1)</code>. Toujours chercher le facteur commun <b>avant</b> les identités.</div>
+  </div></details>
+
+  <details class="angle"><summary>Factoriser complètement : deux étapes</summary><div class="body">
+    <div class="ex"><code>x³ − 4x = x(x² − 4) = x(x + 2)(x − 2)</code> : facteur commun d'abord, identité ensuite. Une factorisation n'est <b>terminée</b> que quand aucun facteur ne se refactorise.</div>
+    <div class="ex"><code>2x² − 50 = 2(x² − 25) = 2(x + 5)(x − 5)</code>.</div>
+  </div></details>
+
+  <div class="quiz" id="quiz-p4" data-p="4"></div>
+  <div class="level-status"></div>
+</section>
+
+<!-- ============================================================ PALIER 5 -->
+<section class="palier" id="p5">
+  <h2><span class="num">5</span>Identités a² ± 2ab + b² : les carrés parfaits <span class="badge lock">verrouillé</span></h2>
+
+  <div class="def">Deux identités « dans l'autre sens » : certains trinômes sont des <b>carrés parfaits</b>.<br>
+  <span class="formula"><b>a² + 2ab + b² = (a + b)²</b> &nbsp;&nbsp;•&nbsp;&nbsp; <b>a² − 2ab + b² = (a − b)²</b></span></div>
+
+  <h3>Tour d'horizon : le modèle</h3>
+  <div class="ex"><b>Exemple :</b> <code>x² + 6x + 9</code>. Test : <code>a = x</code> (car x²), <code>b = 3</code> (car 9 = 3²) ; double produit <code>2·x·3 = 6x</code> ✓<br>
+  Donc <code>x² + 6x + 9 = (x + 3)²</code>. Vérification x = 2 : <code>4 + 12 + 9 = 25</code> et <code>5² = 25</code> ✓</div>
+
+  <h3>Explorer tous les recoins</h3>
+
+  <details class="angle"><summary>Le test en trois points (à faire systématiquement)</summary><div class="body">
+    <ol>
+      <li>Le premier terme est-il un <b>carré</b> ? (<code>x²</code>, <code>4x²</code>, <code>9x²</code>…)</li>
+      <li>Le dernier terme est-il un <b>carré</b> ? (<code>9</code>, <code>25</code>, <code>1</code>…)</li>
+      <li>Le terme du milieu vaut-il <b>exactement 2ab</b> ? (avec son signe !)</li>
+    </ol>
+    <div class="ex"><code>x² − 10x + 25</code> : x² ✓, 25 = 5² ✓, <code>2·x·5 = 10x</code> avec le signe − ✓ → <code>(x − 5)²</code>.</div>
+    <div class="warn"><code>x² + 8x + 16</code> : 16 = 4², mais <code>2·x·4 = 8x</code> ✓ → <code>(x+4)²</code>. Tandis que <code>x² + 9x + 16</code> échoue au test 3 : pas un carré parfait.</div>
+  </div></details>
+
+  <details class="angle"><summary>Le coefficient : 4x² + 12x + 9</summary><div class="body">
+    <div class="ex"><code>4x² + 12x + 9</code> : <code>a = 2x</code>, <code>b = 3</code> ; <code>2ab = 2·2x·3 = 12x</code> ✓ → <code>(2x + 3)²</code>.</div>
+    <div class="ex"><code>9x² − 12x + 4 = (3x − 2)²</code> ; <code>25x² + 30x + 9 = (5x + 3)²</code>.</div>
+    <div class="warn">Oublier de prendre la racine du coefficient (<code>a = 4x</code> au lieu de <code>2x</code>) est l'erreur la plus fréquente : <code>a²</code> doit redonner <b>4x²</b>.</div>
+  </div></details>
+
+  <details class="angle"><summary>Signes et carré d'une différence</summary><div class="body">
+    <div class="ex"><code>x² − 2x + 1 = (x − 1)²</code> : le double produit porte le signe −, mais <code>b² = 1</code> reste <b>positif</b>.</div>
+    <div class="ex"><code>49 − 14x + x² = (7 − x)²</code> : on peut poser <code>a = 7</code>, <code>b = x</code> et écrire le carré « dans l'ordre inverse ». On peut aussi écrire <code>(x−7)²</code> : même valeur !</div>
+  </div></details>
+
+  <details class="angle"><summary>b est une fraction ou une racine</summary><div class="body">
+    <div class="ex"><code>x² + x + ¼ = (x + ½)²</code> car <code>2ab = 2·x·½ = x</code>.</div>
+    <div class="ex"><code>x² + 2√3 x + 3 = (x + √3)²</code> car <code>(√3)² = 3</code>.</div>
+  </div></details>
+
+  <details class="angle"><summary>a et b sont des expressions composées</summary><div class="body">
+    <div class="ex"><code>(x + 2)² + 2(x + 2)·3 + 9 = (x + 2 + 3)² = (x + 5)²</code> : avec <code>a = (x+2)</code> et <code>b = 3</code>, on peut aussi d'abord réduire : <code>x² + 10x + 25</code>.</div>
+    <div class="ex"><code>(x² + 1)² − 2(x² + 1) + 1 = (x² + 1 − 1)² = (x²)² = x⁴</code> : un cas où la factorisation fait fondre l'expression.</div>
+  </div></details>
+
+  <details class="angle"><summary>Pas un carré parfait ? D'autres chemins</summary><div class="body">
+    <div class="ex"><code>x² + 5x + 6</code> : 6 n'est pas un carré → pas de (a±b)². Mais <code>= (x+2)(x+3)</code> (on cherche deux nombres dont la somme vaut 5 et le produit 6).</div>
+    <div class="ex"><code>x² + 9</code> : somme de carrés, irréductible dans les réels. <code>x² − 9</code> : différence de carrés → palier 4.</div>
+    <div class="warn">Ne jamais forcer une identité : le test des trois points décide.</div>
+  </div></details>
+
+  <div class="quiz" id="quiz-p5" data-p="5"></div>
+  <div class="level-status"></div>
+</section>
+
+<!-- ============================================================ PALIER 6 -->
+<section class="palier" id="p6">
+  <h2><span class="num">6</span>Cas composés : facteur commun + identités <span class="badge lock">verrouillé</span></h2>
+
+  <div class="def">Les vraies factorisations combinent les outils : <b>facteur commun d'abord, identité ensuite, et ainsi de suite</b> jusqu'à ce que plus rien ne se refactorise.</div>
+
+  <h3>Tour d'horizon : le modèle à deux étages</h3>
+  <div class="ex"><b>Exemple :</b> <code>A = 2x² − 8</code><br>
+  Étape 1 (facteur commun 2) : <code>A = 2(x² − 4)</code><br>
+  Étape 2 (identité a²−b²) : <code>A = 2(x + 2)(x − 2)</code><br>
+  Terminus : aucun facteur ne se refactorise ✓. Vérification x = 3 : <code>18−8 = 10</code> et <code>2×5×1 = 10</code> ✓</div>
+
+  <h3>Explorer tous les recoins</h3>
+
+  <details class="angle"><summary>Facteur commun puis carré parfait</summary><div class="body">
+    <div class="ex"><code>3x² + 6x + 3 = 3(x² + 2x + 1) = 3(x + 1)²</code>.</div>
+    <div class="ex"><code>5x² − 20x + 20 = 5(x² − 4x + 4) = 5(x − 2)²</code>.</div>
+    <div class="warn">Terminer à <code>5(x−2)²</code> et pas à <code>5(x²−4x+4)</code> : la parenthèse doit être <b>factorisée au maximum</b>.</div>
+  </div></details>
+
+  <details class="angle"><summary>Degré 3 : x³ et ses cachettes</summary><div class="body">
+    <div class="ex"><code>x³ − x = x(x² − 1) = x(x + 1)(x − 1)</code>.</div>
+    <div class="ex"><code>x³ + 2x² + x = x(x² + 2x + 1) = x(x + 1)²</code>.</div>
+    <div class="ex"><code>x³ − 9x = x(x² − 9) = x(x + 3)(x − 3)</code>.</div>
+  </div></details>
+
+  <details class="angle"><summary>La parenthèse puissance ET l'identité</summary><div class="body">
+    <div class="ex"><code>(x + 1)² − (x + 1) = (x + 1)[(x + 1) − 1] = x(x + 1)</code>.</div>
+    <div class="ex"><code>(2x − 1)² − (x + 3)² = [(2x−1)+(x+3)][(2x−1)−(x+3)] = (3x + 2)(x − 4)</code>.</div>
+    <div class="warn">Détail de signe : <code>−(x+3)</code> donne <code>−x−3</code>, donc <code>2x−1−x−3 = x−4</code>.</div>
+  </div></details>
+
+  <details class="angle"><summary>Fractions : sortir le dénominateur</summary><div class="body">
+    <div class="ex"><code>½x + 3 = ½(x + 6)</code> : on sort ½, plus propre que de traîner des fractions.</div>
+    <div class="ex"><code>¼x² − 1 = ¼(x² − 4) = ¼(x + 2)(x − 2)</code>.</div>
+  </div></details>
+
+  <details class="angle"><summary>Racines carrées en facteur</summary><div class="body">
+    <div class="ex"><code>3x√2 − 6 = 3(√2·x − 2)</code> ; ou <code>√2</code> en facteur : <code>√2(3x − 3√2)</code> — la première écriture est plus simple.</div>
+    <div class="ex"><code>(√2 x + 2)² − 8</code> : <code>8 = (2√2)²</code>, donc <code>= (√2x + 2 + 2√2)(√2x + 2 − 2√2)</code> : l'identité a²−b² accepte tous les réels.</div>
+  </div></details>
+
+  <details class="angle"><summary>Équation produit nul : la récompense</summary><div class="body">
+    <div class="ex">Résoudre <code>x² = 4x</code> : <code>x² − 4x = 0</code>, factorisation <code>x(x − 4) = 0</code> → un produit est nul si l'un de ses facteurs est nul : <code>x = 0</code> ou <code>x = 4</code>.</div>
+    <div class="warn">Diviser par x (au lieu de factoriser) fait <b>perdre la solution x = 0</b> : la factorisation est l'outil sûr.</div>
+  </div></details>
+
+  <div class="quiz" id="quiz-p6" data-p="6"></div>
+  <div class="level-status"></div>
+</section>
+
+<!-- ============================================================ PALIER 7 -->
+<section class="palier" id="p7">
+  <h2><span class="num">7</span>Maîtrise totale : la méthode et les épreuves finales <span class="badge lock">verrouillé</span></h2>
+
+  <h3>La méthode générale, valable dans 100 % des cas</h3>
+  <ol>
+    <li><b>Réduire et ordonner</b> l'expression de départ (on ne factorise jamais du bruit).</li>
+    <li><b>Chercher un facteur commun</b> apparent (numérique, littéral, parenthèse) → le sortir.</li>
+    <li>Sinon, <b>chercher une identité</b> : différence de carrés <code>a²−b²</code> ? carré parfait <code>a²±2ab+b²</code> ?</li>
+    <li><b>Recommencer</b> dans chaque facteur jusqu'à ce que plus rien ne se refactorise.</li>
+    <li><b>Vérifier</b> par substitution numérique (x = 1 puis x = 2) et en redéveloppant mentalement.</li>
+    <li>S'il n'y a ni facteur commun ni identité : l'expression est <b>irréductible</b>, et c'est une réponse valable.</li>
+  </ol>
+
+  <h3>Tous les pièges du chapitre, réunis</h3>
+  <table>
+    <tr><th>Piège</th><th>Réflexe correct</th></tr>
+    <tr><td><code>x² + x = x(x² + 1)</code></td><td><code>x(x + 1)</code> : on sort x, pas x², et il reste 1</td></tr>
+    <tr><td><code>−5x − 10 = −5(x − 2)</code></td><td><code>−5(x + 2)</code> : redévelopper pour vérifier</td></tr>
+    <tr><td><code>4x² − 9 = (x + 3)(x − 3)</code></td><td><code>(2x + 3)(2x − 3)</code> : le coefficient entre dans le carré</td></tr>
+    <tr><td><code>x² + 9</code> factorisé de force</td><td>somme de carrés : irréductible dans ℝ</td></tr>
+    <tr><td><code>(x−3)(x+1) − (x−3) = (x−3)(x+1)</code></td><td>le 1 caché : <code>(x−3)(x+1−1) = x(x−3)</code></td></tr>
+    <tr><td>stop à <code>2(x² − 4)</code></td><td>poursuivre : <code>2(x+2)(x−2)</code>, factorisation totale</td></tr>
+    <tr><td><code>9 − x² = (x−3)(x+3)</code></td><td><code>(3+x)(3−x)</code> : l'ordre du signe compte</td></tr>
+    <tr><td>diviser par x dans <code>x² = 4x</code></td><td>factoriser : <code>x(x−4) = 0</code> garde la solution 0</td></tr>
+  </table>
+
+  <h3>Épreuve finale : tout combiner</h3>
+  <div class="ex"><b>Exemple type Bac :</b> <code>C = (3x + 1)² − (x − 2)²</code><br>
+    Identité a²−b² avec <code>a = 3x+1</code>, <code>b = x−2</code> :<br>
+    <code>C = (3x + 1 + x − 2)(3x + 1 − x + 2) = (4x − 1)(2x + 3)</code>.<br>
+    Vérification x = 0 : <code>1 − 4 = −3</code> et <code>(−1)(3) = −3</code> ✓</div>
+
+  <div class="ex"><b>Cas à deux étages :</b> <code>D = 2(x + 3)² − 8</code><br>
+    <code>D = 2[(x+3)² − 4] = 2(x + 3 + 2)(x + 3 − 2) = 2(x + 5)(x + 1)</code>.<br>
+    Vérification x = 1 : <code>2×16 − 8 = 24</code> et <code>2×6×2 = 24</code> ✓</div>
+
+  <div class="ex"><b>Facteur commun caché :</b> <code>E = x(x + 2) − 3(x + 2)</code> n'est PAS factorisable par identité : facteur commun <code>(x+2)</code> → <code>E = (x + 2)(x − 3)</code>.</div>
+
+  <div class="quiz" id="quiz-p7" data-p="7"></div>
+  <div class="level-status"></div>
+</section>
+
+<!-- ============================================================ PALIER 8 -->
+<section class="palier" id="p8">
+  <h2><span class="num">8</span>Les clés du raisonnement <span class="badge lock">verrouillé</span></h2>
+
+  <h3>Une clé = un geste de la factorisation</h3>
+  <p>Une <b>clé</b> est un morceau élémentaire du raisonnement : <code>5x + 15</code> devient <code>5·x + 5·3</code> devient <code>5(x + 3)</code>. Pour factoriser sans erreur, on remet les clés <b>dans l'ordre du raisonnement</b> et on <b>écarte les clés étrangères</b> : des fragments qui n'ont rien à voir avec la factorisation (Pythagore, aires, trigonométrie, statistiques…). Clique les clés dans l'ordre ; une clé étrangère ou mal placée réinitialise la session, comme partout ailleurs.</p>
+
+  <h3>Le squelette de toute factorisation</h3>
+  <ol>
+    <li><b>Poser</b> l'expression de départ comme première clé.</li>
+    <li><b>Repérer</b> le facteur commun ou l'identité : une clé pour le diagnostic.</li>
+    <li><b>Écrire</b> la factorisation brute, facteur par facteur.</li>
+    <li><b>Affiner</b> : refactoriser l'intérieur si nécessaire, ordonner les facteurs.</li>
+    <li><b>Vérifier</b> par substitution en dernière clé.</li>
+  </ol>
+
+  <div class="ex"><b>Exemple :</b> <code>x³ − 4x</code><br>
+    Clés dans l'ordre : <code>x³ − 4x</code> → <code>x(x² − 4)</code> → <code>x(x + 2)(x − 2)</code>.<br>
+    Clés étrangères à écarter : <i>« Aire du disque : πr² »</i>, <i>« sin(90°) = 1 »</i>, <i>« 1 km = 1000 m »</i>…</div>
+
+  <div class="quiz" id="quiz-p8" data-p="8"></div>
+  <div class="level-status"></div>
+</section>
+
+
+<section class="palier" id="sur-sec">
+  <h2><span class="num">⚡</span>Révision surprise <span class="badge open">bloquant</span></h2>
+  <div class="warn">Des exercices croisés tirés au hasard dans <b>tous les paliers déjà validés</b> viennent d'apparaître. <b>Aucune progression n'est possible tant qu'ils ne sont pas tous réussis.</b> La moindre erreur réinitialise la révision avec de nouveaux exercices.</div>
+  <div class="quiz" id="sur-quiz"></div>
+  <div class="level-status"></div>
+</section>
+
+<!-- ============================================================ VIS SANS FIN -->
+<section class="palier" id="vis-sec">
+  <h2><span class="num"></span>Vis sans fin : ancrage et approfondissement <span class="badge open">sans fin</span></h2>
+  <div class="warn">Tous les paliers sont validés ! La <b>vis sans fin</b> propose indéfiniment des sessions de <b>10 exercices tirés au hasard parmi toutes les notions du document</b> : ancrage des bases et approfondissement des cas combinés, clés du raisonnement comprises. Chaque spire réussie enchaîne aussitôt sur la suivante ; chaque erreur relance une nouvelle spire.</div>
+  <div class="quiz" id="vis-quiz"></div>
+  <div class="level-status"></div>
+</section>
+
+<section class="cert" id="cert">
+  <div class="medal"></div>
+  <h2>Certificat de maîtrise totale</h2>
+  <p id="cert-txt">Les 8 paliers sont validés, révisions surprises comprises : facteur commun apparent et caché, groupement, différence de carrés, carrés parfaits, cas composés, méthode générale et clés du raisonnement. La vis sans fin reste disponible pour ancrer durablement chaque notion. La factorisation d'une expression littérale n'a plus aucun secret pour toi.</p>
+</section>
+
+<div class="announce" id="announce"></div>
+<footer>
+  <button id="copy-btn" class="copy-btn">© Droits d'auteur</button>
+  <div id="copy-note" class="copy-note">
+    <b>© Yann Merdy — Tous droits réservés.</b><br>
+    Le contenu pédagogique et le code de cette page sont protégés : toute commercialisation, partielle ou complète, du contenu ou du code est <b>strictement interdite</b> sans autorisation écrite préalable de l'auteur.<br>
+    Toute demande d'autorisation ou de contact : <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a>
+  </div>
+  <br>Factoriser une expression littérale • Niveau Première • Parcours progressif de maîtrise
+</footer>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+/* ============================================================
+   OUTILS ALÉATOIRES
+============================================================ */
+function R(a,b){return a+Math.floor(Math.random()*(b-a+1));}
+function pick(arr){return arr[R(0,arr.length-1)];}
+function nz(a,b){let v=R(a,b);while(v===0)v=R(a,b);return v;}
+function shuffle(arr){
+  const a=arr.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    const t=a[i];a[i]=a[j];a[j]=t;
+  }
+  return a;
+}
+/* options qcm sans doublon : la bonne réponse + 3 distracteurs distincts */
+function mcqOpts(correct,cands){
+  const out=[String(correct)];
+  for(const c of cands){ const s=String(c); if(!out.includes(s)&&out.length<4)out.push(s); }
+  return out;
+}
+
+/* ============================================================
+   MOTEUR POLYNOMIAL  (termes [coef, exposant])
+============================================================ */
+function pNorm(P){
+  const m=new Map();
+  P.forEach(t=>{m.set(t[1],(m.get(t[1])||0)+t[0]);});
+  const out=[];
+  [...m.keys()].sort((a,b)=>b-a).forEach(e=>{
+    const c=m.get(e);
+    if(c!==0)out.push([c,e]);
+  });
+  if(!out.length)out.push([0,0]);
+  return out;
+}
+function pAdd(A,B){return pNorm(A.concat(B||[]));}
+function pScale(k,A){return pNorm(A.map(t=>[k*t[0],t[1]]));}
+function pMul(A,B){
+  const Rr=[];
+  A.forEach(a=>B.forEach(b=>{Rr.push([a[0]*b[0],a[1]+b[1]]);}));
+  return pNorm(Rr);
+}
+function pEval(P,x){return pNorm(P).reduce((s,t)=>s+t[0]*Math.pow(x,t[1]),0);}
+const SUPD={"0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹"};
+function supDigits(n){return String(n).split("").map(d=>SUPD[d]||d).join("");}
+function eStr(e){return e===1?"x":"x"+supDigits(e);}
+function mono(c,e){
+  const a=Math.abs(c),sign=c<0?"−":"";
+  if(e===0)return sign+String(a);
+  return sign+(a===1?"":String(a))+eStr(e);
+}
+function pPolyOrdered(T){
+  if(!T.length)return "0";
+  let s=mono(T[0][0],T[0][1]);
+  for(let i=1;i<T.length;i++)s+=(T[i][0]<0?" − ":" + ")+mono(Math.abs(T[i][0]),T[i][1]);
+  return s;
+}
+function pPoly(P){return pPolyOrdered(pNorm(P));}
+function pStr(P){
+  const T=pNorm(P);
+  if(T.length===1&&T[0][1]===0)return String(T[0][0]);
+  let s="";
+  T.forEach((t,i)=>{
+    const c=t[0],e=t[1],a=Math.abs(c);
+    s+=c<0?"-":(i>0?"+":"");
+    if(e===0)s+=a;
+    else s+=(a===1?"":a)+"x"+(e===1?"":"^"+e);
+  });
+  return s;
+}
+function rPoly(exps,cMax){return exps.map(e=>[nz(1,cMax)*pick([1,-1]),e]);}
+/* variante d'un polynôme : inverse le signe du i-ème terme */
+function flipT(P,i){
+  const T=pNorm(P).slice();
+  if(T.length>i&&T[i][1]!==0)T[i]=[ -T[i][0],T[i][1]];
+  return pPolyOrdered(T);
+}
+
+/* ============================================================
+   BANQUES DE GÉNÉRATEURS (20+ exercices différents par palier)
+   Chaque générateur tire des valeurs aléatoires : jamais deux
+   fois le même exercice, seul l'esprit est répliqué.
+============================================================ */
+const SQ=[2,3,5,6,7,10];
+
+/* ============================================================
+   OUTILS DE FACTORISATION : écritures acceptées en saisie
+============================================================ */
+function gcd2(a,b){a=Math.abs(a);b=Math.abs(b);while(b){var t=a%b;a=b;b=t;}return a===0?1:a;}
+function fs(c1,c0){
+  var ax=Math.abs(c1),an=Math.abs(c0);
+  var xp=(c1<0?"-":"")+(ax===1?"x":ax+"x");
+  var a=xp+(c0<0?"-":"+")+an;
+  var b=(c0<0?"-":"")+an+(c1<0?"-":"+")+(ax===1?"x":ax+"x");
+  return ["("+a+")","("+b+")"];
+}
+function prodAcc(A,B){
+  var as=fs(A[0],A[1]),bs=fs(B[0],B[1]),out=[];
+  as.forEach(function(x){bs.forEach(function(y){out.push(x+y,y+x);});});
+  return Array.from(new Set(out));
+}
+function kfacAcc(k,A){
+  var as=fs(A[0],A[1]),ks=String(k),out=[];
+  var kk=ks.startsWith('-')?"("+ks+")":ks;
+  as.forEach(function(x){out.push(k+x,x+kk,"("+k+")"+x);});
+  return Array.from(new Set(out));
+}
+function kprodAcc(k,A,B){
+  var as=fs(A[0],A[1]),bs=fs(B[0],B[1]),out=[];
+  as.forEach(function(x){bs.forEach(function(y){out.push(k+x+y,x+y+k,x+k+y,k+y+x);});});
+  return Array.from(new Set(out));
+}
+function ksqAcc(k,A){
+  var as=fs(A[0],A[1]),out=[];
+  as.forEach(function(x){out.push(k+x+"^2","("+k+")"+x+"^2");});
+  return Array.from(new Set(out));
+}
+function sqAcc(A){
+  var as=fs(A[0],A[1]);
+  return Array.from(new Set(as.map(function(x){return x+"^2";})));
+}
+/* affichage propre d'un facteur (c1 x + c0) avec vrai signe moins */
+function facTxt(c1,c0){
+  var ax=Math.abs(c1),an=Math.abs(c0);
+  var xp=(c1<0?"−":"")+(ax===1?"x":ax+"x");
+  return "("+xp+(c0<0?" − ":" + ")+an+")";
+}
+
+const BANKS={
+/* ---------- PALIER 1 : principe, vocabulaire, vérification ---------- */
+p1:[
+ ()=>{var a=0,b=0;do{a=R(2,6);b=R(2,6);}while(a===b);
+   const F1=[[1,1],[a,0]],F2=[[1,1],[-b,0]];
+   const P=pMul(F1,F2);
+   return {t:"mcq",q:"Laquelle de ces expressions est la forme factorisée de "+pPoly(P)+" ?",
+     opts:mcqOpts(facTxt(1,a)+facTxt(1,-b),[facTxt(1,-a)+facTxt(1,b),facTxt(1,a)+" + "+facTxt(1,b),facTxt(1,a)+" × "+facTxt(1,a),pPoly(pNorm([[1,2],[-a*b,0]]))]),ans:0,
+     why:"Factoriser transforme la somme en produit : "+pPoly(P)+" = "+facTxt(1,a)+facTxt(1,-b)+"."};
+ },
+ ()=>{const a=R(2,6),b=R(2,6);
+   return {t:"tf",q:"Factoriser une expression, par exemple "+pPoly(pMul([[1,1],[a,0]],[[1,1],[-b,0]]))+", peut modifier sa valeur pour certaines valeurs de x.",ans:false,trap:true,
+     why:"Faux : factoriser est une transformation d'écriture, la valeur ne change jamais. Vérifie par substitution !"};
+ },
+ ()=>{const k=nz(2,9);
+   return {t:"fill",q:"Complète : dans l'écriture "+k+"(x + 3), les facteurs sont "+k+" et ___",acc:["(x+3)","x+3"],
+     why:"Un produit se lit entre ses signes de multiplication : "+k+" et la parenthèse (x + 3)."};
+ },
+ ()=>{return {t:"mcq",q:"Factoriser une expression littérale, c'est…",
+     opts:["transformer une somme en un produit de facteurs","transformer un produit en une somme de termes","supprimer toutes les parenthèses","calculer la valeur de l'expression"],ans:0,
+     why:"La factorisation est l'opération inverse du développement : somme ⟶ produit."};
+ },
+ ()=>{const a=R(2,6),b=R(2,6);
+   const fac=facTxt(1,a)+facTxt(1,-b);
+   const P=pMul([[1,1],[a,0]],[[1,1],[-b,0]]);
+   return {t:"seq",q:"Classe les trois formes d'une même expression, de la forme réduite et ordonnée vers la forme factorisée.",
+     steps:[pPoly(P),"somme : x² + ("+a+" − "+b+")x − "+(a*b),fac],
+     why:"On part de la forme réduite ordonnée, on voit l'écriture développée, puis on retrouve le produit."};
+ },
+ ()=>{const T=rPoly([2,1,0],6);
+   const wrong1=facTxt(1,3)+" × "+facTxt(1,4);
+   const wrong2=pPoly(T);
+   const good=facTxt(1,2)+facTxt(1,5);
+   const wrong3=pPolyOrdered(T.slice().reverse());
+   return {t:"mcq",q:"Laquelle de ces expressions est sous forme FACTORISÉE ?",
+     opts:[good,wrong1,wrong2,wrong3],ans:0,
+     why:"Une forme factorisée est un produit de facteurs, sans somme globale : "+good+"."};
+ },
+ ()=>{const a=R(2,6);
+   return {t:"tf",q:"L'expression "+pPoly(pMul([[1,1],[a,0]],[[1,1],[-4,0]]))+" possède exactement une seule écriture factorisée possible.",ans:false,
+     why:"Faux : (x + "+a+")(x − 4), (x − 4)(x + "+a+"), −(−x − "+a+")(x − 4)… plusieurs écritures désignent le même produit. Seule la forme réduite ordonnée est unique."};
+ },
+ ()=>{const k=nz(2,9);var a=0;do{a=nz(2,9);}while(a===k);
+   return {t:"mcq",q:"Dans l'égalité "+(k*a)+"x + "+(k*a*a)+" = "+k+"(x + "+a+"), le facteur commun est…",
+     opts:[String(k),"x",String(k*a),String(a)],ans:0,
+     why:"Le facteur commun est le nombre "+k+" : il multiplie chaque terme de la somme."};
+ },
+ ()=>{return {t:"tf",q:"Résoudre (x − 3)(x + 5) = 0 donne deux solutions : 3 et −5.",ans:true,
+     why:"Un produit est nul si et seulement si l'un de ses facteurs est nul : x = 3 ou x = −5. C'est tout l'intérêt de la forme factorisée."};
+ },
+ ()=>{return {t:"mcq",q:"À quoi sert principalement la factorisation ?",
+     opts:["à transformer une somme en produit, notamment pour résoudre des équations","à calculer plus vite des valeurs de x","à supprimer les exposants","à rendre l'expression plus longue"],ans:0,
+     why:"La forme produit permet le produit nul, la simplification de fractions et l'étude des signes."};
+ },
+ ()=>{const k=nz(2,6),a=nz(2,9),b=nz(2,9);
+   return {t:"mcq",q:"Laquelle de ces expressions est une SOMME de termes (et non un produit) ?",
+     opts:[(k*a)+"x + "+k,facTxt(1,a)+facTxt(1,-b),k+" · ("+a+"x + "+b+")",facTxt(1,a)+" × 3"],ans:0,
+     why:"Une somme est séparée par + ou − : "+(k*a)+"x + "+k+". Les autres sont des produits."};
+ },
+ ()=>{const a=R(2,6);
+   return {t:"fill",q:"Complète : l'expression "+facTxt(1,a)+facTxt(1,3)+" est le produit de ___ facteurs",acc:["2"],
+     why:"Il y a deux facteurs : (x + "+a+") et (x + 3)."};
+ },
+ ()=>{const a=R(2,6),b=R(2,6),x=pick([1,2]),v=pEval(pMul([[1,1],[a,0]],[[1,1],[-b,0]]),x);
+   const ds=[...new Set([v+2,v-2,-v,v+1,v-1].map(String))].filter(s=>s!==String(v));
+   const inc=Math.random()<0.5;
+   const opts=inc?[String(v)].concat(ds.slice(0,3)):ds.slice(0,4);
+   return {t:"mcqin",q:"Que vaut "+facTxt(1,a)+facTxt(1,-b)+" pour x = "+x+" ?",opts:opts,ans:inc?0:-1,acc:[String(v)],
+   why:"On remplace x par "+x+" dans chaque facteur : "+(x+a)+" × "+(x-b)+" = "+v+(inc?".":". La bonne valeur n'était pas dans les choix : il fallait la calculer soi-même !")};
+ },
+ ()=>{const a=R(2,6);
+   return {t:"tf",q:facTxt(1,a)+facTxt(1,-a)+" et x² − "+(a*a)+" ont la même valeur pour n'importe quel x.",ans:true,
+     why:"Vrai : c'est la même expression, écrite factorisée puis développée (identité a² − b²)."};
+ },
+ ()=>{const k=nz(2,9),a=nz(2,9);
+   return {t:"mcq",q:"Pour résoudre l'équation "+(k*a)+"x + "+(k*a)+" = 0, quelle écriture est la plus utile ?",
+     opts:[k+"(x + "+a+") = 0",k+"x = −"+(k*a),"x(x + "+a+") = 0",k+"x · "+a+" = 0"],ans:0,
+     why:"La forme factorisée donne directement le produit nul : x = −"+a+"."};
+ },
+ ()=>{const k=nz(2,9),a=nz(2,9);
+   return {t:"seq",q:"Remets dans l'ordre le raisonnement qui factorise "+(k*a)+"x + "+(k*a)+".",
+     steps:[(k*a)+"x + "+(k*a),k+"·x + "+k+"·"+a,k+"(x + "+a+")","Vérification x = 1 : "+(k*a+k*a)+" = "+k+"×"+(1+a)+" ✓"],
+     why:"Repérer le facteur commun, le mettre en évidence, puis vérifier par substitution."};
+ },
+ ()=>{const a=R(2,6);
+   return {t:"tf",q:"Toutes les expressions littérales admettent une factorisation dans l'ensemble des nombres réels.",ans:false,trap:true,
+     why:"Faux : x + 1, x² + 9, 2x + 3… ne se factorisent pas dans ℝ. Factoriser n'est possible que si un facteur commun ou une identité existe."};
+ },
+ ()=>{return {t:"mcq",q:"L'égalité A·B + A·C = A(B + C) traduit…",
+     opts:["la mise en évidence du facteur commun A","la double distributivité","une identité remarquable","le théorème de Pythagore"],ans:0,
+     why:"A est commun aux deux produits : on le sort et on additionne ce qui reste, B + C."};
+ },
+ ()=>{const a=nz(2,7),b=nz(2,7),g=gcd2(a,b);
+   return {t:"fill",q:"Complète : le plus grand facteur commun des coefficients de "+(a*b)+"x et "+(a*b*g)+" est ___",acc:[String(a*b*g)],
+     why:"PGCD("+a*b+", "+a*b*g+") = "+(a*b*g)+" : c'est le plus grand nombre qui divise les deux coefficients."};
+ },
+ ()=>{return {t:"mcq",q:"Parmi ces nombres, lequel est un carré parfait ?",
+     opts:["121","130","99","150"],ans:0,
+     why:"121 = 11². Reconnaître les carrés parfaits est indispensable pour repérer a² − b²."};
+ },
+ ()=>{const T=rPoly([2,1,0],5),x=pick([1,2]),v=pEval(T,x);
+   return {t:"fill",q:"Complète : "+pPolyOrdered(T)+" vaut ___ pour x = "+x,acc:[String(v)],
+     why:"On remplace x par "+x+" et on calcule : "+v+"."};
+ },
+ ()=>{const a=R(2,6);
+   return {t:"mcq",q:"Soit F = "+facTxt(1,a)+facTxt(1,-a)+". Que vaut F pour x = 0 ?",
+     opts:[String(-(a*a)),String(a*a),"0",String(a)],ans:0,
+     why:"x = 0 : "+a+" × (−"+a+") = −"+(a*a)+". La valeur coïncide avec 0² − "+(a*a)+" ✓"};
+ }
+],
+/* ---------- PALIER 2 : facteur commun apparent ---------- */
+p2:[
+ ()=>{const k=R(2,9),a=R(2,9);
+   return {t:"in",q:"Factorise : "+k+"x + "+(k*a),acc:kfacAcc(k,[1,a]),
+     why:"Le facteur commun est "+k+" : "+k+"x + "+(k*a)+" = "+k+"(x + "+a+")."};
+ },
+ ()=>{const k=R(2,9),a=R(2,9);
+   return {t:"in",q:"Factorise : "+k+"x − "+(k*a),acc:kfacAcc(k,[1,-a]),
+     why:"Le facteur commun est "+k+" : "+k+"x − "+(k*a)+" = "+k+"(x − "+a+")."};
+ },
+ ()=>{var g=pick([4,6]),a=0,b=0;
+   do{a=R(2,5);b=R(2,5);}while(gcd2(a,b)!==1);
+   return {t:"mcq",q:"Quelle est la factorisation MAXIMALE de "+(g*a)+"x + "+(g*b)+" ?",
+     opts:mcqOpts(g+"("+a+"x + "+b+")",["2("+(g*a/2)+"x + "+(g*b/2)+")",g+"("+a+"x + "+(b+1)+")",g+"("+a+"x − "+b+")"]),ans:0,
+     why:"PGCD("+g*a+", "+g*b+") = "+g+" (et non 2) : on sort le plus grand facteur commun, "+g+"("+a+"x + "+b+")."};
+ },
+ ()=>{const a=R(2,9);
+   return {t:"in",q:"Factorise : x² + "+a+"x",acc:kfacAcc("x",[1,a]),
+     why:"Chaque terme contient x : x² + "+a+"x = x(x + "+a+")."};
+ },
+ ()=>{const a=R(2,9);
+   return {t:"in",q:"Factorise : x³ + "+(2*a)+"x²",acc:kfacAcc("x^2",[1,2*a]),
+     why:"Le plus petit exposant commun est 2 : x³ + "+(2*a)+"x² = x²(x + "+(2*a)+")."};
+ },
+ ()=>{var k=R(2,5),a=0,b=0;
+   do{a=R(2,5);b=R(2,5);}while(gcd2(a,b)!==1);
+   return {t:"in",q:"Factorise : "+(2*k*a)+"x² + "+(2*k*b)+"x",acc:kfacAcc((2*k)+"x",[a,b]),
+     why:"Facteur commun = PGCD des coefficients ("+(2*k)+") fois la plus petite puissance de x : "+(2*k)+"x("+a+"x + "+b+")."};
+ },
+ ()=>{const a=R(2,9);
+   return {t:"mcq",q:"Quelle est la factorisation correcte de "+(5*a)+"x³ − x² ?",
+     opts:mcqOpts("x²("+5*a+"x − 1)",["x("+5*a+"x² − x)","x²("+5*a+"x + 1)","x("+5*a+"x − 1)"]),ans:0,
+     why:"Dans le terme x², le coefficient caché est 1 : x²("+5*a+"x − 1). Attention au −1, jamais 0 !"};
+ },
+ ()=>{const g=R(2,5);
+   return {t:"fill",q:"Complète : le facteur commun de "+(4*g)+"x² et "+(9*g)+"x³ est ___",acc:[g+"x^2",g+"x²"],
+     why:"PGCD("+4*g+", "+9*g+") = "+g+" et la plus petite puissance commune est x² : facteur commun "+g+"x²."};
+ },
+ ()=>{const a=R(2,9);
+   return {t:"tf",q:"x² + "+a+"x = x(x + "+a+")",ans:true,
+     why:"Vrai : chaque terme contient au moins un x, et le second terme vaut 1·x : x(x + "+a+")."};
+ },
+ ()=>{const a=R(2,9);
+   return {t:"tf",q:"x² + "+a+"x = x(x² + "+a+")",ans:false,trap:true,
+     why:"Faux : en redéveloppant x(x² + "+a+") on obtient x³ + "+a+"x. On sort UN x, pas x², et il reste x + "+a+" : x(x + "+a+")."};
+ },
+ ()=>{const k=R(2,9);
+   return {t:"mcq",q:"Quelle est la factorisation correcte de −"+(2*k)+"x − "+(4*k)+" ?",
+     opts:mcqOpts("−"+k+"(2x + 4)",["−"+k+"(2x − 4)",k+"(2x − 4)",k+"(2x + 4)"]),ans:0,
+     why:"On sort −"+k+" : −"+k+"(2x + 4) se redéveloppe en −"+(2*k)+"x − "+(4*k)+" ✓. Tandis que −"+k+"(2x − 4) = −"+(2*k)+"x + "+(4*k)+" ✗"};
+ },
+ ()=>{const k=R(2,6),a=R(2,9);
+   return {t:"in",q:"Factorise : −"+(k*a)+"x − "+(k*a*a),acc:kfacAcc("-"+(k*a),[1,a]).concat(kfacAcc(k*a,[-1,-a])),
+     why:"Deux familles d'écritures valables : −"+(k*a)+"(x + "+a+") ou "+(k*a)+"(−x − "+a+"). Vérifie en redéveloppant !"};
+ },
+ ()=>{return {t:"mcq",q:"Que peut-on dire de 3x + 7 ?",
+     opts:["elle ne se factorise pas : aucun facteur commun","3(x + 7)","x(3 + 7)","7(3x + 1)"],ans:0,
+     why:"7 n'est divisible ni par 3 ni par x : aucun facteur commun, l'expression est irréductible. Forcer une factorisation changerait la valeur !"};
+ },
+ ()=>{const k=R(2,9),a=R(2,9);
+   return {t:"seq",q:"Remets dans l'ordre la factorisation de "+(k*a)+"x + "+(k*a)+".",
+     steps:[(k*a)+"x + "+(k*a),"chaque terme contient le facteur "+k,k+"("+a+"x + "+a+")","Vérification x = 1 : "+(2*k*a)+" = "+k+" × "+(2*a)+" ✓"],
+     why:"Expression → facteur commun → produit → vérification par substitution."};
+ },
+ ()=>{const a=R(3,7),b=R(3,7),g=2*gcd2(a,b);
+   return {t:"mcq",q:"Quel est le plus grand facteur commun des coefficients de "+(2*a)+"x et "+(2*b)+" ?",
+     opts:mcqOpts(String(g),[String(2*g),"1",String(a*b)]),ans:0,
+     why:"PGCD("+2*a+", "+2*b+") = "+g+" : on le sort pour factoriser au maximum."};
+ },
+ ()=>{const a=pick([2,4,5,7]);
+   return {t:"in",q:"Factorise : 9x² − "+(3*a)+"x",acc:kfacAcc("3x",[3,-a]),
+     why:"Facteur commun 3x : 9x² − "+(3*a)+"x = 3x(3x − "+a+")."};
+ },
+ ()=>{return {t:"tf",q:"L'expression 4x² + 8x + 3 se factorise par 4x.",ans:false,trap:true,
+     why:"Faux : le terme 3 ne contient ni 4 ni x. Le facteur commun doit apparaître dans TOUS les termes."};
+ },
+ ()=>{var a=0,b=0;
+   do{a=R(2,4);b=R(2,4);}while(gcd2(a,b)!==1);
+   return {t:"mcq",q:"Quelle est la factorisation maximale de "+(4*a)+"x³ − "+(4*b)+"x² ?",
+     opts:mcqOpts("4x²("+a+"x − "+b+")",["4x("+a+"x² − "+b+"x)","4x²("+a+"x + "+b+")","x("+4*a+"x² − "+4*b+"x)"]),ans:0,
+     why:"PGCD des coefficients = 4, plus petit exposant = 2 : 4x²("+a+"x − "+b+"). Les écritures 4x(…) ou x(…) restent vraies mais pas maximales."};
+ },
+ ()=>{const a=R(2,9);
+   return {t:"fill",q:"Complète : "+(2*a)+"x + "+(5*a)+" = "+a+"(___)",acc:["2x+5","2x + 5"],
+     why:"On divise chaque terme par "+a+" : il reste 2x + 5. En redéveloppant "+a+"(2x + 5) : "+(2*a)+"x + "+(5*a)+" ✓"};
+ },
+ ()=>{const a=R(2,6),b=R(2,6),c=R(2,6),g=gcd2(gcd2(4*a,8*b),12*c);
+   return {t:"mcq",q:"Quel est le plus grand facteur commun de "+(4*a)+"x², "+(8*b)+"x et "+(12*c)+"x³ ?",
+     opts:mcqOpts(g+"x",[(2*g)+"x","4x²","x"]),ans:0,
+     why:"PGCD des coefficients ("+g+") fois la plus petite puissance commune (x, présent dans tous les termes) : "+g+"x."};
+ },
+ ()=>{return {t:"tf",q:"Sortir seulement 2 de 12x + 20, c'est-à-dire 2(6x + 10), donne LA factorisation attendue.",ans:false,trap:true,
+     why:"Faux : ce n'est pas mathématiquement faux, mais la factorisation attendue sort le PLUS GRAND facteur commun : 4(3x + 5)."};
+ },
+ ()=>{const k=R(3,9);
+   return {t:"mcqin",q:"Factorise : "+(5*k)+"x − "+(7*k),opts:[k+"(5x − 7)","5(x − "+k+")","7(x − "+k+")",k+"(5x + 7)"],ans:0,acc:kfacAcc(k,[5,-7]),
+     why:"Facteur commun "+k+" : "+(5*k)+"x − "+(7*k)+" = "+k+"(5x − 7). La forme saisie doit redonner l'expression en développant."};
+ },
+ ()=>{const a=R(2,9);
+   return {t:"in",q:"Factorise : x² + "+(7*a)+"x",acc:kfacAcc("x",[1,7*a]),
+     why:"Facteur commun x : x(x + "+(7*a)+")."};
+ }
+],
+/* ---------- PALIER 3 : facteur commun caché et groupement ---------- */
+p3:[
+ ()=>{const a=R(2,6),b=R(3,7),c=R(1,2);
+   return {t:"in",q:"Factorise : "+facTxt(1,a)+facTxt(1,b)+" + "+facTxt(1,a)+facTxt(1,-c),
+     acc:prodAcc([1,a],[2,b-c]),
+     why:"Le facteur commun est (x + "+a+") : on additionne les deux restes, (x + "+b+") + (x − "+c+") = 2x + "+(b-c)+" → "+facTxt(1,a)+facTxt(2,b-c)+"."};
+ },
+ ()=>{const a=R(2,7);
+   return {t:"mcq",q:"Quelle est la factorisation de (x − "+a+")(x + 1) − (x − "+a+") ?",
+     opts:mcqOpts("x(x − "+a+")",["(x − "+a+")(x + 1)","(x − "+a+")(x − 1)","x(x + "+a+")"]),ans:0,
+     why:"Le second terme est 1·(x − "+a+") : (x − "+a+")[(x + 1) − 1] = (x − "+a+")·x = x(x − "+a+"). Le 1 caché !"};
+ },
+ ()=>{const c=R(2,7);
+   return {t:"in",q:"Factorise : (x + "+c+")(2x + 1) − (x + "+c+")",
+     acc:kfacAcc("2x",[1,c]),
+     why:"Facteur commun (x + "+c+") : (x + "+c+")[(2x + 1) − 1] = (x + "+c+")·2x = 2x(x + "+c+")."};
+ },
+ ()=>{const a=R(2,5),b=R(2,5);
+   return {t:"seq",q:"Remets dans l'ordre le groupement qui factorise x² + "+a+"x + "+b+"x + "+(a*b)+".",
+     steps:["x² + "+a+"x + "+b+"x + "+(a*b),"x(x + "+a+") + "+b+"(x + "+a+")","(x + "+a+")(x + "+b+")","Vérification x = 0 : "+(a*b)+" = "+a+" × "+b+" ✓"],
+     why:"On factorise chaque bloc : le binôme (x + "+a+") réapparaît et devient le facteur commun."};
+ },
+ ()=>{const a=R(1,4),b=R(3,6),c=R(2,5);
+   return {t:"mcq",q:"Quelle est la factorisation de (2x + "+a+")(x + "+b+") + (2x + "+a+")(x − "+c+") ?",
+     opts:mcqOpts(facTxt(2,a)+facTxt(2,b-c),[facTxt(2,a)+facTxt(2,b+c),facTxt(2,a)+" · 2x",facTxt(2,a)+facTxt(1,b-c)]),ans:0,
+     why:"Facteur commun (2x + "+a+") ; les restes s'additionnent : (x + "+b+") + (x − "+c+") = 2x + "+(b-c)+"."};
+ },
+ ()=>{const a=R(2,7),b=R(2,7);
+   return {t:"tf",q:"(x − "+a+")(x + "+b+") − (x − "+a+") = (x − "+a+")(x + "+b+")",ans:false,trap:true,
+     why:"Faux : le second terme est 1·(x − "+a+"), il faut le retirer : (x − "+a+")[(x + "+b+") − 1] = (x − "+a+")(x + "+(b-1)+")."};
+ },
+ ()=>{const a=R(2,7),b=R(2,7);
+   return {t:"in",q:"Factorise : (x − "+a+")(x + "+b+") − (x − "+a+")x",
+     acc:kfacAcc(b,[1,-a]),
+     why:"Facteur commun (x − "+a+") : les restes (x + "+b+") et x se soustraient, il reste "+b+" → "+b+"(x − "+a+")."};
+ },
+ ()=>{const a=R(2,5);
+   return {t:"mcq",q:"Quelle est la factorisation de (1 − x)(x + "+a+") + (x − 1) ?",
+     opts:mcqOpts("(1 − x)(x + "+(a-1)+")",["(1 − x)(x + "+a+")","(x − 1)(x + "+(a-1)+")","(1 − x)(x − "+(a-1)+")"]),ans:0,
+     why:"x − 1 = −(1 − x) : (1 − x)(x + "+a+") − (1 − x) = (1 − x)[(x + "+a+") − 1] = (1 − x)(x + "+(a-1)+")."};
+ },
+ ()=>{const c=R(2,6);
+   return {t:"fill",q:"Complète : (x + "+c+")² + (x + "+c+")³ = (x + "+c+")²(x + ___)",acc:[String(c+1)],
+     why:"On sort la plus petite puissance : (x + "+c+")²[1 + (x + "+c+")] = (x + "+c+")²(x + "+(c+1)+")."};
+ },
+ ()=>{return {t:"mcq",q:"Quelle est la factorisation de (2x − 1)³ − (2x − 1)² ?",
+     opts:mcqOpts("(2x − 1)²(2x − 2)",["(2x − 1)²(2x − 1)","(2x − 1)²(2x)","(2x − 1)(2x − 2)"]),ans:0,
+     why:"On sort la plus petite puissance (2x − 1)² ; le reste vaut (2x − 1) − 1 = 2x − 2."};
+ },
+ ()=>{const a=R(2,6);
+   return {t:"seq",q:"Remets dans l'ordre la factorisation de (x + "+a+")(x − 1) + 2(x + "+a+").",
+     steps:["(x + "+a+")(x − 1) + 2(x + "+a+")","(x + "+a+")[(x − 1) + 2]","(x + "+a+")(x + 1)","Vérification x = 0 : "+(a*-1+2*a)+" = "+a+" × 1 ✓"],
+     why:"Facteur commun (x + "+a+"), puis on réduit le crochet : (x − 1) + 2 = x + 1."};
+ },
+ ()=>{const a=R(2,7);
+   return {t:"tf",q:"Dans (x + "+a+")(x + 2) − (x + "+a+"), le facteur (x + "+a+") est présent dans les deux termes, avec un 1 caché dans le second.",ans:true,
+     why:"Vrai : le second terme est 1·(x + "+a+"). C'est ce 1 caché qui disparaît dans le crochet."};
+ },
+ ()=>{const a=R(2,7),b=R(2,7);
+   return {t:"mcq",q:"Quelle est la factorisation de x(x + "+a+") + "+b+"(x + "+a+") ?",
+     opts:mcqOpts(facTxt(1,a)+facTxt(1,b),[facTxt(1,a)+" · x",facTxt(1,a)+facTxt(1,-b),(a+b)+"(x + "+a+")"]),ans:0,
+     why:"Facteur commun (x + "+a+") ; les restes x et "+b+" s'additionnent : "+facTxt(1,a)+facTxt(1,b)+"."};
+ },
+ ()=>{const a=R(2,7),b=R(2,7);
+   return {t:"in",q:"Factorise : x(x + "+a+") − "+b+"(x + "+a+")",
+     acc:prodAcc([1,a],[1,-b]),
+     why:"Facteur commun (x + "+a+") ; les restes x et "+b+" se soustraient : "+facTxt(1,a)+facTxt(1,-b)+"."};
+ },
+ ()=>{return {t:"mcq",q:"Littéralement, ax + ay + bx + by se factorise en…",
+     opts:mcqOpts("(a + b)(x + y)",["(a + x)(b + y)","a(b + x) + y","(a − b)(x + y)"]),ans:0,
+     why:"Groupement : a(x + y) + b(x + y), puis facteur commun (x + y) → (a + b)(x + y)."};
+ },
+ ()=>{const b=R(4,7),c=R(1,3);
+   return {t:"fill",q:"Complète : (x + 1)(x + "+b+") + (x + 1)(x − "+c+") = (x + 1)(2x + ___)",acc:[String(b-c)],
+     why:"Les restes s'additionnent : (x + "+b+") + (x − "+c+") = 2x + "+(b-c)+"."};
+ },
+ ()=>{return {t:"tf",q:"Pour factoriser (x + 2)(3x) + (x + 2)(5x), on peut d'abord réduire chaque reste (3x + 5x = 8x) puis écrire (x + 2)·8x = 8x(x + 2).",ans:true,
+     why:"Vrai : additionner d'abord les restes est une voie rapide, équivalente à sortir (x + 2)."};
+ },
+ ()=>{const a=R(2,7),p=R(1,4),q=R(2,6);
+   return {t:"mcq",q:"Quelle est la factorisation de (x − "+a+")(2x + "+p+") − (x − "+a+")(x + "+q+") ?",
+     opts:mcqOpts(facTxt(1,-a)+facTxt(1,p-q),[facTxt(1,-a)+facTxt(1,q-p),facTxt(1,-a)+facTxt(2,p-q),facTxt(1,-a)+" · x"]),ans:0,
+     why:"Facteur commun (x − "+a+") ; reste : (2x + "+p+") − (x + "+q+") = x + "+(p-q)+"."};
+ },
+ ()=>{const a=R(2,9),b=R(2,9);
+   return {t:"in",q:"Factorise : (x + "+a+")(x − "+b+") − (x + "+a+")(x − "+b+")",acc:["0"],
+     why:"Les deux termes sont identiques : leur différence vaut 0. La seule « factorisation » de 0 est 0 lui-même !"};
+ },
+ ()=>{return {t:"tf",q:"(2 − x)(x + 1) + (x − 2) = (2 − x)(x + 1) − (2 − x)",ans:true,
+     why:"Vrai : x − 2 = −(2 − x), on remplace puis on sort le facteur commun (2 − x)."};
+ },
+ ()=>{return {t:"mcq",q:"Littéralement, mx + my − nx − ny se factorise en…",
+     opts:mcqOpts("(m − n)(x + y)",["(m + n)(x − y)","(m − n)(x − y)","(m + x)(n + y)"]),ans:0,
+     why:"m(x + y) − n(x + y) = (m − n)(x + y) : le signe du second bloc devient celui du second facteur."};
+ },
+ ()=>{const a=R(2,5);
+   return {t:"seq",q:"Remets dans l'ordre la factorisation de (x + "+a+")² − (x + "+a+").",
+     steps:["(x + "+a+")² − (x + "+a+")","(x + "+a+")[(x + "+a+") − 1]","(x + "+a+")(x + "+(a-1)+")","Vérification x = 0 : "+(a*a-a)+" = "+a+" × "+(a-1)+" ✓"],
+     why:"Le second terme vaut 1·(x + "+a+") : le 1 caché encore !"};
+ }
+],
+/* ---------- PALIER 4 : identité a² − b² ---------- */
+p4:[
+ ()=>{const a=pick([4,5,6,7,8,9,10,12]);
+   return {t:"in",q:"Factorise : x² − "+(a*a),acc:prodAcc([1,a],[1,-a]),
+     why:""+(a*a)+" = "+a+"² : a = x et b = "+a+" → (x + "+a+")(x − "+a+")."};
+ },
+ ()=>{const c=R(4,13);
+   return {t:"in",q:"Factorise : x² − "+(c*c),acc:prodAcc([1,c],[1,-c]),
+     why:"Repérer le carré : "+(c*c)+" = "+c+"², puis appliquer a² − b² = (a + b)(a − b)."};
+ },
+ ()=>{const k=pick([2,3,4,5]),b=R(2,9);
+   return {t:"mcq",q:"Quelle est la factorisation de "+(k*k)+"x² − "+(b*b)+" ?",
+     opts:mcqOpts(facTxt(k,b)+facTxt(k,-b),[facTxt(1,b)+facTxt(1,-b),facTxt(k,b)+"²",facTxt(k,b)+facTxt(1,-b)]),ans:0,
+     why:"a = "+k+"x (car ("+k+"x)² = "+(k*k)+"x²) et b = "+b+" → "+facTxt(k,b)+facTxt(k,-b)+"."};
+ },
+ ()=>{const k=pick([3,5,7]),b=pick([2,3,4,5,6]);
+   return {t:"in",q:"Factorise : "+(k*k)+"x² − "+(b*b),acc:prodAcc([k,b],[k,-b]),
+     why:"a = "+k+"x et b = "+b+" : "+facTxt(k,b)+facTxt(k,-b)+"."};
+ },
+ ()=>{const a=pick([1,4,9,16,25]);
+   return {t:"mcq",q:"Que peut-on dire de x² + "+a+" ?",
+     opts:["elle ne se factorise pas dans ℝ","(x + "+Math.sqrt(a)+")(x − "+Math.sqrt(a)+")","(x + "+a+")²","x(x + "+a+")"],ans:0,
+     why:"C'est une SOMME de deux carrés : l'identité a² − b² exige une différence. Irréductible dans ℝ."};
+ },
+ ()=>{const a=pick([2,3,5,6,7,10,11,13]);
+   return {t:"mcq",q:"Quelle est la factorisation de x² − "+a+" ?",
+     opts:mcqOpts("(x + √"+a+")(x − √"+a+")",["(x − "+a+")(x + "+a+")","(x + √"+a+")(x + √"+a+")","x(x − √"+a+")"]),ans:0,
+     why:""+a+" n'est pas un carré parfait, mais "+a+" = (√"+a+")² : l'identité s'applique avec b = √"+a+"."};
+ },
+ ()=>{return {t:"tf",q:"x² − 2 = (x + √2)(x − √2)",ans:true,
+     why:"Vrai : 2 = (√2)², donc a² − b² s'applique avec b = √2. Vérification x = 0 : −2 = √2 × (−√2) ✓"};
+ },
+ ()=>{const c=pick([3,4,5,6,7,9]);
+   return {t:"in",q:"Factorise : "+(c*c)+" − x²",acc:prodAcc([1,c],[-1,c]),
+     why:"a = "+c+" et b = x : ("+c+" + x)("+c+" − x). L'ordre compte : ce n'est PAS (x + "+c+")(x − "+c+")."};
+ },
+ ()=>{const a=R(1,5),b=R(2,6);
+   return {t:"mcq",q:"Quelle est la factorisation de (x + "+a+")² − "+(b*b)+" ?",
+     opts:mcqOpts(facTxt(1,a+b)+facTxt(1,a-b),[facTxt(1,a+b)+"²",facTxt(1,-b+a)+facTxt(1,-b-a),facTxt(1,a+b)+facTxt(1,a+b)]),ans:0,
+     why:"a = (x + "+a+") et b = "+b+" : (x + "+a+" + "+b+")(x + "+a+" − "+b+") = "+facTxt(1,a+b)+facTxt(1,a-b)+"."};
+ },
+ ()=>{var a=R(2,4),b=R(3,6),c=0;
+   do{c=R(1,5);}while(b===c);
+   return {t:"mcq",q:"Quelle est la factorisation de ("+a+"x + "+b+")² − (x − "+c+")² ?",
+     opts:mcqOpts(facTxt(a+1,b+c)+facTxt(a-1,b-c),[facTxt(a+1,b+c)+facTxt(a-1,c-b),facTxt(a+1,b-c)+facTxt(a-1,b+c),facTxt(a+1,b+c)+"²"]),ans:0,
+     why:"Somme : "+a+"x + "+b+" + x − "+c+" = "+(a+1)+"x + "+(b+c)+" ; différence : "+a+"x + "+b+" − x + "+c+" = "+(a-1)+"x + "+(b-c)+"."};
+ },
+ ()=>{const a=R(2,7),c=R(2,6);
+   return {t:"in",q:"Factorise : (x + "+a+")² − "+(c*c),acc:prodAcc([1,a+c],[1,a-c]),
+     why:"a = (x + "+a+"), b = "+c+" : (x + "+(a+c)+")(x + "+(a-c)+")."};
+ },
+ ()=>{const c=pick([5,6,7,8,9,11,12,13]);
+   return {t:"seq",q:"Remets dans l'ordre la factorisation de x² − "+(c*c)+".",
+     steps:["x² − "+(c*c),"repérer a = x et b = "+c+" car "+(c*c)+" = "+c+"²","(x + "+c+")(x − "+c+")","Vérification x = 2 : "+(4-c*c)+" = "+(2+c)+" × "+(2-c)+" ✓"],
+     why:"Repérer les deux carrés, appliquer a² − b², vérifier par substitution."};
+ },
+ ()=>{return {t:"tf",q:"16 − x² = (x − 4)(x + 4)",ans:false,trap:true,
+     why:"Faux : (x − 4)(x + 4) = x² − 16. La bonne factorisation est (4 + x)(4 − x) : vérifie x = 1, 15 ≠ −15 ✗"};
+ },
+ ()=>{const n=pick([7,8,9,11,12,13]);
+   return {t:"mcq",q:"Parmi ces nombres, lequel est un carré parfait ?",
+     opts:mcqOpts(String(n*n),[String(n*n-1),String(n*n+2),String(n*10+1)]),ans:0,
+     why:""+(n*n)+" = "+n+"². Les autres ne sont le carré d'aucun entier."};
+ },
+ ()=>{const n=pick([11,12,13]);
+   return {t:"fill",q:"Complète : x² − "+(n*n)+" = (x + "+n+")(x − ___)",acc:[String(n)],
+     why:""+(n*n)+" = "+n+"², donc x² − "+(n*n)+" = (x + "+n+")(x − "+n+")."};
+ },
+ ()=>{const k=pick([3,4,5,6]);
+   return {t:"mcq",q:"Quelle est la factorisation de "+(k*k)+"x² − 1 ?",
+     opts:mcqOpts(facTxt(k,1)+facTxt(k,-1),[facTxt(1,1)+facTxt(1,-1),facTxt(k,1)+"²",facTxt(k,1)+"x + "+k]),ans:0,
+     why:"a = "+k+"x et b = 1 (1 = 1²) : "+facTxt(k,1)+facTxt(k,-1)+"."};
+ },
+ ()=>{const c=pick([6,7,8,9,10,12,14,15]);
+   return {t:"in",q:"Factorise : x² − "+(c*c),acc:prodAcc([1,c],[1,-c]),
+     why:""+(c*c)+" = "+c+"² : (x + "+c+")(x − "+c+")."};
+ },
+ ()=>{return {t:"mcq",q:"Quelle est la factorisation complète de x³ − x ?",
+     opts:mcqOpts("x(x + 1)(x − 1)",["x(x² − 1)","x(x + 1)²","(x + 1)(x − 1)"]),ans:0,
+     why:"Facteur commun x d'abord, puis identité dans le facteur : x(x² − 1) = x(x + 1)(x − 1). Factorisation totale !"};
+ },
+ ()=>{const a=pick([1,4,9,16,25,36]);
+   return {t:"tf",q:"Une somme de deux carrés comme x² + "+a+" se factorise dans l'ensemble des réels.",ans:false,trap:true,
+     why:"Faux : seule la DIFFÉRENCE de carrés se factorise. x² + "+a+" est irréductible dans ℝ."};
+ },
+ ()=>{const a=R(2,6),c=R(2,6);
+   return {t:"mcq",q:"Quelle est la factorisation de (x − "+a+")² − "+(c*c)+" ?",
+     opts:mcqOpts(facTxt(1,c-a)+facTxt(1,-a-c),[facTxt(1,c-a)+"²",facTxt(1,a+c)+facTxt(1,a-c),facTxt(1,c-a)+facTxt(1,a+c)]),ans:0,
+     why:"a = (x − "+a+"), b = "+c+" : (x − "+a+" + "+c+")(x − "+a+" − "+c+") = "+facTxt(1,c-a)+facTxt(1,-a-c)+"."};
+ },
+ ()=>{var a=R(2,4),b=R(3,6),c=0;
+   do{c=R(1,5);}while(b===c);
+   return {t:"mcq",q:"Quelle est la factorisation de ("+a+"x + "+b+")² − (x + "+c+")² ?",
+     opts:mcqOpts(facTxt(a+1,b+c)+facTxt(a-1,b-c),[facTxt(a+1,b+c)+facTxt(a-1,c-b),facTxt(a+1,b-c)+facTxt(a-1,b+c),facTxt(a-1,b-c)+"²"]),ans:0,
+     why:"Somme : "+(a+1)+"x + "+(b+c)+" ; différence : "+a+"x + "+b+" − x − "+c+" = "+(a-1)+"x + "+(b-c)+"."};
+ },
+ ()=>{return {t:"tf",q:"L'identité a² − b² = (a + b)(a − b) vaut pour tous les réels a et b, même négatifs.",ans:true,
+     why:"Vrai : en redéveloppant (a + b)(a − b) = a² − ab + ab − b² = a² − b², pour toutes les valeurs."};
+ },
+ ()=>{const c=pick([3,4,6,7,8,9]);
+   return {t:"mcqin",q:"Que vaut (x + "+c+")(x − "+c+") pour x = 5 ?",opts:[String(25-c*c),String(25+c*c),String(c*c-25),"0"],ans:0,acc:[String(25-c*c)],
+     why:"(5 + "+c+")(5 − "+c+") = 25 − "+(c*c)+" = "+(25-c*c)+" : la forme factorisée donne directement la différence des carrés."};
+ }
+],
+/* ---------- PALIER 5 : identités a² ± 2ab + b² ---------- */
+p5:[
+ ()=>{const a=R(2,9);
+   return {t:"in",q:"Factorise : x² + "+(2*a)+"x + "+(a*a),acc:sqAcc([1,a]),
+     why:"Test : x² ✓, "+(a*a)+" = "+a+"² ✓, double produit 2·x·"+a+" = "+(2*a)+"x ✓ → (x + "+a+")²."};
+ },
+ ()=>{const a=R(2,9);
+   return {t:"in",q:"Factorise : x² − "+(2*a)+"x + "+(a*a),acc:sqAcc([1,-a]),
+     why:""+(a*a)+" = "+a+"² et −2·x·"+a+" = −"+(2*a)+"x : (x − "+a+")². Le double produit est négatif, le carré reste positif."};
+ },
+ ()=>{const a=R(2,5),b=R(2,5);
+   return {t:"mcq",q:"Quelle est la factorisation de "+(a*a)+"x² + "+(2*a*b)+"x + "+(b*b)+" ?",
+     opts:mcqOpts("("+a+"x + "+b+")²",["(x + "+b+")²","("+a+"x + "+b+")("+a+"x − "+b+")","("+a*a+"x + "+b+")²"]),ans:0,
+     why:"a = "+a+"x (car ("+a+"x)² = "+(a*a)+"x²) et b = "+b+" : ("+a+"x + "+b+")²."};
+ },
+ ()=>{const a=R(2,4),b=R(2,5);
+   return {t:"in",q:"Factorise : "+(a*a)+"x² − "+(2*a*b)+"x + "+(b*b),acc:sqAcc([a,-b]),
+     why:"a = "+a+"x, b = "+b+", double produit −"+(2*a*b)+"x ✓ : ("+a+"x − "+b+")²."};
+ },
+ ()=>{const a=R(2,9);
+   return {t:"mcq",q:"Quelle est la factorisation de x² + "+(2*a)+"x + "+(a*a)+" ?",
+     opts:mcqOpts("(x + "+a+")²",["(x + "+a+")(x − "+a+")","(x + "+(a+1)+")²","x(x + "+a+")"]),ans:0,
+     why:"1) x² est un carré ; 2) "+(a*a)+" = "+a+"² ; 3) 2·x·"+a+" = "+(2*a)+"x ✓ → (x + "+a+")²."};
+ },
+ ()=>{return {t:"tf",q:"x² + 9x + 16 est un carré parfait.",ans:false,trap:true,
+     why:"Faux : 16 = 4² mais le double produit 2·x·4 = 8x ≠ 9x. Le test des trois points échoue."};
+ },
+ ()=>{var a=0,b=0;
+   do{a=R(2,4);b=R(3,6);}while(a===b);
+   return {t:"mcq",q:"Quelle est la factorisation de x² + "+(a+b)+"x + "+(a*b)+" ?",
+     opts:mcqOpts(facTxt(1,a)+facTxt(1,b),[facTxt(1,-a)+facTxt(1,b),facTxt(1,a)+facTxt(1,-b),"(x + "+(a+b)+")²"]),ans:0,
+     why:"Ce n'est pas un carré parfait ("+(a*b)+" n'est pas un carré) : deux nombres de somme "+(a+b)+" et de produit "+(a*b)+" → "+facTxt(1,a)+facTxt(1,b)+"."};
+ },
+ ()=>{const a=R(2,9);
+   return {t:"fill",q:"Complète : x² + "+(2*a)+"x + "+(a*a)+" = (x + ___)²",acc:[String(a)],
+     why:"Le terme constant est le carré du nombre cherché : "+(a*a)+" = "+a+"², et 2·x·"+a+" = "+(2*a)+"x ✓"};
+ },
+ ()=>{const a=R(4,9);
+   return {t:"seq",q:"Remets dans l'ordre la factorisation de x² − "+(2*a)+"x + "+(a*a)+".",
+     steps:["x² − "+(2*a)+"x + "+(a*a),""+(a*a)+" = "+a+"² et −2·x·"+a+" = −"+(2*a)+"x ✓","(x − "+a+")²","Vérification x = 1 : "+(1-2*a+a*a)+" = "+(1-a)+"² ✓"],
+     why:"Test des trois points, identité (a − b)², puis vérification par substitution."};
+ },
+ ()=>{const a=pick([3,5]),b=pick([2,3,5]);
+   return {t:"mcq",q:"Quelle est la factorisation de "+(a*a)+"x² + "+(2*a*b)+"x + "+(b*b)+" ?",
+     opts:mcqOpts("("+a+"x + "+b+")²",["(x + "+b+")²","("+a+"x + "+b+")("+a+"x − "+b+")","("+a+"x² + "+b+")²"]),ans:0,
+     why:"a = "+a+"x, b = "+b+", double produit 2·"+a+"x·"+b+" = "+(2*a*b)+"x ✓."};
+ },
+ ()=>{return {t:"tf",q:"Dans (x − 5)², le double produit est négatif mais le carré de 5 reste positif.",ans:true,
+     why:"Vrai : (x − 5)² = x² − 10x + 25. Le signe − porte sur le double produit, jamais sur b²."};
+ },
+ ()=>{const a=pick([5,7,8]);
+   return {t:"mcq",q:"Quelle est la factorisation de "+(a*a)+" − "+(2*a)+"x + x² ?",
+     opts:mcqOpts("("+a+" − x)²",["("+a+" + x)²","("+a+" − x)("+a+" + x)","(x − "+a+")(x + "+a+")"]),ans:0,
+     why:"a = "+a+", b = x : ("+a+" − x)². On peut aussi l'écrire (x − "+a+")², c'est le même nombre !"};
+ },
+ ()=>{return {t:"in",q:"Factorise : x² + 2x + 1",acc:sqAcc([1,1]),
+     why:"1 = 1² et 2·x·1 = 2x ✓ : (x + 1)²."};
+ },
+ ()=>{return {t:"mcq",q:"Lequel de ces trinômes n'est PAS un carré parfait ?",
+     opts:["x² + 4x + 2","x² − 2x + 1","4x² + 4x + 1","x² + 4x + 4"],ans:0,
+     why:"2 n'est pas un carré : x² + 4x + 2 échoue au test. Les autres : (x−1)², (2x+1)², (x+2)²."};
+ },
+ ()=>{return {t:"mcq",q:"Quelle est la factorisation de x² + 2√3 x + 3 ?",
+     opts:mcqOpts("(x + √3)²",["(x − √3)²","(x + √3)(x − √3)","(x + 3)²"]),ans:0,
+     why:"b = √3 car (√3)² = 3 et 2·x·√3 = 2√3 x ✓."};
+ },
+ ()=>{return {t:"mcq",q:"Quelle est la factorisation de x² + x + ¼ ?",
+     opts:mcqOpts("(x + ½)²",["(x + ¼)²","(x + ½)(x − ½)","(x + 1)²"]),ans:0,
+     why:"b = ½ car (½)² = ¼ et 2·x·½ = x ✓."};
+ },
+ ()=>{return {t:"tf",q:"x² + 2x + 1 = (x + 1)²",ans:true,
+     why:"Vrai : 1 = 1² et le double produit 2·x·1 = 2x ✓."};
+ },
+ ()=>{return {t:"mcq",q:"Que vaut (x² + 1)² − 2(x² + 1) + 1 ?",
+     opts:mcqOpts("x⁴",["(x² − 1)²","x²","(x² + 2)²"]),ans:0,
+     why:"a = (x² + 1), b = 1 : (a − b)² = (x² + 1 − 1)² = (x²)² = x⁴."};
+ },
+ ()=>{return {t:"in",q:"Factorise : x² − 2x + 1",acc:sqAcc([1,-1]),
+     why:"1 = 1² et −2·x·1 = −2x ✓ : (x − 1)²."};
+ },
+ ()=>{return {t:"seq",q:"Remets dans l'ordre la factorisation de 4x² + 12x + 9.",
+     steps:["4x² + 12x + 9","a = 2x et b = 3 : double produit 2·2x·3 = 12x ✓","(2x + 3)²","Vérification x = 1 : 25 = 5² ✓"],
+     why:"Le coefficient se met au carré dans a = 2x, puis le test des trois points confirme."};
+ },
+ ()=>{return {t:"tf",q:"Tout trinôme de la forme x² + bx + c se factorise en un carré (x ± b)².",ans:false,trap:true,
+     why:"Faux : seulement si c = (b/2)², c'est-à-dire si le test des trois points passe. Sinon : autre méthode, ou irréductible."};
+ },
+ ()=>{return {t:"mcq",q:"Que vaut x² + 4x + 4 − (x − 1)² ?",
+     opts:mcqOpts("3(2x + 1)",["(2x + 1)","3(2x − 1)","3(x + 1)"]),ans:0,
+     why:"(x + 2)² − (x − 1)² = (x + 2 + x − 1)(x + 2 − x + 1) = (2x + 1) × 3 = 3(2x + 1)."};
+ }
+],
+/* ---------- PALIER 6 : cas composés ---------- */
+p6:[
+ ()=>{const k=R(2,6),c=R(2,6);
+   return {t:"in",q:"Factorise : "+(k*c*c)+" − "+k+"x²",acc:kprodAcc(k,[1,c],[-1,c]),
+     why:"D'abord le facteur commun "+k+" : "+k+"("+(c*c)+" − x²), puis l'identité : "+k+facTxt(1,c)+facTxt(-1,c)+"."};
+ },
+ ()=>{const k=R(2,6),a=R(1,4);
+   return {t:"in",q:"Factorise : "+k+"x² + "+(2*k*a)+"x + "+(k*a*a),acc:ksqAcc(k,[1,a]),
+     why:"Facteur commun "+k+" puis carré parfait : "+k+"(x + "+a+")²."};
+ },
+ ()=>{return {t:"mcq",q:"Quelle est la factorisation complète de x³ − x ?",
+     opts:mcqOpts("x(x + 1)(x − 1)",["x(x² − 1)","x(x + 1)²","(x + 1)(x − 1)"]),ans:0,
+     why:"Facteur commun x, puis identité dans la parenthèse : x(x² − 1) = x(x + 1)(x − 1)."};
+ },
+ ()=>{return {t:"mcq",q:"Quelle est la factorisation complète de x³ + 2x² + x ?",
+     opts:mcqOpts("x(x + 1)²",["x(x² + 2x + 1)","x(x + 1)(x − 1)","(x + 1)(x² + 1)"]),ans:0,
+     why:"Facteur commun x, puis carré parfait : x(x² + 2x + 1) = x(x + 1)². L'écriture x(x² + 2x + 1) n'est pas terminée."};
+ },
+ ()=>{const c=pick([3,4,5,6,7,8,9]);
+   return {t:"in",q:"Factorise : x³ − "+(c*c)+"x",acc:kprodAcc("x",[1,c],[1,-c]),
+     why:"Facteur commun x, puis différence de carrés : x(x + "+c+")(x − "+c+")."};
+ },
+ ()=>{return {t:"mcq",q:"Quelle est la factorisation de (x + 1)² − (x + 1) ?",
+     opts:mcqOpts("x(x + 1)",["(x + 1)(x + 1)","(x + 1)x + 1","(x + 1)² − 1"]),ans:0,
+     why:"Le second terme est 1·(x + 1) : (x + 1)[(x + 1) − 1] = (x + 1)·x = x(x + 1)."};
+ },
+ ()=>{var q=R(2,5);
+   return {t:"mcq",q:"Quelle est la factorisation de (2x − 1)² − (x + "+q+")² ?",
+     opts:mcqOpts(facTxt(3,q-1)+facTxt(1,-(q+1)),[facTxt(3,q-1)+facTxt(1,q+1),facTxt(1,q-1)+facTxt(3,-(q+1)),facTxt(3,q-1)+"²"]),ans:0,
+     why:"Somme : 2x − 1 + x + "+q+" = 3x + "+(q-1)+" ; différence : 2x − 1 − x − "+q+" = x − "+(q+1)+"."};
+ },
+ ()=>{const k=R(2,6),a=R(2,6);
+   return {t:"in",q:"Factorise : "+k+"x² − "+(2*k*a)+"x + "+(k*a*a),acc:ksqAcc(k,[1,-a]),
+     why:"Facteur commun "+k+" puis carré parfait : "+k+"(x − "+a+")²."};
+ },
+ ()=>{return {t:"tf",q:"2(x² − 4) est la factorisation complète de 2x² − 8.",ans:false,trap:true,
+     why:"Faux : le facteur (x² − 4) se refactorise encore ! Factorisation complète : 2(x + 2)(x − 2)."};
+ },
+ ()=>{const k=R(2,5),c=R(2,6);
+   return {t:"seq",q:"Remets dans l'ordre la factorisation complète de "+k+"x² − "+(k*c*c)+".",
+     steps:[k+"x² − "+(k*c*c),k+"(x² − "+(c*c)+")",k+facTxt(1,c)+facTxt(1,-c),"Vérification x = "+c+" : 0 = "+k+" × "+(2*c)+" × 0 ✓"],
+     why:"Facteur commun, identité a² − b², vérification : la chaîne complète."};
+ },
+ ()=>{return {t:"mcq",q:"Quelle est la factorisation de ¼x² − 1 ?",
+     opts:mcqOpts("¼(x + 2)(x − 2)",["(x/2 + 1)(x/2 − 1)","¼(x² − 1)","(x + 2)(x − 2)"]),ans:0,
+     why:"On sort ¼ : ¼(x² − 4) = ¼(x + 2)(x − 2). L'écriture (x/2 + 1)(x/2 − 1) est aussi correcte : c'est le même produit !"};
+ },
+ ()=>{return {t:"fill",q:"Complète : ½x + 3 = ½(x + ___)",acc:["6"],
+     why:"3 = ½ × 6 : en sortant ½, chaque terme est divisé par ½, donc multiplié par 2."};
+ },
+ ()=>{return {t:"mcq",q:"Résoudre x² = 4x par factorisation donne…",
+     opts:mcqOpts("x = 0 ou x = 4",["x = 4 seulement","x = 0 seulement","x = ±4"]),ans:0,
+     why:"x² − 4x = 0 ⇔ x(x − 4) = 0 : un produit est nul si un facteur est nul."};
+ },
+ ()=>{return {t:"tf",q:"Diviser les deux membres de x² = 4x par x résout l'équation sans perdre de solution.",ans:false,trap:true,
+     why:"Faux : on ne peut diviser que si x ≠ 0… et la solution x = 0 est justement perdue ! La factorisation x(x − 4) = 0 garde tout."};
+ },
+ ()=>{const a=R(2,7),b=R(2,7);
+   return {t:"mcq",q:"Quelle est la factorisation de x(x − "+a+") − "+b+"(x − "+a+") ?",
+     opts:mcqOpts(facTxt(1,-a)+facTxt(1,-b),[facTxt(1,a)+facTxt(1,-b),facTxt(1,-a)+facTxt(1,b),facTxt(1,-a)+" · x"]),ans:0,
+     why:"Facteur commun (x − "+a+") ; les restes x et "+b+" se soustraient : "+facTxt(1,-a)+facTxt(1,-b)+"."};
+ },
+ ()=>{var a=R(2,6),b=0;
+   do{b=R(5,8);}while(b-a<1);
+   return {t:"in",q:"Factorise : (x + "+a+")(x + "+b+") − (x + "+a+")(x + "+(b-4)+")",
+     acc:kfacAcc(4,[1,a]),
+     why:"Les restes se soustraient : (x + "+b+") − (x + "+(b-4)+") = 4 → 4(x + "+a+")."};
+ },
+ ()=>{return {t:"mcq",q:"Quelle est la factorisation de (√2 x + 2)² − 8 ?",
+     opts:mcqOpts("(√2x + 2 + 2√2)(√2x + 2 − 2√2)",["(√2x + 2 + 2√2)²","(√2x − 2 + 2√2)(√2x − 2 − 2√2)","(√2x + 2√2)(√2x − 2√2)"]),ans:0,
+     why:"8 = (2√2)² : l'identité a² − b² s'applique avec b = 2√2, tous les réels sont admis."};
+ },
+ ()=>{return {t:"seq",q:"Remets dans l'ordre la factorisation complète de x³ + 2x² + x.",
+     steps:["x³ + 2x² + x","x(x² + 2x + 1)","x(x + 1)²","Vérification x = 1 : 4 = 1 × 4 ✓"],
+     why:"Facteur commun x, puis carré parfait dans la parenthèse : (x + 1)²."};
+ },
+ ()=>{return {t:"tf",q:"3x² + 6x + 3 = 3(x + 1)²",ans:true,
+     why:"Vrai : facteur commun 3 puis carré parfait (1 = 1², double produit 2x ✓)."};
+ },
+ ()=>{return {t:"mcq",q:"Que vaut (x + 3)² − (x + 3)(x − 1) ?",
+     opts:mcqOpts("4(x + 3)",["(x + 3)(x − 1)","4(x − 3)","x(x + 3)"]),ans:0,
+     why:"Facteur commun (x + 3) : (x + 3)[(x + 3) − (x − 1)] = (x + 3) × 4 = 4(x + 3)."};
+ },
+ ()=>{const c=R(3,7);
+   return {t:"in",q:"Factorise : "+(2*c*c)+" − 2x²",acc:kprodAcc(2,[1,c],[-1,c]),
+     why:"Facteur commun 2 : 2("+c+"² − x²) = 2("+c+" + x)("+c+" − x)."};
+ },
+ ()=>{const n=pick([2,3,4]);
+   return {t:"mcq",q:"Quel est le facteur commun de (x + 1)² et (x + 1)"+(n>2?"^"+n:"³")+" ?",
+     opts:mcqOpts("(x + 1)²",["(x + 1)","(x + 1)³","x + 1 seul"]),ans:0,
+     why:"On sort la plus petite puissance du facteur commun, exactement comme pour x² et x³."};
+ },
+ ()=>{const k=R(2,6),c=R(2,6);
+   return {t:"in",q:"Factorise : "+(k*c*c)+"x − "+k+"x³",acc:kprodAcc(k+"x",[-1,c],[1,c]),
+     why:"Facteur commun "+k+"x : "+k+"x("+c*c+" − x²) = "+k+"x("+c+" − x)("+c+" + x)."};
+ }
+],
+/* ---------- PALIER 7 : maîtrise totale ---------- */
+p7:[
+ ()=>{return {t:"seq",q:"Remets dans l'ordre la méthode générale de factorisation.",
+     steps:["réduire et ordonner l'expression de départ","chercher un facteur commun (nombre, x, ou parenthèse)","sinon, chercher une identité : a² − b² ou a² ± 2ab + b²","refactoriser chaque facteur jusqu'à épuisement","vérifier par substitution numérique"],
+     why:"Toujours dans cet ordre : facteur commun AVANT les identités, et on ne s'arrête que quand plus rien ne se refactorise."};
+ },
+ ()=>{const k=R(2,5),c=R(2,6);
+   return {t:"mcq",q:"Quelle est la factorisation complète de "+(k*c*c)+"x² − "+(k*c*c)+" ?",opts:mcqOpts(k+facTxt(1,c)+facTxt(1,-c),[k+"(x² − "+(c*c)+")",facTxt(1,c)+facTxt(1,-c),k+facTxt(1,c)+"²"]),ans:0,
+     why:"Facteur commun "+k+" puis différence de carrés : "+k+facTxt(1,c)+facTxt(1,-c)+"."};
+ },
+ ()=>{const a=R(2,5),b=R(2,5);
+   return {t:"in",q:"Factorise : "+(a*a)+"x² − "+(2*a*b)+"x + "+(b*b),acc:sqAcc([a,-b]),
+     why:"Carré parfait : a = "+a+"x, b = "+b+" → ("+a+"x − "+b+")²."};
+ },
+ ()=>{const c=pick([3,5,7,9]);
+   return {t:"mcq",q:"Laquelle de ces expressions ne se factorise PAS dans ℝ ?",
+     opts:["x² + "+(c*c),"x² − "+(c*c),c+"x² − 1","(x + 1)² − 9"],ans:0,
+     why:"x² + "+(c*c)+" est une somme de carrés. Les autres : différence de carrés, "+c+"x² − 1 = ("+c+"x+1)("+c+"x−1), et (x+1)² − 9 = (x+4)(x−2)."};
+ },
+ ()=>{const a=pick([2,3,5,6,7,10]);
+   return {t:"tf",q:"x² − "+a+" se factorise dans l'ensemble des réels.",ans:true,
+     why:"Vrai : "+a+" = (√"+a+")², donc x² − "+a+" = (x + √"+a+")(x − √"+a+")."};
+ },
+ ()=>{var a=R(2,4),b=R(2,5),q=0;
+   do{q=R(1,5);}while(q===b);
+   return {t:"mcq",q:"Quelle est la factorisation de ("+a+"x + "+b+")² − (x − "+q+")² ?",
+     opts:mcqOpts(facTxt(a+1,b-q)+facTxt(a-1,b+q),[facTxt(a+1,b-q)+facTxt(a-1,q-b),facTxt(a+1,b+q)+facTxt(a-1,b-q),facTxt(a-1,b+q)+"²"]),ans:0,
+     why:"Somme : "+(a+1)+"x + "+(b-q)+" ; différence : "+a+"x + "+b+" − x + "+q+" = "+(a-1)+"x + "+(b+q)+"."};
+ },
+ ()=>{const k=R(2,5),a=R(2,6),c=R(2,5);
+   return {t:"seq",q:"Remets dans l'ordre la factorisation complète de "+k+"(x + "+a+")² − "+k+"·"+(c*c)+".",
+     steps:[k+"(x + "+a+")² − "+k+"·"+(c*c),k+"[(x + "+a+")² − "+(c*c)+"]",k+facTxt(1,a+c)+facTxt(1,a-c),"Vérification x = "+(1)+" : "+(k*((1+a+c)*(1+a-c)))+" = "+k+" × "+((1+a+c))+" × "+((1+a-c))+" ✓"],
+     why:"Facteur commun "+k+", identité a² − b², vérification : la chaîne complète en une expression composée."};
+ },
+ ()=>{return {t:"mcq",q:"Que vaut (x + 1)² − (x + 2)² ?",
+     opts:mcqOpts("−(2x + 3)",["(2x + 3)","(2x − 3)","−(2x − 3)"]),ans:0,
+     why:"Somme : 2x + 3 ; différence : x + 1 − x − 2 = −1 → (2x + 3) × (−1) = −(2x + 3)."};
+ },
+ ()=>{const a=R(2,9);
+   return {t:"fill",q:"Complète : x² − "+(2*a)+"x = x(x − ___)",acc:[String(2*a)],
+     why:"Facteur commun x : il reste x − "+(2*a)+"."};
+ },
+ ()=>{const k=R(2,5),c=R(2,6);
+   return {t:"mcq",q:"Quelle est la factorisation complète de "+(k*c*c)+"x³ − "+(k*c*c)+"x ?",opts:mcqOpts(k+"x"+facTxt(1,c)+facTxt(1,-c),[k+"x(x² − "+(c*c)+")","x"+facTxt(1,c)+facTxt(1,-c),k+"x"+facTxt(1,c)+"²"]),ans:0,
+     why:"Facteur commun "+k+"x, puis identité : "+k+"x(x² − "+(c*c)+") = "+k+"x"+facTxt(1,c)+facTxt(1,-c)+"."};
+ },
+ ()=>{return {t:"tf",q:"Une factorisation terminée ne laisse aucun facteur qui se refactorise encore.",ans:true,
+     why:"Vrai : par exemple on ne s'arrête pas à 2(x² − 4) ni à x(x² − 1) : on va jusqu'à 2(x+2)(x−2) et x(x+1)(x−1)."};
+ },
+ ()=>{const a=R(2,7),b=R(2,7);
+   return {t:"mcq",q:"Résoudre (x − "+a+")(x + "+b+") = 0 donne…",
+     opts:mcqOpts("x = "+a+" ou x = −"+b,["x = −"+a+" ou x = "+b,"x = "+a+" et x = "+b,"x = "+a+" seulement"]),ans:0,
+     why:"Produit nul : x − "+a+" = 0 ou x + "+b+" = 0 → x = "+a+" ou x = −"+b+"."};
+ },
+ ()=>{const a=R(2,7),b=R(2,7);
+   return {t:"mcq",q:"Quelle est la factorisation de (x + "+a+")(2x − 1) − "+b+"(2x − 1) ?",
+     opts:mcqOpts(facTxt(2,-1)+facTxt(1,a-b),[facTxt(2,-1)+facTxt(1,a+b),facTxt(1,a)+facTxt(2,-1),facTxt(2,-1)+" · x"]),ans:0,
+     why:"Facteur commun (2x − 1) ; les restes (x + "+a+") et "+b+" se soustraient : x + "+(a-b)+"."};
+ },
+ ()=>{const k=pick([3,4,5,6,7]);
+   return {t:"in",q:"Factorise : "+(k*k)+"x² − 1",acc:prodAcc([k,1],[k,-1]),
+     why:"a = "+k+"x, b = 1 : "+facTxt(k,1)+facTxt(k,-1)+"."};
+ },
+ ()=>{var a=R(4,9),c=0;
+   do{c=R(1,3);}while(a-c<1);
+   return {t:"mcq",q:"Quelle est la factorisation de ("+a+" − x)² − "+(c*c)+" ?",
+     opts:mcqOpts("("+(a+c)+" − x)("+(a-c)+" − x)",["("+(a+c)+" − x)("+(a-c)+" + x)","("+(a+c)+" + x)("+(a-c)+" − x)","("+(a+c)+" − x)²"]),ans:0,
+     why:"Somme : "+a+" − x + "+c+" = "+(a+c)+" − x ; différence : "+a+" − x − "+c+" = "+(a-c)+" − x."};
+ },
+ ()=>{const k=R(2,9);
+   return {t:"tf",q:"−"+k+"x − "+(2*k)+" = −"+k+"(x + 2)",ans:true,
+     why:"Vrai : en redéveloppant −"+k+"(x + 2) = −"+k+"x − "+(2*k)+" ✓."};
+ },
+ ()=>{const c=pick([5,7,9,11]);
+   return {t:"seq",q:"Remets dans l'ordre la vérification par substitution de x² − "+(c*c)+" = "+facTxt(1,c)+facTxt(1,-c)+".",
+     steps:["tester x = 2 : 4 − "+(c*c)+" = "+(4-c*c),"("+(2+c)+")("+(2-c)+") = "+((2+c)*(2-c)),""+(4-c*c)+" = "+((2+c)*(2-c))+" : la factorisation est vérifiée ✓","conclusion : x² − "+(c*c)+" = "+facTxt(1,c)+facTxt(1,-c)+" pour toutes les valeurs de x"],
+     why:"La substitution ne prouve pas tout à elle seule, mais deux valeurs concordantes + le redéveloppement mental suffisent en contrôle."};
+ },
+ ()=>{return {t:"mcq",q:"Que vaut (x − 1)² + 6(x − 1) + 9 ?",
+     opts:mcqOpts("(x + 2)²",["(x + 3)²","(x − 4)²","(x − 1)²"]),ans:0,
+     why:"a = (x − 1) et b = 3 : carré parfait (a + b)² = (x − 1 + 3)² = (x + 2)²."};
+ },
+ ()=>{const a=R(2,6),b=R(2,6);
+   return {t:"mcq",q:"Que vaut (x + "+a+")(x + "+b+") + (x + "+a+")(x − "+b+") ?",
+     opts:mcqOpts("2x(x + "+a+")",["(x + "+a+") · 2","2(x + "+b+")(x + "+a+")","x(x + "+a+")"]),ans:0,
+     why:"Facteur commun (x + "+a+") ; les restes s'additionnent : (x + "+b+") + (x − "+b+") = 2x → (x + "+a+")·2x."};
+ },
+ ()=>{return {t:"fill",q:"Complète : le facteur commun de 3(2x + 1) et (2x + 1)⁴ est ___",acc:["(2x+1)","2x+1"],
+     why:"(2x + 1) apparaît dans les deux termes : c'est lui, le facteur commun (pas le 3, absent du second terme)."};
+ },
+ ()=>{return {t:"tf",q:"x² + 1 ne se factorise pas dans l'ensemble des réels.",ans:true,
+     why:"Vrai : somme de carrés sans facteur commun. Irréductible dans ℝ."};
+ },
+ ()=>{const k=R(2,9);
+   return {t:"mcqin",q:"Factorise "+k+"x − "+(3*k)+" puis résous "+k+"x − "+(3*k)+" = 0 : quelle est la solution ?",opts:["3","−3",String(3*k),"0"],ans:0,acc:["3"],
+     why:k+"x − "+(3*k)+" = "+k+"(x − 3) = 0 → x = 3. La factorisation mène directement à la solution."};
+ }
+],
+};
+const DECOYS=["Théorème de Pythagore : a² + b² = c²","Aire du disque : πr²","Périmètre du cercle : 2πr","sin(90°) = 1","cos(60°) = 0,5","La somme des angles d'un triangle vaut 180°","1 km = 1000 m","Vitesse moyenne = distance ÷ temps","PGCD(12, 18) = 6","3/4 = 75 %","Volume du cylindre : πr²h","Médiane : valeur centrale d'une série ordonnée","Taux d'évolution = (variation ÷ valeur initiale) × 100","√2 ≈ 1,414","Effectif total = somme des effectifs","Coefficient directeur = Δy ÷ Δx"];
+function decoysOf(n,keys){return shuffle(DECOYS.filter(d=>keys.indexOf(d)<0)).slice(0,n);}
+function keysEx(q,keys,why){return {t:"keys",q:q,keys:keys,decoys:decoysOf(R(2,3),keys),why:why};}
+BANKS.p8=[
+ ()=>{const k=R(2,9),a=R(2,9);
+   return keysEx("Remets dans l'ordre les clés qui factorisent "+(k*a)+"x + "+(k*a)+". Écarte les clés étrangères ⚠️.",
+     [(k*a)+"x + "+(k*a),"chaque terme contient "+k,k+"("+a+"x + "+a+")"],
+     "Facteur commun "+k+" : "+k+"("+a+"x + "+a+") = "+(k*a)+"x + "+(k*a)+" ✓");
+ },
+ ()=>{const k=R(2,9),a=R(2,9);
+   return keysEx("Remets dans l'ordre les clés qui factorisent "+(k*a)+"x − "+(k*a)+". Écarte les clés étrangères ⚠️.",
+     [(k*a)+"x − "+(k*a),"facteur commun "+k+", signe − conservé dans la parenthèse",k+"("+a+"x − "+a+")"],
+     k+"("+a+"x − "+a+") = "+(k*a)+"x − "+(k*a)+" ✓");
+ },
+ ()=>{const a=R(2,9);
+   return keysEx("Remets dans l'ordre les clés qui factorisent x² + "+a+"x. Écarte les clés étrangères ⚠️.",
+     ["x² + "+a+"x","chaque terme contient au moins un x","x(x + "+a+")"],
+     "Le second terme vaut 1·x : il reste x + "+a+" dans la parenthèse.");
+ },
+ ()=>{const a=R(2,9);
+   return keysEx("Remets dans l'ordre les clés qui factorisent x³ + "+(2*a)+"x². Écarte les clés étrangères ⚠️.",
+     ["x³ + "+(2*a)+"x²","la plus petite puissance commune est x²","x²(x + "+(2*a)+")"],
+     "On sort x², pas x : x²·x = x³ et x²·"+(2*a)+" = "+(2*a)+"x².");
+ },
+ ()=>{const a=R(2,6);
+   return keysEx("Remets dans l'ordre les clés qui factorisent "+(5*a)+"x³ − x². Écarte les clés étrangères ⚠️.",
+     [(5*a)+"x³ − x²","dans x², le coefficient caché vaut 1 : on sort x²","x²("+(5*a)+"x − 1)"],
+     "x²("+(5*a)+"x − 1) = "+(5*a)+"x³ − x² ✓, avec le −1 jamais 0.");
+ },
+ ()=>{const g=pick([4,6]);
+   return keysEx("Remets dans l'ordre les clés qui factorisent "+(g*3)+"x + "+(g*5)+" au maximum. Écarte les clés étrangères ⚠️.",
+     [(g*3)+"x + "+(g*5),"PGCD("+g*3+", "+g*5+") = "+g,g+"("+(3)+"x + "+5+")"],
+     "On sort le PLUS GRAND facteur commun "+g+", pas 2.");
+ },
+ ()=>{const k=R(2,6);
+   return keysEx("Remets dans l'ordre les clés qui factorisent −"+(k*2)+"x − "+(k*4)+". Écarte les clés étrangères ⚠️.",
+     ["−"+(k*2)+"x − "+(k*4),"on sort le signe avec le facteur : −"+k,"−"+k+"(2x + 4)"],
+     "−"+k+"(2x + 4) = −"+(k*2)+"x − "+(k*4)+" ✓ ; attention, −"+k+"(2x − 4) donnerait −"+(k*2)+"x + "+(k*4)+".");
+ },
+ ()=>{const c=R(2,6),a=R(1,4),b=R(2,5);
+   return keysEx("Remets dans l'ordre les clés qui factorisent (x + "+c+")(x + "+a+") + (x + "+c+")(x − "+b+"). Écarte les clés étrangères ⚠️.",
+     ["(x + "+c+")(x + "+a+") + (x + "+c+")(x − "+b+")","facteur commun : la parenthèse (x + "+c+")","(x + "+c+")(2x + "+(a-b)+")"],
+     "Les restes s'additionnent : (x + "+a+") + (x − "+b+") = 2x + "+(a-b)+".");
+ },
+ ()=>{const a=R(2,7);
+   return keysEx("Remets dans l'ordre les clés qui factorisent (x − "+a+")(x + 1) − (x − "+a+"). Écarte les clés étrangères ⚠️.",
+     ["(x − "+a+")(x + 1) − (x − "+a+")","le second terme vaut 1·(x − "+a+") : le 1 caché","(x − "+a+")[(x + 1) − 1]","x(x − "+a+")"],
+     "Le 1 caché disparaît dans le crochet : il reste x → x(x − "+a+").");
+ },
+ ()=>{const c=pick([4,5,6,7,8,9]);
+   return keysEx("Remets dans l'ordre les clés qui factorisent x² − "+(c*c)+". Écarte les clés étrangères ⚠️.",
+     ["x² − "+(c*c),"repérer les deux carrés : a = x et b = "+c+" car "+(c*c)+" = "+c+"²","(x + "+c+")(x − "+c+")"],
+     "Identité a² − b² : la différence de carrés se factorise toujours.");
+ },
+ ()=>{const k=pick([2,3,4,5]);
+   return keysEx("Remets dans l'ordre les clés qui factorisent "+(k*k)+"x² − 9. Écarte les clés étrangères ⚠️.",
+     [(k*k)+"x² − 9","a = "+k+"x car ("+k+"x)² = "+(k*k)+"x², et b = 3","("+k+"x + 3)("+k+"x − 3)"],
+     "Le coefficient entre dans le carré : a = "+k+"x, pas x.");
+ },
+ ()=>{const a=R(2,6);
+   return keysEx("Remets dans l'ordre les clés qui factorisent (x + "+a+")² − 4. Écarte les clés étrangères ⚠️.",
+     ["(x + "+a+")² − 4","a = (x + "+a+") et b = 2","(x + "+a+" + 2)(x + "+a+" − 2)","(x + "+(a+2)+")(x + "+(a-2)+")"],
+     "On factorise d'abord avec les expressions entières, puis on réduit chaque facteur.");
+ },
+ ()=>{const p=R(2,4),r=R(4,8),q=R(2,3);
+   return keysEx("Remets dans l'ordre les clés qui factorisent ("+p+"x + "+r+")² − (x − "+q+")². Écarte les clés étrangères ⚠️.",
+     ["("+p+"x + "+r+")² − (x − "+q+")²","a = "+p+"x + "+r+", b = x − "+q,"somme : "+(p+1)+"x + "+(r-q)+", différence : "+(p-1)+"x + "+(r+q),"("+(p+1)+"x + "+(r-q)+")("+(p-1)+"x + "+(r+q)+")"],
+     "Chaque facteur est (a + b) puis (a − b), en réduisant à l'intérieur.");
+ },
+ ()=>{const a=R(2,9);
+   return keysEx("Remets dans l'ordre les clés qui factorisent x² + "+(2*a)+"x + "+(a*a)+". Écarte les clés étrangères ⚠️.",
+     ["x² + "+(2*a)+"x + "+(a*a),"test : "+(a*a)+" = "+a+"² et le double produit 2·x·"+a+" = "+(2*a)+"x ✓","(x + "+a+")²"],
+     "Les trois points du test : carré, carré, double produit exact.");
+ },
+ ()=>{const a=R(2,5),b=R(2,5);
+   return keysEx("Remets dans l'ordre les clés qui factorisent "+(a*a)+"x² + "+(2*a*b)+"x + "+(b*b)+". Écarte les clés étrangères ⚠️.",
+     [(a*a)+"x² + "+(2*a*b)+"x + "+(b*b),"a = "+a+"x car ("+a+"x)² = "+(a*a)+"x², b = "+b,"double produit 2·"+a+"x·"+b+" = "+(2*a*b)+"x ✓","("+a+"x + "+b+")²"],
+     "Le coefficient se met au carré dans a, puis le test des trois points confirme.");
+ },
+ ()=>{const a=R(4,9);
+   return keysEx("Remets dans l'ordre les clés qui factorisent x² − "+(2*a)+"x + "+(a*a)+". Écarte les clés étrangères ⚠️.",
+     ["x² − "+(2*a)+"x + "+(a*a),""+(a*a)+" = "+a+"² et −2·x·"+a+" = −"+(2*a)+"x ✓","(x − "+a+")²"],
+     "Carré d'une différence : double produit négatif, carré final positif.");
+ },
+ ()=>{const a=R(2,6),b=R(2,7),v=pick([1,2]);
+   const val=(v+a)*(v-b);
+   return keysEx("Remets dans l'ordre les clés qui vérifient la factorisation x² + "+(a-b)+"x − "+(a*b)+" = (x + "+a+")(x − "+b+") pour x = "+v+". Écarte les clés étrangères ⚠️.",
+     ["x = "+v+" : forme développée → "+(v*v+(a-b)*v-a*b),"forme factorisée → ("+(v+a)+")("+(v-b)+") = "+val,""+(v*v+(a-b)*v-a*b)+" = "+val+" : la factorisation est vérifiée ✓"],
+     "Substituer la même valeur dans les deux formes : les résultats doivent coïncider.");
+ },
+ ()=>{const c=pick([2,3,4,5,6]);
+   return keysEx("Remets dans l'ordre les clés qui factorisent complètement x³ − "+(c*c)+"x. Écarte les clés étrangères ⚠️.",
+     ["x³ − "+(c*c)+"x","facteur commun x : x(x² − "+(c*c)+")","identité dans la parenthèse : x(x + "+c+")(x − "+c+")"],
+     "Deux étages : facteur commun d'abord, identité ensuite. Jamais l'inverse !");
+ },
+ ()=>{const k=R(2,6),c=pick([2,3,4,5]);
+   return keysEx("Remets dans l'ordre les clés qui factorisent complètement "+k+"x² − "+(k*c*c)+". Écarte les clés étrangères ⚠️.",
+     [k+"x² − "+(k*c*c),"facteur commun "+k+" : "+k+"(x² − "+(c*c)+")","identité : "+k+"(x + "+c+")(x − "+c+")"],
+     "S'arrêter à "+k+"(x² − "+(c*c)+") n'est pas terminé : la parenthèse se refactorise.");
+ },
+ ()=>{const k=R(2,6),a=R(1,4);
+   return keysEx("Remets dans l'ordre les clés qui factorisent complètement "+k+"x² + "+(2*k*a)+"x + "+(k*a*a)+". Écarte les clés étrangères ⚠️.",
+     [k+"x² + "+(2*k*a)+"x + "+(k*a*a),"facteur commun "+k+" : "+k+"(x² + "+(2*a)+"x + "+(a*a)+")","carré parfait : "+k+"(x + "+a+")²"],
+     "Facteur commun, puis identité (a + b)² à l'intérieur.");
+ },
+ ()=>{const a=pick([1,4,9,16]);
+   return keysEx("Remets dans l'ordre les clés qui statuent sur x² + "+a+". Écarte les clés étrangères ⚠️.",
+     ["x² + "+a,"ni facteur commun, ni différence de carrés : c'est une somme de carrés","aucune factorisation dans ℝ : on laisse x² + "+a],
+     "Ne jamais forcer une identité : x² + "+a+" est irréductible dans les réels.");
+ },
+ ()=>{const a=R(2,6);
+   return keysEx("Remets dans l'ordre les clés qui résolvent x² = "+a+"x par factorisation. Écarte les clés étrangères ⚠️.",
+     ["x² = "+a+"x","tout passer à gauche : x² − "+a+"x = 0","factoriser : x(x − "+a+") = 0","produit nul : x = 0 ou x = "+a],
+     "La factorisation donne l'équation produit nul, sans perdre la solution x = 0.");
+ }
+];
+const LEVELS=["p1","p2","p3","p4","p5","p6","p7","p8"];
+const TITLES=["Principe et vocabulaire","Facteur commun apparent","Facteur commun caché et groupement","Différence de carrés a² − b²","Carrés parfaits a² ± 2ab + b²","Cas composés","Maîtrise totale","Clés du raisonnement"];
+const SESSION_SIZE=10;
+const SUR="sur";
+const VIS="vis";
+const VIS_SIZE=10;
+
+/* ============================================================
+   NOTIONS TRAVAILLÉES (pour le bilan : chaque générateur
+   est rattaché à une notion de son palier)
+============================================================ */
+const NOTIONS={
+p1:[["Vocabulaire : facteur, produit, somme, terme",[2,7,10,11,19]],
+    ["Principe de la factorisation : transformer une somme en produit",[0,3,4,5,17]],
+    ["Plusieurs écritures d'un même produit",[6]],
+    ["Vérification par substitution : la valeur ne change jamais",[1,12,13,20,21]],
+    ["Applications : équations produit nul",[8,9,14]],
+    ["Raisonnement et méthode",[15]],
+    ["Expressions irréductibles",[16]],
+    ["PGCD des coefficients",[18]]],
+p2:[["Facteur commun numérique",[0,1,21]],
+    ["Factorisation maximale et PGCD",[2,14,18,20]],
+    ["Facteur commun littéral : x, x², xⁿ",[3,4,6,8,22]],
+    ["Facteur commun numérique et littéral",[5,7,15,17,19]],
+    ["Signes et facteur commun négatif",[10,11]],
+    ["Pièges de la factorisation",[9,16]],
+    ["Expressions irréductibles",[12]],
+    ["Raisonnement et vérification",[13]]],
+p3:[["Facteur commun parenthèse (visible)",[0,4,12,13,17]],
+    ["Le 1 caché derrière une parenthèse ou une puissance",[1,2,5,11,21]],
+    ["Signes opposés : (a − b) = −(b − a)",[7,19]],
+    ["Groupement de termes",[3,14,20]],
+    ["Puissances d'une parenthèse : A² + A³",[8,9]],
+    ["Réduire les restes avant de conclure",[10,15,16]],
+    ["Cas particulier : différence d'un terme avec lui-même",[18]]],
+p4:[["Différence de carrés x² − b²",[0,1,11,14,16]],
+    ["Avec (kx)² − b²",[2,3,15]],
+    ["Repérer les racines : a² et b²",[5,6]],
+    ["Ordre inversé b² − x² et signes",[7,12]],
+    ["Formes composées avec parenthèses",[8,9,10,19,20]],
+    ["Sommes de carrés : irréductibles dans ℝ",[4,18]],
+    ["Carrés parfaits numériques",[13]],
+    ["Factorisation totale : x³ − x",[17]],
+    ["Vérification par substitution",[21,22]]],
+p5:[["Test des trois points : carré, carré, double produit",[0,1,4,5,7,8,12,16,18]],
+    ["Carrés parfaits (kx ± b)²",[2,3,9,19]],
+    ["Signes et ordre des termes",[10,11]],
+    ["Fractions et racines carrées",[14,15]],
+    ["Formes composées",[17,21]],
+    ["Autres chemins : développement intermédiaire",[6,13,20]]],
+p6:[["Factorisation à deux étages : facteur commun puis identité",[0,1,7,9,17,18]],
+    ["Degré 3 et facteur x",[2,3,4,22]],
+    ["Puissance et 1 caché dans les composées",[5,21]],
+    ["Carrés composés : (a²) − (b²) avec parenthèses",[6,16]],
+    ["Fractions et coefficients rationnels",[10,11]],
+    ["Applications : équations produit nul",[12,13]],
+    ["Gérer les restes et les signes en composé",[14,15,19,20]],
+    ["Factorisation totale et vérification",[8]]],
+p7:[["Méthode générale : chercher, factoriser, vérifier",[0,10,16]],
+    ["Combiner facteur commun et identités",[1,2,5,6,9]],
+    ["Signes et opposés en synthèse",[7,14,15]],
+    ["Reconnaître les expressions irréductibles",[3,4,20]],
+    ["Équations produit nul en synthèse",[8,11,21]],
+    ["Formes composées et multi-étapes",[12,13,17,18,19]]],
+p8:[["Clés du facteur commun simple",[0,1,2,3,4,5]],
+    ["Clés des signes",[6]],
+    ["Clés de la parenthèse et du 1 caché",[7,8]],
+    ["Clés de la différence de carrés",[9,10,11,12,13]],
+    ["Clés des carrés parfaits",[14,15]],
+    ["Clés de la vérification par substitution",[16]],
+    ["Clés de la factorisation totale à deux étages",[17,18,19]],
+    ["Clés des expressions irréductibles",[20]],
+    ["Clés de l'équation produit nul",[21]]]
+};
+const GENNOTION={};
+LEVELS.forEach(id=>{
+  GENNOTION[id]=[];
+  (NOTIONS[id]||[]).forEach((nt,ni)=>{(nt[1]||[]).forEach(gi=>{GENNOTION[id][gi]=ni;});});
+});
+
+/* ============================================================
+   ÉTAT ET PERSISTANCE
+============================================================ */
+const solved={};
+const sessions={};
+const state={validated:0,surprise:{active:false,count:0},stats:{},identity:{},history:[],vis:{spires:0}};
+try{
+  const save=localStorage.getItem("factlit1");
+  if(save){
+    const data=JSON.parse(save);
+    if(data.solved)Object.keys(data.solved).forEach(k=>{if(k.indexOf(SUR+"-")!==0)solved[k]=true;});
+    if(data.sessionsSaved)Object.keys(data.sessionsSaved).forEach(z=>{sessions[z]=data.sessionsSaved[z];});
+    state.validated=Math.max(0,Math.min(LEVELS.length,data.validated||0));
+    if(data.stats&&typeof data.stats==="object")state.stats=data.stats;
+    if(data.vis&&typeof data.vis==="object")state.vis={spires:Math.max(0,Math.floor(data.vis.spires)||0)};
+  if(data.identity&&typeof data.identity==="object")state.identity=data.identity;
+  if(Array.isArray(data.history))state.history=data.history.filter(r=>r&&typeof r.start==="number"&&r.z);
+  if(state.history.length>300)state.history=state.history.slice(-300);
+    if(data.surprise&&data.surprise.active&&state.validated>=1){
+      state.surprise={active:true,count:Math.max(1,Math.min(5,data.surprise.count||R(1,5)))};
+    }
+  }
+}catch(e){}
+function persist(){
+  try{
+    const s={};
+    LEVELS.forEach(id=>{if(sessions[id])s[id]=sessions[id];});
+    if(sessions[SUR])s[SUR]=sessions[SUR];
+    if(sessions[VIS])s[VIS]=sessions[VIS];
+    localStorage.setItem("factlit1",JSON.stringify({solved:solved,sessionsSaved:s,validated:state.validated,surprise:state.surprise,stats:state.stats,identity:state.identity,history:state.history,vis:state.vis}));
+  }catch(e){}
+}
+function solvedCount(zid){return (sessions[zid]||[]).filter((_,i)=>solved[zid+"-"+i]).length;}
+function zoneComplete(zid){return !!sessions[zid]&&solvedCount(zid)===sessions[zid].length;}
+function identityConfirmed(){
+  return !!(state.identity&&String(state.identity.nom||"").trim()&&String(state.identity.prenoms||"").trim()&&String(state.identity.classe||"").trim());
+}
+/* Historique des sessions de travail : date, horaire, durée d'activité et
+   points abordés, restitués en dernière page du bilan PDF. */
+const sessionLog={};
+state.history.forEach(r=>{if(!r.closed)sessionLog[r.z]=r;});
+function closeSessionLog(zid){
+  const r=sessionLog[zid];
+  if(r)r.closed=true;
+  sessionLog[zid]=null;
+}
+
+/* ============================================================
+   MOTEUR DE RENDU
+============================================================ */
+function norm(s){
+  return s.replace(/\s+/g,"").replace(/\*/g,"").toLowerCase()
+          .replace(/\u2212/g,"-").replace(/−/g,"-")
+          .replace(/⁰/g,"^0").replace(/¹/g,"^1").replace(/²/g,"^2").replace(/³/g,"^3")
+          .replace(/⁴/g,"^4").replace(/⁵/g,"^5").replace(/⁶/g,"^6").replace(/⁷/g,"^7")
+          .replace(/⁸/g,"^8").replace(/⁹/g,"^9").replace(/⁻/g,"^-")
+          .replace(/^\+/,"");
+}
+/* affichage : convertit la notation de saisie x^n en vrais exposants xⁿ
+   (les réponses tapées au clavier gardent le format x^n, accepté aussi) */
+function pretty(s){
+  return String(s)
+    .replace(/\^\(−(\d+)\)/g,(m,n)=>"\u207B"+supDigits(n))
+    .replace(/\^\((\d+)\)/g,(m,n)=>supDigits(n))
+    .replace(/\^(\d+)/g,(m,n)=>supDigits(n));
+}
+const quizContainers={};
+document.querySelectorAll(".quiz").forEach(c=>{if(c.dataset.p)quizContainers["p"+c.dataset.p]=c;});
+const zones={};
+
+function drawFrom(list,size){
+  const idxs=shuffle(list.map((_,k)=>k)).slice(0,size);
+  const items=[],seen=new Set();
+  idxs.forEach(gi=>{
+    let it=null;
+    for(let a=0;a<12;a++){
+      const cand=list[gi].gen();
+      if(cand&&cand.q&&!seen.has(cand.q)){it=cand;seen.add(cand.q);break;}
+    }
+    if(!it)it=list[gi].gen();
+    it.src=list[gi].src;
+    items.push(it);
+  });
+  return items;
+}
+function bankEntries(zid){return BANKS[zid].map((gen,gi)=>({gen:gen,src:{id:zid,gi:gi}}));}
+function makeQuestion(zid,i,item){
+  const key=zid+"-"+i;
+  /* version affichée : exposants en vrais caractères (x⁴, x⁻²), saisie inchangée */
+  item=Object.assign({},item,{
+    q:pretty(item.q),
+    why:pretty(item.why),
+    opts:item.opts?item.opts.map(pretty):item.opts,
+    keys:item.keys?item.keys.map(pretty):item.keys,
+    decoys:item.decoys?item.decoys.map(pretty):item.decoys,
+    steps:item.steps?item.steps.map(pretty):item.steps
+  });
+  const el=document.createElement("div");
+  el.className="quiz-q";
+  const trap=item.trap?'<span class="trapbadge">⚠️ piège</span>':"";
+  let qtxt;
+  if(item.t==="fill"){
+    const parts=item.q.split("___");
+    qtxt=(i+1)+". "+parts[0]+'<span class="fillline"><input type="text" autocomplete="off" /><button class="checkbtn small">OK</button></span>'+parts[1];
+  }else{
+    qtxt=(i+1)+". "+item.q;
+  }
+  el.innerHTML='<p class="qtxt">'+qtxt+trap+'<span class="qstate"></span></p><div class="qbody"></div><div class="feedback"></div>';
+  const body=el.querySelector(".qbody");
+  const fb=el.querySelector(".feedback");
+  const st=el.querySelector(".qstate");
+  let reveal=null;
+
+  function okFeedback(){
+    fb.className="feedback ok";
+    fb.innerHTML="✔ Exact !<span class='why'>"+item.why+"</span>";
+    st.textContent="✓ maîtrisé";
+    st.className="qstate done";
+  }
+  function succeed(){
+    if(!identityConfirmed()){toast(" Valide d'abord ton identification en haut de la page.");return;}
+    reveal();
+    el.classList.add("pop");
+    setTimeout(()=>el.classList.remove("pop"),450);
+    okFeedback();
+    solved[key]=true;
+    recordStat(zid,item,true);
+    logAnswer(zid,item);
+    persist();
+    refresh();
+    if(zoneComplete(zid)){
+      confetti(zid===SUR?document.getElementById("sur-sec"):zid===VIS?document.getElementById("vis-sec"):document.getElementById(zid));
+      if(zid===SUR)clearSurprise();
+      else if(zid===VIS)nextVis();
+      else if(LEVELS.indexOf(zid)+1===state.validated&&!state.surprise.active)spawnSurprise();
+    }
+  }
+  function fail(){
+    if(!identityConfirmed()){toast(" Valide d'abord ton identification en haut de la page.");return;}
+    el.classList.add("shake");
+    recordStat(zid,item,false);
+    logAnswer(zid,item);
+    persist();
+    const banner=document.createElement("div");
+    banner.className="reset-banner";
+    banner.innerHTML="❌ <b>Erreur !</b> "+item.why+"<br>Toute erreur bloque le palier : la session est <b>réinitialisée avec de nouveaux exercices</b>, retraite-les correctement.";
+    zones[zid].prepend(banner);
+    zones[zid].classList.add("frozen");
+    setTimeout(()=>{resetZone(zid);},2600);
+  }
+
+  if(item.t==="mcq"){
+    const wrap=document.createElement("div");
+    wrap.className="opts";
+    const correct=item.opts[item.ans];
+    const uniq=[...new Set(item.opts)];
+    shuffle(uniq).forEach(txt=>{
+      const b=document.createElement("button");
+      b.textContent=txt;
+      b.addEventListener("click",()=>{if(txt===correct)succeed();else fail();});
+      wrap.appendChild(b);
+    });
+    body.appendChild(wrap);
+    reveal=()=>{wrap.querySelectorAll("button").forEach(b=>{b.disabled=true;if(b.textContent===item.opts[item.ans])b.classList.add("good");});};
+  }
+  else if(item.t==="mcqin"){
+    const wrap=document.createElement("div");
+    wrap.className="opts";
+    const correct=String(item.ans>=0?item.opts[item.ans]:item.acc[0]);
+    shuffle([...new Set(item.opts)]).forEach(txt=>{
+      const b=document.createElement("button");
+      b.textContent=txt;
+      b.addEventListener("click",()=>{if(txt===correct)succeed();else fail();});
+      wrap.appendChild(b);
+    });
+    body.appendChild(wrap);
+    const row=document.createElement("div");
+    row.className="mcqin-row";
+    const lbl=document.createElement("span");
+    lbl.textContent=" ou entre une autre valeur : ";
+    const input=document.createElement("input");
+    input.type="text";
+    input.autocomplete="off";
+    input.placeholder="ta valeur";
+    const btn=document.createElement("button");
+    btn.className="checkbtn small";
+    btn.textContent="OK";
+    row.appendChild(lbl);
+    row.appendChild(input);
+    row.appendChild(btn);
+    body.appendChild(row);
+    function check(){
+      const v=norm(input.value);
+      if(!v){fb.className="feedback bad";fb.textContent="✘ Écris d'abord une valeur.";return;}
+      if(norm(correct)===v)succeed();else fail();
+    }
+    btn.addEventListener("click",check);
+    input.addEventListener("keydown",e=>{if(e.key==="Enter")check();});
+    reveal=()=>{wrap.querySelectorAll("button").forEach(b=>{b.disabled=true;if(b.textContent===correct)b.classList.add("good");});
+      input.value=correct;input.disabled=true;btn.disabled=true;};
+  }
+  else if(item.t==="tf"){
+    const wrap=document.createElement("div");
+    wrap.className="opts";
+    ["Vrai","Faux"].forEach(label=>{
+      const b=document.createElement("button");
+      b.textContent=label;
+      b.addEventListener("click",()=>{if((label==="Vrai")===item.ans)succeed();else fail();});
+      wrap.appendChild(b);
+    });
+    body.appendChild(wrap);
+    reveal=()=>{wrap.querySelectorAll("button").forEach(b=>{b.disabled=true;if((b.textContent==="Vrai")===item.ans)b.classList.add("good");});};
+  }
+  else if(item.t==="in"||item.t==="fill"){
+    let input,btn;
+    if(item.t==="fill"){
+      input=el.querySelector(".fillline input");
+      btn=el.querySelector(".fillline .checkbtn");
+    }else{
+      input=document.createElement("input");
+      input.type="text";
+      input.placeholder="Ta réponse, ex : (x-3)(x+5)";
+      btn=document.createElement("button");
+      btn.className="checkbtn";
+      btn.textContent="Vérifier";
+      body.appendChild(input);
+      body.appendChild(btn);
+    }
+    function check(){
+      const v=norm(input.value);
+      if(!v){fb.className="feedback bad";fb.textContent="✘ Écris d'abord une réponse.";return;}
+      if(item.acc.some(a=>norm(a)===v))succeed();else fail();
+    }
+    btn.addEventListener("click",check);
+    input.addEventListener("keydown",e=>{if(e.key==="Enter")check();});
+    reveal=()=>{input.value=item.acc[0];input.disabled=true;btn.disabled=true;};
+  }
+  else if(item.t==="keys"){
+    const wrap=document.createElement("div");
+    wrap.className="seq-wrap keys-wrap";
+    const pool=document.createElement("div");
+    pool.className="seq-pool";
+    pool.innerHTML="<b>Clés disponibles (dont clés étrangères) :</b>";
+    const doneBox=document.createElement("div");
+    doneBox.className="seq-done";
+    doneBox.innerHTML="<b>Ton raisonnement :</b><ol></ol>";
+    const ol=doneBox.querySelector("ol");
+    const keys=item.keys.slice();
+    const queue=keys.slice();
+    shuffle(keys.concat(item.decoys||[])).forEach(s=>{
+      const b=document.createElement("button");
+      b.className="stepbtn";
+      b.textContent=s;
+      b.addEventListener("click",()=>{
+        if(queue.length&&b.textContent===queue[0]){
+          queue.shift();
+          const li=document.createElement("li");
+          li.textContent=b.textContent;
+          ol.appendChild(li);
+          b.remove();
+          if(queue.length===0)succeed();
+        }else fail();
+      });
+      pool.appendChild(b);
+    });
+    wrap.appendChild(pool);
+    wrap.appendChild(doneBox);
+    body.appendChild(wrap);
+    reveal=()=>{ol.innerHTML="";keys.forEach(s=>{const li=document.createElement("li");li.textContent=s;ol.appendChild(li);});pool.querySelectorAll(".stepbtn").forEach(b=>b.remove());};
+  }
+  else if(item.t==="seq"){
+    const wrap=document.createElement("div");
+    wrap.className="seq-wrap";
+    const pool=document.createElement("div");
+    pool.className="seq-pool";
+    pool.innerHTML="<b>Étapes disponibles :</b>";
+    const doneBox=document.createElement("div");
+    doneBox.className="seq-done";
+    doneBox.innerHTML="<b>Ta factorisation :</b><ol></ol>";
+    const ol=doneBox.querySelector("ol");
+    const steps=[...new Set(item.steps)];
+    const queue=steps.slice();
+    shuffle(steps).forEach(s=>{
+      const b=document.createElement("button");
+      b.className="stepbtn";
+      b.textContent=s;
+      b.addEventListener("click",()=>{
+        if(b.textContent===queue[0]){
+          queue.shift();
+          const li=document.createElement("li");
+          li.textContent=b.textContent;
+          ol.appendChild(li);
+          b.remove();
+          if(queue.length===0)succeed();
+        }else fail();
+      });
+      pool.appendChild(b);
+    });
+    wrap.appendChild(pool);
+    wrap.appendChild(doneBox);
+    body.appendChild(wrap);
+    reveal=()=>{ol.innerHTML="";steps.forEach(s=>{const li=document.createElement("li");li.textContent=s;ol.appendChild(li);});pool.querySelectorAll(".stepbtn").forEach(b=>b.remove());};
+  }
+  return {el:el,reveal:function(){reveal();okFeedback();}};
+}
+function buildZone(zid){
+  const cont=zid===SUR?document.getElementById("sur-quiz"):zid===VIS?document.getElementById("vis-quiz"):quizContainers[zid];
+  if(!cont)return;
+  if(zones[zid])zones[zid].remove();
+  const oldLocks=cont.querySelectorAll(".lockzone");
+  for(let k=0;k<oldLocks.length;k++)oldLocks[k].remove();
+  if(!identityConfirmed()){
+    const lock=document.createElement("div");
+    lock.className="lockzone";
+    lock.innerHTML=" <b>Exercices verrouillés</b> — valide d'abord ton identification (nom, prénoms et classe) en haut de la page pour commencer.";
+    cont.appendChild(lock);
+    return;
+  }
+  const zone=document.createElement("div");
+  zone.className="qzone";
+  zones[zid]=zone;
+  cont.appendChild(zone);
+  (sessions[zid]||[]).forEach((item,i)=>{
+    const q=makeQuestion(zid,i,item);
+    zone.appendChild(q.el);
+    if(solved[zid+"-"+i])q.reveal();
+  });
+}
+function resetZone(zid){
+  (sessions[zid]||[]).forEach((_,i)=>{delete solved[zid+"-"+i];});
+  if(zid===SUR)sessions[SUR]=drawFrom(surPool(),state.surprise.count);
+  else if(zid===VIS)sessions[VIS]=drawFrom(visPool(),VIS_SIZE);
+  else sessions[zid]=drawFrom(bankEntries(zid),SESSION_SIZE);
+  closeSessionLog(zid);
+  persist();
+  buildZone(zid);
+  refresh();
+}
+
+/* ============================================================
+   RÉVISIONS SURPRISES (croisées, bloquantes, inopinées)
+============================================================ */
+function surPool(){
+  const pool=[];
+  LEVELS.slice(0,Math.max(1,state.validated)).forEach(id=>{BANKS[id].forEach((g,gi)=>pool.push({gen:g,src:{id:id,gi:gi}}));});
+  return pool;
+}
+function spawnSurprise(){
+  const n=R(1,5);
+  state.surprise={active:true,count:n};
+  Object.keys(solved).forEach(k=>{if(k.indexOf(SUR+"-")===0)delete solved[k];});
+  sessions[SUR]=drawFrom(surPool(),n);
+  closeSessionLog(SUR);
+  persist();
+  buildZone(SUR);
+  toast("⚡ Révision surprise : "+n+" exercice"+(n>1?"s":"")+" croisé"+(n>1?"s":"")+" sur les paliers validés. Tout est bloqué jusqu'à réussite !");
+  refresh();
+  const sur=document.getElementById("sur-sec");
+  if(sur)setTimeout(()=>sur.scrollIntoView({behavior:"smooth"}),350);
+}
+function clearSurprise(){
+  state.surprise={active:false,count:0};
+  sessions[SUR]=null;
+  closeSessionLog(SUR);
+  persist();
+  toast("⚡ Révision surprise réussie : la progression est débloquée !");
+  refresh();
+}
+
+/* ============================================================
+   VIS SANS FIN : ancrage et approfondissement sans limite,
+   une fois TOUS les paliers validés
+============================================================ */
+function visPool(){
+  const pool=[];
+  LEVELS.forEach(id=>{BANKS[id].forEach((g,gi)=>pool.push({gen:g,src:{id:id,gi:gi}}));});
+  return pool;
+}
+function nextVis(){
+  state.vis.spires=(state.vis.spires||0)+1;
+  (sessions[VIS]||[]).forEach((_,i)=>{delete solved[VIS+"-"+i];});
+  closeSessionLog(VIS);
+  sessions[VIS]=drawFrom(visPool(),VIS_SIZE);
+  persist();
+  buildZone(VIS);
+  toast(" Spire "+(state.vis.spires+1)+" : "+VIS_SIZE+" nouveaux exercices d'ancrage et d'approfondissement !");
+  refresh();
+}
+
+/* ============================================================
+   PROGRESSION, VISIBILITÉ, MENU
+============================================================ */
+function refresh(){
+  let validated=0;
+  for(let k=0;k<LEVELS.length;k++){if(zoneComplete(LEVELS[k]))validated=k+1;else break;}
+  state.validated=validated;
+  const sur=state.surprise.active;
+
+  let total=0,done=0;
+  LEVELS.forEach(id=>{total+=SESSION_SIZE;done+=solvedCount(id);});
+
+  LEVELS.forEach((id,ki)=>{
+    const num=ki+1;
+    const sec=document.getElementById(id);
+    if(!sec)return;
+    const badge=sec.querySelector(".badge");
+    const ls=sec.querySelector(".level-status");
+    const visible=sur?num<=validated:num<=validated+1;
+    if(!visible){
+      sec.style.display="none";
+      if(ls){ls.className="level-status";ls.style.display="none";}
+    }else{
+      sec.style.display="block";
+      if(zoneComplete(id)){
+        badge.className="badge done";badge.textContent="maîtrisé ✓";
+        if(ls){ls.className="level-status next";ls.innerHTML=" Palier "+num+" maîtrisé !";}
+      }else{
+        badge.className="badge open";badge.textContent="palier en cours";
+        if(ls){ls.className="level-status wait";
+          ls.innerHTML=identityConfirmed()?
+            "Session de maîtrise en cours : "+solvedCount(id)+" / "+(sessions[id]||[]).length+" exercices validés. Toute erreur réinitialise la session avec de nouveaux exercices.":
+            " Les exercices sont verrouillés : valide ton identification (nom, prénoms, classe) en haut de la page.";}
+      }
+    }
+  });
+
+  const surSec=document.getElementById("sur-sec");
+  if(surSec){
+    if(sur){
+      const anchor=document.getElementById(LEVELS[validated])||document.getElementById("cert");
+      anchor.parentNode.insertBefore(surSec,anchor);
+      surSec.style.display="block";
+      surSec.classList.add("on");
+      const sc=surSec.querySelector(".level-status");
+      if(sc&&!zoneComplete(SUR)){sc.className="level-status wait";sc.style.display="block";
+        sc.innerHTML="⚡ "+solvedCount(SUR)+" / "+(sessions[SUR]||[]).length+" exercices croisés validés. Aucune progression possible tant que tout n'est pas réussi.";}
+    }else{
+      surSec.style.display="none";
+      surSec.classList.remove("on");
+    }
+  }
+
+  const visSec=document.getElementById("vis-sec");
+  if(visSec){
+    const visOn=validated===LEVELS.length&&!sur;
+    visSec.style.display=visOn?"block":"none";
+    visSec.classList.toggle("on",visOn);
+    if(visOn){
+      if(!sessions[VIS])sessions[VIS]=drawFrom(visPool(),VIS_SIZE);
+      if(!zones[VIS])buildZone(VIS);
+      const sc=visSec.querySelector(".level-status");
+      if(sc&&!zoneComplete(VIS)){sc.className="level-status wait";sc.style.display="block";
+        sc.innerHTML=" Vis sans fin — spire n°"+((state.vis.spires||0)+1)+" : "+solvedCount(VIS)+" / "+(sessions[VIS]||[]).length+" exercices d'ancrage et d'approfondissement validés. Chaque spire réussie enchaîne aussitôt sur la suivante, sans fin.";}
+    }
+  }
+
+  const ann=document.getElementById("announce");
+  if(ann){
+    if(validated<LEVELS.length){
+      if(sur){ann.style.display="block";ann.innerHTML=" <b>Progression bloquée par la révision surprise</b><br>Réussis-la en entier pour faire apparaître la suite du parcours.";}
+      else{
+        ann.style.display="block";
+        const cur=validated+1;
+        ann.innerHTML=(cur<LEVELS.length?" <b>Palier "+(cur+1)+" : suite du parcours</b><br>Il apparaîtra ici dès que le test du palier "+cur+" sera réussi en entier, révisions surprises comprises.":" <b>Le certificat final</b><br>Il apparaîtra dès que le palier "+LEVELS.length+" sera maîtrisé.");
+      }
+    }else if(sur){ann.style.display="block";ann.innerHTML=" <b>Le certificat attend la révision surprise finale !</b>";}
+    else ann.style.display="none";
+  }
+
+  const pct=Math.round(100*(done/total));
+  const pfill=document.getElementById("pfill");
+  if(pfill)pfill.style.width=pct+"%";
+  const pq=document.getElementById("pq");
+  if(pq)pq.textContent=pct+" % maîtrisé";
+  const ptxt=document.getElementById("ptxt");
+  if(ptxt)ptxt.textContent="Palier "+Math.min(validated+1,LEVELS.length)+" / "+LEVELS.length;
+  const cert=document.getElementById("cert");
+  if(cert)cert.style.display=(validated===LEVELS.length&&!sur)?"block":"none";
+  buildMenu(validated,sur);
+  persist();
+}
+
+function scrollToEl(id){
+  const t=document.getElementById(id);
+  if(t)t.scrollIntoView({behavior:"smooth"});
+}
+function buildMenu(validated,sur){
+  const menu=document.getElementById("menu-list");
+  if(!menu)return;
+  menu.innerHTML="";
+  function grp(label){
+    const g=document.createElement("div");
+    g.className="grp";g.textContent=label;
+    menu.appendChild(g);
+  }
+  function item(label,enabled,onclick,extra){
+    const b=document.createElement("button");
+    b.innerHTML=label+(extra||"");
+    b.disabled=!enabled;
+    if(enabled&&onclick)b.addEventListener("click",onclick);
+    menu.appendChild(b);
+  }
+  grp(" Cours");
+  LEVELS.forEach((id,ki)=>{
+    const num=ki+1;
+    const visible=sur?num<=validated:num<=validated+1;
+    if(!visible)return;
+    item("Palier "+num+" · "+TITLES[ki],true,()=>scrollToEl(id),zoneComplete(id)?' <span class="st">✓ maîtrisé</span>':' <span class="st">en cours</span>');
+  });
+  grp("️ Exercices");
+  LEVELS.forEach((id,ki)=>{
+    const num=ki+1;
+    const visible=sur?num<=validated:num<=validated+1;
+    if(!visible)return;
+    const cnt=sessions[id]?solvedCount(id)+"/"+sessions[id].length:"0/10";
+    item("Test du palier "+num,true,()=>scrollToEl("quiz-"+id),' <span class="st">'+cnt+"</span>");
+  });
+  if(sur){
+    item("⚡ Révision surprise",true,()=>scrollToEl("sur-sec"),' <span class="st st-bad">en cours !</span>');
+  }else{
+    item("⚡ Révision surprise",false,null,' <span class="st">aucune</span>');
+  }
+  if(validated===LEVELS.length&&!sur){
+    item(" Vis sans fin : ancrage et approfondissement",true,()=>scrollToEl("vis-sec"),' <span class="st">spire n°'+((state.vis.spires||0)+1)+"</span>");
+  }
+  grp(" Finalité");
+  item(" Bilan de progression (PDF)",true,()=>bilanPDF(),' <span class="st">paliers traités</span>');
+  item(" Certificat de maîtrise",validated===LEVELS.length&&!sur,()=>scrollToEl("cert"));
+}
+
+function toast(msg){
+  const t=document.getElementById("toast");
+  if(!t)return;
+  t.textContent=msg;t.classList.add("show");
+  setTimeout(()=>t.classList.remove("show"),3200);
+}
+function confetti(sec){
+  if(!sec)return;
+  const colors=["#3b4fd8","#1a9e5c","#e0533d","#c99700","#6a3fd8"];
+  for(let k=0;k<30;k++){
+    const c=document.createElement("div");
+    c.className="confetti";
+    c.style.left=(Math.random()*100)+"%";
+    c.style.background=colors[k%colors.length];
+    c.style.animationDelay=(Math.random()*0.5)+"s";
+    c.style.animationDuration=(1+Math.random()*0.9)+"s";
+    sec.appendChild(c);
+    setTimeout(()=>c.remove(),2600);
+  }
+}
+
+/* ============================================================
+   BILAN PDF : uniquement les paliers traités, points acquis /
+   en voie d'acquisition / non acquis, taux par notion
+============================================================ */
+function notionOf(item){
+  const src=item&&item.src;
+  if(!src||!GENNOTION[src.id])return null;
+  const ni=GENNOTION[src.id][src.gi];
+  return ni==null?null:src.id+":"+ni;
+}
+function recordStat(zid,item,ok){
+  const k=notionOf(item);
+  if(!k)return;
+  if(!state.stats[k])state.stats[k]={ok:0,err:0};
+  state.stats[k][ok?"ok":"err"]++;
+}
+/* journalise chaque réponse dans la session en cours : crée l'entrée à la
+   première activité (date + horaire de début), cumule la durée d'activité
+   (pauses > 10 min non comptées) et collecte les points abordés */
+function logAnswer(zid,item){
+  const now=Date.now();
+  let rec=sessionLog[zid];
+  if(!rec||rec.closed){
+    rec={z:zid,start:now,last:now,dur:0,points:[],closed:false};
+    state.history.push(rec);
+    if(state.history.length>300)state.history=state.history.slice(-300);
+    sessionLog[zid]=rec;
+  }else{
+    if(rec.last)rec.dur+=Math.max(0,Math.min(now-rec.last,600000));
+    rec.last=now;
+  }
+  const k=notionOf(item);
+  if(k){
+    const parts=k.split(":"),lbl=(NOTIONS[parts[0]]&&NOTIONS[parts[0]][+parts[1]]&&NOTIONS[parts[0]][+parts[1]][0])||null;
+    if(lbl&&rec.points.indexOf(lbl)<0)rec.points.push(lbl);
+  }
+}
+function notionInfo(zid,ni){
+  const st=state.stats[zid+":"+ni]||{ok:0,err:0};
+  const tot=st.ok+st.err;
+  const rate=tot?Math.round(100*st.ok/tot):null;
+  let cat,level;
+  if(!tot){cat="na";level="non évalué";}
+  else if(rate>=80&&st.ok>=2){cat="acquis";level="solide ("+rate+" %)";}
+  else if(rate>=40&&st.ok>=1){cat="voie";level=(rate>=60?"en bonne voie":"fragile")+" ("+rate+" %)";}
+  else{cat="na";level=rate+" % de réussite";}
+  return {ok:st.ok,err:st.err,tot:tot,rate:rate,cat:cat,level:level};
+}
+function winAnsi(s){
+  return String(s).replace(/\u2212/g,"-").replace(/\u2026/g,"...")
+    .replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,"\"")
+    .replace(/[\u2013\u2014]/g,"-").replace(/[^\u0000-\u00FF]/g,"");
+}
+function pdfEsc(s){return s.replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)");}
+/* mise en forme de l'identité : nom en MAJUSCULES, prénoms en
+   minuscules sauf les initiales, classe en MAJUSCULES */
+function fmtNom(s){return String(s||"").trim().toUpperCase();}
+function fmtClasse(s){return String(s||"").trim().toUpperCase();}
+function fmtPrenoms(s){
+  return String(s||"").trim().split(/\s+/).filter(Boolean)
+    .map(w=>w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()).join(" ");
+}
+/* Nom du fichier PDF : <NOM>-<Prénoms>-<CLASSE>_<jj-mm-aaaa>Factorisation_Expression_Litterale.pdf
+   (identification initiale mise en forme ; espaces internes remplacés par _ ;
+   sans identification, seul le préfixe <jj-mm-aaaa> est utilisé). */
+function pdfFileName(){
+  const d=new Date();
+  const date=("0"+d.getDate()).slice(-2)+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+d.getFullYear();
+  function clean(s){return String(s||"").trim().replace(/\s+/g,"_").replace(/[\\\/:*?"<>|]/g,"");}
+  if(identityConfirmed()){
+    const parts=[clean(fmtNom(state.identity.nom)),clean(fmtPrenoms(state.identity.prenoms)),clean(fmtClasse(state.identity.classe))].filter(Boolean);
+    return parts.join("-")+"_"+date+"Factorisation_Expression_Litterale.pdf";
+  }
+  return date+"Factorisation_Expression_Litterale.pdf";
+}
+/* formats date, horaire et durée pour le tableau des sessions */
+function fmtDateFR(ts){const d=new Date(ts);return ("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+"/"+d.getFullYear();}
+function fmtTimeFR(ts){const d=new Date(ts);return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);}
+function fmtDur(ms){
+  const s=Math.max(0,Math.round(ms/1000));
+  if(s<60)return s+" s";
+  const m=Math.floor(s/60);
+  if(m<60)return m+" min"+(s%60?(" "+(s%60)+" s"):"");
+  const h=Math.floor(m/60);
+  return h+" h "+(m%60)+" min";
+}
+function buildPDFdoc(pages){
+  const objs=[];
+  objs.push("<< /Type /Catalog /Pages 2 0 R >>");
+  objs.push("<< /Type /Pages /Count "+pages.length+" /Kids ["+pages.map((_,k)=>(5+2*k)+" 0 R").join(" ")+"] >>");
+  objs.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+  objs.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+  pages.forEach((ops,k)=>{
+    const data=ops.join("\n")+"\n";
+    objs.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents "+(6+2*k)+" 0 R >>");
+    objs.push("<< /Length "+data.length+" >>\nstream\n"+data+"endstream");
+  });
+  let out="%PDF-1.4\n";
+  const offs=[];
+  objs.forEach((b,i)=>{offs.push(out.length);out+=(i+1)+" 0 obj\n"+b+"\nendobj\n";});
+  const xr=out.length;
+  out+="xref\n0 "+(objs.length+1)+"\n0000000000 65535 f \n";
+  offs.forEach(f=>{out+=("000000000"+f).slice(-10)+" 00000 n \n";});
+  out+="trailer\n<< /Size "+(objs.length+1)+" /Root 1 0 R >>\nstartxref\n"+xr+"\n%%EOF";
+  return out;
+}
+function bilanPDF(){
+  const idn0=state.identity||{};
+  if(!String(idn0.nom||"").trim()&&!String(idn0.prenoms||"").trim()&&!String(idn0.classe||"").trim())
+    toast("Astuce : renseigne ton nom, prénoms et classe en haut de la page pour un bilan nominatif.");
+  const PW=595,PH=842,MG=46;
+  const pages=[];let c=null,y=0;
+  const summary=[];
+  function newPage(){c=[];pages.push(c);y=PH-MG;}
+  function ensure(h){if(!c||y-h<MG)newPage();}
+  function txt(s,x,yy,size,bold,col){
+    s=winAnsi(s);summary.push(s);
+    c.push((col||"0.1 0.1 0.15")+" rg BT /"+(bold?"F2":"F1")+" "+size+" Tf "+x.toFixed(1)+" "+yy.toFixed(1)+" Td ("+pdfEsc(s)+") Tj ET");
+  }
+  function line1(s,size,bold,col,indent){
+    ensure(size+5);
+    txt(s,MG+(indent||0),y-size+2,size,bold,col);
+    y-=size+5;
+  }
+  function center(s,size,bold,col){
+    ensure(size+6);
+    txt(s,(PW-s.length*size*0.5)/2,y-size+2,size,bold,col);
+    y-=size+6;
+  }
+  function rect(x,yy,w,h,col){c.push(col+" rg "+x.toFixed(1)+" "+yy.toFixed(1)+" "+w.toFixed(1)+" "+h.toFixed(1)+" re f");}
+
+  newPage();
+  center("BILAN DE PROGRESSION",20,true,"0.15 0.18 0.45");
+  center("Factorisation d'expressions littérales - Niveau Première",11.5,false,"0.2 0.2 0.25");
+  const idn=state.identity||{};
+  const Lnom=fmtNom(idn.nom),Lpre=fmtPrenoms(idn.prenoms),Lcls=fmtClasse(idn.classe);
+  line1("Nom : "+(Lnom||"(non renseigné)")+"      Prénoms : "+(Lpre||"(non renseigné)")+"      Classe : "+(Lcls||"(non renseignée)"),11,true,"0.15 0.18 0.45");
+  center("Généré le "+new Date().toLocaleDateString("fr-FR"),9,false,"0.45 0.45 0.5");
+  const totalQ=LEVELS.reduce((s,id)=>s+SESSION_SIZE,0);
+  const doneQ=LEVELS.reduce((s,id)=>s+solvedCount(id),0);
+  const glob=Math.round(100*doneQ/totalQ);
+  line1("Progression globale : "+glob+" %   -   Paliers validés : "+state.validated+"/"+LEVELS.length,11,true,"0.15 0.18 0.45");
+  ensure(10);rect(MG,y-5,PW-2*MG,1.2,"0.6 0.65 0.85");y-=14;
+
+  const treated=LEVELS.slice(0,Math.max(1,Math.min(LEVELS.length,state.validated+1)));
+  treated.forEach((id,ti)=>{
+    const num=ti+1;
+    ensure(150);
+    const stTxt=zoneComplete(id)?"MAÎTRISÉ":"EN COURS";
+    rect(MG,y-17,PW-2*MG,17,"0.23 0.31 0.85");
+    txt("PALIER "+num+" : "+TITLES[ti].toUpperCase(),MG+7,y-13,10.5,true,"1 1 1");
+    txt(stTxt,PW-MG-7-stTxt.length*6,y-13,10,true,"1 1 1");
+    y-=17+13;
+    let sok=0,serr=0;
+    NOTIONS[id].forEach((nt,ni)=>{const st=state.stats[id+":"+ni]||{ok:0,err:0};sok+=st.ok;serr+=st.err;});
+    const ptot=sok+serr;
+    const prate=ptot?Math.round(100*sok/ptot):null;
+    line1(ptot?("Taux de réussite du palier : "+prate+" %   ("+ptot+" réponses enregistrées, dont "+serr+" erreurs)")
+              :"Aucune réponse enregistrée pour ce palier pour l'instant.",10,true,
+              prate==null?"0.4 0.4 0.45":(prate>=80?"0.1 0.55 0.3":prate>=40?"0.85 0.45 0.1":"0.8 0.2 0.15"));
+    y-=3;
+    line1("Progression par notion :",9.5,true,"0.25 0.3 0.4");
+    const bw=120,bx=PW-MG-bw-42;
+    NOTIONS[id].forEach((nt,ni)=>{
+      const inf=notionInfo(id,ni);
+      const col=inf.cat==="acquis"?"0.1 0.55 0.3":inf.cat==="voie"?"0.95 0.6 0.1":"0.8 0.2 0.15";
+      ensure(14);
+      let nm=nt[0];
+      if(nm.length>56)nm=nm.slice(0,55)+".";
+      txt(nm,MG+7,y-10,8.5,false,"0.15 0.15 0.2");
+      rect(bx,y-11.5,bw,7,"0.88 0.9 0.95");
+      if(inf.rate!=null)rect(bx,y-11.5,Math.max(1.5,bw*inf.rate/100),7,col);
+      txt(inf.rate==null?"--":(inf.rate+" %"),bx+bw+7,y-10,8.5,true,inf.rate==null?"0.5 0.5 0.55":col);
+      y-=14.5;
+    });
+    y-=3;
+    const cats=[["acquis","POINTS ACQUIS","0.1 0.55 0.3","+"],
+                ["voie","POINTS EN VOIE D'ACQUISITION","0.85 0.45 0.1","~"],
+                ["na","POINTS NON ACQUIS","0.8 0.2 0.15","-"]];
+    cats.forEach(cat=>{
+      const items=NOTIONS[id].map((nt,ni)=>({nt:nt,inf:notionInfo(id,ni)})).filter(o=>o.inf.cat===cat[0]);
+      line1(cat[1],9.5,true,cat[2]);
+      if(!items.length)line1("(aucun pour l'instant)",8.5,false,"0.55 0.55 0.6",12);
+      items.forEach(o=>{
+        const lbl=cat[0]==="voie"?("niveau : "+o.inf.level):o.inf.level;
+        line1(cat[3]+" "+o.nt[0]+" ("+lbl+")",8.7,false,"0.15 0.15 0.2",12);
+      });
+    });
+    y-=8;
+    ensure(4);rect(MG,y-2,PW-2*MG,0.7,"0.75 0.78 0.88");y-=12;
+  });
+  /* dernière page : tableau des sessions — date, horaire, durée d'activité
+     et points abordés, dans l'ordre chronologique */
+  const hist=(state.history||[]).filter(r=>r&&((r.points&&r.points.length)||r.dur>0));
+  if(hist.length){
+    newPage();
+    center("HISTORIQUE DES SESSIONS DE TRAVAIL",15,true,"0.15 0.18 0.45");
+    line1("Dates, horaires de début et durées d'activité, avec les points abordés à chaque session.",9,false,"0.4 0.4 0.5");
+    y-=2;
+    ensure(16);
+    rect(MG,y-14,PW-2*MG,14,"0.23 0.31 0.85");
+    txt("DATE",MG+5,y-10.5,8,true,"1 1 1");
+    txt("HEURE",MG+62,y-10.5,8,true,"1 1 1");
+    txt("DURÉE",MG+116,y-10.5,8,true,"1 1 1");
+    txt("SESSION",MG+178,y-10.5,8,true,"1 1 1");
+    txt("POINTS ABORDÉS",MG+255,y-10.5,8,true,"1 1 1");
+    y-=14;
+    hist.forEach((r,ri)=>{
+      ensure(15);
+      if(ri%2===0)rect(MG,y-13,PW-2*MG,13,"0.93 0.94 0.97");
+      const lbl=r.z===SUR?"Révision surprise":r.z===VIS?"Vis sans fin":"Palier "+(LEVELS.indexOf(r.z)+1);
+      txt(fmtDateFR(r.start),MG+5,y-9.5,8,false,"0.15 0.15 0.2");
+      txt(fmtTimeFR(r.start),MG+62,y-9.5,8,false,"0.15 0.15 0.2");
+      txt(fmtDur(r.dur),MG+116,y-9.5,8,false,"0.15 0.15 0.2");
+      txt(lbl,MG+178,y-9.5,8,false,"0.15 0.15 0.2");
+      let pts=(r.points||[]).join(", ");
+      if(pts.length>68)pts=pts.slice(0,67)+"...";
+      txt(pts,MG+255,y-9.5,7.5,false,"0.15 0.15 0.2");
+      y-=13.5;
+    });
+  }
+  pages.forEach((ops,k)=>{
+    ops.push("0.45 0.45 0.5 rg BT /F1 8 Tf "+((PW/2)-22)+" "+(MG-24)+" Td (Page "+(k+1)+" / "+pages.length+") Tj ET");
+  });
+  const pdfstr=buildPDFdoc(pages);
+  window.__BILANPDF__={pages:pages.length,bytes:pdfstr.length,text:summary.join("\n"),pdf:pdfstr};
+  try{
+    const bytes=new Uint8Array(pdfstr.length);
+    for(let i=0;i<pdfstr.length;i++)bytes[i]=pdfstr.charCodeAt(i)&0xFF;
+    const blob=new Blob([bytes],{type:"application/pdf"});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");
+    a.href=url;
+    a.download=pdfFileName();
+    if(document.body)document.body.appendChild(a);
+    a.click();
+    setTimeout(()=>{try{a.remove();URL.revokeObjectURL(url);}catch(e){}},4000);
+    toast("Bilan PDF généré : le téléchargement est lancé.");
+  }catch(e){
+    toast("Bilan PDF généré (téléchargement indisponible dans ce contexte).");
+  }
+}
+
+/* ============================================================
+   INITIALISATION
+============================================================ */
+(function(){
+  const nom=document.getElementById("id-nom"),pre=document.getElementById("id-prenoms"),
+        cls=document.getElementById("id-classe"),btn=document.getElementById("id-save"),
+        note=document.getElementById("id-note"),title=document.getElementById("id-title");
+  if(!nom||!pre||!cls)return;
+  function lock(){
+    [nom,pre,cls].forEach(i=>{i.disabled=true;});
+    if(btn){btn.disabled=true;btn.textContent=" Verrouillée";}
+    const apercu=fmtNom(state.identity.nom)+" "+fmtPrenoms(state.identity.prenoms)+" ("+fmtClasse(state.identity.classe)+")";
+    if(title)title.innerHTML=" Élève — identification initiale confirmée, utilisée sur le bilan PDF";
+    if(note)note.innerHTML=" Identification initiale : <b>"+apercu+"</b>. C'est elle qui figure sur le bilan PDF (nom en majuscules, prénoms en minuscules sauf les initiales, classe en majuscules) et elle <b>ne peut plus être modifiée</b>.";
+  }
+  nom.value=(state.identity&&state.identity.nom)||"";
+  pre.value=(state.identity&&state.identity.prenoms)||"";
+  cls.value=(state.identity&&state.identity.classe)||"";
+  if(identityConfirmed()){lock();return;}
+  if(btn)btn.addEventListener("click",()=>{
+    if(nom.disabled||pre.disabled||cls.disabled)return;
+    if(!String(nom.value).trim()||!String(pre.value).trim()||!String(cls.value).trim()){
+      toast("Renseigne les trois champs : nom, prénoms et classe.");
+      if(note)note.innerHTML="⚠️ Les trois champs (nom, prénoms et classe) sont nécessaires pour valider l'identification initiale.";
+      return;
+    }
+    state.identity={nom:nom.value,prenoms:pre.value,classe:cls.value};
+    persist();
+    lock();
+    LEVELS.forEach(id=>{buildZone(id);});
+    if(state.surprise.active)buildZone(SUR);
+    refresh();
+    toast("Identification enregistrée et verrouillée : les exercices sont débloqués.");
+  });
+})();
+LEVELS.forEach(id=>{
+  const cont=quizContainers[id];
+  if(!cont)return;
+  const num=+id.slice(1);
+  const head=document.createElement("div");
+  head.className="quiz-head";
+  head.innerHTML=" Test de maîtrise du palier "+num+" — session de "+SESSION_SIZE+" exercices tirés au hasard parmi "+BANKS[id].length+" exercices différents."
+    +(num<LEVELS.length?" Le palier "+(num+1)+" apparaîtra ensuite.":" Le certificat final et la vis sans fin t'attendent.")
+    +'<br><span style="font-weight:400;font-size:.85rem;opacity:.9">La moindre erreur <b>réinitialise la session avec de nouveaux exercices</b> (jamais les mêmes deux fois). Les questions pièges sont signalées ⚠️.</span>';
+  cont.appendChild(head);
+});
+LEVELS.forEach(id=>{
+  if(!sessions[id])sessions[id]=drawFrom(bankEntries(id),SESSION_SIZE);
+  buildZone(id);
+});
+if(state.surprise.active){
+  sessions[SUR]=drawFrom(surPool(),state.surprise.count);
+  buildZone(SUR);
+}
+refresh();
+(function(){
+  const b=document.getElementById("copy-btn"),n=document.getElementById("copy-note");
+  if(b&&n)b.addEventListener("click",()=>{
+    n.classList.toggle("on");
+    b.textContent=n.classList.contains("on")?"✖ Fermer les droits d'auteur":"© Droits d'auteur";
+  });
+})();
+window.__BANKS__=BANKS;window.__SESSIONS__=sessions;window.__ZONES__=zones;window.__STATE__=state;
+
+</script>
+<script>
+/* Suivi d'usage anonyme et invisible v4 (compteurs publics CountAPI, aucune donnee personnelle, aucune inscription).
+   Incremente 15 compteurs d'usage : document, depot et global, chacun sur 5 periodes (total, annee, mois, semaine ISO, jour).
+   Ajoute 6 compteurs de dispersion : un identifiant aleatoire LOCAL (localStorage, jamais transmis) range anonymement
+   dans 1 panier parmi 64 (total, annee, mois, jour) et, par document, le cumul et le jour du panier,
+   pour estimer le nombre de postes distincts et dater leurs visites par document, sans donnee personnelle.
+   v4 : 2 compteurs supplementaires par document et par panier (cumul, jour) pour dater les visites de chaque poste.
+   v3 : exclusion du poste de l'auteur. Ouvrir une fois une page avec ?nocount (ou #nocount) installe un marqueur local
+   qui desactive le comptage pour ce navigateur ; ?recompte le reactive. Effet futur uniquement, par navigateur.
+   Page d'analyse : STATISTIQUES_GITHUB.html a la racine de SEPT2026-JUIN2027. Rien ne s'affiche sur la page. */
+(function(){
+  try{
+    var B="ymc7k2x9";
+    var q=(location.search+"#"+location.hash).toLowerCase();
+    var msg="";
+    if(q.indexOf("nocount")>-1){
+      try{localStorage.setItem(B+"_off","1")}catch(e2){}
+      msg="Comptage d\xE9sactiv\xE9 sur ce navigateur : vos futures visites ne compteront plus. R\xE9activation : ?recompte.";
+    }else if(q.indexOf("recompte")>-1){
+      try{localStorage.removeItem(B+"_off")}catch(e2){}
+      msg="Comptage r\xE9activ\xE9 sur ce navigateur.";
+    }
+    if(msg){
+      try{
+        var nb=document.createElement("div");
+        nb.textContent=msg;
+        nb.setAttribute("style","position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483647;background:#101632;color:#fff;padding:10px 16px;border-radius:10px;font:13px/1.45 system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.35);max-width:90vw;text-align:center");
+        (document.body||document.documentElement).appendChild(nb);
+        setTimeout(function(){if(nb.parentNode)nb.parentNode.removeChild(nb)},9000);
+      }catch(e2){}
+    }
+    var off=false;
+    try{off=localStorage.getItem(B+"_off")==="1"}catch(e2){}
+    if(off)return;
+    var IDS=["h467","r26","GLOBAL"];
+    var seen=B+"_v_"+IDS[0];
+    if(sessionStorage.getItem(seen))return;
+    sessionStorage.setItem(seen,"1");
+    var d=new Date();
+    var y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),j=String(d.getDate()).padStart(2,"0");
+    var t=new Date(Date.UTC(y,d.getMonth(),d.getDate()));
+    t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));
+    var ys=new Date(Date.UTC(t.getUTCFullYear(),0,1));
+    var w=Math.ceil(((t-ys)/86400000+1)/7);
+    var P=["total",String(y),y+"-"+m,y+"-W"+String(w).padStart(2,"0"),y+"-"+m+"-"+j];
+    var U="https://countapi.mileshilliard.com/api/v1/hit/";
+    for(var a=0;a<3;a++)for(var b2=0;b2<5;b2++)
+      fetch(U+B+"_"+IDS[a]+"_"+P[b2]).catch(function(){});
+    try{
+      var L=window.localStorage;
+      var did=L.getItem(B+"_did");
+      if(!did){
+        var h=function(){try{var o=new Uint8Array(1);crypto.getRandomValues(o);return String("0"+o[0].toString(16)).slice(-2);}catch(e){return String("0"+Math.floor(Math.random()*256).toString(16)).slice(-2);}};
+        did=h()+h();
+        L.setItem(B+"_did",did);
+      }
+      var bk="D"+String(parseInt(did.slice(0,2),16)%64).padStart(2,"0");
+      fetch(U+B+"_"+bk).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y+"-"+m).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y+"-"+m+"-"+j).catch(function(){});
+      fetch(U+B+"_"+IDS[0]+"_"+bk).catch(function(){});
+      fetch(U+B+"_"+IDS[0]+"_"+bk+"_"+y+"-"+m+"-"+j).catch(function(){});
+    }catch(e){}
+  }catch(e){}
+})();
+</script>
+<!-- DROITS_AUTEUR v1 : bandeau de droits d'auteur - ne pas supprimer (insertion automatique idempotente) -->
+<style id="daStyle">
+#daBand{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.35em 1.1em;margin:0;padding:.6em 1em;background:#141a2e;color:#eef1fb;font-family:system-ui,"Segoe UI",Arial,sans-serif;font-size:13px;line-height:1.5;text-align:center;border-top:2px solid #2e3d6b}
+#daBand *{box-sizing:border-box}
+#daBand a{color:#a9c4ff;text-decoration:none}
+#daBand a:hover{text-decoration:underline}
+#daBand button{cursor:pointer;font:inherit;font-size:12.5px;color:#fff;background:#33479c;border:1px solid #6b83d9;border-radius:999px;padding:.3em 1em;margin:.15em 0}
+#daBand button:hover{background:#4258b8}
+#daModal{position:fixed;inset:0;z-index:2147483000;background:rgba(10,14,26,.6);display:flex;align-items:center;justify-content:center;padding:1em}
+#daModal[hidden]{display:none}
+#daCard{background:#fbfbf8;color:#181d31;max-width:660px;width:100%;max-height:84vh;overflow:auto;border-radius:12px;padding:1.3em 1.5em;font:14px/1.6 system-ui,"Segoe UI",Arial,sans-serif;box-shadow:0 14px 44px rgba(0,0,0,.4)}
+#daCard h2{margin:0 0 .4em;font-size:1.15em}
+#daCard h3{margin:1em 0 .3em;font-size:1em}
+#daCard p,#daCard li{margin:.35em 0}
+#daCard ul{margin:.3em 0;padding-left:1.25em}
+#daCard .daClose{float:right;cursor:pointer;border:none;background:#e7e9f2;color:#181d31;border-radius:8px;padding:.28em .8em;font:inherit;font-size:.9em;margin:.1em .2em .6em 0}
+#daCard .daClose:hover{background:#d9dcea}
+#daCard .daLoi{font-size:.88em;color:#2c3247}
+#daCard .daLoi li{margin:.45em 0}
+</style>
+<footer id="daBand">
+ <span><strong>&copy; 2026 Yann Merdy</strong> &mdash; Tous droits r&eacute;serv&eacute;s</span>
+ <span>Utilisation libre &agrave; des fins &eacute;ducatives uniquement &middot; toute commercialisation du code et du contenu, totale ou partielle, est interdite</span>
+ <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a>
+ <button type="button" id="daBtn">&copy; Droits d&#39;auteur &amp; textes de loi</button>
+</footer>
+<div id="daModal" hidden>
+ <div id="daCard" role="dialog" aria-modal="true" aria-label="Droits d&#39;auteur et textes de loi">
+  <button class="daClose" type="button" id="daClose">Fermer</button>
+  <h2>&copy; 2026 Yann Merdy &mdash; Tous droits r&eacute;serv&eacute;s</h2>
+  <p>Contact : <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a></p>
+  <h3>Utilisation autoris&eacute;e</h3>
+  <p>Seule l&#39;utilisation &agrave; des fins strictement &eacute;ducatives, p&eacute;dagogiques ou personnelles est autoris&eacute;e librement et gratuitement, dans le respect des licences de ce type (licence d&#39;usage non commercial avec attribution de l&#39;auteur, du type Creative Commons BY-NC).</p>
+  <h3>Commercialisation interdite</h3>
+  <p>Toute commercialisation, totale ou partielle, du code et du contenu, de quelque mani&egrave;re que ce soit (vente, location, abonnement, mon&eacute;tisation directe ou indirecte, incorporation dans un produit ou un service payant), est strictement interdite sans autorisation &eacute;crite pr&eacute;alable de l&#39;auteur : yann.merdy@gmail.com.</p>
+  <h3>Textes de loi en vigueur (Code de la propri&eacute;t&eacute; intellectuelle fran&ccedil;ais)</h3>
+  <ul class="daLoi">
+   <li><strong>Article L.111-1</strong> : l&#39;auteur d&#39;une &oelig;uvre de l&#39;esprit jouit, du seul fait de sa cr&eacute;ation, d&#39;un droit de propri&eacute;t&eacute; incorporelle exclusif et opposable &agrave; tous.</li>
+   <li><strong>Articles L.112-1 et L.112-2</strong> : les &oelig;uvres de l&#39;esprit sont prot&eacute;g&eacute;es, quel qu&#39;en soit le genre, la forme d&#39;expression, le m&eacute;rite ou la destination ; le code source est prot&eacute;g&eacute; au m&ecirc;me titre.</li>
+   <li><strong>Article L.121-1</strong> : l&#39;auteur jouit perp&eacute;tuellement du droit au respect de son nom, de sa qualit&eacute; et de son &oelig;uvre (droit moral).</li>
+   <li><strong>Article L.122-4</strong> : toute repr&eacute;sentation ou reproduction, int&eacute;grale ou partielle, faite sans le consentement de l&#39;auteur ou de ses ayants droit est illicite ; il en est de m&ecirc;me de la traduction, de l&#39;adaptation ou de la transformation, par un art ou un proc&eacute;d&eacute; quelconques.</li>
+   <li><strong>Article L.123-1</strong> : les droits patrimoniaux durent soixante-dix ans apr&egrave;s le d&eacute;c&egrave;s de l&#39;auteur.</li>
+   <li><strong>Articles L.335-2 et L.335-3</strong> : toute atteinte port&eacute;e aux droits d&#39;auteur constitue un d&eacute;lit de contrefa&ccedil;on, puni de trois ans d&#39;emprisonnement et de 300 000 euros d&#39;amende.</li>
+  </ul>
+ </div>
+</div>
+<script>
+(function(){
+ "use strict";
+ var b=document.getElementById("daBtn"),m=document.getElementById("daModal"),c=document.getElementById("daClose");
+ if(!b||!m||!c){return;}
+ function open(e){if(e){e.preventDefault();}m.hidden=false;}
+ function close(){m.hidden=true;}
+ b.addEventListener("click",open);
+ c.addEventListener("click",function(e){e.preventDefault();close();});
+ m.addEventListener("click",function(e){if(e.target===m){close();}});
+ document.addEventListener("keydown",function(e){if(e.key==="Escape"){close();}});
+})();
+</script>
+<!-- /DROITS_AUTEUR -->
+</body>
+</html>
+  

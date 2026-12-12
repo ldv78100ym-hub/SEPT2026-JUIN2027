@@ -447,6 +447,13 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
       <button class="btn small" id="btnComsRafraichir">🔄 Actualiser</button>
       <span class="sub" id="comsStatut"></span>
     </div>
+    <div id="bilansZone" hidden>
+      <h2>🤖 Bilan de ta démarche</h2>
+      <p class="hint">Ton professeur peut te proposer ici un bilan de ta démarche, préparé avec une intelligence
+      artificielle puis relu par lui avant publication. Comme le reste de ta fiche, il est chiffré : personne
+      d'autre que toi et l'équipe pédagogique ne peut le lire.</p>
+      <div id="bilansListe"></div>
+    </div>
     <div id="comsListe"></div>
   </div>
 </div>
@@ -1958,15 +1965,34 @@ function chargerComs(marquerVus) {
   fetchTexte(cheminComs()).then(function (t) {
     var lignes = t.split(/\r?\n/).filter(function (l) { return l.indexOf('AVISC|') === 0; });
     if (!k) return [];
-    return Promise.all(lignes.map(function (l) {
-      var p = l.split('|');
-      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: PSUP._internes.unb64(p[1]) }, k, PSUP._internes.unb64(p[2]))
-        .then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); })
-        .catch(function () { return null; });
-    }));
+    return k.then(function (cle) {
+      return Promise.all(lignes.map(function (l) {
+        var p = l.split('|');
+        return crypto.subtle.decrypt({ name: 'AES-GCM', iv: PSUP._internes.unb64(p[1]) }, cle, PSUP._internes.unb64(p[2]))
+          .then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); })
+          .catch(function () { return null; });
+      }));
+    });
   }).then(function (cs) {
     var coms = (cs || []).filter(function (c) { return c && c.t; });
     coms.sort(function (a, b) { return (a.d || '').localeCompare(b.d || ''); });
+    var bilans = coms.filter(function (c) { return c.b; });
+    if (bilans.length > 1) bilans = [bilans[bilans.length - 1]];
+    var dejaLus = {};
+    var simples = coms.filter(function (c) { return !c.b; }).filter(function (c) {
+      var cle = (c.a || '') + '|' + c.t;
+      if (dejaLus[cle]) return false;
+      dejaLus[cle] = true; return true;
+    });
+    coms = bilans.concat(simples);
+    coms.sort(function (a, b) { return (a.d || '').localeCompare(b.d || ''); });
+    $('bilansZone').hidden = !bilans.length;
+    $('bilansListe').innerHTML = bilans.map(function (c) {
+      var d = (c.d || '').slice(0, 16).replace('T', ' à ');
+      return '<div class="card" style="border:2px dashed var(--line)"><b>🤖 Bilan de ta démarche</b>' +
+        '<span class="sub" style="float:right">' + esc(d) + (c.a ? ' · relu par ' + esc(c.a) : '') + '</span>' +
+        '<p style="margin:8px 0 0;white-space:pre-wrap">' + esc(c.t) + '</p></div>';
+    }).join('');
     var vus = 0;
     try { vus = parseInt(localStorage.getItem(cleVus()) || '0', 10) || 0; } catch (e) {}
     var nouveaux = Math.max(0, coms.length - vus);
@@ -1974,7 +2000,7 @@ function chargerComs(marquerVus) {
       (nouveaux > 0 ? ' <span class="pill bad" style="margin-left:6px">' + nouveaux +
         ' nouveau' + (nouveaux > 1 ? 'x' : '') + '</span>' : '');
     $('comsStatut').textContent = coms.length ? (coms.length + ' commentaire(s)') : '';
-    $('comsListe').innerHTML = coms.length ? coms.map(function (c) {
+    $('comsListe').innerHTML = coms.length ? simples.map(function (c) {
       var d = (c.d || '').slice(0, 16).replace('T', ' à ');
       return '<div class="card" style="border:2px dashed var(--line)"><b>' + (c.a ? esc(c.a) : 'Professeur') + '</b>' +
         '<span class="sub" style="float:right">' + esc(d) + '</span>' +
@@ -1984,9 +2010,10 @@ function chargerComs(marquerVus) {
     if (marquerVus) { try { localStorage.setItem(cleVus(), String(coms.length)); } catch (e) {} }
   }).catch(function () {
     $('comsListe').innerHTML = ET.cc ?
-      '<div class="msg warn">Aucun commentaire publié pour l\'instant.</div>' :
+      '<div class="msg warn">Aucun commentaire publié pour l\'instant. Si un commentaire vient d\'être publié, attendez une à deux minutes (délai de diffusion du site) puis cliquez à nouveau sur Actualiser.</div>' :
       '<div class="msg warn">Enregistrez votre fiche (onglet 🔐 Enregistrer) pour pouvoir recevoir des commentaires.</div>';
     $('comsStatut').textContent = '';
+    $('bilansZone').hidden = true;
     if (marquerVus) { try { localStorage.setItem(cleVus(), '0'); } catch (e) {} }
     $('btnComs').innerHTML = '💬 Commentaires';
   });

@@ -102,7 +102,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
   <div>
     <h1>Console enseignant PARCOURSUP</h1>
     <div class="sub">Modération, validation et lecture des fiches chiffrées — tout se passe dans votre navigateur</div>
-    <div class="sub" style="font-size:.72rem">Console <b>v14</b> · publiée le 10/12/2026 à 16:15</div>
+    <div class="sub" style="font-size:.72rem">Console <b>v15</b> · publiée le 12/12/2026 à 10:34</div>
   </div>
 </header>
 
@@ -699,8 +699,8 @@ var PSUP = (function () {
 if (typeof module !== 'undefined' && module.exports) module.exports = PSUP;
 </script>
 <script>
-var VERSION_NUM = 14;
-var VERSION_TXT = 'v14 · publiée le 10/12/2026 à 16:15 (heure de Paris)';
+var VERSION_NUM = 15;
+var VERSION_TXT = 'v15 · publiée le 12/12/2026 à 10:34 (heure de Paris)';
 function lireVersionTexte(page) {
   var p = page.indexOf('var VERSION_TXT = ');
   if (p < 0) return '';
@@ -2538,23 +2538,104 @@ $('nomsCsv').addEventListener('change', function () {
 });
 
 /* ================= Aide IA (alertes erreurs / compléments) ================= */
+function etatChampsFiche(f) {
+  var o = { filtree: {}, vides: [] };
+  var remplit = function (s) { return typeof s === "string" && s.trim().length > 0; };
+  if (!f) return o;
+  if (f.sujet) {
+    var su = {};
+    if (f.sujet.type) su.type = f.sujet.type;
+    if (remplit(f.sujet.titre)) su.titre = f.sujet.titre;
+    if (remplit(f.sujet.motivation)) su.motivation = f.sujet.motivation;
+    if (Object.keys(su).length) o.filtree.sujet = su;
+    if (!f.sujet.type) o.vides.push("type de sujet (métier ou formation)");
+    if (!remplit(f.sujet.titre)) o.vides.push("titre du sujet");
+    if (!remplit(f.sujet.motivation)) o.vides.push("motivation du sujet (pourquoi ce choix)");
+  }
+  if (Array.isArray(f.sources) && f.sources.length) o.filtree.sources = f.sources;
+  else o.vides.push("sources (aucune renseignée ; au moins 4 attendues, dont une source vivante)");
+  var jr = {}, manquants = [];
+  [["j1", "jour 1"], ["j2", "jour 2"], ["j3", "jour 3"], ["j4", "jour 4"], ["j5", "jour 5"], ["j6", "jour 6"], ["j7", "jour 7"]].forEach(function (p) {
+    var v = f.journal ? f.journal[p[0]] : "";
+    if (remplit(v)) jr[p[0]] = v; else manquants.push(p[1]);
+  });
+  if (Object.keys(jr).length) o.filtree.journal = jr;
+  if (manquants.length === 7) o.vides.push("journal de recherche (aucun jour renseigné)");
+  else if (manquants.length) o.vides.push("journal de recherche : " + manquants.join(", ") + " non renseigné(s)");
+  var pl = {};
+  [["accroche", "plan, partie 1 (accroche)"], ["concret", "plan, partie 2 (le concret : missions, journée type)"], ["chemin", "plan, partie 3 (le chemin : études, sélectivité, débouchés)"], ["surprise", "plan, partie 4 (fait surprenant)"], ["avis", "plan, partie 5 (avis personnel)"]].forEach(function (p) {
+    var v = f.plan ? f.plan[p[0]] : "";
+    if (remplit(v)) pl[p[0]] = v; else o.vides.push(p[1]);
+  });
+  if (Object.keys(pl).length) o.filtree.plan = pl;
+  if (Array.isArray(f.chiffres)) {
+    var ch = [];
+    f.chiffres.forEach(function (v, i) {
+      if (remplit(v)) ch.push(v);
+      else o.vides.push("chiffre clé n° " + (i + 1) + " (salaire débutant, insertion, sélectivité… avec sa source)");
+    });
+    if (ch.length) o.filtree.chiffres = ch;
+  }
+  if (f.ia && typeof f.ia.utilise === "boolean") {
+    if (f.ia.utilise) {
+      o.filtree.ia = { utilise: true, declare: !!f.ia.declare, verifie: !!f.ia.verifie };
+      if (!f.ia.declare) o.vides.push("déclaration de l'usage de l'IA (case à cocher dans la fiche)");
+      if (!f.ia.verifie) o.vides.push("vérification des réponses fournies par l'IA (case à cocher)");
+    } else {
+      o.filtree.ia = { utilise: false };
+    }
+  }
+  if (Array.isArray(f.reps) && f.reps.length) o.filtree.reps = f.reps;
+  else if (typeof f.reps === "number" && f.reps > 0) o.filtree.reps = f.reps;
+  else o.vides.push("répétitions chronométrées de l'oral (aucune enregistrée ; 3 à 4 minutes attendues)");
+  if (Array.isArray(f.notes)) {
+    var nt = f.notes.filter(function (n) { return n && (remplit(n.t) || remplit(n.x)); });
+    if (nt.length) o.filtree.notes = nt;
+    else o.vides.push("cahier de recherche (aucune note)");
+  }
+  if (Array.isArray(f.enquetes) && f.enquetes.length) o.filtree.enquetes = f.enquetes;
+  if (f.guidage) {
+    var g = {}, gg = f.guidage;
+    ["qualites", "defauts", "aime", "aimePas", "pistes"].forEach(function (k) {
+      if (Array.isArray(gg[k]) && gg[k].length) g[k] = gg[k];
+    });
+    ["fier", "coute"].forEach(function (k) { if (remplit(gg[k])) g[k] = gg[k]; });
+    if (gg.asp) {
+      var asp = {};
+      ["etudes", "travail", "equipe", "lieu", "priorite"].forEach(function (k) { if (remplit(gg.asp[k])) asp[k] = gg.asp[k]; });
+      if (Object.keys(asp).length) g.asp = asp;
+    }
+    if (Object.keys(g).length) o.filtree.guidage = g;
+  }
+  return o;
+}
+
 function promptIA(r) {
   var f = r.fiche;
+  var etat = etatChampsFiche(f);
   return "Tu es un assistant pédagogique pour un enseignant de Terminale. Chaque élève prépare une " +
     "présentation orale de 3 à 4 minutes sur un métier ou une formation (démarche Parcoursup) en " +
     "suivant un protocole en 7 jours : sujet validé, au moins 4 sources dont une source vivante, " +
     "chiffres clés (salaire débutant, insertion, sélectivité), journal quotidien, plan imposé en " +
     "5 parties (accroche, concret, chemin, fait surprenant, avis), déclaration de l'usage de l'IA " +
     "et répétitions chronométrées (3 à 4 minutes).\n\n" +
-    "Voici la fiche de l'élève « " + (f.pseudo || r.e.pseudo) + " » au format JSON :\n" +
-    JSON.stringify(f, null, 1) + "\n\n" +
-    "Analyse-la en français, de façon concise et structurée :\n" +
-    "1. ALERTES : erreurs factuelles probables, incohérences, sources manquantes ou douteuses, " +
-    "attendus du protocole non respectés ;\n" +
-    "2. COMPLÉMENTS : idées, chiffres ou questions à faire creuser par l'élève ;\n" +
-    "3. Une phrase d'encouragement personnalisée que l'enseignant pourra reprendre en commentaire.\n" +
-    "Pour chaque champ vide, signale « à compléter ». N'invente aucune donnée : indique ce qu'il faut " +
-    "vérifier et où. Réponds en texte brut, sans aucun Markdown (pas de ##, pas d'astérisques) : le texte sera copié et collé tel quel.";
+    "Voici UNIQUEMENT les champs remplis par l'élève, au format JSON (les champs vides ont été retirés) :\n" +
+    JSON.stringify(etat.filtree, null, 1) + "\n\n" +
+    (etat.vides.length
+      ? "Champs laissés vides par l'élève (absents du JSON ci-dessus, ne les devine pas) :\n" +
+        etat.vides.map(function (v) { return "- " + v; }).join("\n") + "\n\n" +
+        "Analyse en français, de façon concise et structurée, en te fondant UNIQUEMENT sur les champs remplis :\n" +
+        "1. La section « 📌 À compléter par l'élève » : une puce par champ vide listé ci-dessus, chacune avec une consigne concrète de remplissage et l'endroit de la fiche où compléter ;\n" +
+        "2. ALERTES : erreurs factuelles probables, incohérences, sources douteuses, attendus du protocole non respectés dans les champs remplis ;\n" +
+        "3. COMPLÉMENTS : idées, chiffres ou questions à faire creuser par l'élève à partir de ce qu'il a déjà écrit ;\n" +
+        "4. Une phrase d'encouragement personnalisée que l'enseignant pourra reprendre en commentaire.\n" +
+        "N'invente aucune donnée : indique ce qu'il faut vérifier et où. Réponds en texte brut, sans aucun Markdown (pas de ##, pas d'astérisques) : le texte sera copié et collé tel quel."
+      : "Tous les champs attendus par le protocole sont remplis.\n\n" +
+        "Analyse en français, de façon concise et structurée :\n" +
+        "1. ALERTES : erreurs factuelles probables, incohérences, sources manquantes ou douteuses, attendus du protocole non respectés ;\n" +
+        "2. COMPLÉMENTS : idées, chiffres ou questions à faire creuser par l'élève ;\n" +
+        "3. Une phrase d'encouragement personnalisée que l'enseignant pourra reprendre en commentaire.\n" +
+        "N'invente aucune donnée : indique ce qu'il faut vérifier et où. Réponds en texte brut, sans aucun Markdown (pas de ##, pas d'astérisques) : le texte sera copié et collé tel quel.");
 }
 
 function etatCleTexte(cle) {
@@ -2647,7 +2728,7 @@ function formaterAnalyseIA(t) {
   lignes.forEach(function (l) {
     var s = String(l || '').trim();
     if (!s) { cloturer(); return; }
-    var mt = s.match(/^(?:#{1,6}\s+)?([🎯✅🔧🗣].*)$/u);
+    var mt = s.match(/^(?:#{1,6}\s+)?([📌🎯✅🔧🗣].*)$/u);
     if (mt) { cloturer(); html.push('<h3>' + enligne(mt[1]) + '</h3>'); return; }
     var mp = s.match(/^([-•*])\s+(.+)$/);
     if (mp) {
@@ -2704,7 +2785,10 @@ function analyserIA(r) {
     msg.innerHTML = '<div class="msg warn">Sans clé API : utilisez « 📋 Copier le prompt » et collez-le dans une IA (Mistral, etc.).</div>';
     return;
   }
-  msg.innerHTML = '<div class="msg warn">Analyse en cours…</div>';
+  var etatIA = etatChampsFiche(r.fiche);
+  msg.innerHTML = '<div class="msg warn">Analyse en cours… ' + (etatIA.vides.length
+    ? etatIA.vides.length + ' champ(s) vide(s) seront listés en tête du bilan ; seuls les champs remplis sont analysés.'
+    : 'tous les champs attendus sont remplis.') + '</div>';
   $('iaResultat').innerHTML = '';
   fetch('https://api.mistral.ai/v1/chat/completions', {
     method: 'POST',
@@ -2714,7 +2798,7 @@ function analyserIA(r) {
       temperature: 0.3,
       max_tokens: 1400,
       messages: [
-        { role: "system", content: "Tu es un relecteur pédagogique rigoureux, concret et bienveillant. Tu écris directement à l'élève, sur le ton du tuteur qui le tutoie. Réponds en TEXTE BRUT, sans AUCUN formatage Markdown : pas de #, pas d'astérisques (ni gras ni italique), pas de soulignés doubles, pas de guillemets inversés, pas de tableaux. Le bilan sera copié et collé tel quel pour l'élève : il doit rester parfaitement lisible sans aucune mise en forme. Structure, dans cet ordre : une ligne « 🎯 Bilan de ta démarche » puis une phrase d'accroche ; la ligne « ✅ Ce qui est réussi » ; la ligne « 🔧 À améliorer » ; la ligne « 🗣 Conseils pour ton oral de 3 à 4 minutes » ; sous chaque ligne de section, une liste avec un tiret et une espace en début de ligne ; et une conclusion encourageante d'une ligne. Reste concret et appuie-toi sur les éléments de la fiche. Ne mentionne aucun pseudo ni identifiant, aucune note chiffrée. Maximum 450 mots." },
+        { role: "system", content: "Tu es un relecteur pédagogique rigoureux, concret et bienveillant. Tu écris directement à l'élève, sur le ton du tuteur qui le tutoie. Réponds en TEXTE BRUT, sans AUCUN formatage Markdown : pas de #, pas d'astérisques (ni gras ni italique), pas de soulignés doubles, pas de guillemets inversés, pas de tableaux. Le bilan sera copié et collé tel quel pour l'élève : il doit rester parfaitement lisible sans aucune mise en forme. Structure, dans cet ordre : si la fiche signale des champs vides, commence par la ligne « 📌 À compléter par l'élève » puis une liste avec un tiret et une espace en début de ligne, une puce par champ vide signalé, chacune avec une consigne concrète de remplissage et l'endroit de la fiche où le faire ; puis une ligne « 🎯 Bilan de ta démarche » et une phrase d'accroche ; la ligne « ✅ Ce qui est réussi » ; la ligne « 🔧 À améliorer » ; la ligne « 🗣 Conseils pour ton oral de 3 à 4 minutes » ; et une conclusion encourageante d'une ligne. Si aucun champ vide n'est signalé, commence directement par « 🎯 Bilan de ta démarche » et n'invente pas de section à compléter. Reste concret et appuie-toi uniquement sur les champs remplis de la fiche : ne devine jamais le contenu d'un champ vide, demande son remplissage. Ne mentionne aucun pseudo ni identifiant, aucune note chiffrée. Maximum 450 mots." },
         { role: 'user', content: promptIA(r) }
       ]
     })

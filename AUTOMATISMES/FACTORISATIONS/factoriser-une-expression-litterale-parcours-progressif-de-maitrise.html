@@ -1753,8 +1753,27 @@ function makeQuestion(zid,i,item){
   const trap=item.trap?'<span class="trapbadge">⚠️ piège</span>':"";
   let qtxt;
   if(item.t==="fill"){
-    const parts=item.q.split("___");
-    qtxt=(i+1)+". "+parts[0]+'<span class="fillline"><input type="text" autocomplete="off" /><button class="checkbtn small">OK</button></span>'+parts[1];
+    const INP='<span class="fillline"><input type="text" autocomplete="off" /><button class="checkbtn small">OK</button></span>';
+    const INPF='<span class="fillline"><input type="text" autocomplete="off" /></span>';
+    const sq=(i+1)+". "+item.q;
+    const re=/\\dfrac\{([^{}]*)\}\{([^{}]*)\}|___/g;
+    let out="",last=0,fracInp=false,m;
+    while((m=re.exec(sq))){
+      if(m.index>last)out+=sq.slice(last,m.index);
+      if(m[0]==="___")out+=INP;
+      else{
+        let h="",ll=0;
+        const re2=/___/g;
+        let p;
+        while((p=re2.exec(m[1]))){h+=m[1].slice(ll,p.index)+INPF;ll=re2.lastIndex;fracInp=true;}
+        h+=m[1].slice(ll);
+        out+='<span class="dfr"><span class="nu">'+h+'</span><span class="de">'+m[2]+'</span></span>';
+      }
+      last=re.lastIndex;
+    }
+    out+=sq.slice(last);
+    if(fracInp)out+='<button class="checkbtn small">OK</button>';
+    qtxt=out;
   }else{
     qtxt=(i+1)+". "+item.q;
   }
@@ -1870,7 +1889,7 @@ function makeQuestion(zid,i,item){
     let input,btn;
     if(item.t==="fill"){
       input=el.querySelector(".fillline input");
-      btn=el.querySelector(".fillline .checkbtn");
+      btn=el.querySelector(".fillline .checkbtn")||el.querySelector(".qtxt .checkbtn");
     }else{
       input=document.createElement("input");
       input.type="text";
@@ -1906,11 +1925,12 @@ function makeQuestion(zid,i,item){
       const b=document.createElement("button");
       b.className="stepbtn";
       b.textContent=s;
+      b.dataset.k=s;
       b.addEventListener("click",()=>{
-        if(queue.length&&b.textContent===queue[0]){
+        if(queue.length&&b.dataset.k===queue[0]){
           queue.shift();
           const li=document.createElement("li");
-          li.textContent=b.textContent;
+          li.textContent=s;
           ol.appendChild(li);
           b.remove();
           if(queue.length===0)succeed();
@@ -1939,11 +1959,12 @@ function makeQuestion(zid,i,item){
       const b=document.createElement("button");
       b.className="stepbtn";
       b.textContent=s;
+      b.dataset.k=s;
       b.addEventListener("click",()=>{
-        if(b.textContent===queue[0]){
+        if(b.dataset.k===queue[0]){
           queue.shift();
           const li=document.createElement("li");
-          li.textContent=b.textContent;
+          li.textContent=s;
           ol.appendChild(li);
           b.remove();
           if(queue.length===0)succeed();
@@ -2649,8 +2670,24 @@ const DFR_SUP="⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿᵏ′";
 function dfrSup(s){let n="";for(const ch of s){if(DFR_SUP.indexOf(ch)>=0)n+=ch;else return n;}return n;}
 function dfrWord(s){return /^[a-zéèêëàâùûôîï]{2,}$/.test(s);}
 function dfrBoundary(ch){return ch===undefined||" ),.;:]+−-*×=<>^⟩⟩′".indexOf(ch)>=0||/\s/.test(ch);}
+function dfrNumExt(buf,k,num){
+  /* étend le numérateur à travers un exposant : (…)^ᵏ/… ou e^…/… */
+  while(k>0&&buf[k-1]==="^"){
+    if(dfrSup(num)&&buf[k-2]===")"){
+      let j=k-2,depth=0;
+      while(j>=0){if(buf[j]===")")depth++;else if(buf[j]==="("){depth--;if(!depth)break;}j--;}
+      if(j<0)return null;
+      const grp=buf.slice(j,k-1);
+      if(grp.length>32)return null;
+      num=grp+"^"+num;k=j;
+    }else if(buf[k-2]==="e"&&!(k>2&&/[a-z]/.test(buf[k-3]))){
+      num="e^"+num;k=k-2;
+    }else return null;
+  }
+  return [num,buf.length-k,k>0?buf[k-1]:""];
+}
 function dfrNum(buf){
-  /* extrait le numérateur en fin de buf ; retourne [numérateur, longueur] ou null */
+  /* extrait le numérateur en fin de buf ; retourne [numérateur, longueur, charPrécédent] ou null */
   let i=buf.length,run="";
   while(i>0&&DFR_MATHCHARS.indexOf(buf[i-1])>=0){run=buf[i-1]+run;i--;}
   if(buf[i-1]===")"){
@@ -2661,32 +2698,56 @@ function dfrNum(buf){
     if(grp.length>32)return null;
     const num=grp+run;
     if(!num)return null;
-    return [num,buf.length-j,j>0?buf[j-1]:""];
+    const ext=dfrNumExt(buf,j,num);
+    return ext||[num,buf.length-j,j>0?buf[j-1]:""];
   }
   if(!run)return null;
   if(run.length>14)return null;
   if(dfrWord(run))return null;
-  return [run,run.length,i>0?buf[i-1]:""];
+  const ext=dfrNumExt(buf,i,run);
+  return ext||[run,run.length,i>0?buf[i-1]:""];
+}
+function dfrExpo(s,k){
+  /* exposant optionnel à partir de s[k] : course de superscripts ou ^exposant ; retourne [texte, longueur] */
+  let m=k,sup="";
+  while(m<s.length&&DFR_SUP.indexOf(s[m])>=0){sup+=s[m];m++;}
+  if(sup)return [sup,m-k];
+  if(s[k]==="^"){
+    if(s[k+1]==="("){
+      let d=0,e=k+1;
+      while(e<s.length){if(s[e]==="(")d++;else if(s[e]===")"){d--;if(!d){e++;break;}}e++;}
+      if(!d)return ["^"+s.slice(k+1,e),e-k];
+    }else{
+      let e=k+1,run="";
+      while(e<s.length&&DFR_MATHCHARS.indexOf(s[e])>=0&&run.length<6&&!(s[e]==="."&&!(s[e+1]>="0"&&s[e+1]<="9"))){run+=s[e];e++;}
+      if(run&&!dfrWord(run))return ["^"+run,e-k];
+    }
+  }
+  return ["",0];
+}
+function dfrDenGrp(s,j,k){
+  let depth=0,end=k;
+  while(end<s.length){if(s[end]==="(")depth++;else if(s[end]===")"){depth--;if(!depth){end++;break;}}end++;}
+  if(depth)return null;
+  const grp=s.slice(j,end);
+  if(grp.length>32)return null;
+  const ex=dfrExpo(s,end);
+  if(!dfrBoundary(s[end+ex[1]]))return null;
+  return [grp+ex[0],end+ex[1]-j];
 }
 function dfrDen(s,j){
   /* extrait le dénominateur à partir de s[j] ; retourne [dénominateur, longueur] ou null */
   if(j>=s.length)return null;
-  if(s[j]==="("){
-    let k=j,depth=0;
-    while(k<s.length){if(s[k]==="(")depth++;else if(s[k]===")"){depth--;if(!depth){k++;break;}}k++;}
-    if(depth)return null;
-    const grp=s.slice(j,k);
-    if(grp.length>32)return null;
-    if(!dfrBoundary(s[k]))return null;
-    return [grp,k-j];
-  }
+  if(s[j]==="√"&&s[j+1]==="(")return dfrDenGrp(s,j,j+1);
+  if(s[j]==="(")return dfrDenGrp(s,j,j);
   let k=j,run="";
-  while(k<s.length&&DFR_MATHCHARS.indexOf(s[k])>=0){run+=s[k];k++;}
+  while(k<s.length&&DFR_MATHCHARS.indexOf(s[k])>=0&&!(s[k]==="."&&!(s[k+1]>="0"&&s[k+1]<="9"))){run+=s[k];k++;}
   if(!run)return null;
   if(run.length>14)return null;
   if(dfrWord(run))return null;
-  if(!dfrBoundary(s[k]))return null;
-  return [run,k-j];
+  const ex=dfrExpo(s,k);
+  if(!dfrBoundary(s[k+ex[1]]))return null;
+  return [run+ex[0],k+ex[1]-j];
 }
 function dfrHTML(nu,de){
   return '<span class="dfr"><span class="nu">'+nu+'</span><span class="de">'+de+'</span></span>';
@@ -2742,7 +2803,7 @@ function dfrEligible(node){
   if(!p||p.nodeType!==1)return false;
   const el=p;
   if(el.closest("script,style,textarea,input,svg"))return false;
-  if(el.closest("#menu,.signs-tbl,.level-status,.qstate,.st,.trapbadge,.stepbtn"))return false;
+  if(el.closest("#menu,.signs-tbl,.level-status,.qstate,.st,.trapbadge"))return false;
   if(el.closest(".dfr"))return false;
   return !!el.closest(".palier,.quiz-q,.fl-card,.bm-modal,#flBox");
 }

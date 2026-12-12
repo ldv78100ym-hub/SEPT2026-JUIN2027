@@ -154,9 +154,9 @@
   .signs-tbl .bar{border-left:2px solid var(--ink)}
 
 /* ==== MODULE v1 : fractions empilées (\dfrac), flashcards, barème ==== */
-.dfr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:-0.62em;margin:0 .13em;line-height:1.05;font-size:.92em;font-style:normal}
-.dfr .nu{padding:0 .2em .06em;border-bottom:1.5px solid currentColor}
-.dfr .de{padding:.06em .2em 0}
+.dfr{display:inline-block;text-align:center;vertical-align:middle;margin:0 .13em;line-height:1.14;font-size:.95em;font-style:normal;white-space:nowrap}
+.dfr .nu{display:block;padding:0 .2em .04em;border-bottom:1.5px solid currentColor;line-height:1.14}
+.dfr .de{display:block;padding:.04em .2em 0;line-height:1.14}
 #flOverlay,#bmOverlay{position:fixed;inset:0;background:rgba(15,20,45,.55);display:none;z-index:1200;align-items:center;justify-content:center;padding:16px}
 #flOverlay.on,#bmOverlay.on{display:flex}
 #flBox,#bmBox{background:#fff;border-radius:16px;max-width:680px;width:100%;max-height:92vh;overflow:auto;padding:22px 24px;box-shadow:0 18px 60px rgba(10,15,40,.35)}
@@ -164,6 +164,9 @@
 #flCard:hover{border-color:var(--primary,#2e63c9)}
 .fl-tag{font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#5b6b88)}
 .fl-tag.ans{color:#177a45}
+.fl-tag.ctrl{color:#9a6a00;background:#fff3d6;border-radius:6px;padding:1px 6px}
+.fl-tag.bad{color:#c13b3b}
+#flCard.fl-chk{border-color:#e6a817;background:#fffdf5}
 .fl-q,.fl-a{font-size:1.02rem;font-weight:600;color:var(--ink,#1d2940)}
 .fl-a{font-weight:500;border-top:1px dashed var(--line,#ccd5e3);padding-top:10px;margin-top:2px}
 .fl-hint{font-size:.75rem;color:var(--muted,#5b6b88);text-align:center}
@@ -2341,7 +2344,7 @@ LEVELS.forEach(id=>{
 ============================================================ */
 const solved={};
 const sessions={};
-const state={validated:0,surprise:{active:false,count:0},stats:{},identity:{},history:[],vis:{spires:0},flash:{cards:{},log:[],days:[]}};
+const state={validated:0,surprise:{active:false,count:0},stats:{},identity:{},history:[],vis:{spires:0},flash:{cards:{},log:[],days:[],chk:{ok:0,err:0,hist:[]}}};
 try{
   const save=localStorage.getItem("primlit1");
   if(save){
@@ -3085,18 +3088,28 @@ function bilanPDF(){
     y-=8;
     ensure(4);rect(MG,y-2,PW-2*MG,0.7,"0.75 0.78 0.88");y-=12;
   });
-  /* ==== MODULE v1 : FLASHCARDS + RÉGULARITÉ + NOTE SUR 20 ==== */
+  /* ==== MODULE v2 : FLASHCARDS + RÉGULARITÉ + NOTE SUR 20 ==== */
   (function(){
     const f=(typeof flStats==="function")?flStats():{total:0,seen:0,ok:0,err:0,tot:0,rate:null,mastered:0};
     const evo=(typeof flEvolution==="function")?flEvolution():null;
+    const hz=(typeof flHasard==="function")?flHasard():{mesure:null,suspicion:false,pen:1};
+    const chkn=(typeof flChk==="function")?flChk():{ok:0,err:0,n:0,rate:null};
     const n=(typeof noteSur20==="function")?noteSur20():{total:0,A:0,B:0,C:0,D:0,days:[],flash:f};
     newPage();
-    center("FLASHCARDS : MÉMORISATION DES NOTIONS",15,true,"0.15 0.18 0.45");
-    line1("Chaque carte couvre une sous-notion élémentaire du document, en ordre aléatoire.",9,false,"0.4 0.4 0.5");
-    line1("Les réponses enregistrées (je savais / à revoir) et leur évolution comptent dans la note.",9,false,"0.4 0.4 0.5");
+    center("FLASHCARDS : MÉMORISATION ET FIABILITÉ",15,true,"0.15 0.18 0.45");
+    line1("Cartes de sous-notions élémentaires + cartes croisées de contrôle (vrai ou faux),",9,false,"0.4 0.4 0.5");
+    line1("en ordre aléatoire. Les réponses, leur évolution et les contrôles anti-hasard",9,false,"0.4 0.4 0.5");
+    line1("comptent dans la note sur 20 (détail ci-dessous).",9,false,"0.4 0.4 0.5");
     y-=4;
     line1("Cartes vues : "+f.seen+" / "+f.total+"   -   cartes bien sues : "+f.mastered,10.5,true,"0.15 0.18 0.45");
     line1("Bonnes réponses : "+(f.rate==null?"--":Math.round(100*f.rate)+" %")+"  ("+f.ok+" correctes, "+f.err+" à revoir)",10,false,"0.15 0.15 0.2");
+    if(chkn.n>0){
+      line1("Contrôles croisés anti-hasard : "+Math.round(100*chkn.rate)+" % de réussite ("+chkn.n+" vrai/faux vérifiés)",10,true,hz.suspicion?"0.8 0.2 0.15":"0.1 0.55 0.3");
+      if(hz.suspicion)line1("   Réponses au hasard détectées : la composante C du barème est réduite (x"+String(Math.round(hz.pen*100)/100).replace(".",",")+").",9.5,false,"0.8 0.2 0.15");
+      else line1("   Fiabilité des réponses confirmée : aucune pénalité appliquée.",9.5,false,"0.4 0.4 0.5");
+    }else{
+      line1("Contrôles croisés anti-hasard : aucune mesure pour l'instant (réponds aux cartes vrai/faux).",9.5,false,"0.55 0.55 0.6");
+    }
     if(evo){
       line1("Évolution de l'adéquation des réponses (première moitié -> seconde moitié des tentatives) :",9.5,true,"0.25 0.3 0.4");
       line1("   "+Math.round(100*evo.early)+" %  ->  "+Math.round(100*evo.late)+" %"+(evo.delta>0?"   (progression constatée)":"   (stable : à retravailler)"),9.5,false,evo.delta>0?"0.1 0.55 0.3":"0.8 0.2 0.15");
@@ -3108,13 +3121,13 @@ function bilanPDF(){
     line1("Jours actifs distincts : "+n.days.length+(n.days.length>=7?"   (plafond atteint)":"   (plafond : 7 jours)"),9.5,false,"0.15 0.15 0.2");
     if(n.days.length>=2){
       const span=Math.round((new Date(n.days[n.days.length-1])-new Date(n.days[0]))/86400000);
-      line1("Étalement : "+span+" jour(s) entre la première et la dernière activité de travail.",9.5,false,"0.15 0.15 0.2");
+      line1("Étalement du travail : "+span+" jour(s) entre la première et la dernière activité de travail.",9.5,false,"0.15 0.15 0.2");
     }else{
       line1("Étalement : répartir le travail sur plusieurs jours rapporte des points (menu Barème).",9.5,false,"0.55 0.55 0.6");
     }
     y-=6;
     line1("NOTE SUR 20 (BARÈME PROPRE AU DOCUMENT)",12,true,"0.15 0.18 0.45");
-    const rows=[["A. Maîtrise des paliers",n.A,6],["B. Exercices du parcours",n.B,5],["C. Flashcards (mémorisation et évolution)",n.C,4],["D. Régularité de l'investissement",n.D,5]];
+    const rows=[["A. Maîtrise des paliers",n.A,6],["B. Exercices du parcours",n.B,5],["C. Flashcards (mémorisation, fiabilité anti-hasard)",n.C,4],["D. Régularité de l'investissement",n.D,5]];
     rows.forEach(r=>{line1(r[0]+" : "+String(Math.round(r[1]*10)/10).replace(".",",")+" / "+r[2]+" points",10,false,"0.15 0.15 0.2",8);});
     ensure(14);
     rect(MG,y-16,PW-2*MG,16,"0.23 0.31 0.85");
@@ -3122,8 +3135,8 @@ function bilanPDF(){
     y-=22;
     line1("Ce barème récompense l'investissement régulier et l'acquisition profonde : répartir le",9,false,"0.4 0.4 0.5");
     line1("travail sur plusieurs jours, réussir les exercices, mémoriser les sous-notions par les",9,false,"0.4 0.4 0.5");
-    line1("flashcards et progresser au fil des répétitions comptent bien plus qu'un travail unique",9,false,"0.4 0.4 0.5");
-    line1("fait en très peu de temps. La mémoire consolide les notions entre les séances.",9,false,"0.4 0.4 0.5");
+    line1("flashcards et répondre sincèrement (les cartes croisées vérifient le hasard) comptent",9,false,"0.4 0.4 0.5");
+    line1("bien plus qu'un travail unique fait en très peu de temps.",9,false,"0.4 0.4 0.5");
   })();
   /* dernière page : tableau des sessions — date, horaire, durée d'activité
      et points abordés, dans l'ordre chronologique */
@@ -3244,7 +3257,7 @@ window.__BANKS__=BANKS;window.__SESSIONS__=sessions;window.__ZONES__=zones;windo
 </script>
 
 <script>
-/* Module flashcards + barème + fractions empilées */
+/* Module v2 : flashcards croisées anti-hasard + barème sur 20 + fractions empilées */
 const FLA_TITLE="Primitives de fonctions";
 const FLA_BMINTRO="Barème propre à ce document. Il récompense la progression palier par palier, la qualité des réponses, la mémorisation par flashcards et surtout la <b>régularité</b> : répartir le travail sur plusieurs jours vaut bien plus que tout faire d'un coup. Chaque composante est détaillée ci-dessous avec tes points actuels.";
 const FLASH=[
@@ -3298,10 +3311,25 @@ const FLASH=[
 {id:"p8-3",pal:8,notion:"Conditions initiales et tableaux",q:"Comment retrouver la constante c quand un tableau donne F(0) = 3 ?",a:"On écrit F(x) + c, on résout F(0) + c = 3 : la condition fixe la constante."},
 {id:"p8-4",pal:8,notion:"Clés du raisonnement",q:"Quelles sont les grandes clés pour traiter n'importe quelle question de primitives ?",a:"1) Identifier la forme (u′uⁿ, u′eᵘ, u′/u, u′/(2√u)). 2) Intégrer avec la règle. 3) Ajuster le coefficient. 4) Fixer la constante si condition initiale. 5) <b>Vérifier en dérivant</b>."}
 ];
-
+/* Cartes croisées de contrôle (anti-hasard) : vrai/faux vérifiés objectivement,
+   mélangées dans le deck. Un taux anormalement bas révèle des réponses au hasard
+   et pénalise la composante flashcards du barème. */
+const CHK=[
+{id:"c1",pal:1,notion:"Contrôle croisé : définition",q:"Vrai ou faux : une primitive de f(x) = 2x est F(x) = x².",ans:1,w:"Vrai. (x²)′ = 2x : la dérivée de F redonne bien f."},
+{id:"c2",pal:1,notion:"Contrôle croisé : primitive vs dérivée",q:"Vrai ou faux : une primitive de x³ est 3x².",ans:0,w:"Faux. 3x² est la DÉRIVÉE de x³. Une primitive est \\dfrac{x⁴}{4}."},
+{id:"c3",pal:1,notion:"Contrôle croisé : constantes",q:"Vrai ou faux : F(x) = \\dfrac{x³}{3} + 5 est aussi une primitive de x².",ans:1,w:"Vrai. Les primitives diffèrent d'une constante : la dérivée de la constante est nulle."},
+{id:"c4",pal:2,notion:"Contrôle croisé : règle u′uⁿ",q:"Vrai ou faux : une primitive de u′uⁿ est \\dfrac{uⁿ⁺¹}{n+1} sauf pour n = −1.",ans:1,w:"Vrai. n = −1 est exclu (il donnerait u⁰/0) : u′/u se primitive en ln(u)."},
+{id:"c5",pal:3,notion:"Contrôle croisé : u′eᵘ",q:"Vrai ou faux : une primitive de u′eᵘ est \\dfrac{eᵘ}{u + 1}.",ans:0,w:"Faux. C'est la règle des u′uⁿ qui se divise ; pour u′eᵘ la primitive est directement eᵘ."},
+{id:"c6",pal:4,notion:"Contrôle croisé : u′/u",q:"Vrai ou faux : une primitive de u′/u est u′·ln(u).",ans:0,w:"Faux. C'est ln(u), sans le facteur u′ : (ln u)′ = u′/u."},
+{id:"c7",pal:4,notion:"Contrôle croisé : domaine",q:"Vrai ou faux : ln(x) est une primitive de \\dfrac{1}{x} sur ℝ tout entier.",ans:0,w:"Faux. ln n'est définie que sur ]0 ; +∞[ : sur ]−∞ ; 0[ la primitive est ln(−x)."},
+{id:"c8",pal:5,notion:"Contrôle croisé : racine",q:"Vrai ou faux : une primitive de \\dfrac{u′}{2√u} est √u.",ans:1,w:"Vrai. C'est exactement la dérivée de √u lue dans l'autre sens."},
+{id:"c9",pal:6,notion:"Contrôle croisé : signe et variations",q:"Vrai ou faux : si f est négative sur I, alors F est décroissante sur I.",ans:1,w:"Vrai. F′ = f : le signe de f donne le sens de variation de F."},
+{id:"c10",pal:7,notion:"Contrôle croisé : lecture graphique",q:"Vrai ou faux : si f s'annule en 2 en changeant de signe, la courbe de F a un extremum au point d'abscisse 2.",ans:1,w:"Vrai. f passe du + au − (ou l'inverse) : F change de sens de variation en 2."},
+{id:"c11",pal:8,notion:"Contrôle croisé : retrouver f",q:"Vrai ou faux : si F(x) = 2x³ − 5x² + 1, alors f(x) = 6x² − 10x.",ans:1,w:"Vrai. On dérive terme à terme : la constante 1 disparaît."}
+];
 /* ============================================================
-   MODULE COMMUN v1 : fractions empilées (\dfrac), flashcards,
-   barème sur 20 et note intégrée au bilan.
+   MODULE COMMUN v2 : fractions empilées (\dfrac), flashcards croisées,
+   cartes croisées anti-hasard, barème sur 20 et note intégrée au bilan.
    Inséré à la fin du script principal de chaque document.
 ============================================================ */
 /* ---------- 1. Rendu \dfrac : fractions empilées ---------- */
@@ -3420,6 +3448,7 @@ if(!state.flash||typeof state.flash!=="object")state.flash={cards:{},log:[],days
 if(!state.flash.cards)state.flash.cards={};
 if(!state.flash.log)state.flash.log=[];
 if(!state.flash.days)state.flash.days=[];
+if(!state.flash.chk)state.flash.chk={ok:0,err:0,hist:[]};
 function flDay(ts){const d=new Date(ts);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function flRecord(id,ok){
   const now=Date.now();
@@ -3432,6 +3461,31 @@ function flRecord(id,ok){
   const d=flDay(now);
   if(state.flash.days.indexOf(d)<0){state.flash.days.push(d);state.flash.days.sort();}
   persist();
+}
+function flRecordChk(id,ok){
+  const now=Date.now();
+  const ck=state.flash.chk;
+  if(ok)ck.ok++;else ck.err++;
+  ck.hist.push([now,ok?1:0]);
+  if(ck.hist.length>200)ck.hist=ck.hist.slice(-200);
+  const d=flDay(now);
+  if(state.flash.days.indexOf(d)<0){state.flash.days.push(d);state.flash.days.sort();}
+  persist();
+}
+function flChk(){
+  const ck=state.flash.chk||{ok:0,err:0,hist:[]};
+  const n=ck.ok+ck.err;
+  return {ok:ck.ok,err:ck.err,n:n,rate:n?ck.ok/n:null};
+}
+function flHasard(){
+  /* mesure la fiabilité sur les cartes croisées vrai/faux ; pénalise la composante C si réponses au hasard */
+  const ck=flChk();
+  if(ck.n<6)return {mesure:null,n:ck.n,rate:ck.rate,suspicion:false,pen:1};
+  const suspicion=ck.rate<0.7;
+  let pen=0.4+(ck.rate-0.5)*3;
+  if(ck.rate<0.5)pen=0.4;
+  pen=Math.max(0.4,Math.min(1,pen));
+  return {mesure:ck.rate,n:ck.n,rate:ck.rate,suspicion:suspicion,pen:pen};
 }
 function flStats(){
   let seen=0,ok=0,err=0,mastered=0;
@@ -3456,7 +3510,8 @@ function flEvolution(){
 }
 function flashBadge(){
   const st=flStats();
-  return st.seen+"/"+st.total+" vues";
+  const ck=flChk();
+  return st.seen+"/"+st.total+" vues"+(ck.n?" · "+Math.round(100*ck.rate)+" % fiable":"");
 }
 /* ---------- 3. Note sur 20 ---------- */
 function noteSur20(){
@@ -3488,7 +3543,8 @@ function noteSur20(){
   const c1=1*Math.min(1,f.seen/Math.max(1,f.total));
   const c2=f.rate==null?0:1*f.rate*Math.min(1,(f.ok+f.err)/10);
   const c3=evo?2*Math.min(1,evo.delta/Math.max(0.25,1-(evo.early||0.001))):0;
-  const C=c1+c2+c3;
+  const hz=flHasard();
+  const C=(c1+c2+c3)*hz.pen;
   /* D. Régularité : 5 pts (jours actifs 3, étalement 2) */
   const days={};
   (state.history||[]).forEach(r=>{if(r&&r.start)days[flDay(r.start)]=1;});
@@ -3499,12 +3555,13 @@ function noteSur20(){
   const d2=dl.length<2?0:2*Math.min(1,Math.min(span,14)/14);
   const D=d1+d2;
   const total=A+B+C+D;
-  return {total:Math.round(total*2)/2,A:a1+a2,a1:a1,a2:a2,B:b1+b2,b1:b1,b2:b2,C:c1+c2+c3,c1:c1,c2:c2,c3:c3,D:d1+d2,d1:d1,d2:d2,days:dl,exRate:exRate,ans:ans,doneQ:doneQ,totalQ:totalQ,flash:f,evo:evo,nAcq:nAcq,nEval:nEval};
+  return {total:Math.round(total*2)/2,pen:hz.pen,A:a1+a2,a1:a1,a2:a2,B:b1+b2,b1:b1,b2:b2,C:C,c1:c1,c2:c2,c3:c3,D:d1+d2,d1:d1,d2:d2,days:dl,exRate:exRate,ans:ans,doneQ:doneQ,totalQ:totalQ,flash:f,evo:evo,nAcq:nAcq,nEval:nEval};
 }
 function fmt2(x){return String(Math.round(x*10)/10).replace(".",",");}
 function noteTxt(){return fmt2(noteSur20().total)+" / 20";}
 /* ---------- 4. Interface Flashcards ---------- */
 let flDeck=[],flPos=0,flSessOk=0,flSessN=0;
+const FLALL=FLASH.concat(CHK);
 function flShuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=a[i];a[i]=a[j];a[j]=t;}return a;}
 function flOverlay(){
   let ov=document.getElementById("flOverlay");
@@ -3512,9 +3569,9 @@ function flOverlay(){
     ov=document.createElement("div");ov.id="flOverlay";
     ov.innerHTML='<div id="flBox">'+
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">'+
-        '<div style="font-weight:800;color:var(--primary,#2e63c9);font-size:1.15rem">🎴 Flashcards — Primitives de fonctions</div>'+
+        '<div style="font-weight:800;color:var(--primary,#2e63c9);font-size:1.15rem">🎴 Flashcards — "+FLA_TITLE+"</div>'+
         '<button class="checkbtn" style="padding:6px 12px;font-size:.8rem" onclick="flClose()">Fermer ✖</button></div>'+
-      '<div id="flIntro" style="font-size:.82rem;color:#5b6b88;margin:8px 0 4px">Chaque carte interroge une sous-notion élémentaire du document. L\'ordre est totalement aléatoire à chaque partie. Tes réponses (je savais / à revoir) sont enregistrées et comptent dans le bilan PDF et la note sur 20.</div>'+
+      '<div id="flIntro" style="font-size:.82rem;color:#5b6b88;margin:8px 0 4px">Chaque carte interroge une sous-notion élémentaire du document. L\'ordre est totalement aléatoire à chaque partie. Tes réponses (je savais / à revoir) sont enregistrées et comptent dans le bilan PDF et la note sur 20. Des <b>cartes croisées « vrai ou faux »</b> sont mélangées au hasard parmi elles : elles vérifient que tu ne réponds pas au hasard et comptent aussi dans la note.</div>'+
       '<div id="flProg" style="font-size:.8rem;color:#5b6b88;font-weight:700;margin:6px 0"></div>'+
       '<div id="flCard" onclick="flFlip()" title="Clique pour retourner la carte"></div>'+
       '<div id="flBtns" style="display:flex;gap:10px;margin-top:14px"></div>'+
@@ -3527,7 +3584,7 @@ function flOverlay(){
 }
 function flClose(){const ov=document.getElementById("flOverlay");if(ov)ov.classList.remove("on");}
 function flOpenDeck(){
-  flDeck=flShuffle(FLASH.map((c,i)=>i));
+  flDeck=flShuffle(FLALL.map((c,i)=>i));
   flPos=0;flSessOk=0;flSessN=0;
   const ov=flOverlay();ov.classList.add("on");
   document.getElementById("flEnd").innerHTML="";
@@ -3548,7 +3605,16 @@ function flShow(){
     return;
   }
   card.style.display="";
-  const c=FLASH[flDeck[flPos]];
+  const c=FLALL[flDeck[flPos]];
+  if(c.ans!==undefined){
+    card.className="fl-chk";
+    document.getElementById("flProg").textContent="Carte "+(flPos+1)+" / "+flDeck.length+"   ·   Contrôle vrai / faux";
+    card.innerHTML='<div class="fl-face"><div class="fl-tag ctrl">Carte croisée · vrai ou faux</div><div class="fl-q">'+c.q+'</div><div class="fl-hint">Réponds « Vrai » ou « Faux » : cette carte vérifie ta fiabilité</div></div>';
+    btns.innerHTML='<button class="checkbtn" style="background:#c13b3b" onclick="flAnswerChk(0)">❌ Faux</button>'+
+      '<button class="checkbtn" style="background:#177a45" onclick="flAnswerChk(1)">✅ Vrai</button>';
+    dfracify(card);
+    return;
+  }
   document.getElementById("flProg").textContent="Carte "+(flPos+1)+" / "+flDeck.length+"   ·   Palier "+c.pal+"   ·   "+c.notion;
   card.className="";
   card.innerHTML='<div class="fl-face"><div class="fl-tag">Question</div><div class="fl-q">'+c.q+'</div><div class="fl-hint">Clique pour afficher la réponse</div></div>';
@@ -3558,7 +3624,8 @@ function flShow(){
 function flFlip(){
   const card=document.getElementById("flCard");
   if(!card||!card.innerHTML||card.style.display==="none")return;
-  const c=FLASH[flDeck[flPos]];
+  const c=FLALL[flDeck[flPos]];
+  if(c.ans!==undefined)return;
   if(card.querySelector(".fl-a"))return;
   card.innerHTML='<div class="fl-face"><div class="fl-tag">Question</div><div class="fl-q">'+c.q+'</div></div>'+
                  '<div class="fl-face fl-aface"><div class="fl-tag ans">Réponse</div><div class="fl-a">'+c.a+'</div></div>';
@@ -3567,8 +3634,20 @@ function flFlip(){
     '<button class="checkbtn" style="background:#177a45" onclick="flAnswer(1)">✅ Je savais</button>';
   dfracify(card);
 }
+function flAnswerChk(v){
+  const c=FLALL[flDeck[flPos]];
+  const ok=(!!v)===(!!c.ans);
+  flRecordChk(c.id,ok);
+  flSessN++;if(ok)flSessOk++;
+  const card=document.getElementById("flCard");
+  card.innerHTML='<div class="fl-face"><div class="fl-tag ctrl">Carte croisée</div><div class="fl-q">'+c.q+'</div></div>'+
+    '<div class="fl-face fl-aface"><div class="fl-tag '+(ok?"ans":"bad")+'">'+(ok?"✅ Bien vu : c'était "+(c.ans?"VRAI":"FAUX"):"❌ C'était "+(c.ans?"VRAI":"FAUX")+" — réponse au hasard ?")+'</div><div class="fl-a">'+c.w+'</div></div>';
+  document.getElementById("flBtns").innerHTML='<button class="checkbtn" onclick="flNext()">Carte suivante →</button>';
+  dfracify(card);
+}
+function flNext(){flPos++;flShow();}
 function flAnswer(ok){
-  const c=FLASH[flDeck[flPos]];
+  const c=FLALL[flDeck[flPos]];
   flRecord(c.id,!!ok);
   flSessN++;if(ok)flSessOk++;
   flPos++;
@@ -3583,11 +3662,13 @@ function openFlash(){
   const f=flStats();
   const evo=flEvolution();
   document.getElementById("flProg").textContent="";
+  const ck=flChk();
   document.getElementById("flEnd").innerHTML=
-    '<div class="fl-endbox">'+f.total+' cartes couvrant toutes les sous-notions élémentaires du document.'+
+    '<div class="fl-endbox">'+f.total+' cartes couvrant toutes les sous-notions élémentaires du document, plus '+CHK.length+' <b>cartes croisées « vrai ou faux »</b> mélangées au hasard pour vérifier ta fiabilité.'+
     ' Déjà vues : <b>'+f.seen+' / '+f.total+'</b> · bonnes réponses : <b>'+(f.rate==null?"--":Math.round(100*f.rate)+" %")+'</b>'+
     (evo?' · évolution : '+Math.round(100*evo.early)+' % → '+Math.round(100*evo.late)+' %':'')+
-    '</div><div style="text-align:center;margin-top:12px"><button class="checkbtn" onclick="flOpenDeck()">▶️ Lancer une partie ('+f.total+' cartes, ordre aléatoire)</button></div>';
+    (ck.n?' · fiabilité contrôles : <b>'+Math.round(100*ck.rate)+' %</b> ('+ck.n+' vérifications)':'')+
+    '</div><div style="text-align:center;margin-top:12px"><button class="checkbtn" onclick="flOpenDeck()">▶️ Lancer une partie ('+(f.total+CHK.length)+' cartes, ordre aléatoire)</button></div>';
 }
 /* ---------- 5. Barème sur 20 ---------- */
 function openBareme(){
@@ -3596,21 +3677,23 @@ function openBareme(){
     ov=document.createElement("div");ov.id="bmOverlay";
     ov.innerHTML='<div id="bmBox">'+
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">'+
-      '<div style="font-weight:800;color:var(--primary,#2e63c9);font-size:1.15rem">📊 Barème sur 20 — Primitives de fonctions</div>'+
+      '<div style="font-weight:800;color:var(--primary,#2e63c9);font-size:1.15rem">📊 Barème sur 20 — "+FLA_TITLE+"</div>'+
       '<button class="checkbtn" style="padding:6px 12px;font-size:.8rem" onclick="bmClose()">Fermer ✖</button></div>'+
-      '<div class="bm-intro">Barème propre à ce document. Il récompense la progression palier par palier, la qualité des réponses, la mémorisation par flashcards et surtout la <b>régularité</b> : répartir le travail sur plusieurs jours vaut bien plus que tout faire d\'un coup. Chaque composante est détaillée ci-dessous avec tes points actuels.</div>'+
+      '<div class="bm-intro">" + FLA_BMINTRO + "</div>'+
       '<div id="bmBody"></div></div>';
     document.body.appendChild(ov);
     ov.addEventListener("click",e=>{if(e.target===ov)bmClose();});
   }
   const n=noteSur20();
+  const hz=flHasard();
+  const ck=flChk();
   const rows=[
     ["A. Maîtrise des paliers",6,n.A,
      "Paliers validés ("+state.validated+"/"+LEVELS.length+") : "+fmt2(n.a1)+" pts sur 3 ; notions acquises ("+n.nAcq+"/"+Math.max(1,n.nEval)+" évaluées) : "+fmt2(n.a2)+" pts sur 3."],
     ["B. Exercices du parcours",5,n.B,
      "Volume traité ("+n.doneQ+"/"+n.totalQ+") : "+fmt2(n.b1)+" pts sur 2 ; taux de réussite "+(n.exRate==null?"--":Math.round(100*n.exRate)+" %")+" : "+fmt2(n.b2)+" pts sur 3."],
-    ["C. Flashcards (mémorisation)",4,n.C,
-     "Cartes vues ("+n.flash.seen+"/"+n.flash.total+") : "+fmt2(n.c1)+" pt ; bonnes réponses "+(n.flash.rate==null?"--":Math.round(100*n.flash.rate)+" %")+" : "+fmt2(n.c2)+" pt ; évolution de l\'adéquation "+(n.evo?"("+Math.round(100*n.evo.early)+" % → "+Math.round(100*n.evo.late)+" %)":"(pas encore assez de parties)")+" : "+fmt2(n.c3)+" pts sur 2."],
+    ["C. Flashcards (mémorisation, fiabilité)",4,n.C,
+     "Cartes vues ("+n.flash.seen+"/"+n.flash.total+") : "+fmt2(n.c1)+" pt ; bonnes réponses "+(n.flash.rate==null?"--":Math.round(100*n.flash.rate)+" %")+" : "+fmt2(n.c2)+" pt ; évolution de l\'adéquation "+(n.evo?"("+Math.round(100*n.evo.early)+" % → "+Math.round(100*n.evo.late)+" %)":"(pas encore assez de parties)")+" : "+fmt2(n.c3)+" pts sur 2. <b>Cartes croisées anti-hasard :</b> "+(hz.mesure==null?"pas encore assez de contrôles joués ; réponds sincèrement aux cartes vrai/faux, elles vérifient que tu ne réponds pas au hasard." : Math.round(100*hz.rate)+" % de réussite ("+hz.n+" contrôles) — "+(hz.suspicion?"<b>réponses au hasard détectées : cette composante est multipliée par "+fmt2(hz.pen)+"</b>":"fiabilité confirmée, aucune pénalité."))],
     ["D. Régularité de l\'investissement",5,n.D,
      "Jours actifs distincts ("+n.days.length+") : "+fmt2(n.d1)+" pts sur 3 (plafond à 7 jours) ; étalement du travail sur au moins deux semaines : "+fmt2(n.d2)+" pts sur 2."]
   ];
@@ -3620,7 +3703,7 @@ function openBareme(){
     html+='<div class="bm-row"><div class="bm-name">'+r[0]+' — '+fmt2(r[2])+' / '+r[1]+' pts</div>'+
       '<div class="bm-bar"><span style="width:'+pct+'%"></span></div><div class="bm-det">'+r[3]+'</div></div>';
   });
-  html+='<div class="bm-note"><b>Conseil de méthode :</b> répartis plutôt ton travail sur plusieurs jours — par exemple 15 à 25 minutes par jour, plusieurs fois dans la semaine. Un travail régulier multiplie les points A, C et D : les notions s\'ancrent durablement, les flashcards progressent partie après partie, et les jours actifs s\'accumulent. Tout faire d\'un coup en une seule soirée donne au contraire D ≈ 0 et laisse peu de traces : la mémoire consolide les notions pendant les nuits qui suivent les séances. La note récompense l\'investissement régulier et l\'acquisition profonde, pas la vitesse.</div>';
+  html+='<div class="bm-note"><b>Conseil de méthode :</b> répartis plutôt ton travail sur plusieurs jours — par exemple 15 à 25 minutes par jour, plusieurs fois dans la semaine. Un travail régulier multiplie les points A, C et D : les notions s\'ancrent durablement, les flashcards progressent partie après partie, et les jours actifs s\'accumulent. Tout faire d\'un coup en une seule soirée donne au contraire D ≈ 0 et laisse peu de traces : la mémoire consolide les notions pendant les nuits qui suivent les séances. Les cartes croisées « vrai ou faux » vérifient que tu ne réponds pas au hasard : une fiabilité insuffisante réduit automatiquement la composante C. La note récompense l\'investissement régulier et l\'acquisition profonde, pas la vitesse.</div>';
   document.getElementById("bmBody").innerHTML=html;
   ov.classList.add("on");
   dfracify(document.getElementById("bmBox"));
@@ -3639,7 +3722,6 @@ try{
   reconnect();
 }catch(e){}
 try{buildMenu();}catch(e){}
-
 </script>
 <script>
 /* Suivi d'usage anonyme et invisible v4 (compteurs publics CountAPI, aucune donnee personnelle, aucune inscription).

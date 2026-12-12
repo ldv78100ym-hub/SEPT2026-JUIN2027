@@ -143,6 +143,30 @@
   #vis-sec .num{background:var(--primary)}
   @keyframes flashsec{from{box-shadow:0 0 0 rgba(224,83,61,0)}to{box-shadow:0 0 26px rgba(224,83,61,.55)}}
   @media (max-width:860px){.layout{flex-direction:column}#menu{position:static;width:100%;max-height:none}}
+
+/* ==== MODULE v1 : fractions empilées (\dfrac), flashcards, barème ==== */
+.dfr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:-0.62em;margin:0 .13em;line-height:1.05;font-size:.92em;font-style:normal}
+.dfr .nu{padding:0 .2em .06em;border-bottom:1.5px solid currentColor}
+.dfr .de{padding:.06em .2em 0}
+#flOverlay,#bmOverlay{position:fixed;inset:0;background:rgba(15,20,45,.55);display:none;z-index:1200;align-items:center;justify-content:center;padding:16px}
+#flOverlay.on,#bmOverlay.on{display:flex}
+#flBox,#bmBox{background:#fff;border-radius:16px;max-width:680px;width:100%;max-height:92vh;overflow:auto;padding:22px 24px;box-shadow:0 18px 60px rgba(10,15,40,.35)}
+#flCard{cursor:pointer;min-height:170px;border:2px solid var(--line,#ccd5e3);border-radius:14px;padding:18px;margin-top:10px;display:flex;flex-direction:column;justify-content:center;gap:8px}
+#flCard:hover{border-color:var(--primary,#2e63c9)}
+.fl-tag{font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#5b6b88)}
+.fl-tag.ans{color:#177a45}
+.fl-q,.fl-a{font-size:1.02rem;font-weight:600;color:var(--ink,#1d2940)}
+.fl-a{font-weight:500;border-top:1px dashed var(--line,#ccd5e3);padding-top:10px;margin-top:2px}
+.fl-hint{font-size:.75rem;color:var(--muted,#5b6b88);text-align:center}
+.fl-endbox{background:var(--primary-soft,#eef2fb);border-radius:12px;padding:12px 14px;font-size:.9rem;margin-top:8px}
+.bm-intro{font-size:.85rem;color:#3c4a66;background:var(--primary-soft,#eef2fb);border-radius:12px;padding:12px 14px;margin:10px 0}
+.bm-total{font-size:1.2rem;font-weight:800;color:var(--primary,#2e63c9);margin:6px 0 12px}
+.bm-row{margin-bottom:10px}
+.bm-name{font-weight:700;font-size:.88rem}
+.bm-bar{height:8px;background:#e4e9f2;border-radius:6px;overflow:hidden;margin:4px 0}
+.bm-bar span{display:block;height:100%;background:linear-gradient(90deg,#2e63c9,#1a9e5c)}
+.bm-det{font-size:.78rem;color:#5b6b88}
+.bm-note{font-size:.85rem;background:#fffbe8;border:1px solid #e8d48a;border-radius:12px;padding:12px 14px;margin-top:12px}
 </style>
 </head>
 <body>
@@ -1718,7 +1742,7 @@ LEVELS.forEach(id=>{
 ============================================================ */
 const solved={};
 const sessions={};
-const state={validated:0,surprise:{active:false,count:0},stats:{},identity:{},history:[],vis:{spires:0}};
+const state={validated:0,surprise:{active:false,count:0},stats:{},identity:{},history:[],vis:{spires:0},flash:{cards:{},log:[],days:[]}};
 try{
   const save=localStorage.getItem("devlit5");
   if(save){
@@ -1728,6 +1752,7 @@ try{
     state.validated=Math.max(0,Math.min(LEVELS.length,data.validated||0));
     if(data.stats&&typeof data.stats==="object")state.stats=data.stats;
     if(data.vis&&typeof data.vis==="object")state.vis={spires:Math.max(0,Math.floor(data.vis.spires)||0)};
+    if(data.flash&&typeof data.flash==="object")state.flash=data.flash;
   if(data.identity&&typeof data.identity==="object")state.identity=data.identity;
   if(Array.isArray(data.history))state.history=data.history.filter(r=>r&&typeof r.start==="number"&&r.z);
   if(state.history.length>300)state.history=state.history.slice(-300);
@@ -1742,7 +1767,7 @@ function persist(){
     LEVELS.forEach(id=>{if(sessions[id])s[id]=sessions[id];});
     if(sessions[SUR])s[SUR]=sessions[SUR];
     if(sessions[VIS])s[VIS]=sessions[VIS];
-    localStorage.setItem("devlit5",JSON.stringify({solved:solved,sessionsSaved:s,validated:state.validated,surprise:state.surprise,stats:state.stats,identity:state.identity,history:state.history,vis:state.vis}));
+    localStorage.setItem("devlit5",JSON.stringify({solved:solved,sessionsSaved:s,validated:state.validated,surprise:state.surprise,stats:state.stats,identity:state.identity,history:state.history,vis:state.vis,flash:state.flash}));
   }catch(e){}
 }
 function solvedCount(zid){return (sessions[zid]||[]).filter((_,i)=>solved[zid+"-"+i]).length;}
@@ -1872,11 +1897,12 @@ function makeQuestion(zid,i,item){
     shuffle(uniq).forEach(txt=>{
       const b=document.createElement("button");
       b.textContent=txt;
+      if(txt===correct)b.classList.add("__good");
       b.addEventListener("click",()=>{if(txt===correct)succeed();else fail();});
       wrap.appendChild(b);
     });
     body.appendChild(wrap);
-    reveal=()=>{wrap.querySelectorAll("button").forEach(b=>{b.disabled=true;if(b.textContent===item.opts[item.ans])b.classList.add("good");});};
+    reveal=()=>{wrap.querySelectorAll("button").forEach(b=>{b.disabled=true;if(b.classList.contains("__good"))b.classList.add("good");});};
   }
   else if(item.t==="mcqin"){
     const wrap=document.createElement("div");
@@ -1885,6 +1911,7 @@ function makeQuestion(zid,i,item){
     shuffle([...new Set(item.opts)]).forEach(txt=>{
       const b=document.createElement("button");
       b.textContent=txt;
+      if(txt===correct)b.classList.add("__good");
       b.addEventListener("click",()=>{if(txt===correct)succeed();else fail();});
       wrap.appendChild(b);
     });
@@ -1911,7 +1938,7 @@ function makeQuestion(zid,i,item){
     }
     btn.addEventListener("click",check);
     input.addEventListener("keydown",e=>{if(e.key==="Enter")check();});
-    reveal=()=>{wrap.querySelectorAll("button").forEach(b=>{b.disabled=true;if(b.textContent===correct)b.classList.add("good");});
+    reveal=()=>{wrap.querySelectorAll("button").forEach(b=>{b.disabled=true;if(b.classList.contains("__good"))b.classList.add("good");});
       input.value=correct;input.disabled=true;btn.disabled=true;};
   }
   else if(item.t==="tf"){
@@ -2241,6 +2268,9 @@ function buildMenu(validated,sur){
   grp("🎯 Finalité");
   item("📄 Bilan de progression (PDF)",true,()=>bilanPDF(),' <span class="st">paliers traités</span>');
   item("🏆 Certificat de maîtrise",validated===LEVELS.length&&!sur,()=>scrollToEl("cert"));
+  grp("🎴 Mémorisation et notation");
+  item("🎴 Flashcards",true,()=>openFlash(),' <span class="st">'+(typeof flashBadge==="function"?flashBadge():"prêtes")+'</span>');
+  item("📊 Barème sur 20",true,()=>openBareme(),' <span class="st">'+(typeof noteTxt==="function"?noteTxt():"notation")+'</span>');
 }
 
 function toast(msg){
@@ -2406,6 +2436,7 @@ function bilanPDF(){
   const doneQ=LEVELS.reduce((s,id)=>s+solvedCount(id),0);
   const glob=Math.round(100*doneQ/totalQ);
   line1("Progression globale : "+glob+" %   -   Paliers validés : "+state.validated+"/"+LEVELS.length,11,true,"0.15 0.18 0.45");
+  line1("Note estimée (barème sur 20) : "+(typeof noteTxt==="function"?noteTxt():"--")+"   -   détail : menu 📊 Barème et dernières pages du bilan",10.5,true,"0.1 0.55 0.3");
   ensure(10);rect(MG,y-5,PW-2*MG,1.2,"0.6 0.65 0.85");y-=14;
 
   const treated=LEVELS.slice(0,Math.max(1,Math.min(LEVELS.length,state.validated+1)));
@@ -2455,6 +2486,46 @@ function bilanPDF(){
     y-=8;
     ensure(4);rect(MG,y-2,PW-2*MG,0.7,"0.75 0.78 0.88");y-=12;
   });
+  /* ==== MODULE v1 : FLASHCARDS + RÉGULARITÉ + NOTE SUR 20 ==== */
+  (function(){
+    const f=(typeof flStats==="function")?flStats():{total:0,seen:0,ok:0,err:0,tot:0,rate:null,mastered:0};
+    const evo=(typeof flEvolution==="function")?flEvolution():null;
+    const n=(typeof noteSur20==="function")?noteSur20():{total:0,A:0,B:0,C:0,D:0,days:[],flash:f};
+    newPage();
+    center("FLASHCARDS : MÉMORISATION DES NOTIONS",15,true,"0.15 0.18 0.45");
+    line1("Chaque carte couvre une sous-notion élémentaire du document, en ordre aléatoire.",9,false,"0.4 0.4 0.5");
+    line1("Les réponses enregistrées (je savais / à revoir) et leur évolution comptent dans la note.",9,false,"0.4 0.4 0.5");
+    y-=4;
+    line1("Cartes vues : "+f.seen+" / "+f.total+"   -   cartes bien sues : "+f.mastered,10.5,true,"0.15 0.18 0.45");
+    line1("Bonnes réponses : "+(f.rate==null?"--":Math.round(100*f.rate)+" %")+"  ("+f.ok+" correctes, "+f.err+" à revoir)",10,false,"0.15 0.15 0.2");
+    if(evo){
+      line1("Évolution de l'adéquation des réponses (première moitié -> seconde moitié des tentatives) :",9.5,true,"0.25 0.3 0.4");
+      line1("   "+Math.round(100*evo.early)+" %  ->  "+Math.round(100*evo.late)+" %"+(evo.delta>0?"   (progression constatée)":"   (stable : à retravailler)"),9.5,false,evo.delta>0?"0.1 0.55 0.3":"0.8 0.2 0.15");
+    }else{
+      line1("Évolution de l'adéquation : mesurée dès que 10 cartes au moins ont été jouées.",9.5,false,"0.55 0.55 0.6");
+    }
+    y-=6;
+    line1("RÉGULARITÉ DU TRAVAIL",10,true,"0.15 0.18 0.45");
+    line1("Jours actifs distincts : "+n.days.length+(n.days.length>=7?"   (plafond atteint)":"   (plafond : 7 jours)"),9.5,false,"0.15 0.15 0.2");
+    if(n.days.length>=2){
+      const span=Math.round((new Date(n.days[n.days.length-1])-new Date(n.days[0]))/86400000);
+      line1("Étalement : "+span+" jour(s) entre la première et la dernière activité de travail.",9.5,false,"0.15 0.15 0.2");
+    }else{
+      line1("Étalement : répartir le travail sur plusieurs jours rapporte des points (menu Barème).",9.5,false,"0.55 0.55 0.6");
+    }
+    y-=6;
+    line1("NOTE SUR 20 (BARÈME PROPRE AU DOCUMENT)",12,true,"0.15 0.18 0.45");
+    const rows=[["A. Maîtrise des paliers",n.A,6],["B. Exercices du parcours",n.B,5],["C. Flashcards (mémorisation et évolution)",n.C,4],["D. Régularité de l'investissement",n.D,5]];
+    rows.forEach(r=>{line1(r[0]+" : "+String(Math.round(r[1]*10)/10).replace(".",",")+" / "+r[2]+" points",10,false,"0.15 0.15 0.2",8);});
+    ensure(14);
+    rect(MG,y-16,PW-2*MG,16,"0.23 0.31 0.85");
+    txt("NOTE ESTIMÉE : "+String(Math.round(n.total*10)/10).replace(".",",")+" / 20",MG+8,y-11.5,11,true,"1 1 1");
+    y-=22;
+    line1("Ce barème récompense l'investissement régulier et l'acquisition profonde : répartir le",9,false,"0.4 0.4 0.5");
+    line1("travail sur plusieurs jours, réussir les exercices, mémoriser les sous-notions par les",9,false,"0.4 0.4 0.5");
+    line1("flashcards et progresser au fil des répétitions comptent bien plus qu'un travail unique",9,false,"0.4 0.4 0.5");
+    line1("fait en très peu de temps. La mémoire consolide les notions entre les séances.",9,false,"0.4 0.4 0.5");
+  })();
   /* dernière page : tableau des sessions — date, horaire, durée d'activité
      et points abordés, dans l'ordre chronologique */
   const hist=(state.history||[]).filter(r=>r&&((r.points&&r.points.length)||r.dur>0));
@@ -2570,6 +2641,400 @@ refresh();
   });
 })();
 window.__BANKS__=BANKS;window.__SESSIONS__=sessions;window.__ZONES__=zones;window.__STATE__=state;
+
+</script>
+
+<script>
+/* Module flashcards + barème + fractions empilées */
+const FLA_TITLE="Développer une expression littérale";
+const FLA_BMINTRO="Barème propre à ce document. Il récompense la progression palier par palier, la qualité des réponses, la mémorisation par flashcards et surtout la <b>régularité</b> : répartir le travail sur plusieurs jours vaut bien plus que tout faire d'un coup. Chaque composante est détaillée ci-dessous avec tes points actuels.";
+const FLASH=[
+/* ---- Palier 1 ---- */
+{id:"p1-1",pal:1,notion:"Vocabulaire : terme, coefficient, degré",q:"Dans l'expression 3x² − 5x + 7, nomme les termes, leurs coefficients et le degré de l'expression.",a:"Termes : 3x², −5x, 7. Coefficients : 3, −5, 7. Degré : 2 (le plus grand exposant de x)."},
+{id:"p1-2",pal:1,notion:"Formes d'une expression",q:"Quelles sont les différences entre forme factorisée, forme développée, forme réduite et forme ordonnée ?",a:"Factorisée : produit de facteurs. Développée : somme de termes. Réduite : termes semblables regroupés. Ordonnée : puissances de x décroissantes."},
+{id:"p1-3",pal:1,notion:"Principe : équivalence des formes",q:"Pourquoi développer une expression ne change-t-il pas sa valeur ?",a:"On applque la distributivité, qui est une égalité : les deux formes représentent <b>le même nombre</b> pour toute valeur de x."},
+{id:"p1-4",pal:1,notion:"Termes semblables",q:"Quels termes peut-on regrouper dans 5x² + 3x − 2x² + x ?",a:"Les termes semblables : 5x² − 2x² = 3x² et 3x + x = 4x → 3x² + 4x. Jamais x² avec x."},
+{id:"p1-5",pal:1,notion:"Vérification numérique",q:"Comment vérifier un développement sans le refaire ?",a:"On remplace x par une valeur simple (0, 1 ou 2) dans les deux formes : les résultats doivent être égaux."},
+{id:"p1-6",pal:1,notion:"Expressions à plusieurs variables",q:"Comment développer et réduire 2(x + y) + 3(x − y) ?",a:"2x + 2y + 3x − 3y = 5x − y : on distribue puis on regroupe les termes semblables, variable par variable."},
+/* ---- Palier 2 ---- */
+{id:"p2-1",pal:2,notion:"Distributivité par un nombre",q:"Développe k(a + b) et k(a − b).",a:"k(a + b) = ka + kb ; k(a − b) = ka − kb. Exemple : 3(2x + 5) = 6x + 15."},
+{id:"p2-2",pal:2,notion:"Distributivité par x",q:"Développe x(2x − 3) et x²(x + 4).",a:"x(2x − 3) = 2x² − 3x ; x²(x + 4) = x³ + 4x². Le facteur distribué multiplie chaque terme."},
+{id:"p2-3",pal:2,notion:"Signes et pièges",q:"Quel est le piège du signe dans −2(x − 7) ?",a:"Le −2 multiplie <b>chaque</b> terme : −2x + 14, et jamais −2x − 14."},
+{id:"p2-4",pal:2,notion:"Coefficients fractions et racines",q:"Développe \\dfrac{1}{2}(4x − 6) puis √3(√3x + 2).",a:"\\dfrac{1}{2}(4x − 6) = 2x − 3 ; √3(√3x + 2) = 3x + 2√3."},
+/* ---- Palier 3 ---- */
+{id:"p3-1",pal:3,notion:"Réduire des produits de monômes",q:"Réduis x·x, x²·x et x·x³.",a:"x·x = x² ; x²·x = x³ ; x·x³ = x⁴. On <b>additionne les exposants</b>."},
+{id:"p3-2",pal:3,notion:"Piège : x + x n'est pas x²",q:"Que valent x + x et x·x ?",a:"x + x = 2x (addition des coefficients), x·x = x² (addition des exposants). Ne jamais confondre."},
+{id:"p3-3",pal:3,notion:"Ordonner et repérer le degré",q:"Ordonne et donne le degré de 3 − 2x³ + 5x − x⁴.",a:"−x⁴ − 2x³ + 5x + 3 : degré 4, coefficient dominant −1."},
+{id:"p3-4",pal:3,notion:"Réduction complète",q:"Réduis complètement 4x² − 2x(x − 3) + x.",a:"4x² − 2x² + 6x + x = 2x² + 7x : on développe d'abord, puis on regroupe."},
+/* ---- Palier 4 ---- */
+{id:"p4-1",pal:4,notion:"Double distributivité",q:"Développe (a + b)(c + d).",a:"ac + ad + bc + bd : chaque terme de la première parenthèse multiplie chaque terme de la seconde (4 produits)."},
+{id:"p4-2",pal:4,notion:"Compter les produits",q:"Combien de produits avant réduction dans (x + 2)(x + 5) ? Et dans (a+b)(c+d)(e+f) ?",a:"2 × 2 = 4 produits : x² + 5x + 2x + 10. Trois facteurs : 2 × 2 × 2 = 8 produits."},
+{id:"p4-3",pal:4,notion:"Degré d'un produit",q:"Quel est le degré du produit (x² + 1)(x³ + 2x) avant réduction, et pourquoi ?",a:"Degré 5 : le terme de plus haut degré est x²·x³ = x⁵ (on additionne les exposants des facteurs dominants)."},
+{id:"p4-4",pal:4,notion:"Soustraction de produits",q:"Développe (x + 3)(x − 1) − (x − 4)(x + 2).",a:"x² + 2x − 3 − (x² − 2x − 8) = x² + 2x − 3 − x² + 2x + 8 = 4x + 5 : le − devant la parenthèse change <b>tous</b> les signes."},
+{id:"p4-5",pal:4,notion:"Facteur devant",q:"Développe 2(3x + 1)(x − 5).",a:"On peut multiplier d'abord les parenthèses : (3x + 1)(x − 5) = 3x² − 14x − 5, puis ×2 : 6x² − 28x − 10."},
+{id:"p4-6",pal:4,notion:"Vérification d'un produit",q:"Comment vérifier (x + 2)(x + 3) = x² + 5x + 6 ?",a:"Substituer x = 1 : 3 × 4 = 12 et 1 + 5 + 6 = 12 ✓. Puis x = 0 : 2 × 3 = 6 et 6 ✓."},
+/* ---- Palier 5 ---- */
+{id:"p5-1",pal:5,notion:"Carré d'une somme",q:"Développe (a + b)².",a:"a² + 2ab + b². Jamais a² + b² : le <b>double produit</b> 2ab est obligatoire."},
+{id:"p5-2",pal:5,notion:"Carré d'une différence",q:"Développe (a − b)².",a:"a² − 2ab + b² : seul le terme central change de signe par rapport à (a + b)²."},
+{id:"p5-3",pal:5,notion:"Différence de carrés",q:"Développe (a + b)(a − b).",a:"a² − b² : les produits croisés s'annulent. C'est la seule identité « sans milieu »."},
+{id:"p5-4",pal:5,notion:"Cube d'une somme",q:"Développe (a + b)³.",a:"a³ + 3a²b + 3ab² + b³ : construit avec le triangle de Pascal 1-3-3-1."},
+{id:"p5-5",pal:5,notion:"Choisir la bonne identité",q:"Quel indice distingue (x + 3)(x − 3), (x + 3)² et (x − 3)² ?",a:"Mêmes termes avec signes opposés → différence de carrés ; deux fois le même terme → carré (signe du milieu = produit des signes)."},
+{id:"p5-6",pal:5,notion:"Identités et racines carrées",q:"Développe (√5 + 2)² et (√7 − 1)(√7 + 1).",a:"5 + 4√5 + 4 = 9 + 4√5 ; et 7 − 1 = 6 : (√a)² = a suffit à conclure."},
+/* ---- Palier 6 ---- */
+{id:"p6-1",pal:6,notion:"Produit de puissances",q:"Règle pour xᵐ · xⁿ, et pour (xᵐ)ⁿ ?",a:"xᵐ · xⁿ = x^(m+n) ; (xᵐ)ⁿ = x^(mn). On additionne les exposants dans un produit, on les multiplie dans une puissance de puissance."},
+{id:"p6-2",pal:6,notion:"Quotient de puissances",q:"Simplifie \\dfrac{x⁵}{x²} et \\dfrac{x²}{x⁵}.",a:"\\dfrac{x⁵}{x²} = x³ ; \\dfrac{x²}{x⁵} = x⁻³ = \\dfrac{1}{x³}. On soustrait les exposants."},
+{id:"p6-3",pal:6,notion:"Puissances négatives et nulle",q:"Que valent x⁰, x⁻ᵏ et 3⁻² ?",a:"x⁰ = 1 (x ≠ 0) ; x⁻ᵏ = \\dfrac{1}{xᵏ} ; 3⁻² = \\dfrac{1}{9}."},
+{id:"p6-4",pal:6,notion:"Fractions et coefficients rationnels",q:"Développe \\dfrac{2}{3}(6x² − 9x).",a:"\\dfrac{2}{3}·6x² − \\dfrac{2}{3}·9x = 4x² − 6x : on simplifie avant de multiplier."},
+{id:"p6-5",pal:6,notion:"Radicaux",q:"Règles pour √a · √b et (√a)² ?",a:"√a · √b = √(ab) et (√a)² = a (avec a ≥ 0, b ≥ 0). Exemple : 2√3 · 5√3 = 30."},
+/* ---- Palier 7 ---- */
+{id:"p7-1",pal:7,notion:"Combiner identités et distributivité",q:"Développe (x + 1)²(x − 2).",a:"(x² + 2x + 1)(x − 2) = x³ − 2x² + 2x² − 4x + x − 2 = x³ − 3x − 2."},
+{id:"p7-2",pal:7,notion:"Soustraction de parenthèses",q:"Développe 3x − (2x − 1)(x + 4).",a:"3x − (2x² + 8x − x − 4) = 3x − 2x² − 7x + 4 = −2x² − 4x + 4."},
+{id:"p7-3",pal:7,notion:"Polynômes composés de degré 3",q:"Développe (x² + x − 1)(x² − 2).",a:"x⁴ − 2x² + x³ − 2x − x² + 2 = x⁴ + x³ − 3x² − 2x + 2 : 6 produits, puis réduction."},
+{id:"p7-4",pal:7,notion:"Méthode générale",q:"Quelle est la méthode complète pour un développement difficile ?",a:"1) Choisir l'outil (distributivité, identité). 2) Développer sans sauter de produits. 3) Réduire et ordonner. 4) Vérifier numériquement."},
+{id:"p7-5",pal:7,notion:"Radicaux et fractions en synthèse",q:"Développe (√2x + \\dfrac{1}{2})².",a:"2x² + 2·√2x·\\dfrac{1}{2} + \\dfrac{1}{4} = 2x² + √2x + \\dfrac{1}{4}."},
+{id:"p7-6",pal:7,notion:"Vrai-faux de synthèse",q:"Vrai ou faux : (a + b)² = a² + b² ; 2(x + 3) = 2x + 3 ; x·x⁵ = x⁶ ?",a:"Faux, faux, vrai. (a + b)² = a² + 2ab + b² ; 2(x + 3) = 2x + 6 ; on additionne bien les exposants."}
+];
+
+/* ============================================================
+   MODULE COMMUN v1 : fractions empilées (\dfrac), flashcards,
+   barème sur 20 et note intégrée au bilan.
+   Inséré à la fin du script principal de chaque document.
+============================================================ */
+/* ---------- 1. Rendu \dfrac : fractions empilées ---------- */
+const DFR_MATHCHARS="0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿᵏ′√.";
+const DFR_SUP="⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿᵏ′";
+function dfrSup(s){let n="";for(const ch of s){if(DFR_SUP.indexOf(ch)>=0)n+=ch;else return n;}return n;}
+function dfrWord(s){return /^[a-zéèêëàâùûôîï]{2,}$/.test(s);}
+function dfrBoundary(ch){return ch===undefined||" ),.;:]+−-*×=<>^⟩⟩′".indexOf(ch)>=0||/\s/.test(ch);}
+function dfrNum(buf){
+  /* extrait le numérateur en fin de buf ; retourne [numérateur, longueur] ou null */
+  let i=buf.length,run="";
+  while(i>0&&DFR_MATHCHARS.indexOf(buf[i-1])>=0){run=buf[i-1]+run;i--;}
+  if(buf[i-1]===")"){
+    let j=i-1,depth=0;
+    while(j>=0){if(buf[j]===")")depth++;else if(buf[j]==="("){depth--;if(!depth)break;}j--;}
+    if(j<0)return null;
+    const grp=buf.slice(j,i);
+    if(grp.length>32)return null;
+    const num=grp+run;
+    if(!num)return null;
+    return [num,buf.length-j,j>0?buf[j-1]:""];
+  }
+  if(!run)return null;
+  if(run.length>14)return null;
+  if(dfrWord(run))return null;
+  return [run,run.length,i>0?buf[i-1]:""];
+}
+function dfrDen(s,j){
+  /* extrait le dénominateur à partir de s[j] ; retourne [dénominateur, longueur] ou null */
+  if(j>=s.length)return null;
+  if(s[j]==="("){
+    let k=j,depth=0;
+    while(k<s.length){if(s[k]==="(")depth++;else if(s[k]===")"){depth--;if(!depth){k++;break;}}k++;}
+    if(depth)return null;
+    const grp=s.slice(j,k);
+    if(grp.length>32)return null;
+    if(!dfrBoundary(s[k]))return null;
+    return [grp,k-j];
+  }
+  let k=j,run="";
+  while(k<s.length&&DFR_MATHCHARS.indexOf(s[k])>=0){run+=s[k];k++;}
+  if(!run)return null;
+  if(run.length>14)return null;
+  if(dfrWord(run))return null;
+  if(!dfrBoundary(s[k]))return null;
+  return [run,k-j];
+}
+function dfrHTML(nu,de){
+  return '<span class="dfr"><span class="nu">'+nu+'</span><span class="de">'+de+'</span></span>';
+}
+function dfrPieces(s){
+  /* découpe s en segments {t:texte} / {h:html fraction} */
+  const out=[];let buf="",i=0;
+  const pushBuf=()=>{if(buf){out.push({t:buf});buf="";}};
+  while(i<s.length){
+    if(s[i]==="\\"){ /* \dfrac{..}{..} explicite */
+      const m=/^\\dfrac\{/.exec(s.slice(i));
+      if(m){
+        let j=i+7,depth=1,nu="";
+        while(j<s.length&&depth){if(s[j]==="{")depth++;else if(s[j]==="}"){depth--;if(!depth)break;}nu+=s[j];j++;}
+        if(j<s.length&&s[j]==="}"&&s[j+1]==="{"){
+          j+=2;depth=1;let de="";
+          while(j<s.length&&depth){if(s[j]==="{")depth++;else if(s[j]==="}"){depth--;if(!depth)break;}de+=s[j];j++;}
+          if(j<s.length&&s[j]==="}"){
+            pushBuf();
+            out.push({h:dfrHTML(nu,de)});
+            i=j+1;continue;
+          }
+        }
+      }
+      buf+=s[i];i++;continue;
+    }
+    if(s[i]==="/"){
+      const num=dfrNum(buf);
+      if(num&&num[2]!=="^"){
+        const den=dfrDen(s,i+1);
+        if(den){
+          if(buf.length>num[1])out.push({t:buf.slice(0,buf.length-num[1])});
+          else if(buf)out.push({t:buf});
+          buf="";
+          out.push({h:dfrHTML(num[0],den[0])});
+          i=i+1+den[1];continue;
+        }
+      }
+    }
+    buf+=s[i];i++;
+  }
+  pushBuf();
+  return out;
+}
+function dfrProcessNode(node){
+  const pieces=dfrPieces(node.nodeValue);
+  if(pieces.length<2)return;
+  const frag=document.createDocumentFragment();
+  pieces.forEach(p=>{ if(p.h){const sp=document.createElement("span");sp.innerHTML=p.h;while(sp.firstChild)frag.appendChild(sp.firstChild);} else frag.appendChild(document.createTextNode(p.t)); });
+  try{node.parentNode.replaceChild(frag,node);}catch(e){}
+}
+function dfrEligible(node){
+  const p=node.parentNode;
+  if(!p||p.nodeType!==1)return false;
+  const el=p;
+  if(el.closest("script,style,textarea,input,svg"))return false;
+  if(el.closest("#menu,.signs-tbl,.level-status,.qstate,.st,.trapbadge,.stepbtn"))return false;
+  if(el.closest(".dfr"))return false;
+  return !!el.closest(".palier,.quiz-q,.fl-card,.bm-modal,#flBox");
+}
+function dfracify(root){
+  if(!root)return;
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode(n){return n.nodeValue&&n.nodeValue.length>1&&n.nodeValue.indexOf("/")>=0?1:2;}});
+  const list=[];
+  let n;while((n=walker.nextNode()))list.push(n);
+  list.forEach(x=>{if(dfrEligible(x))dfrProcessNode(x);});
+}
+/* ---------- 2. État flashcards ---------- */
+if(!state.flash||typeof state.flash!=="object")state.flash={cards:{},log:[],days:[]};
+if(!state.flash.cards)state.flash.cards={};
+if(!state.flash.log)state.flash.log=[];
+if(!state.flash.days)state.flash.days=[];
+function flDay(ts){const d=new Date(ts);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function flRecord(id,ok){
+  const now=Date.now();
+  const c=state.flash.cards[id]||(state.flash.cards[id]={ok:0,err:0,hist:[]});
+  if(ok)c.ok++;else c.err++;
+  c.hist.push([now,ok?1:0]);
+  if(c.hist.length>24)c.hist=c.hist.slice(-24);
+  state.flash.log.push([now,ok?1:0]);
+  if(state.flash.log.length>600)state.flash.log=state.flash.log.slice(-600);
+  const d=flDay(now);
+  if(state.flash.days.indexOf(d)<0){state.flash.days.push(d);state.flash.days.sort();}
+  persist();
+}
+function flStats(){
+  let seen=0,ok=0,err=0,mastered=0;
+  FLASH.forEach(c=>{
+    const s=state.flash.cards[c.id];
+    if(s&&(s.ok+s.err)>0){seen++;ok+=s.ok;err+=s.err;
+      const last=s.hist.length?s.hist[s.hist.length-1][1]:0;
+      if(s.ok>=2&&last)mastered++;
+    }
+  });
+  const tot=ok+err;
+  return {total:FLASH.length,seen,ok,err,tot,rate:tot?ok/tot:null,mastered};
+}
+function flEvolution(){
+  /* adéquation croissante : taux de la première moitié des tentatives vs la seconde */
+  const L=(state.flash.log||[]).filter(x=>Array.isArray(x)&&x.length===2);
+  if(L.length<10)return null;
+  const half=Math.floor(L.length/2);
+  const r1=L.slice(0,half).reduce((s,x)=>s+x[1],0)/half;
+  const r2=L.slice(half).reduce((s,x)=>s+x[1],0)/(L.length-half);
+  return {early:r1,late:r2,delta:Math.max(0,r2-r1)};
+}
+function flashBadge(){
+  const st=flStats();
+  return st.seen+"/"+st.total+" vues";
+}
+/* ---------- 3. Note sur 20 ---------- */
+function noteSur20(){
+  const N=LEVELS.length;
+  /* A. Maîtrise des paliers : 6 pts */
+  const a1=3*(state.validated/N);
+  let nAcq=0,nEval=0;
+  LEVELS.forEach(id=>{
+    (NOTIONS[id]||[]).forEach((nt,ni)=>{
+      const inf=notionInfo(id,ni);
+      if(inf&&inf.cat&&inf.cat!=="na"){nEval++;if(inf.cat==="acquis")nAcq++;}
+    });
+  });
+  const a2=nEval?3*(nAcq/nEval):0;
+  const A=a1+a2;
+  /* B. Qualité et volume des exercices : 5 pts */
+  const totalQ=LEVELS.reduce((s,id)=>s+SESSION_SIZE,0);
+  const doneQ=LEVELS.reduce((s,id)=>s+solvedCount(id),0);
+  let sok=0,serr=0;
+  Object.keys(state.stats).forEach(k=>{sok+=state.stats[k].ok||0;serr+=state.stats[k].err||0;});
+  const ans=sok+serr;
+  const exRate=ans?sok/ans:null;
+  const b1=2*Math.min(1,doneQ/totalQ);
+  const b2=exRate==null?0:3*exRate*Math.min(1,ans/20);
+  const B=b1+b2;
+  /* C. Flashcards : 4 pts (couverture 1, taux 1, évolution 2) */
+  const f=flStats();
+  const evo=flEvolution();
+  const c1=1*Math.min(1,f.seen/Math.max(1,f.total));
+  const c2=f.rate==null?0:1*f.rate*Math.min(1,(f.ok+f.err)/10);
+  const c3=evo?2*Math.min(1,evo.delta/Math.max(0.25,1-(evo.early||0.001))):0;
+  const C=c1+c2+c3;
+  /* D. Régularité : 5 pts (jours actifs 3, étalement 2) */
+  const days={};
+  (state.history||[]).forEach(r=>{if(r&&r.start)days[flDay(r.start)]=1;});
+  (state.flash.days||[]).forEach(d=>{days[d]=1;});
+  const dl=Object.keys(days).sort();
+  const d1=3*Math.min(1,dl.length/7);
+  const span=dl.length>=2?(new Date(dl[dl.length-1])-new Date(dl[0]))/86400000:0;
+  const d2=dl.length<2?0:2*Math.min(1,Math.min(span,14)/14);
+  const D=d1+d2;
+  const total=A+B+C+D;
+  return {total:Math.round(total*2)/2,A:a1+a2,a1:a1,a2:a2,B:b1+b2,b1:b1,b2:b2,C:c1+c2+c3,c1:c1,c2:c2,c3:c3,D:d1+d2,d1:d1,d2:d2,days:dl,exRate:exRate,ans:ans,doneQ:doneQ,totalQ:totalQ,flash:f,evo:evo,nAcq:nAcq,nEval:nEval};
+}
+function fmt2(x){return String(Math.round(x*10)/10).replace(".",",");}
+function noteTxt(){return fmt2(noteSur20().total)+" / 20";}
+/* ---------- 4. Interface Flashcards ---------- */
+let flDeck=[],flPos=0,flSessOk=0,flSessN=0;
+function flShuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function flOverlay(){
+  let ov=document.getElementById("flOverlay");
+  if(!ov){
+    ov=document.createElement("div");ov.id="flOverlay";
+    ov.innerHTML='<div id="flBox">'+
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">'+
+        '<div style="font-weight:800;color:var(--primary,#2e63c9);font-size:1.15rem">🎴 Flashcards — Développer une expression littérale</div>'+
+        '<button class="checkbtn" style="padding:6px 12px;font-size:.8rem" onclick="flClose()">Fermer ✖</button></div>'+
+      '<div id="flIntro" style="font-size:.82rem;color:#5b6b88;margin:8px 0 4px">Chaque carte interroge une sous-notion élémentaire du document. L\'ordre est totalement aléatoire à chaque partie. Tes réponses (je savais / à revoir) sont enregistrées et comptent dans le bilan PDF et la note sur 20.</div>'+
+      '<div id="flProg" style="font-size:.8rem;color:#5b6b88;font-weight:700;margin:6px 0"></div>'+
+      '<div id="flCard" onclick="flFlip()" title="Clique pour retourner la carte"></div>'+
+      '<div id="flBtns" style="display:flex;gap:10px;margin-top:14px"></div>'+
+      '<div id="flEnd" style="margin-top:10px"></div>'+
+    '</div>';
+    document.body.appendChild(ov);
+    ov.addEventListener("click",e=>{if(e.target===ov)flClose();});
+  }
+  return ov;
+}
+function flClose(){const ov=document.getElementById("flOverlay");if(ov)ov.classList.remove("on");}
+function flOpenDeck(){
+  flDeck=flShuffle(FLASH.map((c,i)=>i));
+  flPos=0;flSessOk=0;flSessN=0;
+  const ov=flOverlay();ov.classList.add("on");
+  document.getElementById("flEnd").innerHTML="";
+  flShow();
+}
+function flShow(){
+  const card=document.getElementById("flCard");
+  const btns=document.getElementById("flBtns");
+  if(flPos>=flDeck.length){
+    document.getElementById("flProg").textContent="";
+    card.innerHTML="";card.style.display="none";
+    btns.innerHTML="";
+    const f=flStats();
+    document.getElementById("flEnd").innerHTML=
+      '<div class="fl-endbox">🎉 Partie terminée : <b>'+flSessOk+' / '+flSessN+'</b> cartes sues.'+
+      (flSessN-flSessOk?' Repasse les cartes « à revoir » un autre jour pour bien les ancrer !':' Tout est ancré, bravo !')+
+      '<br>Cumul depuis le début : '+f.seen+' / '+f.total+' cartes vues, '+(f.rate==null?"--":Math.round(100*f.rate)+" %")+' de bonnes réponses.</div>';
+    return;
+  }
+  card.style.display="";
+  const c=FLASH[flDeck[flPos]];
+  document.getElementById("flProg").textContent="Carte "+(flPos+1)+" / "+flDeck.length+"   ·   Palier "+c.pal+"   ·   "+c.notion;
+  card.className="";
+  card.innerHTML='<div class="fl-face"><div class="fl-tag">Question</div><div class="fl-q">'+c.q+'</div><div class="fl-hint">Clique pour afficher la réponse</div></div>';
+  btns.innerHTML="";
+  dfracify(card);
+}
+function flFlip(){
+  const card=document.getElementById("flCard");
+  if(!card||!card.innerHTML||card.style.display==="none")return;
+  const c=FLASH[flDeck[flPos]];
+  if(card.querySelector(".fl-a"))return;
+  card.innerHTML='<div class="fl-face"><div class="fl-tag">Question</div><div class="fl-q">'+c.q+'</div></div>'+
+                 '<div class="fl-face fl-aface"><div class="fl-tag ans">Réponse</div><div class="fl-a">'+c.a+'</div></div>';
+  document.getElementById("flBtns").innerHTML=
+    '<button class="checkbtn" style="background:#c13b3b" onclick="flAnswer(0)">❌ À revoir</button>'+
+    '<button class="checkbtn" style="background:#177a45" onclick="flAnswer(1)">✅ Je savais</button>';
+  dfracify(card);
+}
+function flAnswer(ok){
+  const c=FLASH[flDeck[flPos]];
+  flRecord(c.id,!!ok);
+  flSessN++;if(ok)flSessOk++;
+  flPos++;
+  flShow();
+  try{buildMenu();}catch(e){}
+}
+function openFlash(){
+  const ov=flOverlay();ov.classList.add("on");
+  document.getElementById("flEnd").innerHTML="";
+  document.getElementById("flCard").style.display="none";
+  document.getElementById("flBtns").innerHTML="";
+  const f=flStats();
+  const evo=flEvolution();
+  document.getElementById("flProg").textContent="";
+  document.getElementById("flEnd").innerHTML=
+    '<div class="fl-endbox">'+f.total+' cartes couvrant toutes les sous-notions élémentaires du document.'+
+    ' Déjà vues : <b>'+f.seen+' / '+f.total+'</b> · bonnes réponses : <b>'+(f.rate==null?"--":Math.round(100*f.rate)+" %")+'</b>'+
+    (evo?' · évolution : '+Math.round(100*evo.early)+' % → '+Math.round(100*evo.late)+' %':'')+
+    '</div><div style="text-align:center;margin-top:12px"><button class="checkbtn" onclick="flOpenDeck()">▶️ Lancer une partie ('+f.total+' cartes, ordre aléatoire)</button></div>';
+}
+/* ---------- 5. Barème sur 20 ---------- */
+function openBareme(){
+  let ov=document.getElementById("bmOverlay");
+  if(!ov){
+    ov=document.createElement("div");ov.id="bmOverlay";
+    ov.innerHTML='<div id="bmBox">'+
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">'+
+      '<div style="font-weight:800;color:var(--primary,#2e63c9);font-size:1.15rem">📊 Barème sur 20 — Développer une expression littérale</div>'+
+      '<button class="checkbtn" style="padding:6px 12px;font-size:.8rem" onclick="bmClose()">Fermer ✖</button></div>'+
+      '<div class="bm-intro">Barème propre à ce document. Il récompense la progression palier par palier, la qualité des réponses, la mémorisation par flashcards et surtout la <b>régularité</b> : répartir le travail sur plusieurs jours vaut bien plus que tout faire d\'un coup. Chaque composante est détaillée ci-dessous avec tes points actuels.</div>'+
+      '<div id="bmBody"></div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener("click",e=>{if(e.target===ov)bmClose();});
+  }
+  const n=noteSur20();
+  const rows=[
+    ["A. Maîtrise des paliers",6,n.A,
+     "Paliers validés ("+state.validated+"/"+LEVELS.length+") : "+fmt2(n.a1)+" pts sur 3 ; notions acquises ("+n.nAcq+"/"+Math.max(1,n.nEval)+" évaluées) : "+fmt2(n.a2)+" pts sur 3."],
+    ["B. Exercices du parcours",5,n.B,
+     "Volume traité ("+n.doneQ+"/"+n.totalQ+") : "+fmt2(n.b1)+" pts sur 2 ; taux de réussite "+(n.exRate==null?"--":Math.round(100*n.exRate)+" %")+" : "+fmt2(n.b2)+" pts sur 3."],
+    ["C. Flashcards (mémorisation)",4,n.C,
+     "Cartes vues ("+n.flash.seen+"/"+n.flash.total+") : "+fmt2(n.c1)+" pt ; bonnes réponses "+(n.flash.rate==null?"--":Math.round(100*n.flash.rate)+" %")+" : "+fmt2(n.c2)+" pt ; évolution de l\'adéquation "+(n.evo?"("+Math.round(100*n.evo.early)+" % → "+Math.round(100*n.evo.late)+" %)":"(pas encore assez de parties)")+" : "+fmt2(n.c3)+" pts sur 2."],
+    ["D. Régularité de l\'investissement",5,n.D,
+     "Jours actifs distincts ("+n.days.length+") : "+fmt2(n.d1)+" pts sur 3 (plafond à 7 jours) ; étalement du travail sur au moins deux semaines : "+fmt2(n.d2)+" pts sur 2."]
+  ];
+  let html='<div class="bm-total">Note actuelle : <b>'+fmt2(n.total)+' / 20</b></div>';
+  rows.forEach(r=>{
+    const pct=Math.round(100*r[2]/r[1]);
+    html+='<div class="bm-row"><div class="bm-name">'+r[0]+' — '+fmt2(r[2])+' / '+r[1]+' pts</div>'+
+      '<div class="bm-bar"><span style="width:'+pct+'%"></span></div><div class="bm-det">'+r[3]+'</div></div>';
+  });
+  html+='<div class="bm-note"><b>Conseil de méthode :</b> répartis plutôt ton travail sur plusieurs jours — par exemple 15 à 25 minutes par jour, plusieurs fois dans la semaine. Un travail régulier multiplie les points A, C et D : les notions s\'ancrent durablement, les flashcards progressent partie après partie, et les jours actifs s\'accumulent. Tout faire d\'un coup en une seule soirée donne au contraire D ≈ 0 et laisse peu de traces : la mémoire consolide les notions pendant les nuits qui suivent les séances. La note récompense l\'investissement régulier et l\'acquisition profonde, pas la vitesse.</div>';
+  document.getElementById("bmBody").innerHTML=html;
+  ov.classList.add("on");
+  dfracify(document.getElementById("bmBox"));
+}
+function bmClose(){const ov=document.getElementById("bmOverlay");if(ov)ov.classList.remove("on");}
+/* ---------- 6. Rendu initial + observation ---------- */
+try{
+  dfracify(document.body);
+  const mo=new MutationObserver(muts=>{
+    let need=false;
+    muts.forEach(m=>{m.addedNodes.forEach(nd=>{if(nd.nodeType===1||nd.nodeType===3)need=true;});});
+    if(need){mo.disconnect();dfracify(document.body);reconnect();}
+  });
+  let moT=null;
+  function reconnect(){clearTimeout(moT);moT=setTimeout(()=>{try{mo.observe(document.body,{childList:true,subtree:true});}catch(e){}},250);}
+  reconnect();
+}catch(e){}
+try{buildMenu();}catch(e){}
 
 </script>
 <script>

@@ -1965,17 +1965,27 @@ function chargerComs(marquerVus) {
   fetchTexte(cheminComs()).then(function (t) {
     var lignes = t.split(/\r?\n/).filter(function (l) { return l.indexOf('AVISC|') === 0; });
     if (!k) return [];
-    return Promise.all(lignes.map(function (l) {
-      var p = l.split('|');
-      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: PSUP._internes.unb64(p[1]) }, k, PSUP._internes.unb64(p[2]))
-        .then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); })
-        .catch(function () { return null; });
-    }));
+    return k.then(function (cle) {
+      return Promise.all(lignes.map(function (l) {
+        var p = l.split('|');
+        return crypto.subtle.decrypt({ name: 'AES-GCM', iv: PSUP._internes.unb64(p[1]) }, cle, PSUP._internes.unb64(p[2]))
+          .then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); })
+          .catch(function () { return null; });
+      }));
+    });
   }).then(function (cs) {
     var coms = (cs || []).filter(function (c) { return c && c.t; });
     coms.sort(function (a, b) { return (a.d || '').localeCompare(b.d || ''); });
     var bilans = coms.filter(function (c) { return c.b; });
-    var simples = coms.filter(function (c) { return !c.b; });
+    if (bilans.length > 1) bilans = [bilans[bilans.length - 1]];
+    var dejaLus = {};
+    var simples = coms.filter(function (c) { return !c.b; }).filter(function (c) {
+      var cle = (c.a || '') + '|' + c.t;
+      if (dejaLus[cle]) return false;
+      dejaLus[cle] = true; return true;
+    });
+    coms = bilans.concat(simples);
+    coms.sort(function (a, b) { return (a.d || '').localeCompare(b.d || ''); });
     $('bilansZone').hidden = !bilans.length;
     $('bilansListe').innerHTML = bilans.map(function (c) {
       var d = (c.d || '').slice(0, 16).replace('T', ' à ');
@@ -2000,7 +2010,7 @@ function chargerComs(marquerVus) {
     if (marquerVus) { try { localStorage.setItem(cleVus(), String(coms.length)); } catch (e) {} }
   }).catch(function () {
     $('comsListe').innerHTML = ET.cc ?
-      '<div class="msg warn">Aucun commentaire publié pour l\'instant.</div>' :
+      '<div class="msg warn">Aucun commentaire publié pour l\'instant. Si un commentaire vient d\'être publié, attendez une à deux minutes (délai de diffusion du site) puis cliquez à nouveau sur Actualiser.</div>' :
       '<div class="msg warn">Enregistrez votre fiche (onglet 🔐 Enregistrer) pour pouvoir recevoir des commentaires.</div>';
     $('comsStatut').textContent = '';
     $('bilansZone').hidden = true;

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Relance 2026-12-12
 Bandeau « Droits d'auteur » v1 - ajout idempotent sur tous les fichiers HTML du depot.
 
 - Insere en bas de chaque page (avant </body>, sinon avant </html>, sinon a la fin)
@@ -15,6 +14,7 @@ Bandeau « Droits d'auteur » v1 - ajout idempotent sur tous les fichiers HTML d
 - Ne touche a rien d'autre (le snippet de suivi CountAPI est conserve tel quel).
 - Idempotent : relancer ne change rien (marqueur DROITS_AUTEUR v1).
 - Le bloc insere est en ASCII pur (entites HTML) : compatible tout encodage.
+Relance 2026-12-13
 """
 import os
 import datetime

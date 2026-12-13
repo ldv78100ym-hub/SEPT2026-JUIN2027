@@ -114,7 +114,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
     <div class="sub">Lecture des fiches que le professeur vous a partagées, co-évaluation du guidage et commentaires
     signés aux élèves — tout se déchiffre dans votre navigateur, rien ne circule en clair.<br>
     Vous ne pouvez pas modifier les fiches : elles restent chiffrées pour l'élève et le professeur.</div>
-    <div class="sub" style="font-size:.72rem">Console <b>v18</b> · publiée le 13/12/2026 à 08:55</div>
+    <div class="sub" style="font-size:.72rem">Console <b>v19</b> · publiée le 13/12/2026 à 09:12</div>
   </div>
 </header>
 
@@ -195,6 +195,11 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
 <!-- ================= IMPLICATION ================= -->
 <!-- ================= REGLAGES ================= -->
 <div id="tab-reglages" hidden>
+  <div class="card" id="cardCxLocal">
+    <h2>🕘 Historique de vos connexions à cette console</h2>
+    <p class="sub">Chaque ouverture de cette console est enregistrée ici (date d&#39;ouverture, durée), <b>uniquement dans ce navigateur</b> : la liste ne quitte jamais cet ordinateur. La console signale aussi discrètement vos connexions au relais de l&#39;équipe (sous forme de code anonyme, sans votre nom) si le relais est configuré dans les réglages.</p>
+    <div id="cxLocalZone"></div>
+  </div>
   <div class="card">
     <h2>⚙️ Réglages</h2>
     <label>Adresse du relais (donnée par le professeur)</label>
@@ -503,8 +508,8 @@ var PSUP = (function () {
 })();
 </script>
 <script>
-var VERSION_NUM = 18;
-var VERSION_TXT = 'v18 · publiée le 13/12/2026 à 08:55 (heure de Paris)';
+var VERSION_NUM = 19;
+var VERSION_TXT = 'v19 · publiée le 13/12/2026 à 09:12 (heure de Paris)';
 function lireVersionTexte(page) {
   var p = page.indexOf('var VERSION_TXT = ');
   if (p < 0) return '';
@@ -2165,8 +2170,142 @@ $('btnMajPlusTard').onclick = function () {
   try { if (DERNIERE_VERSION_VUE) localStorage.setItem('col_maj_plus_tard', DERNIERE_VERSION_VUE); } catch (e) {}
   $('alerteMaj').hidden = true;
 };
+/* ================= [v19] Connexions : DEBUT ================= */
+var CX_EST_PROF = false;
+function CX_NOM() { var c = $("colNom"); return (c && c.value ? c.value : "Équipe"); }
+function CX_REL() { var u = $("regRelais"), m = $("regMdp"); return { url: (u ? u.value.trim() : ""), mdp: (m ? m.value : "") }; }
+function cxNormaliserNom(n) {
+  return String(n || "").trim().replace(/\s+/g, " ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+function cxDureeTxt(s) {
+  s = Math.max(0, Math.round(Number(s) || 0));
+  if (s < 60) return s + " s";
+  var m = Math.floor(s / 60);
+  if (m < 60) return m + " min" + (s % 60 ? " " + (s % 60) + " s" : "");
+  var h = Math.floor(m / 60);
+  var rm = m % 60;
+  return h + " h " + (rm < 10 ? "0" : "") + rm;
+}
+function cxDateHeure(iso) {
+  try {
+    var f = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    var p = {};
+    f.formatToParts(new Date(iso)).forEach(function (x) { p[x.type] = x.value; });
+    return p.day + "/" + p.month + "/" + p.year + " à " + p.hour + ":" + p.minute;
+  } catch (e) { return String(iso || "").slice(0, 16).replace("T", " à "); }
+}
+function cxCodePromise(nom) {
+  var data = new TextEncoder().encode("PSUP-CX-2026|" + cxNormaliserNom(nom));
+  return crypto.subtle.digest("SHA-256", data).then(function (h) {
+    var hex = Array.prototype.map.call(new Uint8Array(h), function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+    return "E" + hex.slice(0, 10).toUpperCase();
+  });
+}
+function cxLit(cle, defaut) {
+  try { var v = JSON.parse(localStorage.getItem(cle)); return (v === null || v === undefined) ? defaut : v; } catch (e) { return defaut; }
+}
+function cxECrit(cle, v) { try { localStorage.setItem(cle, JSON.stringify(v)); } catch (e) {} }
+function cxHexAlea() {
+  var b = new Uint8Array(4);
+  crypto.getRandomValues(b);
+  return Array.prototype.map.call(b, function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
+}
+var CX_SUF = null;
+function cxCloturer(debutIso, dur, propre) {
+  var h = cxLit("psup_cx_hist_" + CX_SUF, []);
+  if (!Array.isArray(h)) h = [];
+  h.push({ d: debutIso, dur: Math.max(0, Math.round(dur) || 0), f: !!propre });
+  if (h.length > 30) h = h.slice(-30);
+  cxECrit("psup_cx_hist_" + CX_SUF, h);
+  cxRendreLocal();
+}
+function cxFileAttente(ev) {
+  var f = cxLit("psup_cx_file_" + CX_SUF, []);
+  if (!Array.isArray(f)) f = [];
+  if (f.some(function (x) { return x.ev === ev.ev && x.s === ev.s; })) return;
+  f.push(ev);
+  if (f.length > 20) f = f.slice(-20);
+  cxECrit("psup_cx_file_" + CX_SUF, f);
+}
+function cxViderFileAttente() {
+  var rel = CX_REL();
+  if (!rel.url || !rel.mdp) return;
+  var f = cxLit("psup_cx_file_" + CX_SUF, []);
+  if (!Array.isArray(f) || !f.length) return;
+  f.slice().forEach(function (ev) {
+    cxCodePromise(CX_NOM()).then(function (code) {
+      var corps = JSON.stringify({ type: "connexion", mdp: rel.mdp, code: code, s: ev.s, ev: ev.ev, dur: ev.dur || 0 });
+      return fetch(rel.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: corps, keepalive: true }).then(function (r) { return r.json(); });
+    }).then(function (j) {
+      if (j && j.ok === false && /inconnu/i.test(String(j.message || ""))) return;
+      var f2 = cxLit("psup_cx_file_" + CX_SUF, []);
+      if (!Array.isArray(f2)) f2 = [];
+      cxECrit("psup_cx_file_" + CX_SUF, f2.filter(function (x) { return !(x.ev === ev.ev && x.s === ev.s); }));
+    }).catch(function () {});
+  });
+}
+function cxRendreLocal() {
+  var zone = $("cxLocalZone");
+  if (!zone) return;
+  var h = cxLit("psup_cx_hist_" + CX_SUF, []);
+  if (!Array.isArray(h) || !h.length) { zone.innerHTML = "<div class=\"sub\">Aucune connexion enregistrée pour l'instant dans ce navigateur.</div>"; return; }
+  var tot = 0;
+  h.forEach(function (x) { tot += Math.max(0, Number(x.dur) || 0); });
+  var moy = Math.round(tot / h.length);
+  var rows = h.slice().reverse().map(function (x) {
+    return "<tr><td style=\"padding:6px 8px 6px 0;white-space:nowrap\">" + cxDateHeure(x.d) + "</td>" +
+      "<td style=\"padding:6px 8px;white-space:nowrap\">" + cxDureeTxt(x.dur) + "</td>" +
+      "<td style=\"padding:6px 8px\">" + (x.f ? "fermeture signalée" : "estimée (console refermée sans signal)") + "</td></tr>";
+  }).join("");
+  zone.innerHTML = "<table style=\"width:100%;border-collapse:collapse;font-size:.85rem\">" +
+    "<thead><tr style=\"text-align:left;border-bottom:2px solid var(--line)\">" +
+    "<th style=\"padding:6px 8px 6px 0\">Ouverture (heure de Paris)</th>" +
+    "<th style=\"padding:6px 8px\">Durée</th>" +
+    "<th style=\"padding:6px 8px\">Fiabilité</th></tr></thead>" +
+    "<tbody>" + rows + "</tbody></table>" +
+    "<p class=\"sub\">" + h.length + " session(s) conservée(s) dans ce navigateur — durée cumulée " + cxDureeTxt(tot) + ", moyenne " + cxDureeTxt(moy) + ".</p>";
+}
+function cxQuitter() {
+  var cur = cxLit("psup_cx_" + CX_SUF, null);
+  if (!cur || !cur.s || cur.fe) return;
+  var dur = Math.max(0, Math.round((Date.now() - new Date(cur.d).getTime()) / 1000));
+  cur.fe = true;
+  cxECrit("psup_cx_" + CX_SUF, cur);
+  cxCloturer(cur.d, dur, true);
+  cxFileAttente({ ev: "f", s: cur.s, dur: dur });
+  cxViderFileAttente();
+}
+function cxInit() {
+  var n = cxNormaliserNom(CX_NOM()).replace(/[^a-z0-9]/g, "").slice(0, 20);
+  CX_SUF = CX_EST_PROF ? "prof" : ("eq" + (n ? "_" + n : ""));
+  var prec = cxLit("psup_cx_" + CX_SUF, null);
+  if (prec && prec.s && !prec.fe) {
+    var dur = Math.max(0, Math.round((new Date(prec.v || prec.d).getTime() - new Date(prec.d).getTime()) / 1000));
+    prec.fe = true;
+    cxECrit("psup_cx_" + CX_SUF, prec);
+    cxCloturer(prec.d, dur, false);
+    cxFileAttente({ ev: "f", s: prec.s, dur: dur });
+  }
+  var s = "CX" + cxHexAlea();
+  cxECrit("psup_cx_" + CX_SUF, { s: s, d: new Date().toISOString(), v: new Date().toISOString(), fe: false });
+  cxFileAttente({ ev: "o", s: s, dur: 0 });
+  cxRendreLocal();
+  setInterval(function () {
+    var cur = cxLit("psup_cx_" + CX_SUF, null);
+    if (!cur || !cur.s) return;
+    cur.v = new Date().toISOString();
+    cxECrit("psup_cx_" + CX_SUF, cur);
+    cxViderFileAttente();
+  }, 60000);
+  window.addEventListener("pagehide", cxQuitter);
+  window.addEventListener("beforeunload", cxQuitter);
+  cxViderFileAttente();
+}
+/* ================= [v19] Connexions : FIN ================= */
+
 initAcces();
 verifierMaj();
+cxInit();
 </script>
 <style>
 /* ===== Affichage des mots de passe : * / vide / visible ===== */

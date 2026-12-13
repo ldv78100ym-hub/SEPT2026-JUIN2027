@@ -104,7 +104,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
   <div>
     <h1>Console enseignant PARCOURSUP</h1>
     <div class="sub">Modération, validation et lecture des fiches chiffrées — tout se passe dans votre navigateur</div>
-    <div class="sub" style="font-size:.72rem">Console <b>v20</b> · publiée le 13/12/2026 à 09:26</div>
+    <div class="sub" style="font-size:.72rem">Console <b>v21</b> · publiée le 13/12/2026 à 17:58</div>
   </div>
 </header>
 
@@ -717,8 +717,8 @@ var PSUP = (function () {
 if (typeof module !== 'undefined' && module.exports) module.exports = PSUP;
 </script>
 <script>
-var VERSION_NUM = 20;
-var VERSION_TXT = 'v20 · publiée le 13/12/2026 à 09:26 (heure de Paris)';
+var VERSION_NUM = 21;
+var VERSION_TXT = 'v21 · publiée le 13/12/2026 à 17:58 (heure de Paris)';
 function lireVersionTexte(page) {
   var p = page.indexOf('var VERSION_TXT = ');
   if (p < 0) return '';
@@ -2454,7 +2454,7 @@ function rendreNomsZone() {
       NOMS_REELS = m;
       if (n) telechargerNomsReels();
       rendreNomsZone();
-      rendNomsMsg('<div class="msg ok">✔ ' + n + ' nom(s) réel(s) enregistré(s) dans ce navigateur. <b>Copie de secours téléchargée</b> (PARCOURSUP_noms_reels.json, fichier local à conserver) : elle restaure les noms en un clic si le navigateur est nettoyé. Cliquez sur 🔄 Actualiser dans le tableau de bord pour voir les noms.</div>');
+      rendNomsMsg('<div class="msg ok">✔ ' + n + ' nom(s) réel(s) enregistré(s) dans ce navigateur. <b>Copie de secours téléchargée</b> (PARCOURSUP_noms_reels.json, fichier local à conserver) : elle restaure les noms, la clé API IA et le mot de passe équipe (s&#39;ils sont connus de la console) en un clic si le navigateur est nettoyé. Cliquez sur 🔄 Actualiser dans le tableau de bord pour voir les noms.</div>');
     };
     $('btnNomsCsvOff').onclick = function () {
       NOMS_CSV_NOMS = [];
@@ -2481,8 +2481,13 @@ function telechargerNomsReels() {
   }
   var iaCle = '', iaModele = '';
   try { iaCle = localStorage.getItem('psup_ia_cle') || ''; iaModele = localStorage.getItem('psup_ia_modele') || ''; } catch (e) {}
+  if (!iaCle && typeof PSUP_IA_INT !== 'undefined' && PSUP_IA_INT && PSUP_IA_INT.cle) { iaCle = String(PSUP_IA_INT.cle); iaModele = iaModele || String(PSUP_IA_INT.modele || 'mistral-small-latest'); }
+  var mdpEqSauvegarde = '';
+  try { mdpEqSauvegarde = localStorage.getItem('psup_mdp_equipe') || ''; } catch (e) {}
+  if (!mdpEqSauvegarde && typeof MDP_EQUIPE_INT !== 'undefined' && MDP_EQUIPE_INT) mdpEqSauvegarde = String(MDP_EQUIPE_INT);
   var paquet = { __parcoursup_noms: 1, sauvegarde: new Date().toISOString(), noms: noms };
   if (iaCle) paquet.ia = { cle: iaCle, modele: iaModele };
+  if (mdpEqSauvegarde) paquet.equipe = { mdp: mdpEqSauvegarde };
   var blob = new Blob([JSON.stringify(paquet, null, 2)], { type: 'application/json' });
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -2511,9 +2516,18 @@ function restaurerNomsReels(texte) {
       cleIa = true;
     } catch (e) {}
   }
+  var mdpEqOk = false;
+  if (o && o.equipe && typeof o.equipe.mdp === 'string' && o.equipe.mdp) {
+    try {
+      localStorage.setItem('psup_mdp_equipe', o.equipe.mdp);
+      var champEq = $('eqMdpEquipe');
+      if (champEq) champEq.value = o.equipe.mdp;
+      mdpEqOk = true;
+    } catch (e) {}
+  }
   try { localStorage.setItem(CLE_NOMS_REELS, JSON.stringify(m)); } catch (e) {}
   NOMS_REELS = m;
-  return { ok: true, n: n, cleIa: cleIa };
+  return { ok: true, n: n, cleIa: cleIa, mdpEq: mdpEqOk };
 }
 $('btnNomsFichier').onclick = telechargerNomsReels;
 $('nomsRestaurer').addEventListener('change', function () {
@@ -2524,7 +2538,7 @@ $('nomsRestaurer').addEventListener('change', function () {
     var res = restaurerNomsReels(String(fr.result || ''));
     rendreNomsZone();
     if (res.ok) {
-      rendNomsMsg('<div class="msg ok">✔ ' + res.n + ' nom(s) réel(s) restauré(s) depuis votre copie de secours.' + (res.cleIa ? ' Clé API IA également restaurée : elle servira pour toutes les fiches.' : '') + ' Cliquez sur 🔄 Actualiser dans le tableau de bord pour voir les noms.</div>');
+      rendNomsMsg('<div class="msg ok">✔ ' + res.n + ' nom(s) réel(s) restauré(s) depuis votre copie de secours.' + (res.cleIa ? ' Clé API IA également restaurée : elle servira pour toutes les fiches.' : '') + (res.mdpEq ? ' Mot de passe équipe également restauré.' : '') + ' Cliquez sur 🔄 Actualiser dans le tableau de bord pour voir les noms.</div>');
     } else {
       rendNomsMsg('<div class="msg bad">' + res.message + '</div>');
     }
@@ -2729,6 +2743,16 @@ function restaurerCleIntegree() {
     }
   } catch (e) {}
 }
+function restaurerMdpEquipeIntegree() {
+  try {
+    if (localStorage.getItem('psup_mdp_equipe')) return;
+    if (typeof MDP_EQUIPE_INT !== 'undefined' && MDP_EQUIPE_INT) {
+      localStorage.setItem('psup_mdp_equipe', String(MDP_EQUIPE_INT));
+      var champEq = $('eqMdpEquipe');
+      if (champEq && !champEq.value) champEq.value = String(MDP_EQUIPE_INT);
+    }
+  } catch (e) {}
+}
 function brancherReglagesIA() {
   var inp = $('regIaCle');
   restaurerCleIntegree();
@@ -2755,6 +2779,7 @@ function brancherReglagesIA() {
   };
 }
 brancherReglagesIA();
+restaurerMdpEquipeIntegree();
 function nettoyerMarkdownIA(t) {
   var s = String(t || '');
   s = s.replace(/```/g, '');

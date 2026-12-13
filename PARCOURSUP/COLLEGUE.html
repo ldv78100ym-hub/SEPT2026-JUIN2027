@@ -114,7 +114,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
     <div class="sub">Lecture des fiches que le professeur vous a partagées, co-évaluation du guidage et commentaires
     signés aux élèves — tout se déchiffre dans votre navigateur, rien ne circule en clair.<br>
     Vous ne pouvez pas modifier les fiches : elles restent chiffrées pour l'élève et le professeur.</div>
-    <div class="sub" style="font-size:.72rem">Console <b>v20</b> · publiée le 13/12/2026 à 09:26</div>
+    <div class="sub" style="font-size:.72rem">Console <b>v21</b> · publiée le 13/12/2026 à 17:58</div>
   </div>
 </header>
 
@@ -508,8 +508,8 @@ var PSUP = (function () {
 })();
 </script>
 <script>
-var VERSION_NUM = 20;
-var VERSION_TXT = 'v20 · publiée le 13/12/2026 à 09:26 (heure de Paris)';
+var VERSION_NUM = 21;
+var VERSION_TXT = 'v21 · publiée le 13/12/2026 à 17:58 (heure de Paris)';
 function lireVersionTexte(page) {
   var p = page.indexOf('var VERSION_TXT = ');
   if (p < 0) return '';
@@ -1298,7 +1298,7 @@ function rendreNomsZone() {
       NOMS_REELS = m;
       if (n) telechargerNomsReels();
       rendreNomsZone();
-      rendNomsMsg('<div class="msg ok">✔ ' + n + ' nom(s) réel(s) enregistré(s) dans ce navigateur. <b>Copie de secours téléchargée</b> (PARCOURSUP_noms_reels.json, fichier local à conserver) : elle restaure les noms en un clic si le navigateur est nettoyé. Cliquez sur 🔄 Actualiser dans le tableau de bord pour voir les noms.</div>');
+      rendNomsMsg('<div class="msg ok">✔ ' + n + ' nom(s) réel(s) enregistré(s) dans ce navigateur. <b>Copie de secours téléchargée</b> (PARCOURSUP_noms_reels.json, fichier local à conserver) : elle restaure les noms, la clé API IA et le mot de passe équipe (s&#39;ils sont connus de la console) en un clic si le navigateur est nettoyé. Cliquez sur 🔄 Actualiser dans le tableau de bord pour voir les noms.</div>');
     };
     $('btnNomsCsvOff').onclick = function () {
       NOMS_CSV_NOMS = [];
@@ -1325,8 +1325,14 @@ function telechargerNomsReels() {
   }
   var iaCle = '', iaModele = '';
   try { iaCle = localStorage.getItem('psup_ia_cle') || ''; iaModele = localStorage.getItem('psup_ia_modele') || ''; } catch (e) {}
+  if (!iaCle && typeof PSUP_IA_INT !== 'undefined' && PSUP_IA_INT && PSUP_IA_INT.cle) { iaCle = String(PSUP_IA_INT.cle); iaModele = iaModele || String(PSUP_IA_INT.modele || 'mistral-small-latest'); }
+  var mdpEqSauvegarde = '';
+  try { mdpEqSauvegarde = localStorage.getItem('col_mdp_eq') || ''; } catch (e) {}
+  if (!mdpEqSauvegarde && typeof EQUIPE_MDP !== 'undefined' && EQUIPE_MDP) mdpEqSauvegarde = String(EQUIPE_MDP);
+  if (!mdpEqSauvegarde) { try { mdpEqSauvegarde = ($('regMdp') && $('regMdp').value) || ''; } catch (e) {} }
   var paquet = { __parcoursup_noms: 1, sauvegarde: new Date().toISOString(), noms: noms };
   if (iaCle) paquet.ia = { cle: iaCle, modele: iaModele };
+  if (mdpEqSauvegarde) paquet.equipe = { mdp: mdpEqSauvegarde };
   var blob = new Blob([JSON.stringify(paquet, null, 2)], { type: 'application/json' });
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -1355,9 +1361,18 @@ function restaurerNomsReels(texte) {
       cleIa = true;
     } catch (e) {}
   }
+  var mdpEqOk = false;
+  if (o && o.equipe && typeof o.equipe.mdp === 'string' && o.equipe.mdp) {
+    try {
+      localStorage.setItem('col_mdp_eq', o.equipe.mdp);
+      var champEq = $('regMdp');
+      if (champEq) champEq.value = o.equipe.mdp;
+      mdpEqOk = true;
+    } catch (e) {}
+  }
   try { localStorage.setItem(CLE_NOMS_REELS, JSON.stringify(m)); } catch (e) {}
   NOMS_REELS = m;
-  return { ok: true, n: n, cleIa: cleIa };
+  return { ok: true, n: n, cleIa: cleIa, mdpEq: mdpEqOk };
 }
 $('btnNomsFichier').onclick = telechargerNomsReels;
 $('nomsRestaurer').addEventListener('change', function () {
@@ -1368,7 +1383,7 @@ $('nomsRestaurer').addEventListener('change', function () {
     var res = restaurerNomsReels(String(fr.result || ''));
     rendreNomsZone();
     if (res.ok) {
-      rendNomsMsg('<div class="msg ok">✔ ' + res.n + ' nom(s) réel(s) restauré(s) depuis votre copie de secours.' + (res.cleIa ? ' Clé API IA également restaurée : elle servira pour toutes les fiches.' : '') + ' Cliquez sur 🔄 Actualiser dans le tableau de bord pour voir les noms.</div>');
+      rendNomsMsg('<div class="msg ok">✔ ' + res.n + ' nom(s) réel(s) restauré(s) depuis votre copie de secours.' + (res.cleIa ? ' Clé API IA également restaurée : elle servira pour toutes les fiches.' : '') + (res.mdpEq ? ' Mot de passe équipe également restauré.' : '') + ' Cliquez sur 🔄 Actualiser dans le tableau de bord pour voir les noms.</div>');
     } else {
       rendNomsMsg('<div class="msg bad">' + res.message + '</div>');
     }
@@ -1412,11 +1427,28 @@ function faireMajConsole(msg) {
   msg.innerHTML = 'Récupération de la dernière version sur le site…';
   fetchTexte(CFG.base + 'COLLEGUE.html').then(function (tpl) {
     if (!tpl || tpl.indexOf('<!-- EQUIPE_INJECTION -->') < 0) throw new Error('COLLEGUE.html introuvable sur le site.');
+    var mdpEqHealOk = false;
+    try {
+      var mdpEqHeal = localStorage.getItem('col_mdp_eq') || '';
+      if (mdpEqHeal && blocPerso.indexOf('var EQUIPE_MDP = "";') >= 0) {
+        blocPerso = blocPerso.split('var EQUIPE_MDP = "";').join('var EQUIPE_MDP = ' + JSON.stringify(mdpEqHeal) + ';');
+        mdpEqHealOk = true;
+      }
+    } catch (e) {}
     var blocIA = '';
     try {
       var cleIA = (localStorage.getItem('psup_ia_cle') || '').trim();
       var modIA = localStorage.getItem('psup_ia_modele') || 'mistral-small-latest';
-      if (cleIA) blocIA = '\nvar PSUP_IA_INT = { cle: ' + JSON.stringify(cleIA) + ', modele: ' + JSON.stringify(modIA) + ' };';
+      if (cleIA) {
+        var blocIAFrais = 'var PSUP_IA_INT = { cle: ' + JSON.stringify(cleIA) + ', modele: ' + JSON.stringify(modIA) + ' };';
+        var posIA = blocPerso.indexOf('var PSUP_IA_INT = ');
+        if (posIA >= 0) {
+          var finIA = blocPerso.indexOf(';', posIA);
+          if (finIA >= 0) blocPerso = blocPerso.slice(0, posIA) + blocIAFrais + blocPerso.slice(finIA + 1);
+        } else {
+          blocIA = '\n' + blocIAFrais;
+        }
+      }
     } catch (e) {}
     var page = tpl.replace('<!-- EQUIPE_INJECTION -->', '<scr' + 'ipt>' + blocPerso + blocIA + '</scr' + 'ipt>');
     var nom = (typeof EQUIPE_NOM !== 'undefined' && EQUIPE_NOM) || MON_NOM || 'Equipe';
@@ -1435,7 +1467,7 @@ function faireMajConsole(msg) {
       (vNouvelle ? ' Version : <b>' + esc(vNouvelle) + '</b>' : '') +
       (vAncienne && !aJour ? ' · votre version : ' + esc(vAncienne) : '') + '.<br>' +
       'Le fichier <b>' + esc(nomFichier) + '</b> est téléchargé : ' +
-      'remplacez votre ancien fichier par celui-ci. Votre nom, votre mot de passe, votre clé d&#39;équipe et votre clé API Mistral restent identiques.';
+      'remplacez votre ancien fichier par celui-ci. Votre nom, votre mot de passe, votre clé d&#39;équipe et votre Votre clé API Mistral restent identiques.' + (mdpEqHealOk ? ' Le mot de passe équipe saisi dans les réglages est désormais intégré au fichier : plus besoin de le ressaisir à chaque session.' : '');
   }).catch(function (e) {
     msg.innerHTML = '<span style="color:var(--bad)">Mise à jour impossible : ' + esc(e.message || 'erreur inattendue') + '.</span>';
   });

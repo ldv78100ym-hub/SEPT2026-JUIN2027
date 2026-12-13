@@ -104,7 +104,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
   <div>
     <h1>Console enseignant PARCOURSUP</h1>
     <div class="sub">Modération, validation et lecture des fiches chiffrées — tout se passe dans votre navigateur</div>
-    <div class="sub" style="font-size:.72rem">Console <b>v18</b> · publiée le 13/12/2026 à 08:55</div>
+    <div class="sub" style="font-size:.72rem">Console <b>v19</b> · publiée le 13/12/2026 à 09:12</div>
   </div>
 </header>
 
@@ -398,6 +398,22 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
 
 <!-- ================= RÉGLAGES ================= -->
 <div id="tab-reglages" hidden>
+  <div class="card" id="cardCxLocal">
+    <h2>🕘 Historique de vos connexions à cette console</h2>
+    <p class="sub">Chaque ouverture de cette console est enregistrée ici (date d&#39;ouverture, durée), <b>uniquement dans ce navigateur</b> : la liste ne quitte jamais cet ordinateur. La console signale aussi discrètement vos connexions au relais pour l&#39;historique centralisé ci-dessous ; si le relais n&#39;est pas configuré, seul l&#39;historique local fonctionne.</p>
+    <div id="cxLocalZone"></div>
+  </div>
+  <div class="card" id="cardCxEns">
+    <h2>🕘 Connexions des enseignants (centralisées)</h2>
+    <p class="sub">Chaque console (la vôtre et celles de vos collègues) signale ses ouvertures et fermetures de session au relais, qui les consigne dans le dépôt. <b>Aucun nom n&#39;est publié</b> : chaque console transmet un code anonyme dérivé du nom de l&#39;enseignant ; indiquez ci-dessous les noms pour les afficher en clair (liste conservée uniquement dans ce navigateur).</p>
+    <label>Noms des enseignants à afficher (séparés par des virgules)</label>
+    <input type="text" id="cxNoms" placeholder="ex. : Mme Cléret, M. Marçais, Mme Filser" autocomplete="off">
+    <div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button class="btn small" type="button" id="btnCxEns">🔄 Actualiser</button>
+      <span id="cxEnsStatut" class="sub"></span>
+    </div>
+    <div id="cxEnsZone" style="margin-top:10px"></div>
+  </div>
   <div class="card" id="cardRegIa">
     <h2>🤖 Clé API Mistral (à saisir une seule fois, pour toute l&#39;année)</h2>
     <p class="sub">Saisissez votre clé API Mistral <b>une seule fois ici</b>. Elle est mémorisée dans ce
@@ -701,8 +717,8 @@ var PSUP = (function () {
 if (typeof module !== 'undefined' && module.exports) module.exports = PSUP;
 </script>
 <script>
-var VERSION_NUM = 18;
-var VERSION_TXT = 'v18 · publiée le 13/12/2026 à 08:55 (heure de Paris)';
+var VERSION_NUM = 19;
+var VERSION_TXT = 'v19 · publiée le 13/12/2026 à 09:12 (heure de Paris)';
 function lireVersionTexte(page) {
   var p = page.indexOf('var VERSION_TXT = ');
   if (p < 0) return '';
@@ -3012,7 +3028,221 @@ $('btnManuel').onclick = function () {
       ' — cette console doit être ouverte sur le site publié (pas en local).</div>';
   });
 };
+/* ================= [v19] Connexions : DEBUT ================= */
+var CX_EST_PROF = true;
+function CX_NOM() { return "Professeur"; }
+function CX_REL() { var u = $("relaisUrl"), m = $("relaisMdp"); return { url: (u ? u.value.trim() : ""), mdp: (m ? m.value : "") }; }
+function cxNormaliserNom(n) {
+  return String(n || "").trim().replace(/\s+/g, " ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+function cxDureeTxt(s) {
+  s = Math.max(0, Math.round(Number(s) || 0));
+  if (s < 60) return s + " s";
+  var m = Math.floor(s / 60);
+  if (m < 60) return m + " min" + (s % 60 ? " " + (s % 60) + " s" : "");
+  var h = Math.floor(m / 60);
+  var rm = m % 60;
+  return h + " h " + (rm < 10 ? "0" : "") + rm;
+}
+function cxDateHeure(iso) {
+  try {
+    var f = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    var p = {};
+    f.formatToParts(new Date(iso)).forEach(function (x) { p[x.type] = x.value; });
+    return p.day + "/" + p.month + "/" + p.year + " à " + p.hour + ":" + p.minute;
+  } catch (e) { return String(iso || "").slice(0, 16).replace("T", " à "); }
+}
+function cxCodePromise(nom) {
+  var data = new TextEncoder().encode("PSUP-CX-2026|" + cxNormaliserNom(nom));
+  return crypto.subtle.digest("SHA-256", data).then(function (h) {
+    var hex = Array.prototype.map.call(new Uint8Array(h), function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+    return "E" + hex.slice(0, 10).toUpperCase();
+  });
+}
+function cxLit(cle, defaut) {
+  try { var v = JSON.parse(localStorage.getItem(cle)); return (v === null || v === undefined) ? defaut : v; } catch (e) { return defaut; }
+}
+function cxECrit(cle, v) { try { localStorage.setItem(cle, JSON.stringify(v)); } catch (e) {} }
+function cxHexAlea() {
+  var b = new Uint8Array(4);
+  crypto.getRandomValues(b);
+  return Array.prototype.map.call(b, function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
+}
+var CX_SUF = null;
+function cxCloturer(debutIso, dur, propre) {
+  var h = cxLit("psup_cx_hist_" + CX_SUF, []);
+  if (!Array.isArray(h)) h = [];
+  h.push({ d: debutIso, dur: Math.max(0, Math.round(dur) || 0), f: !!propre });
+  if (h.length > 30) h = h.slice(-30);
+  cxECrit("psup_cx_hist_" + CX_SUF, h);
+  cxRendreLocal();
+}
+function cxFileAttente(ev) {
+  var f = cxLit("psup_cx_file_" + CX_SUF, []);
+  if (!Array.isArray(f)) f = [];
+  if (f.some(function (x) { return x.ev === ev.ev && x.s === ev.s; })) return;
+  f.push(ev);
+  if (f.length > 20) f = f.slice(-20);
+  cxECrit("psup_cx_file_" + CX_SUF, f);
+}
+function cxViderFileAttente() {
+  var rel = CX_REL();
+  if (!rel.url || !rel.mdp) return;
+  var f = cxLit("psup_cx_file_" + CX_SUF, []);
+  if (!Array.isArray(f) || !f.length) return;
+  f.slice().forEach(function (ev) {
+    cxCodePromise(CX_NOM()).then(function (code) {
+      var corps = JSON.stringify({ type: "connexion", mdp: rel.mdp, code: code, s: ev.s, ev: ev.ev, dur: ev.dur || 0 });
+      return fetch(rel.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: corps, keepalive: true }).then(function (r) { return r.json(); });
+    }).then(function (j) {
+      if (j && j.ok === false && /inconnu/i.test(String(j.message || ""))) return;
+      var f2 = cxLit("psup_cx_file_" + CX_SUF, []);
+      if (!Array.isArray(f2)) f2 = [];
+      cxECrit("psup_cx_file_" + CX_SUF, f2.filter(function (x) { return !(x.ev === ev.ev && x.s === ev.s); }));
+    }).catch(function () {});
+  });
+}
+function cxRendreLocal() {
+  var zone = $("cxLocalZone");
+  if (!zone) return;
+  var h = cxLit("psup_cx_hist_" + CX_SUF, []);
+  if (!Array.isArray(h) || !h.length) { zone.innerHTML = "<div class=\"sub\">Aucune connexion enregistrée pour l'instant dans ce navigateur.</div>"; return; }
+  var tot = 0;
+  h.forEach(function (x) { tot += Math.max(0, Number(x.dur) || 0); });
+  var moy = Math.round(tot / h.length);
+  var rows = h.slice().reverse().map(function (x) {
+    return "<tr><td style=\"padding:6px 8px 6px 0;white-space:nowrap\">" + cxDateHeure(x.d) + "</td>" +
+      "<td style=\"padding:6px 8px;white-space:nowrap\">" + cxDureeTxt(x.dur) + "</td>" +
+      "<td style=\"padding:6px 8px\">" + (x.f ? "fermeture signalée" : "estimée (console refermée sans signal)") + "</td></tr>";
+  }).join("");
+  zone.innerHTML = "<table style=\"width:100%;border-collapse:collapse;font-size:.85rem\">" +
+    "<thead><tr style=\"text-align:left;border-bottom:2px solid var(--line)\">" +
+    "<th style=\"padding:6px 8px 6px 0\">Ouverture (heure de Paris)</th>" +
+    "<th style=\"padding:6px 8px\">Durée</th>" +
+    "<th style=\"padding:6px 8px\">Fiabilité</th></tr></thead>" +
+    "<tbody>" + rows + "</tbody></table>" +
+    "<p class=\"sub\">" + h.length + " session(s) conservée(s) dans ce navigateur — durée cumulée " + cxDureeTxt(tot) + ", moyenne " + cxDureeTxt(moy) + ".</p>";
+}
+function cxQuitter() {
+  var cur = cxLit("psup_cx_" + CX_SUF, null);
+  if (!cur || !cur.s || cur.fe) return;
+  var dur = Math.max(0, Math.round((Date.now() - new Date(cur.d).getTime()) / 1000));
+  cur.fe = true;
+  cxECrit("psup_cx_" + CX_SUF, cur);
+  cxCloturer(cur.d, dur, true);
+  cxFileAttente({ ev: "f", s: cur.s, dur: dur });
+  cxViderFileAttente();
+}
+function cxInit() {
+  var n = cxNormaliserNom(CX_NOM()).replace(/[^a-z0-9]/g, "").slice(0, 20);
+  CX_SUF = CX_EST_PROF ? "prof" : ("eq" + (n ? "_" + n : ""));
+  var prec = cxLit("psup_cx_" + CX_SUF, null);
+  if (prec && prec.s && !prec.fe) {
+    var dur = Math.max(0, Math.round((new Date(prec.v || prec.d).getTime() - new Date(prec.d).getTime()) / 1000));
+    prec.fe = true;
+    cxECrit("psup_cx_" + CX_SUF, prec);
+    cxCloturer(prec.d, dur, false);
+    cxFileAttente({ ev: "f", s: prec.s, dur: dur });
+  }
+  var s = "CX" + cxHexAlea();
+  cxECrit("psup_cx_" + CX_SUF, { s: s, d: new Date().toISOString(), v: new Date().toISOString(), fe: false });
+  cxFileAttente({ ev: "o", s: s, dur: 0 });
+  cxRendreLocal();
+  setInterval(function () {
+    var cur = cxLit("psup_cx_" + CX_SUF, null);
+    if (!cur || !cur.s) return;
+    cur.v = new Date().toISOString();
+    cxECrit("psup_cx_" + CX_SUF, cur);
+    cxViderFileAttente();
+  }, 60000);
+  window.addEventListener("pagehide", cxQuitter);
+  window.addEventListener("beforeunload", cxQuitter);
+  cxViderFileAttente();
+}
+/* ================= [v19] Connexions : FIN ================= */
+
+/* --- carte centralisée (console administrateur, v19) --- */
+function cxAnalyseConnexions(texte) {
+  var sessions = {}, ordre = [], lignes = [];
+  String(texte || "").split(/\r?\n/).forEach(function (l) {
+    if (!l || !l.trim()) return;
+    var x = null;
+    try { x = JSON.parse(l); } catch (e) { return; }
+    if (x && x.s && x.ev) lignes.push(x);
+  });
+  lignes.forEach(function (x) {
+    if (x.ev === "o" && x.code && !sessions[x.s]) {
+      sessions[x.s] = { code: String(x.code), d: x.d || "", dur: null };
+      ordre.push(x.s);
+    }
+  });
+  lignes.forEach(function (x) {
+    if (x.ev === "f" && sessions[x.s]) { sessions[x.s].dur = Math.max(0, Number(x.dur) || 0); }
+  });
+  return ordre.map(function (s) { return sessions[s]; });
+}
+function cxChargerEns() {
+  var zone = $("cxEnsZone"), st = $("cxEnsStatut");
+  if (st) st.textContent = "Chargement…";
+  fetchTexte(CFG.base + "CONNEXIONS.txt").then(function (t) {
+    var sess = cxAnalyseConnexions(t);
+    var noms = [{ n: "Professeur", vous: true }];
+    String(($("cxNoms") && $("cxNoms").value) || "").split(/[,;\n]/).forEach(function (x) { x = x.trim(); if (x) noms.push({ n: x }); });
+    Promise.all(noms.map(function (o) { return cxCodePromise(o.n).then(function (c) { return { nom: o.n, code: c, vous: !!o.vous }; }); })).then(function (connus) {
+      var parCode = {};
+      connus.forEach(function (k) { parCode[k.code] = k; });
+      var groupes = {};
+      sess.forEach(function (x) {
+        var k = parCode[x.code] || { nom: "Enseignant " + x.code, vous: false };
+        if (!groupes[x.code]) groupes[x.code] = { nom: k.nom, vous: !!k.vous, nb: 0, derniere: "", cumul: 0, connues: 0 };
+        var g = groupes[x.code];
+        g.nb++;
+        if (!g.derniere || (x.d || "") > g.derniere) g.derniere = x.d;
+        if (x.dur !== null) { g.cumul += x.dur; g.connues++; }
+      });
+      var rowsG = Object.keys(groupes).map(function (c) { return groupes[c]; })
+        .sort(function (a, b) { return (b.derniere || "").localeCompare(a.derniere || ""); })
+        .map(function (g) {
+          return "<tr><td style=\"padding:6px 8px 6px 0\"><b>" + esc(g.nom) + "</b>" + (g.vous ? " (vous)" : "") + "</td>" +
+            "<td style=\"padding:6px 8px\">" + g.nb + "</td>" +
+            "<td style=\"padding:6px 8px;white-space:nowrap\">" + cxDateHeure(g.derniere) + "</td>" +
+            "<td style=\"padding:6px 8px\">" + (g.connues ? cxDureeTxt(g.cumul) + " sur " + g.connues + " session(s) mesurée(s)" : "durées non encore signalées") + "</td></tr>";
+        }).join("");
+      var dernieres = sess.slice(-15).reverse().map(function (x) {
+        var g = groupes[x.code] || { nom: "Enseignant " + x.code };
+        return "<tr><td style=\"padding:6px 8px 6px 0\">" + esc(g.nom) + "</td>" +
+          "<td style=\"padding:6px 8px;white-space:nowrap\">" + cxDateHeure(x.d) + "</td>" +
+          "<td style=\"padding:6px 8px\">" + (x.dur === null ? "fermeture non signalée" : cxDureeTxt(x.dur)) + "</td></tr>";
+      }).join("");
+      if (st) st.textContent = "";
+      if (zone) zone.innerHTML = "<table style=\"width:100%;border-collapse:collapse;font-size:.85rem\">" +
+        "<thead><tr style=\"text-align:left;border-bottom:2px solid var(--line)\">" +
+        "<th style=\"padding:6px 8px 6px 0\">Enseignant</th><th style=\"padding:6px 8px\">Connexions</th>" +
+        "<th style=\"padding:6px 8px\">Dernière ouverture</th><th style=\"padding:6px 8px\">Temps cumulé</th></tr></thead>" +
+        "<tbody>" + rowsG + "</tbody></table>" +
+        "<p class=\"sub\" style=\"margin-top:10px\">Dernières sessions (15 max) :</p>" +
+        "<table style=\"width:100%;border-collapse:collapse;font-size:.85rem\">" +
+        "<thead><tr style=\"text-align:left;border-bottom:2px solid var(--line)\">" +
+        "<th style=\"padding:6px 8px 6px 0\">Enseignant</th><th style=\"padding:6px 8px\">Ouverture</th><th style=\"padding:6px 8px\">Durée</th></tr></thead>" +
+        "<tbody>" + dernieres + "</tbody></table>";
+    }).catch(function () { if (st) st.textContent = ""; });
+  }).catch(function () {
+    if (st) st.textContent = "";
+    if (zone) zone.innerHTML = "<div class=\"msg warn\">Aucune connexion centralisée pour l'instant : le fichier apparaîtra dès la première connexion signalée, une fois le relais re-déployé en version 2026-12-13-a.</div>";
+  });
+}
+function cxInitEns() {
+  try { $("cxNoms").value = localStorage.getItem("psup_cx_noms") || ""; } catch (e) {}
+  $("cxNoms").addEventListener("change", function () {
+    try { localStorage.setItem("psup_cx_noms", this.value); } catch (e) {}
+    cxChargerEns();
+  });
+  $("btnCxEns").onclick = function () { cxChargerEns(); };
+  cxChargerEns();
+}
 $('btnAllerBord').onclick = function () { montrer('bord'); };
+cxInit();
+cxInitEns();
 </script>
 <script>
 /* Suivi d'usage anonyme et invisible v4 (compteurs publics CountAPI, aucune donnee personnelle, aucune inscription).

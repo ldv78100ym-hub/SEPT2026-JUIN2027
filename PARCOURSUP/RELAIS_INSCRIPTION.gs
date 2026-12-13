@@ -34,7 +34,8 @@ var CHEM = {
   data: 'PARCOURSUP/DATA/',
   coms: 'PARCOURSUP/COMMENTAIRES/',
   equipe: 'PARCOURSUP/EQUIPE/',
-  secours: 'PARCOURSUP/SECOURS/'
+  secours: 'PARCOURSUP/SECOURS/',
+  connexions: 'PARCOURSUP/CONNEXIONS.txt'
 };
 var MAXLIGNE = 200000;
 var RE_LIGNE1 = /^PSUP1\|[A-Za-z0-9+/=]{16,30}\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]+$/;
@@ -43,7 +44,7 @@ var RE_PSEUDO = /^[A-Za-zÀ-ÿ0-9 '’\-_.]+$/;
 var RE_ID = /^E[A-Z0-9]{1,12}$/;
 var RE_AVISC = /^AVISC\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]+$/;
 var MAX_COMS = 100;
-var VERSION = '2026-12-06-a';   // marqueur : visible dans la réponse du ping /exec
+var VERSION = '2026-12-13-a';   // marqueur : visible dans la réponse du ping /exec
 
 /* ================= Cœur pur (testé hors ligne) ================= */
 
@@ -237,6 +238,7 @@ function doPost(e) {
     else if (d && d.type === 'equipe') rep = recevoirEquipe(d);
   else if (d && d.type === 'comment') rep = recevoirCommentaire(d);
     else if (d && d.type === 'courriel') rep = recevoirCourriel(d);
+    else if (d && d.type === 'connexion') rep = recevoirConnexion(d);
     else rep = { ok: false, message: 'Type de requête inconnu.' };
   } catch (err) {
     rep = { ok: false, message: 'Requête illisible.' };
@@ -481,4 +483,62 @@ function recevoirDecision(d) {
     'relais parcoursup : ' + (d.decision === 'oui' ? 'validation' : 'refus') + ' ' + d.id);
   if (!r.ok) return { ok: false, message: 'Dépôt GitHub inaccessible (' + r.message + ').' };
   return { ok: true, message: message };
+}
+
+
+/* ================= Suivi des connexions des consoles (2026-12-13-a) =================
+   Type 'connexion' : chaque console (prof ou équipe) signale l'ouverture ('o') et la
+   fermeture ('f') de ses sessions. Aucun nom d'enseignant n'est transmis : les consoles
+   envoient un code anonyme (SHA-256 tronqué du nom, calculé côté navigateur). Le fichier
+   CONNEXIONS.txt (JSONL, 400 lignes max) est public dans le dépôt mais ne contient que des
+   codes, des horaires et des durées. */
+var RE_CX_CODE = /^E[0-9A-F]{10}$/;
+var RE_CX_SESSION = /^CX[0-9a-f]{6,16}$/;
+var MAX_CX_LIGNES = 400;
+
+function validerConnexion(d) {
+  var code = String(d.code || '').trim().toUpperCase();
+  if (!RE_CX_CODE.test(code)) return { ok: false, message: 'Code enseignant invalide.' };
+  var s = String(d.s || '');
+  if (!RE_CX_SESSION.test(s)) return { ok: false, message: 'Session invalide.' };
+  var ev = String(d.ev || '');
+  if (ev !== 'o' && ev !== 'f') return { ok: false, message: 'Événement invalide.' };
+  var dur = 0;
+  if (ev === 'f') {
+    dur = Number(d.dur || 0);
+    if (!isFinite(dur) || dur < 0 || dur > 172800) return { ok: false, message: 'Durée invalide.' };
+    dur = Math.round(dur);
+  }
+  return { ok: true, code: code, s: s, ev: ev, dur: dur };
+}
+
+function ajouterConnexion(contenu, entree, maintenant) {
+  var lignes = String(contenu || '').split(/\r?\n/).filter(function (l) { return l.length > 0; });
+  var deja = false;
+  lignes.forEach(function (l) {
+    try {
+      var x = JSON.parse(l);
+      if (x && x.ev === entree.ev && x.s === entree.s) deja = true;
+    } catch (err) {}
+  });
+  if (deja) return { texte: null, deja: true };
+  var ligne = entree.ev === 'o'
+    ? { ev: 'o', code: entree.code, s: entree.s, d: maintenant }
+    : { ev: 'f', s: entree.s, dur: entree.dur, d: maintenant };
+  lignes.push(JSON.stringify(ligne));
+  if (lignes.length > MAX_CX_LIGNES) lignes = lignes.slice(-MAX_CX_LIGNES);
+  return { texte: lignes.join('\n') + '\n', deja: false };
+}
+
+function recevoirConnexion(d) {
+  if (!verifierMdpProf(d.mdp) && !verifierMdpEquipe(d.mdp)) return { ok: false, message: 'Mot de passe incorrect (professeur ou équipe requis).' };
+  var v = validerConnexion(d);
+  if (!v.ok) return { ok: false, message: v.message };
+  var existant = lireDepot(CHEM.connexions);
+  var r = ajouterConnexion(existant, v, new Date().toISOString());
+  if (r.deja) return { ok: true, message: 'Connexion déjà enregistrée.' };
+  var cr = commitFichiers([{ chemin: CHEM.connexions, contenu: r.texte }],
+    'relais parcoursup : connexion ' + (v.ev === 'o' ? 'ouverture' : 'fermeture') + ' ' + v.s);
+  if (!cr.ok) return { ok: false, message: 'Dépôt GitHub inaccessible (' + cr.message + ').' };
+  return { ok: true, message: 'Connexion enregistrée.' };
 }

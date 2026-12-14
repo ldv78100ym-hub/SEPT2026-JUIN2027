@@ -107,6 +107,10 @@ select.tool{padding:8px 10px;font-size:.8rem;border-radius:8px;cursor:pointer}
 .judge{max-width:760px;margin:10px auto;display:flex;gap:10px;padding:0 16px}
 .judge .tool{flex:1;padding:12px;font-weight:600}
 #btnNo{color:var(--bad)} #btnYes{color:var(--ok)} #btnSkip{color:var(--mut)}
+#rateWarn{position:fixed;left:50%;bottom:88px;transform:translateX(-50%);background:#b3261e;color:#fff;padding:10px 18px;border-radius:10px;font-size:.86rem;z-index:60;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .25s;max-width:92%;text-align:center}
+#rateWarn.on{opacity:1}
+@keyframes mustpulse{0%,100%{box-shadow:0 0 0 0 rgba(179,38,30,0)}50%{box-shadow:0 0 0 7px rgba(179,38,30,.38)}}
+.must{animation:mustpulse .55s ease-in-out 2}
 #fallback{display:none;max-width:760px;margin:10px auto;padding:10px 14px;border:1px solid #d9a86a;background:#fdf3e3;
   color:#8a5316;font-size:.8rem;border-radius:10px}
 footer{position:fixed;bottom:0;left:0;right:0;background:#f4f6faee;border-top:1px solid #c4cddd;
@@ -294,7 +298,7 @@ table.tk td svg{vertical-align:middle}
   <div id="chaptersR"></div>
 </aside>
 </div>
-<footer>Source : catalogue de notions (analyse BASE_SAV) · <kbd>←</kbd><kbd>→</kbd> naviguer · <kbd>Espace</kbd> retourner · <kbd>Y</kbd>/<kbd>N</kbd> évaluer · Version 3.15 · Mise à jour : 14/12/2026
+<footer>Source : catalogue de notions (analyse BASE_SAV) · <kbd>←</kbd><kbd>→</kbd> naviguer · <kbd>Espace</kbd> retourner · <kbd>Y</kbd>/<kbd>N</kbd> évaluer (obligatoire pour avancer) · Version 3.16 · Mise à jour : 14/12/2026
 <button id="btnLegal" title="Mentions légales et droits d'auteur">⚖️ Droits d'auteur</button></footer>
 
 <div id="ident" role="dialog" aria-modal="true" aria-label="Identification de l'élève">
@@ -1935,14 +1939,22 @@ function animateSteps(){
 
 // ===== INTERACTIONS =====
 $('card').onclick = ()=>{ $('card').classList.toggle('flip'); if($('card').classList.contains('flip')) animateSteps(); };
-function next(){ if(!order.length)return; pos=(pos+1)%order.length; render(); }
+var RATED=new Set(), _rwT=null;
+function markRated(){ if(order.length) RATED.add(flat[order[pos]].g); }
+function warnRate(){
+  var w=$('rateWarn');
+  if(!w){ w=document.createElement('div'); w.id='rateWarn'; w.textContent="Évalue d'abord cette carte : ❌ À revoir · ⏭ Passer · ✅ Maîtrisée"; document.body.appendChild(w); }
+  w.classList.add('on'); clearTimeout(_rwT); _rwT=setTimeout(function(){ w.classList.remove('on'); },2600);
+  ['btnNo','btnSkip','btnYes'].forEach(function(id){ var b=$(id); b.classList.add('must'); setTimeout(function(){ b.classList.remove('must'); },1600); });
+}
+function next(){ if(!order.length)return; if(!RATED.has(flat[order[pos]].g)){ warnRate(); return; } pos=(pos+1)%order.length; render(); }
 function prev(){ if(!order.length)return; pos=(pos-1+order.length)%order.length; render(); }
 $('btnReplay').onclick=e=>{e.stopPropagation();animateSteps();};
 $('btnNext').onclick=e=>{e.stopPropagation();next();};
 $('btnPrev').onclick=e=>{e.stopPropagation();prev();};
-$('btnYes').onclick=e=>{e.stopPropagation(); state[flat[order[pos]].g]=1; save(); next();};
-$('btnNo').onclick =e=>{e.stopPropagation(); state[flat[order[pos]].g]=-1; save(); next();};
-$('btnSkip').onclick=e=>{e.stopPropagation(); delete state[flat[order[pos]].g]; save(); next();};
+$('btnYes').onclick=e=>{e.stopPropagation(); markRated(); state[flat[order[pos]].g]=1; save(); next();};
+$('btnNo').onclick =e=>{e.stopPropagation(); markRated(); state[flat[order[pos]].g]=-1; save(); next();};
+$('btnSkip').onclick=e=>{e.stopPropagation(); markRated(); delete state[flat[order[pos]].g]; save(); next();};;
 $('btnShuffle').onclick=e=>{e.stopPropagation(); for(let k=order.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[order[k],order[j]]=[order[j],order[k]];} pos=0; render();};
 $('btnReset').onclick=e=>{e.stopPropagation(); if(confirm('Effacer toute la progression enregistr\u00e9e sur cet appareil ?')){ state={}; save(); render(); }};
 $('btnOnlyTodo').onclick=e=>{e.stopPropagation(); onlyTodo=!onlyTodo; e.target.classList.toggle('on',onlyTodo); sync();};
@@ -2221,11 +2233,11 @@ TUT.load();
 var _render=render, _sync=sync, _next=next;
 render=function(){ _render(); if(TUT.active) TUT.bar(); };
 sync=function(){ if(TUT.active){ TUT.active=false; TUT.sess=null; $('tutbar').classList.remove('on'); } _sync(); };
-next=function(){ if(TUT.active){ TUT.advance(); } else { _next(); } };
-$('btnYes').onclick=e=>{e.stopPropagation(); if(TUT.active){TUT.ans(1);}else{state[flat[order[pos]].g]=1;save();next();}};
-$('btnNo').onclick =e=>{e.stopPropagation(); if(TUT.active){TUT.ans(0);}else{state[flat[order[pos]].g]=-1;save();next();}};
-$('btnSkip').onclick=e=>{e.stopPropagation(); if(TUT.active){TUT.advance();}else{delete state[flat[order[pos]].g];save();next();}};
-$('btnNext').onclick=e=>{e.stopPropagation(); if(TUT.active){TUT.advance();}else{next();}};
+next=function(){ if(TUT.active){ warnRate(); } else { _next(); } };
+$('btnYes').onclick=e=>{e.stopPropagation(); if(TUT.active){ markRated(); TUT.ans(1); }else{ markRated(); state[flat[order[pos]].g]=1;save();next(); }};
+$('btnNo').onclick =e=>{e.stopPropagation(); if(TUT.active){ markRated(); TUT.ans(0); }else{ markRated(); state[flat[order[pos]].g]=-1;save();next(); }};
+$('btnSkip').onclick=e=>{e.stopPropagation(); if(TUT.active){ markRated(); TUT.advance(); }else{ markRated(); delete state[flat[order[pos]].g];save();next(); }};
+$('btnNext').onclick=e=>{e.stopPropagation(); if(TUT.active){ warnRate(); }else{ next(); }};
 $('btnPrev').onclick=e=>{e.stopPropagation(); if(TUT.active){ if(pos>0){pos--;render();} }else{prev();}};
 $('btnShuffle').onclick=e=>{e.stopPropagation(); if(TUT.active){TUT.advance();}else{ for(let k=order.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[order[k],order[j]]=[order[j],order[k]];} pos=0; render(); }};
 $('btnReset').onclick=e=>{e.stopPropagation(); if(TUT.active){TUT.exit(true);} if(confirm('Effacer toute la progression enregistrée sur cet appareil ?')){ state={}; save(); render(); }};

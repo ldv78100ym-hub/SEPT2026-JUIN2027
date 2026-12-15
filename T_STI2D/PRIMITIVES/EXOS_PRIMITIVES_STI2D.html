@@ -3273,7 +3273,7 @@ var CFG = {
      aucun envoi). Chaque essai terminé et le bilan de session sont ajoutés à un
      journal côté serveur, impossible à effacer depuis le poste de l'élève. */
   RELAIS_URL: "",
-  APP_VERSION: "1.16",
+  APP_VERSION: "1.17",
   APP_UPDATED: "15/12/2026"
 };
 
@@ -4148,6 +4148,53 @@ function ecranFin() {
   rerenderMath($("finCorps"));
 }
 
+/* ---------- note indicative sur 20 (v1.17) ----------
+   Proposition affichée au bilan de session. Elle récompense :
+   - la réussite (12 points) : exercices réussis au moins une fois ;
+   - la persévérance (3 points) : reprendre ce qui a échoué
+     (réussite après reprise = crédit plein, reprise tentée sans
+     succès = moitié, abandon sans reprise = rien) ;
+   - la régularité (3 points) : le rythme conseillé du document
+     d'accueil, une séance par jour 6 jours sur 7, mesurée sur
+     l'usage enregistré de ce poste (au moins 1 minute par jour) ;
+   - le comportement (2 points) : 0,5 de moins par écart enregistré.
+   Elle n'est qu'indicative : la note du professeur reste souveraine. */
+function noteSession(S) {
+  var nbEx = S.slots.length;
+  var reussis = 0, apresEchec = 0, rateux = 0, reprisRateux = 0;
+  S.slots.forEach(function (sl) {
+    var okI = -1;
+    sl.essais.forEach(function (e, i) { if (okI < 0 && e.verdict && e.verdict.ok) okI = i; });
+    if (okI >= 0) { reussis++; if (okI > 0) apresEchec++; }
+    else { rateux++; if (sl.essais.length >= 2) reprisRateux++; }
+  });
+  var pReu = 12 * reussis / Math.max(1, nbEx);
+  var premiersRates = rateux + apresEchec;
+  var pPer = premiersRates === 0 ? 3 : Math.min(3, 3 * (apresEchec + 0.5 * reprisRateux) / premiersRates);
+  var finD = new Date(S.fin || new Date().toISOString());
+  var u = S.usage || {};
+  var jours7 = 0;
+  for (var i = 0; i < 7; i++) {
+    var dd = new Date(finD.getTime() - i * 86400000);
+    var cle = dd.getFullYear() + "-" + (dd.getMonth() + 1 < 10 ? "0" : "") + (dd.getMonth() + 1) +
+      "-" + (dd.getDate() < 10 ? "0" : "") + dd.getDate();
+    if ((u[cle] || 0) >= 60) jours7++;
+  }
+  var pReg = jours7 >= 6 ? 3 : (jours7 >= 4 ? 2 : (jours7 >= 2 ? 1 : 0));
+  var ec = S.totalEcarts || 0;
+  var pCom = Math.max(0, 2 - 0.5 * ec);
+  function q(x) { return Math.round(x * 4) / 4; }
+  return {
+    note: q(pReu + pPer + pReg + pCom), jours7: jours7,
+    lignes: [
+      { l: "Réussite : " + reussis + "/" + nbEx + " exercices réussis au moins une fois", p: q(pReu), m: 12 },
+      { l: "Persévérance : " + apresEchec + " repris puis réussis, " + reprisRateux + " repris sans succès", p: q(pPer), m: 3 },
+      { l: "Régularité (rythme conseillé) : " + jours7 + " jour(s) travaillé(s) sur les 7 derniers", p: pReg, m: 3 },
+      { l: "Comportement : " + ec + " écart(s) enregistré(s)", p: q(pCom), m: 2 }
+    ]
+  };
+}
+
 function resumeSession(S) {
   var tot = S.slots.reduce(function (a, sl) { return a + sl.essais.length; }, 0);
   var okn = 0, repOk = 0, ess = 0;
@@ -4156,6 +4203,11 @@ function resumeSession(S) {
     if (sl.essais.some(function (e) { return e.verdict && e.verdict.ok; })) okn++;
   });
   var dur = Math.round((new Date(S.fin || new Date().toISOString()) - new Date(S.debut)) / 1000);
+  var nt = noteSession(S);
+  var zN = chargeNiveaux();
+  var nbAb = zN.aborde.filter(function (b) { return !!b; }).length;
+  var nbRef = zN.refait.reduce(function (a, x) { return a + (x || 0); }, 0);
+  function fr(x) { return String(x).replace(".", ","); }
   return "<div class='finResume'>" +
     "<p>Session terminée le " + dateFr(S.fin) + ".</p>" +
     "<ul>" +
@@ -4165,6 +4217,14 @@ function resumeSession(S) {
     "<li>durée de la session : <strong>" + fmtDur(dur) + "</strong></li>" +
     "<li>écarts enregistrés : <strong>" + (S.totalEcarts || 0) + "</strong></li>" +
     "</ul>" +
+    "<h4>Note indicative : <strong>" + fr(nt.note) + " / 20</strong></h4>" +
+    "<table class='mini'><tr><th>Composante</th><th>Points</th></tr>" +
+    nt.lignes.map(function (l) {
+      return "<tr><td>" + l.l + "</td><td>" + fr(l.p) + " / " + l.m + "</td></tr>";
+    }).join("") + "</table>" +
+    "<p class='petit'>Note proposée par l'outil : réussite 12 points, persévérance 3 points (reprendre ce qui a échoué : réussite après reprise = crédit plein, reprise tentée sans succès = moitié), régularité 3 points (le rythme conseillé : une séance par jour, 6 jours sur 7 ; cette composante se construit au fil des jours), comportement 2 points (0,5 de moins par écart). La note du professeur reste souveraine.</p>" +
+    "<p class='petit'>Parcours conseillé (18 jours) : <strong>" + nbAb + " niveau" + (nbAb > 1 ? "x" : "") + " travaillé" + (nbAb > 1 ? "s" : "") +
+    " sur 6</strong>" + (nbRef > 0 ? " · " + nbRef + " reprise" + (nbRef > 1 ? "s" : "") + " de niveau" + (nbRef > 1 ? "x" : "") : "") + ".</p>" +
     "<h4>Détail par exercice</h4><table class='mini'><tr><th>#</th><th>Type</th><th>Essais</th><th>Réussi</th><th>Temps total</th></tr>" +
     S.slots.map(function (sl, i) {
       var tt = sl.essais.reduce(function (a, e) { return a + (e.dureeSec || 0); }, 0);

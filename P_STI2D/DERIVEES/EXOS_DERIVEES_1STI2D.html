@@ -1177,8 +1177,8 @@ GEN.T8 = {
 /* ---------- T9 : QCM ---------- */
 GEN.T9 = {
   id: "T9", titre: "QCM : dérivation et lecture du cours", reponse: "qcm",
-  gen: function (r) {
-    var forme = r.ri(0, 3);
+  gen: function (r, niv) {
+    var forme = (niv >= 5) ? r.ri(0, 4) : r.ri(0, 3);
     if (forme === 0) { /* dérivée d'une fonction de référence */
       var ref = r.ri(0, 2);
       var k = r.ri(2, 7);
@@ -1281,6 +1281,22 @@ GEN.T9 = {
         options: opts
       };
     }
+    if (forme === 4) { /* défis (niveaux 5-6) : reconnaître la formule du produit */
+      return {
+        varName: "x", dom: [-2, 2],
+        enonce: "Quelle est la bonne formule pour dériver un produit $u \\cdot v$ ?",
+        fTex: "(u v)' = ?", fTxt: "(u v)' = ?",
+        solTex: "$(u \\cdot v)' = u' \\cdot v + u \\cdot v'$ : cette formule arrive en Terminale ; " +
+          "en Première, on développe avant de dériver (ou on se limite aux sommes et aux $k \\cdot u$).",
+        solTxt: "(u v)' = u'v + uv', formule de Terminale ; en Premiere, on developpe avant de deriver",
+        options: [
+          { tex: "(u \\cdot v)' = u' \\cdot v + u \\cdot v'", txt: "(u v)' = u'v + uv'", ok: true },
+          { tex: "(u \\cdot v)' = u' \\cdot v'", txt: "(u v)' = u'v'", ok: false },
+          { tex: "(u \\cdot v)' = u' \\cdot v - u \\cdot v'", txt: "(u v)' = u'v - uv'", ok: false },
+          { tex: "(u \\cdot v)' = u' + v'", txt: "(u v)' = u' + v'", ok: false }
+        ]
+      };
+    }
     /* physique : vitesse instantanée */
     var kv = r.ri(1, 6), mv = r.ri(-9, 9);
     if (mv === 0) mv = 1;
@@ -1310,7 +1326,7 @@ GEN.T9 = {
 /* ---------- T10 : Vrai / Faux ---------- */
 GEN.T10 = {
   id: "T10", titre: "Vrai ou faux : pièges de la dérivation", reponse: "vf",
-  gen: function (r) {
+  gen: function (r, niv) {
     var items = [
       function () {
         var k = r.ri(2, 7);
@@ -1401,6 +1417,42 @@ GEN.T10 = {
         };
       }
     ];
+    if (niv >= 5) { /* défis (niveaux 5-6) : les formules de Terminale, données comme telles */
+      items.push(
+        function () {
+          return {
+            propTex: "\\left(\\dfrac{u}{v}\\right)' = \\dfrac{u'v - uv'}{v^2}",
+            propTxt: "(u/v)' = (u'v - uv')/v^2",
+            ok: true,
+            fTx: "(u/v)'",
+            solTex: "Vrai : c'est la formule du quotient, au programme de Terminale. En Première, un quotient ne se dérive pas : cette formule n'y est pas exigible.",
+            solTxt: "Vrai : (u/v)' = (u'v - uv')/v^2, formule de Terminale."
+          };
+        },
+        function () {
+          return {
+            propTex: "(u^n)' = n \\cdot u' \\cdot u^{n-1}",
+            propTxt: "(u^n)' = n u' u^(n-1)",
+            ok: true,
+            fTx: "(u^n)'",
+            solTex: "Vrai : c'est la formule de puissance, au programme de Terminale. Cas particulier : si $u(x) = x$, elle redonne $(x^n)' = n x^{n-1}$.",
+            solTxt: "Vrai : (u^n)' = n u' u^(n-1), formule de Terminale."
+          };
+        },
+        function () {
+          var a = r.ri(1, 3), b = r.ri(-3, 3);
+          return {
+            propTex: "\\text{Pour dériver } (" + a + "x" + cstTeX(b) + ")^3 \\text{ comme en Première, on peut développer puis dériver}",
+            propTxt: "pour deriver (" + a + "x" + cstTxt(b) + ")^3 comme en Premiere, on peut developper puis deriver",
+            ok: true,
+            fTx: "f(x) = (" + a + "x" + cstTeX(b) + ")^3",
+            solTex: "Vrai : $(" + a + "x" + cstTeX(b) + ")^3$ se développe en un polynôme du troisième degré, que l'on dérive " +
+              "avec $(x^n)' = n x^{n-1}$ et la dérivée d'une somme. La formule directe $(u^n)' = n u' u^{n-1}$ arrive en Terminale : les deux méthodes donnent le même résultat.",
+            solTxt: "Vrai : on developpe (ax + b)^3 puis on derive le polynome obtenu ; la formule directe arrive en Terminale."
+          };
+        }
+      );
+    }
     var it = r.pick(items)();
     var fTx = it.fTx;
     return {
@@ -1410,6 +1462,166 @@ GEN.T10 = {
       fTex: fTx, fTxt: fTx,
       propTex: it.propTex, propTxt: it.propTxt,
       solTex: it.solTex, solTxt: it.solTxt
+    };
+  }
+};
+
+/* ============================================================
+   DÉFIS (formules de Terminale, données dans l'énoncé) : produit,
+   quotient, puissance. Niveaux 5 et 6 uniquement.
+   ============================================================ */
+
+/* ---------- T20 : défi dériver un produit (u·v)' = u'v + uv' ---------- */
+GEN.T20 = {
+  id: "T20", titre: "Défi : dériver un produit", reponse: "expr",
+  gen: function (r, niv) {
+    var rappel = "<br><em>Défi (formule de Terminale, donnée) : $(u \\cdot v)' = u' \\cdot v + u \\cdot v'$.</em>";
+    var fam = r.ri(0, 3);
+    if (fam === 0) { /* (ax+b)·cos(x) */
+      var a = r.ri(1, 4), b = r.ri(-4, 4);
+      var lin = "(" + a + "x" + cstTeX(b) + ")", linT = "(" + a + "x" + cstTxt(b) + ")";
+      return {
+        varName: "x", dom: [-2.5, 2.5],
+        fEval: function (x) { return (a * x + b) * Math.cos(x); },
+        cibleEval: function (x) { return a * Math.cos(x) - (a * x + b) * Math.sin(x); },
+        enonce: "Soit $f$ la fonction définie sur $\\mathbb{R}$ par $f(x) = " + lin + " \\cos(x)$. Donner l'expression de $f'$." + rappel,
+        fTex: "f(x) = " + lin + "cos(x)", fTxt: "f(x) = " + linT + "cos(x)",
+        solTex: "$u = " + lin + "$ donc $u' = " + a + "$ ; $v = \\cos(x)$ donc $v' = -\\sin(x)$ : " +
+          "$f'(x) = u'v + uv' = " + a + "\\cos(x) - " + lin + "\\sin(x)$",
+        solTxt: "f'(x) = " + a + "cos(x) - " + linT + "sin(x)"
+      };
+    }
+    if (fam === 1) { /* (ax+b)·sin(x) */
+      var a1 = r.ri(1, 4), b1 = r.ri(-4, 4);
+      var lin1 = "(" + a1 + "x" + cstTeX(b1) + ")", lin1T = "(" + a1 + "x" + cstTxt(b1) + ")";
+      return {
+        varName: "x", dom: [-2.5, 2.5],
+        fEval: function (x) { return (a1 * x + b1) * Math.sin(x); },
+        cibleEval: function (x) { return a1 * Math.sin(x) + (a1 * x + b1) * Math.cos(x); },
+        enonce: "Soit $f$ la fonction définie sur $\\mathbb{R}$ par $f(x) = " + lin1 + " \\sin(x)$. Donner l'expression de $f'$." + rappel,
+        fTex: "f(x) = " + lin1 + "sin(x)", fTxt: "f(x) = " + lin1T + "sin(x)",
+        solTex: "$u = " + lin1 + "$ donc $u' = " + a1 + "$ ; $v = \\sin(x)$ donc $v' = \\cos(x)$ : " +
+          "$f'(x) = u'v + uv' = " + a1 + "\\sin(x) + " + lin1 + "\\cos(x)$",
+        solTxt: "f'(x) = " + a1 + "sin(x) + " + lin1T + "cos(x)"
+      };
+    }
+    if (fam === 2) { /* (ax+b)·√x */
+      var a2 = r.ri(1, 4), b2 = r.ri(-4, 4);
+      var lin2 = "(" + a2 + "x" + cstTeX(b2) + ")", lin2T = "(" + a2 + "x" + cstTxt(b2) + ")";
+      return {
+        varName: "x", dom: [0.3, 4],
+        fEval: function (x) { return (a2 * x + b2) * Math.sqrt(x); },
+        cibleEval: function (x) { return a2 * Math.sqrt(x) + (a2 * x + b2) / (2 * Math.sqrt(x)); },
+        enonce: "Soit $f$ la fonction définie sur $]0 ; +\\infty[$ par $f(x) = " + lin2 + " \\sqrt{x}$. Donner l'expression de $f'$." + rappel,
+        fTex: "f(x) = " + lin2 + "sqrt(x)", fTxt: "f(x) = " + lin2T + "sqrt(x)",
+        solTex: "$u = " + lin2 + "$ donc $u' = " + a2 + "$ ; $v = \\sqrt{x}$ donc $v' = \\dfrac{1}{2\\sqrt{x}}$ : " +
+          "$f'(x) = u'v + uv' = " + a2 + "\\sqrt{x} + " + "\\dfrac{" + lin2 + "}{2\\sqrt{x}}$",
+        solTxt: "f'(x) = " + a2 + "sqrt(x) + " + lin2T + "/(2sqrt(x))"
+      };
+    }
+    /* (x+a)(x+b) : développable comme en Première, ou par la formule */
+    var aa = r.nz(-4, 4), bb = r.nz(-4, 4);
+    return {
+      varName: "x", dom: [-2.5, 2.5],
+      fEval: function (x) { return (x + aa) * (x + bb); },
+      cibleEval: function (x) { return 2 * x + aa + bb; },
+      enonce: "Soit $f$ la fonction définie sur $\\mathbb{R}$ par $f(x) = (x" + cstTeX(aa) + ")(x" + cstTeX(bb) +
+        ")$. Donner l'expression de $f'$. Deux méthodes : développer comme en Première, ou appliquer la formule de Terminale." + rappel,
+      fTex: "f(x) = (x" + cstTeX(aa) + ")(x" + cstTeX(bb) + ")",
+      fTxt: "f(x) = (x" + cstTxt(aa) + ")(x" + cstTxt(bb) + ")",
+      solTex: "En développant : $f(x) = x^2" + ((aa + bb) === 0 ? "" : cstTeX(aa + bb) + "x") + cstTeX(aa * bb) +
+        "$, donc $f'(x) = 2x" + cstTeX(aa + bb) +
+        "$. Par la formule : $u'v + uv' = 1 \\cdot (x" + cstTeX(bb) + ") + (x" + cstTeX(aa) + ") \\cdot 1 = 2x" + cstTeX(aa + bb) +
+        "$ : les deux méthodes donnent le même résultat.",
+      solTxt: "f'(x) = 2x" + cstTxt(aa + bb)
+    };
+  }
+};
+
+/* ---------- T21 : défi dériver un quotient (u/v)' = (u'v - uv')/v² ---------- */
+GEN.T21 = {
+  id: "T21", titre: "Défi : dériver un quotient", reponse: "expr",
+  gen: function (r, niv) {
+    var rappel = "<br><em>Défi (formule de Terminale, donnée) : $\\left(\\dfrac{u}{v}\\right)' = \\dfrac{u'v - uv'}{v^2}$.</em>";
+    var fam = r.ri(0, 1);
+    if (fam === 0) { /* (ax+b)/(cx+d) */
+      var c = r.pick([-2, -1, 1, 2]), d = r.ri(-4, 4);
+      var a = r.nz(-4, 4), b = r.ri(-5, 5), ess = 0;
+      while (a * d - b * c === 0 && ess < 20) { b = r.ri(-5, 5); ess++; }
+      if (a * d - b * c === 0) b += 1; /* garantit u'v - uv' non nul */
+      var det = a * d - b * c;
+      var pole = -d / c;
+      var dom = pole >= 0 ? [pole + 0.7, pole + 3.5] : [pole - 3.5, pole - 0.7];
+      var num = coefTeX(a) + "x" + cstTeX(b), den = coefTeX(c) + "x" + cstTeX(d);
+      var numT = coefTxt(a) + "x" + cstTxt(b), denT = coefTxt(c) + "x" + cstTxt(d);
+      return {
+        varName: "x", dom: dom,
+        fEval: function (x) { return (a * x + b) / (c * x + d); },
+        cibleEval: function (x) { return det / ((c * x + d) * (c * x + d)); },
+        enonce: "Soit $f$ la fonction définie pour $x \\neq " + fmtRatTeX(-d, c) + "$ par $f(x) = \\dfrac{" + num + "}{" + den +
+          "}$. Donner l'expression de $f'$." + rappel,
+        fTex: "f(x) = (" + num + ")/(" + den + ")", fTxt: "f(x) = (" + numT + ")/(" + denT + ")",
+        solTex: "$u'v - uv' = " + parenTeX(a) + " \\cdot (" + den + ") - " + parenTeX(c) + " \\cdot (" + num + ") = " + det +
+          "$, donc $f'(x) = \\dfrac{" + det + "}{(" + den + ")^2}$",
+        solTxt: "f'(x) = " + det + "/(" + denT + ")^2"
+      };
+    }
+    /* k/(cx+d) : u constante */
+    var k = r.nz(-6, 6), c2 = r.pick([-2, -1, 1, 2]), d2 = r.ri(-4, 4);
+    var pole2 = -d2 / c2;
+    var dom2 = pole2 >= 0 ? [pole2 + 0.7, pole2 + 3.5] : [pole2 - 3.5, pole2 - 0.7];
+    var kc = -k * c2;
+    var den2 = coefTeX(c2) + "x" + cstTeX(d2), den2T = coefTxt(c2) + "x" + cstTxt(d2);
+    return {
+      varName: "x", dom: dom2,
+      fEval: function (x) { return k / (c2 * x + d2); },
+      cibleEval: function (x) { return kc / ((c2 * x + d2) * (c2 * x + d2)); },
+      enonce: "Soit $f$ la fonction définie pour $x \\neq " + fmtRatTeX(-d2, c2) + "$ par $f(x) = \\dfrac{" + k + "}{" + den2 +
+        "}$. Donner l'expression de $f'$." + rappel,
+      fTex: "f(x) = " + k + "/(" + den2 + ")", fTxt: "f(x) = " + k + "/(" + den2T + ")",
+      solTex: "$u = " + k + "$ donc $u' = 0$ : $u'v - uv' = -" + parenTeX(k) + " \\cdot " + parenTeX(c2) + " = " + kc +
+        "$, donc $f'(x) = \\dfrac{" + kc + "}{(" + den2 + ")^2}$",
+      solTxt: "f'(x) = " + kc + "/(" + den2T + ")^2"
+    };
+  }
+};
+
+/* ---------- T22 : défi dériver une puissance (u^n)' = n·u'·u^(n-1) ---------- */
+GEN.T22 = {
+  id: "T22", titre: "Défi : dériver une puissance", reponse: "expr",
+  gen: function (r, niv) {
+    var rappel = "<br><em>Défi (formule de Terminale, donnée) : $(u^n)' = n \\cdot u' \\cdot u^{n-1}$.</em>";
+    var fam = r.ri(0, 1);
+    if (fam === 0) { /* (ax+b)^n */
+      var a = r.nz(-3, 3), b = r.ri(-4, 4), n = r.pick([2, 3, 4]);
+      var lin = "(" + coefTeX(a) + "x" + cstTeX(b) + ")", linT = "(" + coefTxt(a) + "x" + cstTxt(b) + ")";
+      var na = n * a, naTex = (na < 0 ? "-" : "") + Math.abs(na);
+      var derTex = n === 2 ? lin : lin + "^{" + (n - 1) + "}";
+      var derTxt = n === 2 ? linT : linT + "^" + (n - 1);
+      return {
+        varName: "x", dom: [-2.5, 2.5],
+        fEval: function (x) { return Math.pow(a * x + b, n); },
+        cibleEval: function (x) { return na * Math.pow(a * x + b, n - 1); },
+        enonce: "Soit $f$ la fonction définie sur $\\mathbb{R}$ par $f(x) = " + lin + "^{" + n + "}$. Donner l'expression de $f'$." +
+          (n === 2 ? " (Ici, développer comme en Première marche aussi.)" : "") + rappel,
+        fTex: "f(x) = " + lin + "^" + n, fTxt: "f(x) = " + linT + "^" + n,
+        solTex: "$u = " + lin + "$ donc $u' = " + a + "$ : $f'(x) = " + n + " \\cdot " + parenTeX(a) + " \\cdot " + lin +
+          "^{" + (n - 1) + "} = " + naTex + derTex + "$" +
+          (n === 2 ? " ; en développant $(ax + b)^2$ avant de dériver, on retrouve le même résultat (méthode de Première)." : ""),
+        solTxt: "f'(x) = " + naTex + derTxt
+      };
+    }
+    /* (√x)^4 = x² : la formule de Terminale retrouve la dérivée de Première */
+    return {
+      varName: "x", dom: [0.3, 4],
+      fEval: function (x) { return Math.pow(Math.sqrt(x), 4); },
+      cibleEval: function (x) { return 2 * x; },
+      enonce: "Soit $f$ la fonction définie sur $]0 ; +\\infty[$ par $f(x) = \\left(\\sqrt{x}\\right)^4$. Donner l'expression de $f'$ : " +
+        "la formule de Terminale doit retrouver le résultat de Première." + rappel,
+      fTex: "f(x) = (sqrt(x))^4", fTxt: "f(x) = (sqrt(x))^4",
+      solTex: "$(u^n)' = 4 \\cdot \\dfrac{1}{2\\sqrt{x}} \\cdot \\left(\\sqrt{x}\\right)^3 = 2\\left(\\sqrt{x}\\right)^2 = 2x$ : " +
+        "on retrouve la dérivée de $x^2$, puisque $\\left(\\sqrt{x}\\right)^4 = x^2$.",
+      solTxt: "f'(x) = 2x"
     };
   }
 };
@@ -2101,8 +2313,9 @@ GEN.T19 = {
 
 var TYPES_GRAPHIQUES = ["T11", "T12", "T13", "T14", "T15", "T16", "T17", "T18"];
 /* niveau 5 : toutes les données × toutes les propositions cohérentes
-   (T11 à T18 + le mélange T19) ; niveau 6 : tous les types mélangés */
-var TYPES_NIVEAU5 = ["T11", "T12", "T13", "T14", "T15", "T16", "T17", "T18", "T19"];
+   (T11 à T18 + le mélange T19 + les défis T20 à T22, formules de
+   Terminale données dans l'énoncé) ; niveau 6 : tous les types mélangés */
+var TYPES_NIVEAU5 = ["T11", "T12", "T13", "T14", "T15", "T16", "T17", "T18", "T19", "T20", "T21", "T22"];
 var TYPES_NIVEAU6 = TOUS_TYPES.concat(TYPES_NIVEAU5);
 
 if (typeof module !== "undefined" && module.exports) {
@@ -3273,7 +3486,7 @@ var CFG = {
      aucun envoi). Chaque essai terminé et le bilan de session sont ajoutés à un
      journal côté serveur, impossible à effacer depuis le poste de l'élève. */
   RELAIS_URL: "",
-  APP_VERSION: "1.1",
+  APP_VERSION: "1.2",
   APP_UPDATED: "16/12/2026"
 };
 

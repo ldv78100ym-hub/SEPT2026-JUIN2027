@@ -640,16 +640,16 @@ body.onepage main{overflow-y:auto;min-height:0}
 
 <footer class="end">
   <p>Cours « Le nombre dérivé et la fonction dérivée », Première STI2D, spécialité physique-chimie et mathématiques. Conforme aux programmes officiels du BO 2019 (classe de première).</p>
-  <p class="vline"><span id="appVersion">Version 2.3</span> · mise à jour du <span id="appDate">16/12/2026</span> · © 2026 Yann Merdy. Tous droits réservés. Consultez les conditions complètes avec le bouton « © Droits d'auteur » en bas de page.</p>
+  <p class="vline"><span id="appVersion">Version 2.4</span> · mise à jour du <span id="appDate">16/12/2026</span> · © 2026 Yann Merdy. Tous droits réservés. Consultez les conditions complètes avec le bouton « © Droits d'auteur » en bas de page.</p>
 </footer>
 <script>
 
 "use strict";
 /* ============================================================
-   Le nombre dérivé et la fonction dérivée, Première STI2D, v2.3 (16/12/2026)
+   Le nombre dérivé et la fonction dérivée, Première STI2D, v2.4 (16/12/2026)
    Auteur : Yann Merdy. Contenu et code protégés (CPI).
    ============================================================ */
-var APP_VERSION = "2.3";
+var APP_VERSION = "2.4";
 var APP_UPDATED = "16/12/2026";
 
 function $(id) { return document.getElementById(id); }
@@ -1092,40 +1092,55 @@ var SERIES = [
   {
     id: "E", titre: "Série E · Lire les courbes", items: [
       function () {
-        var p = RNG.pick([1, 2, 3, -1, -2, -3]);
-        var A = p > 0 ? (Math.abs(p) === 3 ? RNG.pick([1, 2, 3]) : RNG.pick([1, 2, 3, 4])) : RNG.pick([1, 2]);
-        var f = function (v) { return p * v * v / (2 * A); };
-        var x0 = 50, U = 38;
-        var y0 = p > 0 ? 236 : 140, H = p > 0 ? 280 : 460;
+        var pool = [];
+        /* v2.4 : courbures variées (a), sommet déplacé (h horizontal, k vertical), point de contact A de part et d'autre */
+        [0.5, 1, 1.5, 2, 3, 4].forEach(function (am) {
+          [1, -1].forEach(function (sg) {
+            var a = am * sg;
+            [0, 1, 2, 3].forEach(function (h) {
+              [0, 1, 2, 3, 4].forEach(function (k) {
+                [1, 2, 3].forEach(function (d) {
+                  [1, -1].forEach(function (side) {
+                    var A = h + side * d, fa = k + a * d * d, p = a * side * d;
+                    if (A < 1 || A > 7) return;
+                    if (fa < -1 || fa > 5) return;
+                    if (Math.abs(p) > 4 || Math.abs(p) < 0.5) return;
+                    pool.push({ a: a, h: h, k: k, A: A, p: p });
+                  });
+                });
+              });
+            });
+          });
+        });
+        var cfg = RNG.pick(pool);
+        var a = cfg.a, h = cfg.h, k = cfg.k, A = cfg.A, p = cfg.p;
+        var f = function (v) { return k + a * (v - h) * (v - h); };
+        var x0 = 50, y0 = 236, U = 38;
         var ax = x0 + A * U, ay = y0 - f(A) * U;
-        var inner = "";
-        if (p < 0) {
-          var g;
-          for (g = 1; g <= 8; g++) inner += '<line x1="' + (x0 + g * U) + '" y1="' + y0 + '" x2="' + (x0 + g * U) + '" y2="' + (H - 12) + '" stroke="#dde5f2"/>';
-          for (g = 1; g <= 8; g++) inner += '<line x1="' + x0 + '" y1="' + (y0 + g * U) + '" x2="' + (x0 + 9 * U) + '" y2="' + (y0 + g * U) + '" stroke="#dde5f2"/>';
-        }
-        inner += RNG.svgCourbe(f, 0, 8, 70, x0, y0, U);
-        inner += '<line x1="' + (ax - (p > 0 ? 1.1 : 1.0) * U) + '" y1="' + (ay + 1.1 * p * U) + '" x2="' + (ax + (p > 0 ? 2.6 : 1.6) * U) + '" y2="' + (ay - (p > 0 ? 2.6 : 1.6) * p * U) + '" stroke="#047857" stroke-width="2.2"/>';
+        var ext = Math.min(1.2, 2.4 / Math.abs(p));
+        var inner = RNG.svgCourbe(f, 0, 9, 70, x0, y0, U);
+        inner += '<line x1="' + (ax - ext * U) + '" y1="' + (ay + ext * p * U) + '" x2="' + (ax + ext * U) + '" y2="' + (ay - ext * p * U) + '" stroke="#047857" stroke-width="2.2"/>';
         inner += '<circle cx="' + ax + '" cy="' + ay + '" r="5" fill="#047857"/>';
         inner += '<text x="' + (ax + 9) + '" y="' + (ay - 9) + '" font-size="13" font-weight="bold" fill="#047857">A</text>';
-        inner += '<text x="40" y="' + (H - 10) + '" font-size="12" fill="#43506f">1 carreau = 1 unité sur chaque axe ; tangente tracée en vert</text>';
-        var svg = RNG.svgCadre(460, H, x0, y0, U, 9, 5, "Courbe avec tangente en A, un carreau vaut une unité", inner);
-        var d1 = Math.abs(p) === 1 ? 2 : 1;
-        var o = RNG.mel("$" + p + "$", "$" + d1 + "$", "$" + (-p) + "$", "$0{,}5$");
+        inner += '<text x="40" y="270" font-size="12" fill="#43506f">1 carreau = 1 unité sur chaque axe ; tangente tracée en vert</text>';
+        var svg = RNG.svgCadre(460, 280, x0, y0, U, 9, 5, "Courbe avec tangente en A, un carreau vaut une unité", inner);
+        var cands = [-p, 2 * p, p + 1, p - 1], d3 = [];
+        cands.forEach(function (u) { if (d3.length < 3 && u !== p && d3.indexOf(u) < 0) d3.push(u); });
+        var o = RNG.mel("$" + RNG.nT(p) + "$", "$" + RNG.nT(d3[0]) + "$", "$" + RNG.nT(d3[1]) + "$", "$" + RNG.nT(d3[2]) + "$");
         return {
           q: "La courbe ci-dessous représente une fonction $f$ avec sa tangente en $A$. Combien vaut la pente de cette tangente ?<br>\n" + svg,
           opts: o.opts, ok: o.ok,
-          sol: "<b>D'abord</b>, la pente de la tangente en $A$ est le nombre dérivé en l'abscisse de $A$. <b>Ensuite</b>, lire le triangle de pente : en partant de $A$ et en avançant de $1$ carreau horizontalement, la tangente " + (p > 0 ? "monte de $" + p + "$ carreaux" : "descend de $" + (-p) + "$ carreaux") + ". <b>Donc</b> la pente vaut $" + p + "$. <b>Enfin</b>, cohérence : la courbe " + (p > 0 ? "monte au point $A$, donc le nombre dérivé doit être positif" : "descend au point $A$, donc le nombre dérivé doit être négatif") + ", ce qui élimine $" + (-p) + "$ et $0{,}5$.",
+          sol: "<b>D'abord</b>, la pente de la tangente en $A$ est le nombre dérivé en l'abscisse de $A$. <b>Ensuite</b>, lire le triangle de pente : en partant de $A$ et en avançant de $1$ carreau horizontalement, la tangente " + (p > 0 ? "monte de $" + RNG.nT(p) + "$ carreau" + (Math.abs(p) === 1 ? "" : "s") : "descend de $" + RNG.nT(-p) + "$ carreau" + (Math.abs(p) === 1 ? "" : "s")) + ". <b>Donc</b> la pente vaut $" + RNG.nT(p) + "$. <b>Enfin</b>, cohérence : la courbe " + (p > 0 ? "monte au point $A$, donc le nombre dérivé doit être positif" : "descend au point $A$, donc le nombre dérivé doit être négatif") + ", et la courbure (" + (a > 0 ? "parabole tournée vers le haut" : "parabole tournée vers le bas") + ") n'y change rien : seule compte la pente au point de contact.",
           chk: { type: "graphpente", good: p }
         };
       },
       function () {
-        var s = RNG.ri(2, 5), a = RNG.pick([1, 1.5, -1, -1.5]);
-        var f = function (v) { return a * (v - s) * (v - s); };
+        var s = RNG.ri(2, 6), k = RNG.ri(-1, 4), a = RNG.pick([0.5, 1, 2]) * RNG.pick([1, -1]);
+        var f = function (v) { return k + a * (v - s) * (v - s); };
         var x0 = 50, y0 = 236, U = 38;
-        var sx = x0 + s * U, sy = y0;
-        var inner = RNG.svgCourbe(f, 0, s + 4, 70, x0, y0, U);
-        inner += '<line x1="' + (sx - 2.4 * U) + '" y1="' + sy + '" x2="' + (sx + 2.4 * U) + '" y2="' + sy + '" stroke="#047857" stroke-width="2.2"/>';
+        var sx = x0 + s * U, sy = y0 - k * U;
+        var inner = RNG.svgCourbe(f, 0, 9, 70, x0, y0, U);
+        inner += '<line x1="' + (sx - 2.2 * U) + '" y1="' + sy + '" x2="' + (sx + 2.2 * U) + '" y2="' + sy + '" stroke="#047857" stroke-width="2.2"/>';
         inner += '<circle cx="' + sx + '" cy="' + sy + '" r="5" fill="#047857"/>';
         inner += '<text x="' + (sx + 9) + '" y="' + (sy - 9) + '" font-size="13" font-weight="bold" fill="#047857">S</text>';
         inner += '<text x="40" y="270" font-size="12" fill="#43506f">tangente en S tracée en vert</text>';
@@ -1134,19 +1149,21 @@ var SERIES = [
         return {
           q: "Sur la courbe ci-dessous, la tangente au sommet $S$ est tracée. Combien vaut le nombre dérivé en l'abscisse de $S$ ?<br>\n" + svg,
           opts: o.opts, ok: o.ok,
-          sol: "<b>D'abord</b>, la tangente au sommet est horizontale. <b>Ensuite</b>, une droite horizontale a une pente nulle. <b>Donc</b> le nombre dérivé en l'abscisse du sommet vaut $0$. <b>Enfin</b>, c'est exactement le critère d'extremum de la section 8 : la dérivée s'annule au sommet, et elle y change de signe, donc le sommet est bien un extremum (ici un " + (a < 0 ? "maximum" : "minimum") + ", la parabole est tournée vers le " + (a < 0 ? "bas" : "haut") + ")."
+          sol: "<b>D'abord</b>, la tangente au sommet est horizontale, quelle que soit la courbure de la parabole. <b>Ensuite</b>, une droite horizontale a une pente nulle. <b>Donc</b> le nombre dérivé en l'abscisse du sommet vaut $0$. <b>Enfin</b>, c'est exactement le critère d'extremum de la section 8 : la dérivée s'annule au sommet et y change de signe, donc le sommet est bien un extremum (ici un " + (a < 0 ? "maximum" : "minimum") + ", la parabole est tournée vers le " + (a < 0 ? "bas" : "haut") + ")."
         };
       },
       function () {
-        var s = RNG.ri(3, 5), K = RNG.ri(10, 14), dec = RNG.pick([true, false]);
-        var f = function (v) { return K - (v - s) * (v - s); };
+        var s = RNG.ri(2, 6), K = RNG.ri(1, 4), a = RNG.pick([0.25, 0.5, 1, 1.5]) * RNG.pick([1, -1]);
+        var grayLeft = RNG.pick([true, false]);
+        var dec = grayLeft ? (a > 0) : (a < 0);
+        var f = function (v) { return K + a * (v - s) * (v - s); };
         var x0 = 50, y0 = 236, U = 38;
-        var inner = dec
-          ? '<rect x="' + (x0 + s * U) + '" y="14" width="' + (9 * U - s * U) + '" height="222" fill="rgba(190,18,60,.10)"/>'
-          : '<rect x="' + x0 + '" y="14" width="' + (s * U) + '" height="222" fill="rgba(190,18,60,.10)"/>';
+        var inner = grayLeft
+          ? '<rect x="' + x0 + '" y="14" width="' + (s * U) + '" height="222" fill="rgba(190,18,60,.10)"/>'
+          : '<rect x="' + (x0 + s * U) + '" y="14" width="' + ((9 - s) * U) + '" height="222" fill="rgba(190,18,60,.10)"/>';
         inner += RNG.svgCourbe(f, 0, 9, 80, x0, y0, U);
-        inner += '<text x="' + (dec ? x0 + s * U + 8 : x0 + 8) + '" y="40" font-size="13" fill="#be123c" font-weight="bold">portion grisée</text>';
-        var svg = RNG.svgCadre(460, 280, x0, y0, U, 9, 5, dec ? "Courbe décroissante sur la portion grisée à droite" : "Courbe croissante sur la portion grisée à gauche", inner);
+        inner += '<text x="' + (grayLeft ? x0 + 8 : x0 + s * U + 8) + '" y="40" font-size="13" fill="#be123c" font-weight="bold">portion grisée</text>';
+        var svg = RNG.svgCadre(460, 280, x0, y0, U, 9, 5, dec ? "Fonction décroissante sur la portion grisée" : "Fonction croissante sur la portion grisée", inner);
         var good = dec ? "$f'(x) < 0$" : "$f'(x) > 0$";
         var o = RNG.mel(good, dec ? "$f'(x) > 0$" : "$f'(x) < 0$", "$f'(x) = 0$", "aucun signe particulier");
         return {
@@ -1156,16 +1173,24 @@ var SERIES = [
         };
       },
       function () {
-        var v = RNG.pick([2, 3, 4, 5]);
+        var combos = [];
+        [0.5, 1, 1.5, 2].forEach(function (v) {
+          [0, 1, 2, 3].forEach(function (xs) {
+            if (xs + 3 * v <= 6) combos.push({ v: v, xs: xs });
+          });
+        });
+        var cfg = RNG.pick(combos);
+        var v = cfg.v, xs = cfg.xs;
+        var tEnd = Math.min(8, (6.3 - xs) / v);
         var x0 = 56, y0 = 246, U = 36;
-        var inner = '<line x1="' + x0 + '" y1="' + y0 + '" x2="' + (x0 + 8 * U) + '" y2="' + (y0 - 8 * U) + '" stroke="#5b21b6" stroke-width="2.6"/>';
-        inner += '<text x="42" y="30" font-size="12" fill="#43506f">x (m) en fonction de t (s) : 1 carreau horizontal = 1 s, 1 carreau vertical = ' + v + ' m</text>';
+        var inner = '<line x1="' + x0 + '" y1="' + (y0 - xs * U) + '" x2="' + (x0 + tEnd * U) + '" y2="' + (y0 - (xs + v * tEnd) * U) + '" stroke="#5b21b6" stroke-width="2.6"/>';
+        inner += '<text x="42" y="30" font-size="12" fill="#43506f">x (m) en fonction de t (s) : 1 carreau horizontal = 1 s, 1 carreau vertical = 1 m</text>';
         var svg = RNG.svgCadre(460, 280, x0, y0, U, 9, 6, "Droite position en fonction du temps", inner);
-        var o = RNG.mel("$" + v + "$ m/s, constante", "$" + v + "$ m/s, uniquement au départ", "$" + RNG.nT(v / 2) + "$ m/s, constante", "la vitesse augmente");
+        var o = RNG.mel("$" + RNG.nT(v) + "$ m/s, constante", "$" + RNG.nT(v / 2) + "$ m/s, constante", "$" + RNG.nT(v) + "$ m/s, uniquement au départ", "la vitesse augmente");
         return {
           q: "Le graphique ci-dessous donne la position $x(t)$ (en mètres) d'un mobile en fonction du temps $t$ (en secondes). Quelle est sa vitesse ?<br>\n" + svg,
           opts: o.opts, ok: o.ok,
-          sol: "<b>D'abord</b>, la position est représentée par une droite : la vitesse, qui est la pente de la tangente, est donc constante. <b>Ensuite</b>, lecture de pente avec les échelles : en $1$ seconde, la position avance de $" + v + "$ mètres. <b>Donc</b> $v = x'(t) = " + v + "$ m/s, constante. <b>Enfin</b>, la lecture graphique redonne ici ce que le calcul formalise : pour $x(t) = " + v + "t$, la dérivée est la constante $" + v + "$.",
+          sol: "<b>D'abord</b>, la position est représentée par une droite : la vitesse, qui est la pente de la tangente, est donc constante. <b>Ensuite</b>, lecture de pente sur le quadrillage : en $1$ seconde, la position avance de $" + RNG.nT(v) + "$ m" + (xs > 0 ? " (peu importe la position de départ, ici $" + RNG.nT(xs) + "$ m)" : "") + ". <b>Donc</b> $v = x'(t) = " + RNG.nT(v) + "$ m/s, constante. <b>Enfin</b>, la lecture graphique redonne ici ce que le calcul formalise : pour $x(t) = " + RNG.nT(v) + "t" + (xs > 0 ? " + " + RNG.nT(xs) : "") + "$, la dérivée est la constante $" + RNG.nT(v) + "$.",
           chk: { type: "vitesse", good: v }
         };
       }

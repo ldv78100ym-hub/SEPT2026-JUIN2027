@@ -640,16 +640,16 @@ body.onepage main{overflow-y:auto;min-height:0}
 
 <footer class="end">
   <p>Cours « Le nombre dérivé et la fonction dérivée », Première STI2D, spécialité physique-chimie et mathématiques. Conforme aux programmes officiels du BO 2019 (classe de première).</p>
-  <p class="vline"><span id="appVersion">Version 2.5</span> · mise à jour du <span id="appDate">16/12/2026</span> · © 2026 Yann Merdy. Tous droits réservés. Consultez les conditions complètes avec le bouton « © Droits d'auteur » en bas de page.</p>
+  <p class="vline"><span id="appVersion">Version 2.6</span> · mise à jour du <span id="appDate">16/12/2026</span> · © 2026 Yann Merdy. Tous droits réservés. Consultez les conditions complètes avec le bouton « © Droits d'auteur » en bas de page.</p>
 </footer>
 <script>
 
 "use strict";
 /* ============================================================
-   Le nombre dérivé et la fonction dérivée, Première STI2D, v2.5 (16/12/2026)
+   Le nombre dérivé et la fonction dérivée, Première STI2D, v2.6 (16/12/2026)
    Auteur : Yann Merdy. Contenu et code protégés (CPI).
    ============================================================ */
-var APP_VERSION = "2.5";
+var APP_VERSION = "2.6";
 var APP_UPDATED = "16/12/2026";
 
 function $(id) { return document.getElementById(id); }
@@ -1093,19 +1093,29 @@ var SERIES = [
     id: "E", titre: "Série E · Lire les courbes", items: [
       function () {
         var pool = [];
-        /* v2.4 : courbures variées (a), sommet déplacé (h horizontal, k vertical), point de contact A de part et d'autre */
-        [0.5, 1, 1.5, 2, 3, 4].forEach(function (am) {
+        /* v2.6 : vraie tangente (pente f'(A) = 2a(A-h)), courbe et tangente garanties dans le repere :
+           fenetre de trace bornee a la bande [0 ; 5], tangente prolongee au max avec >= 1 carreau de lecture */
+        [0.25, 0.5, 0.75, 1, 1.5, 2].forEach(function (am) {
           [1, -1].forEach(function (sg) {
             var a = am * sg;
             [0, 1, 2, 3].forEach(function (h) {
               [0, 1, 2, 3, 4].forEach(function (k) {
                 [1, 2, 3].forEach(function (d) {
                   [1, -1].forEach(function (side) {
-                    var A = h + side * d, fa = k + a * d * d, p = a * side * d;
-                    if (A < 1 || A > 7) return;
-                    if (fa < -1 || fa > 5) return;
-                    if (Math.abs(p) > 4 || Math.abs(p) < 0.5) return;
-                    pool.push({ a: a, h: h, k: k, A: A, p: p });
+                    var A = h + side * d, fa = k + a * d * d, q = 2 * a * side * d;
+                    if (A < 0.5 || A > 8.5) return;
+                    if (fa < 0.5 || fa > 4.5) return;
+                    if (Math.abs(q) < 0.5 || Math.abs(q) > 4) return;
+                    var r;
+                    if (a > 0) { r = Math.sqrt((5.02 - k) / a); }
+                    else { if (k < 1) return; r = Math.sqrt((k + 0.02) / -a); }
+                    var w0 = Math.max(0, h - r), w1 = Math.min(9, h + r);
+                    if (w1 - w0 < 2.4) return;
+                    if (A - w0 < 0.2 || w1 - A < 0.2) return;
+                    var eL = Math.min(1.6, A - w0, q > 0 ? (fa + 0.02) / q : (5.02 - fa) / -q);
+                    var eR = Math.min(1.6, w1 - A, q > 0 ? (5.02 - fa) / q : (fa + 0.02) / -q);
+                    if (Math.max(eL, eR) < 1 || eL + eR < 1.2) return;
+                    pool.push({ a: a, h: h, k: k, A: A, q: q, w0: w0, w1: w1, eL: eL, eR: eR });
                   });
                 });
               });
@@ -1113,34 +1123,52 @@ var SERIES = [
           });
         });
         var cfg = RNG.pick(pool);
-        var a = cfg.a, h = cfg.h, k = cfg.k, A = cfg.A, p = cfg.p;
+        var a = cfg.a, h = cfg.h, k = cfg.k, A = cfg.A, q = cfg.q;
         var f = function (v) { return k + a * (v - h) * (v - h); };
         var x0 = 50, y0 = 236, U = 38;
         var ax = x0 + A * U, ay = y0 - f(A) * U;
-        var ext = Math.min(1.2, 2.4 / Math.abs(p));
-        var inner = RNG.svgCourbe(f, 0, 9, 70, x0, y0, U);
-        inner += '<line x1="' + (ax - ext * U) + '" y1="' + (ay + ext * p * U) + '" x2="' + (ax + ext * U) + '" y2="' + (ay - ext * p * U) + '" stroke="#047857" stroke-width="2.2"/>';
+        var inner = RNG.svgCourbe(f, cfg.w0, cfg.w1, 80, x0, y0, U);
+        inner += '<line x1="' + (ax - cfg.eL * U) + '" y1="' + (ay + cfg.eL * q * U) + '" x2="' + (ax + cfg.eR * U) + '" y2="' + (ay - cfg.eR * q * U) + '" stroke="#047857" stroke-width="2.2"/>';
         inner += '<circle cx="' + ax + '" cy="' + ay + '" r="5" fill="#047857"/>';
         inner += '<text x="' + (ax + 9) + '" y="' + (ay - 9) + '" font-size="13" font-weight="bold" fill="#047857">A</text>';
         inner += '<text x="40" y="270" font-size="12" fill="#43506f">1 carreau = 1 unité sur chaque axe ; tangente tracée en vert</text>';
         var svg = RNG.svgCadre(460, 280, x0, y0, U, 9, 5, "Courbe avec tangente en A, un carreau vaut une unité", inner);
-        var cands = [-p, 2 * p, p + 1, p - 1], d3 = [];
-        cands.forEach(function (u) { if (d3.length < 3 && u !== p && d3.indexOf(u) < 0) d3.push(u); });
-        var o = RNG.mel("$" + RNG.nT(p) + "$", "$" + RNG.nT(d3[0]) + "$", "$" + RNG.nT(d3[1]) + "$", "$" + RNG.nT(d3[2]) + "$");
+        var cands = [-q, 2 * q, q + 1, q - 1], d3 = [];
+        cands.forEach(function (u) { if (d3.length < 3 && u !== q && d3.indexOf(u) < 0) d3.push(u); });
+        var o = RNG.mel("$" + RNG.nT(q) + "$", "$" + RNG.nT(d3[0]) + "$", "$" + RNG.nT(d3[1]) + "$", "$" + RNG.nT(d3[2]) + "$");
         return {
           q: "La courbe ci-dessous représente une fonction $f$ avec sa tangente en $A$. Combien vaut la pente de cette tangente ?<br>\n" + svg,
           opts: o.opts, ok: o.ok,
-          sol: "<b>D'abord</b>, la pente de la tangente en $A$ est le nombre dérivé en l'abscisse de $A$. <b>Ensuite</b>, lire le triangle de pente : en partant de $A$ et en avançant de $1$ carreau horizontalement, la tangente " + (p > 0 ? "monte de $" + RNG.nT(p) + "$ carreau" + (Math.abs(p) === 1 ? "" : "s") : "descend de $" + RNG.nT(-p) + "$ carreau" + (Math.abs(p) === 1 ? "" : "s")) + ". <b>Donc</b> la pente vaut $" + RNG.nT(p) + "$. <b>Enfin</b>, cohérence : la courbe " + (p > 0 ? "monte au point $A$, donc le nombre dérivé doit être positif" : "descend au point $A$, donc le nombre dérivé doit être négatif") + ", et la courbure (" + (a > 0 ? "parabole tournée vers le haut" : "parabole tournée vers le bas") + ") n'y change rien : seule compte la pente au point de contact.",
-          chk: { type: "graphpente", good: p }
+          sol: "<b>D'abord</b>, la pente de la tangente en $A$ est le nombre dérivé en l'abscisse de $A$. <b>Ensuite</b>, lire le triangle de pente : en partant de $A$ et en avançant de $1$ carreau horizontalement, la tangente " + (q > 0 ? "monte de $" + RNG.nT(q) + "$ carreau" + (Math.abs(q) === 1 ? "" : "s") : "descend de $" + RNG.nT(-q) + "$ carreau" + (Math.abs(q) === 1 ? "" : "s")) + ". <b>Donc</b> la pente vaut $" + RNG.nT(q) + "$. <b>Enfin</b>, cohérence : la courbe " + (q > 0 ? "monte au point $A$, donc le nombre dérivé doit être positif" : "descend au point $A$, donc le nombre dérivé doit être négatif") + ", et la courbure (" + (a > 0 ? "parabole tournée vers le haut" : "parabole tournée vers le bas") + ") n'y change rien : seule compte la pente au point de contact.",
+          chk: { type: "graphpente", good: q, a: a, h: h, k: k, A: A, w0: cfg.w0, w1: cfg.w1 }
         };
       },
       function () {
-        var s = RNG.ri(2, 6), k = RNG.ri(-1, 4), a = RNG.pick([0.5, 1, 2]) * RNG.pick([1, -1]);
+        /* v2.6 : fenetre de trace bornee a la bande [0 ; 5], sommet et tangente garantis dans le repere */
+        var pool = [];
+        [2, 3, 4, 5, 6].forEach(function (s) {
+          [0, 1, 2, 3, 4].forEach(function (k) {
+            [0.5, 1, 2].forEach(function (am) {
+              [1, -1].forEach(function (sg) {
+                var a = am * sg, r;
+                if (a > 0) { r = Math.sqrt((5.02 - k) / a); }
+                else { if (k < 1) return; r = Math.sqrt((k + 0.02) / -a); }
+                var w0 = Math.max(0, s - r), w1 = Math.min(9, s + r);
+                if (w1 - w0 < 2.4) return;
+                if (s - w0 < 1.2 || w1 - s < 1.2) return;
+                pool.push({ s: s, k: k, a: a, w0: w0, w1: w1 });
+              });
+            });
+          });
+        });
+        var cfg = RNG.pick(pool);
+        var s = cfg.s, k = cfg.k, a = cfg.a;
         var f = function (v) { return k + a * (v - s) * (v - s); };
         var x0 = 50, y0 = 236, U = 38;
         var sx = x0 + s * U, sy = y0 - k * U;
-        var inner = RNG.svgCourbe(f, 0, 9, 70, x0, y0, U);
-        inner += '<line x1="' + (sx - 2.2 * U) + '" y1="' + sy + '" x2="' + (sx + 2.2 * U) + '" y2="' + sy + '" stroke="#047857" stroke-width="2.2"/>';
+        var tl = Math.min(2.2, s - cfg.w0, cfg.w1 - s);
+        var inner = RNG.svgCourbe(f, cfg.w0, cfg.w1, 70, x0, y0, U);
+        inner += '<line x1="' + (sx - tl * U) + '" y1="' + sy + '" x2="' + (sx + tl * U) + '" y2="' + sy + '" stroke="#047857" stroke-width="2.2"/>';
         inner += '<circle cx="' + sx + '" cy="' + sy + '" r="5" fill="#047857"/>';
         inner += '<text x="' + (sx + 9) + '" y="' + (sy - 9) + '" font-size="13" font-weight="bold" fill="#047857">S</text>';
         inner += '<text x="40" y="270" font-size="12" fill="#43506f">tangente en S tracée en vert</text>';
@@ -1149,27 +1177,47 @@ var SERIES = [
         return {
           q: "Sur la courbe ci-dessous, la tangente au sommet $S$ est tracée. Combien vaut le nombre dérivé en l'abscisse de $S$ ?<br>\n" + svg,
           opts: o.opts, ok: o.ok,
-          sol: "<b>D'abord</b>, la tangente au sommet est horizontale, quelle que soit la courbure de la parabole. <b>Ensuite</b>, une droite horizontale a une pente nulle. <b>Donc</b> le nombre dérivé en l'abscisse du sommet vaut $0$. <b>Enfin</b>, c'est exactement le critère d'extremum de la section 8 : la dérivée s'annule au sommet et y change de signe, donc le sommet est bien un extremum (ici un " + (a < 0 ? "maximum" : "minimum") + ", la parabole est tournée vers le " + (a < 0 ? "bas" : "haut") + ")."
+          sol: "<b>D'abord</b>, la tangente au sommet est horizontale, quelle que soit la courbure de la parabole. <b>Ensuite</b>, une droite horizontale a une pente nulle. <b>Donc</b> le nombre dérivé en l'abscisse du sommet vaut $0$. <b>Enfin</b>, c'est exactement le critère d'extremum de la section 8 : la dérivée s'annule au sommet et y change de signe, donc le sommet est bien un extremum (ici un " + (a < 0 ? "maximum" : "minimum") + ", la parabole est tournée vers le " + (a < 0 ? "bas" : "haut") + ").",
+          chk: { type: "sommet", s: s, k: k, a: a, w0: cfg.w0, w1: cfg.w1 }
         };
       },
       function () {
-        var s = RNG.ri(2, 6), K = RNG.ri(1, 4), a = RNG.pick([0.25, 0.5, 1, 1.5]) * RNG.pick([1, -1]);
+        /* v2.6 : fenetre de trace bornee a la bande [0 ; 5], portion grisee alignee sur la fenetre */
+        var pool = [];
+        [2, 3, 4, 5, 6].forEach(function (s) {
+          [1, 2, 3, 4].forEach(function (K) {
+            [0.25, 0.5, 1, 1.5].forEach(function (am) {
+              [1, -1].forEach(function (sg) {
+                var a = am * sg, r;
+                if (a > 0) { r = Math.sqrt((5.02 - K) / a); }
+                else { r = Math.sqrt((K + 0.02) / -a); }
+                var w0 = Math.max(0, s - r), w1 = Math.min(9, s + r);
+                if (w1 - w0 < 2.4) return;
+                if (s - w0 < 1.2 || w1 - s < 1.2) return;
+                pool.push({ s: s, K: K, a: a, w0: w0, w1: w1 });
+              });
+            });
+          });
+        });
+        var cfg = RNG.pick(pool);
+        var s = cfg.s, K = cfg.K, a = cfg.a;
         var grayLeft = RNG.pick([true, false]);
         var dec = grayLeft ? (a > 0) : (a < 0);
         var f = function (v) { return K + a * (v - s) * (v - s); };
         var x0 = 50, y0 = 236, U = 38;
-        var inner = grayLeft
-          ? '<rect x="' + x0 + '" y="14" width="' + (s * U) + '" height="222" fill="rgba(190,18,60,.10)"/>'
-          : '<rect x="' + (x0 + s * U) + '" y="14" width="' + ((9 - s) * U) + '" height="222" fill="rgba(190,18,60,.10)"/>';
-        inner += RNG.svgCourbe(f, 0, 9, 80, x0, y0, U);
-        inner += '<text x="' + (grayLeft ? x0 + 8 : x0 + s * U + 8) + '" y="40" font-size="13" fill="#be123c" font-weight="bold">portion grisée</text>';
+        var rx = grayLeft ? x0 + cfg.w0 * U : x0 + s * U;
+        var rw = grayLeft ? (s - cfg.w0) * U : (cfg.w1 - s) * U;
+        var inner = '<rect x="' + rx + '" y="14" width="' + rw + '" height="222" fill="rgba(190,18,60,.10)"/>';
+        inner += RNG.svgCourbe(f, cfg.w0, cfg.w1, 70, x0, y0, U);
+        inner += '<text x="' + (rx + 8) + '" y="40" font-size="13" fill="#be123c" font-weight="bold">portion grisée</text>';
         var svg = RNG.svgCadre(460, 280, x0, y0, U, 9, 5, dec ? "Fonction décroissante sur la portion grisée" : "Fonction croissante sur la portion grisée", inner);
         var good = dec ? "$f'(x) < 0$" : "$f'(x) > 0$";
         var o = RNG.mel(good, dec ? "$f'(x) > 0$" : "$f'(x) < 0$", "$f'(x) = 0$", "aucun signe particulier");
         return {
           q: "Sur la courbe ci-dessous, la portion grisée est celle où la fonction " + (dec ? "décroît" : "croît") + ". Quel est le signe de $f'(x)$ sur cette portion ?<br>\n" + svg,
           opts: o.opts, ok: o.ok,
-          sol: "<b>D'abord</b>, sur la portion grisée, toutes les tangentes " + (dec ? "descendent" : "montent") + ". <b>Ensuite</b>, une tangente qui " + (dec ? "descend a une pente négative" : "monte a une pente positive") + ". <b>Donc</b> " + good + " sur cette portion, ce qui traduit exactement la " + (dec ? "décroissance" : "croissance") + " de $f$. <b>Enfin</b>, retenez la correspondance dans les deux sens : $f$ " + (dec ? "décroît là où $f' < 0$" : "croît là où $f' > 0$") + ", et réciproquement le signe de $f'$ se lit sur le sens des tangentes."
+          sol: "<b>D'abord</b>, sur la portion grisée, toutes les tangentes " + (dec ? "descendent" : "montent") + ". <b>Ensuite</b>, une tangente qui " + (dec ? "descend a une pente négative" : "monte a une pente positive") + ". <b>Donc</b> " + good + " sur cette portion, ce qui traduit exactement la " + (dec ? "décroissance" : "croissance") + " de $f$. <b>Enfin</b>, retenez la correspondance dans les deux sens : $f$ " + (dec ? "décroît là où $f' < 0$" : "croît là où $f' > 0$") + ", et réciproquement le signe de $f'$ se lit sur le sens des tangentes.",
+          chk: { type: "var53", s: s, a: a, w0: cfg.w0, w1: cfg.w1, dec: dec }
         };
       },
       function () {

@@ -640,16 +640,16 @@ body.onepage main{overflow-y:auto;min-height:0}
 
 <footer class="end">
   <p>Cours « Le nombre dérivé et la fonction dérivée », Première STI2D, spécialité physique-chimie et mathématiques. Conforme aux programmes officiels du BO 2019 (classe de première).</p>
-  <p class="vline"><span id="appVersion">Version 2.2</span> · mise à jour du <span id="appDate">16/12/2026</span> · © 2026 Yann Merdy. Tous droits réservés. Consultez les conditions complètes avec le bouton « © Droits d'auteur » en bas de page.</p>
+  <p class="vline"><span id="appVersion">Version 2.3</span> · mise à jour du <span id="appDate">16/12/2026</span> · © 2026 Yann Merdy. Tous droits réservés. Consultez les conditions complètes avec le bouton « © Droits d'auteur » en bas de page.</p>
 </footer>
 <script>
 
 "use strict";
 /* ============================================================
-   Le nombre dérivé et la fonction dérivée, Première STI2D, v2.2 (16/12/2026)
+   Le nombre dérivé et la fonction dérivée, Première STI2D, v2.3 (16/12/2026)
    Auteur : Yann Merdy. Contenu et code protégés (CPI).
    ============================================================ */
-var APP_VERSION = "2.2";
+var APP_VERSION = "2.3";
 var APP_UPDATED = "16/12/2026";
 
 function $(id) { return document.getElementById(id); }
@@ -712,6 +712,8 @@ var RNG = (function () {
   }
   /* familles d'exercices (v2.1) : x↦a, x↦ax+b, x↦ax²+bx+c, x↦1/x, x↦√x */
   function sgnTxt(v) { return v < 0 ? " - " + (-v) : " + " + v; }
+  /* soustraction sûre : v négatif devient + |v| pour éviter "a - -b" */
+  function subTxt(v) { return v < 0 ? " + " + nT(-v) : " - " + nT(v); }
   function famille() {
     var t = pick(["cst", "aff", "quad", "inv", "rac"]);
     var V = nomVar();
@@ -727,11 +729,12 @@ var RNG = (function () {
       ftex = a + V + sgnTxt(b);
       f = function (v) { return a * v + b; }; df = function (v) { return a; };
     } else if (t === "quad") {
-      a = ri(1, 3); b = pick([-1, 1]) * ri(1, 9); c = pick([-1, 1]) * ri(1, 9);
-      tex = V + " \\mapsto " + (a === 1 ? "" : a) + V + "^2" + sgnTxt(b) + sgnTxt(c);
+      a = pick([-1, 1]) * ri(1, 3); b = pick([-1, 1]) * ri(1, 9); c = pick([-1, 1]) * ri(1, 9);
+      var ac = a === 1 ? "" : (a === -1 ? "-" : String(a));
+      tex = V + " \\mapsto " + ac + V + "^2" + sgnTxt(b) + V + sgnTxt(c);
       dtex = V + " \\mapsto " + (2 * a) + V + sgnTxt(b);
       dexp = (2 * a) + V + sgnTxt(b);
-      ftex = (a === 1 ? "" : a) + V + "^2" + sgnTxt(b) + sgnTxt(c);
+      ftex = ac + V + "^2" + sgnTxt(b) + V + sgnTxt(c);
       f = function (v) { return a * v * v + b * v + c; };
       df = function (v) { return 2 * a * v + b; };
     } else if (t === "inv") {
@@ -761,7 +764,7 @@ var RNG = (function () {
     }
     return out;
   }
-  return { ri: ri, pick: pick, perm: perm, nT: nT, nomVar: nomVar, nomFct: nomFct, nomAbs: nomAbs, nomPts: nomPts, mel: mel, mel2: mel2, svgCadre: svgCadre, svgCourbe: svgCourbe, famille: famille, dist3: dist3, sgnTxt: sgnTxt };
+  return { ri: ri, pick: pick, perm: perm, nT: nT, nomVar: nomVar, nomFct: nomFct, nomAbs: nomAbs, nomPts: nomPts, mel: mel, mel2: mel2, svgCadre: svgCadre, svgCourbe: svgCourbe, famille: famille, dist3: dist3, sgnTxt: sgnTxt, subTxt: subTxt };
 })();
 
 /* ============================================================
@@ -795,13 +798,13 @@ var SERIES = [
         if (fam.t === "cst") {
           sol = "<b>D'abord</b>, les images : $" + F + "(" + RNG.nT(A) + ") = " + fam.a + "$ et $" + F + "(" + RNG.nT(B) + ") = " + fam.a + "$ : une constante ne varie jamais. <b>Ensuite</b>, le taux de variation : $\\dfrac{" + fam.a + " - " + fam.a + "}{" + RNG.nT(H) + "} = 0$. <b>Donc</b> le taux vaut $" + RNG.nT(tau) + "$ : la sécante est horizontale. <b>Enfin</b>, c'est cohérent avec la dérivée d'une constante, nulle partout : toutes les tangentes sont horizontales.";
         } else if (fam.t === "aff") {
-          sol = "<b>D'abord</b>, les images : $" + F + "(" + RNG.nT(A) + ") = " + RNG.nT(fa) + "$ et $" + F + "(" + RNG.nT(B) + ") = " + RNG.nT(fb) + "$. <b>Ensuite</b>, l'écart d'abscisses : $h = " + RNG.nT(H) + "$. <b>Donc</b> le taux vaut $\\dfrac{" + RNG.nT(fb) + " - " + RNG.nT(fa) + "}{" + RNG.nT(H) + "} = " + RNG.nT(tau) + "$ : on retrouve la pente $" + fam.a + "$ de la droite, constante. <b>Enfin</b>, pour une droite, taux de variation et nombre dérivé coïncident en tout point.";
+          sol = "<b>D'abord</b>, les images : $" + F + "(" + RNG.nT(A) + ") = " + RNG.nT(fa) + "$ et $" + F + "(" + RNG.nT(B) + ") = " + RNG.nT(fb) + "$. <b>Ensuite</b>, l'écart d'abscisses : $h = " + RNG.nT(H) + "$. <b>Donc</b> le taux vaut $\\dfrac{" + RNG.nT(fb) + RNG.subTxt(fa) + "}{" + RNG.nT(H) + "} = " + RNG.nT(tau) + "$ : on retrouve la pente $" + fam.a + "$ de la droite, constante. <b>Enfin</b>, pour une droite, taux de variation et nombre dérivé coïncident en tout point.";
         } else if (fam.t === "quad") {
-          sol = "<b>D'abord</b>, les images : $" + F + "(" + RNG.nT(A) + ") = " + RNG.nT(fa) + "$ et $" + F + "(" + RNG.nT(B) + ") = " + RNG.nT(fb) + "$. <b>Ensuite</b>, l'écart d'abscisses : $h = " + RNG.nT(H) + "$. <b>Donc</b> le taux vaut $\\dfrac{" + RNG.nT(fb) + " - " + RNG.nT(fa) + "}{" + RNG.nT(H) + "} = " + RNG.nT(tau) + "$. <b>Enfin</b>, contrôle d'ordre de grandeur : ce taux est la pente moyenne, à comparer aux pentes des tangentes $" + F + "'(" + RNG.nT(A) + ") = " + RNG.nT(fam.df(A)) + "$ et $" + F + "'(" + RNG.nT(B) + ") = " + RNG.nT(fam.df(B)) + "$, il est compris entre les deux.";
+          sol = "<b>D'abord</b>, les images : $" + F + "(" + RNG.nT(A) + ") = " + RNG.nT(fa) + "$ et $" + F + "(" + RNG.nT(B) + ") = " + RNG.nT(fb) + "$. <b>Ensuite</b>, l'écart d'abscisses : $h = " + RNG.nT(H) + "$. <b>Donc</b> le taux vaut $\\dfrac{" + RNG.nT(fb) + RNG.subTxt(fa) + "}{" + RNG.nT(H) + "} = " + RNG.nT(tau) + "$. <b>Enfin</b>, contrôle d'ordre de grandeur : ce taux est la pente moyenne, à comparer aux pentes des tangentes $" + F + "'(" + RNG.nT(A) + ") = " + RNG.nT(fam.df(A)) + "$ et $" + F + "'(" + RNG.nT(B) + ") = " + RNG.nT(fam.df(B)) + "$, il est compris entre les deux.";
         } else if (fam.t === "inv") {
-          sol = "<b>D'abord</b>, les images : $" + F + "(" + RNG.nT(A) + ") = " + RNG.nT(fa) + "$ et $" + F + "(" + RNG.nT(B) + ") = " + RNG.nT(fb) + "$. <b>Ensuite</b>, le calcul du taux : $\\dfrac{" + RNG.nT(fb) + " - " + RNG.nT(fa) + "}{" + RNG.nT(H) + "} = " + RNG.nT(tau) + "$. <b>Donc</b> le taux est négatif : la fonction décroît, la sécante descend. <b>Enfin</b>, cohérence avec la dérivée $" + F + "'(" + fam.V + ") = -\\dfrac{1}{" + fam.V + "^2}$, négative elle aussi sur $]0\\,;+\\infty[$.";
+          sol = "<b>D'abord</b>, les images : $" + F + "(" + RNG.nT(A) + ") = " + RNG.nT(fa) + "$ et $" + F + "(" + RNG.nT(B) + ") = " + RNG.nT(fb) + "$. <b>Ensuite</b>, le calcul du taux : $\\dfrac{" + RNG.nT(fb) + RNG.subTxt(fa) + "}{" + RNG.nT(H) + "} = " + RNG.nT(tau) + "$. <b>Donc</b> le taux est négatif : la fonction décroît, la sécante descend. <b>Enfin</b>, cohérence avec la dérivée $" + F + "'(" + fam.V + ") = -\\dfrac{1}{" + fam.V + "^2}$, négative elle aussi sur $]0\\,;+\\infty[$.";
         } else {
-          sol = "<b>D'abord</b>, les images (des carrés parfaits, la racine se lit directement) : $" + F + "(" + RNG.nT(A) + ") = " + RNG.nT(fa) + "$ et $" + F + "(" + RNG.nT(B) + ") = " + RNG.nT(fb) + "$. <b>Ensuite</b>, le calcul du taux : $\\dfrac{" + RNG.nT(fb) + " - " + RNG.nT(fa) + "}{" + RNG.nT(H) + "} = " + RNG.nT(tau) + "$. <b>Donc</b> le taux est positif : la fonction croît, la sécante monte. <b>Enfin</b>, cohérence avec la dérivée $" + F + "'(" + fam.V + ") = \\dfrac{1}{2\\sqrt{" + fam.V + "}} > 0$ sur $]0\\,;+\\infty[$.";
+          sol = "<b>D'abord</b>, les images (des carrés parfaits, la racine se lit directement) : $" + F + "(" + RNG.nT(A) + ") = " + RNG.nT(fa) + "$ et $" + F + "(" + RNG.nT(B) + ") = " + RNG.nT(fb) + "$. <b>Ensuite</b>, le calcul du taux : $\\dfrac{" + RNG.nT(fb) + RNG.subTxt(fa) + "}{" + RNG.nT(H) + "} = " + RNG.nT(tau) + "$. <b>Donc</b> le taux est positif : la fonction croît, la sécante monte. <b>Enfin</b>, cohérence avec la dérivée $" + F + "'(" + fam.V + ") = \\dfrac{1}{2\\sqrt{" + fam.V + "}} > 0$ sur $]0\\,;+\\infty[$.";
         }
         return {
           q: "Pour $" + F + "(" + fam.V + ") = " + fam.ftex + "$, le taux de variation entre $" + RNG.nT(A) + "$ et $" + RNG.nT(B) + "$ vaut :",
@@ -871,7 +874,7 @@ var SERIES = [
         } else if (fam.t === "aff") {
           sol = "<b>D'abord</b>, la dérivée : $" + F + "'(" + fam.V + ") = " + fam.a + "$, la constante " + RNG.sgnTxt(fam.b).replace(" - ", "$-$").replace(" + ", "$+$") + " disparaît à la dérivation. <b>Ensuite</b>, en tout point, et donc en $" + fam.V + " = " + RNG.nT(A) + "$ : $" + F + "'(" + RNG.nT(A) + ") = " + RNG.nT(d) + "$. <b>Donc</b> la tangente a une pente de $" + RNG.nT(d) + "$. <b>Enfin</b>, contrôle par le taux : $\\dfrac{" + fam.a + "(" + RNG.nT(A) + "+h)" + RNG.sgnTxt(fam.b) + " - (" + fam.a + " \\times " + RNG.nT(A) + RNG.sgnTxt(fam.b) + ")}{h} = " + fam.a + "$ pour tout $h \\ne 0$.";
         } else if (fam.t === "quad") {
-          sol = "<b>D'abord</b>, la dérivée : $" + F + "'(" + fam.V + ") = " + fam.dexp + "$. <b>Ensuite</b>, en $" + fam.V + " = " + RNG.nT(A) + "$ : $" + F + "'(" + RNG.nT(A) + ") = " + RNG.nT(d) + "$. <b>Donc</b> la tangente à la courbe en $" + fam.V + " = " + RNG.nT(A) + "$ a une pente de $" + RNG.nT(d) + "$. <b>Enfin</b>, contrôle par le taux : $\\dfrac{" + F + "(" + RNG.nT(A) + "+h) - " + F + "(" + RNG.nT(A) + ")}{h} = " + RNG.nT(d) + " + " + fam.a + "h$, qui tend bien vers $" + RNG.nT(d) + "$ quand $h$ tend vers $0$.";
+          sol = "<b>D'abord</b>, la dérivée : $" + F + "'(" + fam.V + ") = " + fam.dexp + "$. <b>Ensuite</b>, en $" + fam.V + " = " + RNG.nT(A) + "$ : $" + F + "'(" + RNG.nT(A) + ") = " + RNG.nT(d) + "$. <b>Donc</b> la tangente à la courbe en $" + fam.V + " = " + RNG.nT(A) + "$ a une pente de $" + RNG.nT(d) + "$. <b>Enfin</b>, contrôle par le taux : $\\dfrac{" + F + "(" + RNG.nT(A) + "+h) - " + F + "(" + RNG.nT(A) + ")}{h} = " + RNG.nT(d) + (fam.a < 0 ? " - " + (-fam.a) + "h" : " + " + fam.a + "h") + "$, qui tend bien vers $" + RNG.nT(d) + "$ quand $h$ tend vers $0$.";
         } else if (fam.t === "inv") {
           sol = "<b>D'abord</b>, la dérivée de l'inverse : $" + F + "'(" + fam.V + ") = -\\dfrac{1}{" + fam.V + "^2}$. <b>Ensuite</b>, en $" + fam.V + " = " + RNG.nT(A) + "$ : $" + F + "'(" + RNG.nT(A) + ") = " + RNG.nT(d) + "$. <b>Donc</b> la pente est négative : la courbe descend en ce point. <b>Enfin</b>, contrôle par le taux : entre $" + RNG.nT(A) + "$ et $" + RNG.nT(A) + "+h$, le taux vaut $-\\dfrac{1}{" + RNG.nT(A) + "(" + RNG.nT(A) + "+h)}$, qui tend vers $" + RNG.nT(d) + "$ quand $h$ tend vers $0$.";
         } else {
@@ -920,15 +923,15 @@ var SERIES = [
         } else if (fam.t === "quad") {
           good = lin(p, q0, V);
           cands = [lin(-p, q0, V), lin(p, -q0, V), lin(fam.a * A + fam.b, q0, V)];
-          sol = "<b>D'abord</b>, $" + F + "(" + RNG.nT(A) + ") = " + RNG.nT(y0) + "$ et $" + F + "'(" + V + ") = " + fam.dexp + "$, donc $" + F + "'(" + RNG.nT(A) + ") = " + RNG.nT(p) + "$ : la pente vaut $" + RNG.nT(p) + "$. <b>Ensuite</b>, l'équation de la tangente : $y = " + RNG.nT(y0) + " + " + RNG.nT(p) + "(" + V + " - " + RNG.nT(A) + ")$. <b>Donc</b> en développant : $" + good + "$. <b>Enfin</b>, le contrôle : en " + V + " $= " + RNG.nT(A) + "$, on retrouve $" + RNG.nT(y0) + " = " + F + "(" + RNG.nT(A) + ")$.";
+          sol = "<b>D'abord</b>, $" + F + "(" + RNG.nT(A) + ") = " + RNG.nT(y0) + "$ et $" + F + "'(" + V + ") = " + fam.dexp + "$, donc $" + F + "'(" + RNG.nT(A) + ") = " + RNG.nT(p) + "$ : la pente vaut $" + RNG.nT(p) + "$. <b>Ensuite</b>, l'équation de la tangente : $y = " + RNG.nT(y0) + (p < 0 ? " - " + RNG.nT(-p) : " + " + RNG.nT(p)) + "(" + V + " - " + RNG.nT(A) + ")$. <b>Donc</b> en développant : $" + good + "$. <b>Enfin</b>, le contrôle : en " + V + " $= " + RNG.nT(A) + "$, on retrouve $" + RNG.nT(y0) + " = " + F + "(" + RNG.nT(A) + ")$.";
         } else if (fam.t === "inv") {
           good = lin(p, q0, V);
           cands = [lin(-p, q0, V), lin(p, -q0, V), lin(1 / (A * A), q0, V)];
-          sol = "<b>D'abord</b>, $" + F + "(" + RNG.nT(A) + ") = \\dfrac{1}{" + RNG.nT(A) + "} = " + RNG.nT(y0) + "$ et $" + F + "'(" + RNG.nT(A) + ") = -\\dfrac{1}{" + RNG.nT(A) + "^2} = " + RNG.nT(p) + "$. <b>Ensuite</b>, l'équation : $y = " + RNG.nT(y0) + " + " + RNG.nT(p) + "(" + V + " - " + RNG.nT(A) + ")$. <b>Donc</b> en développant : $" + good + "$. <b>Enfin</b>, le contrôle : en " + V + " $= " + RNG.nT(A) + "$, on retrouve $" + RNG.nT(y0) + "$, et la pente $" + RNG.nT(p) + "$ est bien négative comme la courbe qui descend.";
+          sol = "<b>D'abord</b>, $" + F + "(" + RNG.nT(A) + ") = \\dfrac{1}{" + RNG.nT(A) + "} = " + RNG.nT(y0) + "$ et $" + F + "'(" + RNG.nT(A) + ") = -\\dfrac{1}{" + RNG.nT(A) + "^2} = " + RNG.nT(p) + "$. <b>Ensuite</b>, l'équation : $y = " + RNG.nT(y0) + (p < 0 ? " - " + RNG.nT(-p) : " + " + RNG.nT(p)) + "(" + V + " - " + RNG.nT(A) + ")$. <b>Donc</b> en développant : $" + good + "$. <b>Enfin</b>, le contrôle : en " + V + " $= " + RNG.nT(A) + "$, on retrouve $" + RNG.nT(y0) + "$, et la pente $" + RNG.nT(p) + "$ est bien négative comme la courbe qui descend.";
         } else {
           good = lin(p, q0, V);
           cands = [lin(-p, q0, V), lin(p, -q0, V), lin(2 * p, q0, V)];
-          sol = "<b>D'abord</b>, $" + F + "(" + RNG.nT(A) + ") = \\sqrt{" + RNG.nT(A) + "} = " + RNG.nT(y0) + "$ et $" + F + "'(" + RNG.nT(A) + ") = \\dfrac{1}{2\\sqrt{" + RNG.nT(A) + "}} = " + RNG.nT(p) + "$. <b>Ensuite</b>, l'équation : $y = " + RNG.nT(y0) + " + " + RNG.nT(p) + "(" + V + " - " + RNG.nT(A) + ")$. <b>Donc</b> en développant : $" + good + "$. <b>Enfin</b>, le contrôle : en " + V + " $= " + RNG.nT(A) + "$, on retrouve $" + RNG.nT(y0) + "$.";
+          sol = "<b>D'abord</b>, $" + F + "(" + RNG.nT(A) + ") = \\sqrt{" + RNG.nT(A) + "} = " + RNG.nT(y0) + "$ et $" + F + "'(" + RNG.nT(A) + ") = \\dfrac{1}{2\\sqrt{" + RNG.nT(A) + "}} = " + RNG.nT(p) + "$. <b>Ensuite</b>, l'équation : $y = " + RNG.nT(y0) + (p < 0 ? " - " + RNG.nT(-p) : " + " + RNG.nT(p)) + "(" + V + " - " + RNG.nT(A) + ")$. <b>Donc</b> en développant : $" + good + "$. <b>Enfin</b>, le contrôle : en " + V + " $= " + RNG.nT(A) + "$, on retrouve $" + RNG.nT(y0) + "$.";
         }
         good = "$" + good + "$";
         cands = cands.map(function (u) { return "$" + u + "$"; });
@@ -966,7 +969,7 @@ var SERIES = [
         var c = {
           cst: [V + " \\mapsto " + fam.a, V + " \\mapsto 1", V + " \\mapsto " + fam.a + V],
           aff: [V + " \\mapsto " + fam.b, V + " \\mapsto 0", V + " \\mapsto " + fam.a + V + RNG.sgnTxt(fam.b)],
-          quad: [V + " \\mapsto " + fam.a + V + RNG.sgnTxt(fam.b), V + " \\mapsto " + (2 * fam.a) + V + RNG.sgnTxt(-fam.b), V + " \\mapsto " + (2 * fam.a) + V],
+          quad: [V + " \\mapsto " + (fam.a === 1 ? "" : (fam.a === -1 ? "-" : fam.a)) + V + RNG.sgnTxt(fam.b), V + " \\mapsto " + (2 * fam.a) + V + RNG.sgnTxt(-fam.b), V + " \\mapsto " + (2 * fam.a) + V],
           inv: [V + " \\mapsto \\dfrac{1}{" + V + "^2}", V + " \\mapsto -\\dfrac{1}{" + V + "}", V + " \\mapsto \\dfrac{1}{2\\sqrt{" + V + "}}"],
           rac: [V + " \\mapsto 2\\sqrt{" + V + "}", V + " \\mapsto \\dfrac{1}{\\sqrt{" + V + "}}", V + " \\mapsto \\dfrac{1}{2" + V + "}"]
         }[fam.t];
@@ -980,9 +983,9 @@ var SERIES = [
         if (fam.t === "cst") {
           sol = "<b>D'abord</b>, une constante ne varie jamais : son taux de variation vaut $0$ pour tout $h \\ne 0$. <b>Ensuite</b>, la limite quand $h$ tend vers $0$ reste $0$. <b>Donc</b> la dérivée de $" + fam.tex + "$ est $" + V + " \\mapsto 0$. <b>Enfin</b>, cohérence graphique : la courbe est une droite horizontale, toutes ses pentes sont nulles.";
         } else if (fam.t === "aff") {
-          sol = "<b>D'abord</b>, la constante multiplicative traverse la dérivation : $(k \\cdot u)' = k \\cdot u'$, et la constante additive disparaît. <b>Ensuite</b>, ici $(" + fam.a + V + ")' = " + fam.a + "$ et $(" + RNG.sgnTxt(fam.b).trim() + ")' = 0$. <b>Donc</b> la dérivée est $" + good + "$. <b>Enfin</b>, lecture physique : une position affine a une vitesse constante $" + fam.a + "$, le décalage initial disparaît.";
+          sol = "<b>D'abord</b>, la constante multiplicative traverse la dérivation : $(k \\cdot u)' = k \\cdot u'$, et la constante additive disparaît. <b>Ensuite</b>, ici $(" + fam.a + V + ")' = " + fam.a + "$ et $(" + RNG.sgnTxt(fam.b).trim() + ")' = 0$. <b>Donc</b> la dérivée est " + good + ". <b>Enfin</b>, lecture physique : une position affine a une vitesse constante $" + fam.a + "$, le décalage initial disparaît.";
         } else if (fam.t === "quad") {
-          sol = "<b>D'abord</b>, dériver bloc par bloc : $(" + (fam.a === 1 ? "" : fam.a) + V + "^2)' = " + (2 * fam.a) + V + "$, $(" + fam.b + V + ")' = " + fam.b + "$, et la constante disparaît. <b>Ensuite</b>, assembler avec la règle de la somme : $(u + v)' = u' + v'$. <b>Donc</b> la dérivée est $" + good + "$. <b>Enfin</b>, contrôle de cohérence : un polynôme de degré $2$ a une dérivée de degré $1$, affine.";
+          sol = "<b>D'abord</b>, dériver bloc par bloc : $(" + (fam.a === 1 ? "" : (fam.a === -1 ? "-" : fam.a)) + V + "^2)' = " + (2 * fam.a) + V + "$, $(" + fam.b + V + ")' = " + fam.b + "$, et la constante disparaît. <b>Ensuite</b>, assembler avec la règle de la somme : $(u + v)' = u' + v'$. <b>Donc</b> la dérivée est " + good + ". <b>Enfin</b>, contrôle de cohérence : un polynôme de degré $2$ a une dérivée de degré $1$, affine, et le signe du coefficient de $" + V + "^2$ devient le signe de la pente.";
         } else if (fam.t === "inv") {
           sol = "<b>D'abord</b>, ligne du tableau des références : la dérivée de l'inverse est $-\\dfrac{1}{" + V + "^2}$, avec le signe « moins ». <b>Ensuite</b>, vérification par le taux en $a > 0$ : $\\dfrac{\\frac{1}{a+h} - \\frac{1}{a}}{h} = \\dfrac{-1}{a(a+h)}$, qui tend vers $-\\dfrac{1}{a^2}$. <b>Donc</b> la dérivée est négative partout sur $]0\\,;+\\infty[$ : la fonction y est strictement décroissante. <b>Enfin</b>, ne pas confondre avec la primitive $\\ln(" + V + ")$, qui appartient à la Terminale.";
         } else {
@@ -1028,7 +1031,7 @@ var SERIES = [
   {
     id: "D", titre: "Série D · Opérations et pièges", items: [
       function () {
-        var F = RNG.nomFct(), V = RNG.nomVar(), k = RNG.ri(2, 9), c = RNG.ri(1, 9);
+        var F = RNG.nomFct(), V = RNG.nomVar(), k = RNG.pick([-1, 1]) * RNG.ri(2, 9), c = RNG.ri(1, 9);
         var o = RNG.mel("$" + F + "'(" + V + ") = " + (2 * k) + V + "$", "$" + F + "'(" + V + ") = " + (2 * k) + V + " - " + c + "$", "$" + F + "'(" + V + ") = " + k + V + " - " + c + "$", "$" + F + "'(" + V + ") = " + (2 * k) + V + "^2 - " + c + "$");
         return {
           q: "La dérivée de $" + F + "(" + V + ") = " + k + V + "^2 - " + c + "$ est :",
@@ -1057,18 +1060,21 @@ var SERIES = [
         };
       },
       function () {
-        var F = RNG.nomFct(), V = RNG.nomVar(), k = RNG.ri(1, 3), A = RNG.ri(1, 9);
-        var kc = k === 1 ? "" : String(k);
-        var kh = k === 1 ? "h" : k + "h";
-        var good = "$" + (2 * k * A) + " + " + kh + "$";
-        var cands = ["$" + (2 * k * A) + "$", "$" + kh + "$", "$" + (2 * A) + " + h$", "$" + (2 * k * A) + " - " + kh + "$", "$" + (2 * k * A) + " + h$"];
+        var F = RNG.nomFct(), V = RNG.nomVar(), k = RNG.pick([-1, 1]) * RNG.ri(1, 3), A = RNG.ri(1, 9);
+        var kc = k === 1 ? "" : (k === -1 ? "-" : String(k));
+        var kh = k === 1 ? "h" : (k === -1 ? "-h" : k + "h");
+        var ah = Math.abs(k) === 1 ? "h" : Math.abs(k) + "h";
+        var s2 = 2 * k * A;
+        var mid = k < 0 ? (" - " + ah) : (" + " + kh);
+        var good = "$" + s2 + mid + "$";
+        var cands = ["$" + s2 + "$", "$" + (k < 0 ? "-" + ah : kh) + "$", "$" + (2 * A) + " + h$", "$" + s2 + (k < 0 ? " + " + ah : " - " + kh) + "$", "$" + s2 + " + h$"];
         var opts3 = [];
         cands.forEach(function (u) { if (opts3.length < 3 && u !== good && opts3.indexOf(u) < 0) opts3.push(u); });
         var o = RNG.mel(good, opts3[0], opts3[1], opts3[2]);
         return {
           q: "Pour $" + F + "(" + V + ") = " + kc + V + "^2$, le taux de variation entre $" + A + "$ et $" + A + " + h$ se simplifie en :",
           opts: o.opts, ok: o.ok,
-          sol: "<b>D'abord</b>, écrire le taux : $\\dfrac{" + kc + "(" + A + "+h)^2 - " + kc + A + "^2}{h} = \\dfrac{" + (2 * k * A) + "h + " + kh + "^2}{h}$. <b>Ensuite</b>, factoriser le numérateur : $h(" + (2 * k * A) + " + " + kh + ")$, puis simplifier par $h \\ne 0$. <b>Donc</b> le taux vaut $" + (2 * k * A) + " + " + kh + "$. <b>Enfin</b>, la conclusion du cours : quand $h$ tend vers $0$, le taux tend vers $" + (2 * k * A) + "$, donc $" + F + "'(" + A + ") = " + (2 * k * A) + "$. La limite se lit directement sur la forme simplifiée.",
+          sol: "<b>D'abord</b>, écrire le taux : $\\dfrac{" + kc + "[(" + A + "+h)^2 - " + A + "^2]}{h} = \\dfrac{" + s2 + "h" + (k < 0 ? " - " + ah + "^2" : " + " + kh + "^2") + "}{h}$. <b>Ensuite</b>, factoriser le numérateur : $h(" + s2 + mid + ")$, puis simplifier par $h \\ne 0$. <b>Donc</b> le taux vaut " + good + ". <b>Enfin</b>, la conclusion du cours : quand $h$ tend vers $0$, le taux tend vers $" + s2 + "$, donc $" + F + "'(" + A + ") = " + s2 + "$" + (k < 0 ? ", une pente négative : la courbe descend en ce point." : ". La limite se lit directement sur la forme simplifiée."),
           chk: { type: "tauxsimp", k: k, a: A, good: 2 * k * A }
         };
       },
@@ -1086,27 +1092,35 @@ var SERIES = [
   {
     id: "E", titre: "Série E · Lire les courbes", items: [
       function () {
-        var p = RNG.pick([1, 2, 3]), A = RNG.pick([1, 2, 3]);
+        var p = RNG.pick([1, 2, 3, -1, -2, -3]);
+        var A = p > 0 ? (Math.abs(p) === 3 ? RNG.pick([1, 2, 3]) : RNG.pick([1, 2, 3, 4])) : RNG.pick([1, 2]);
         var f = function (v) { return p * v * v / (2 * A); };
-        var x0 = 50, y0 = 236, U = 38;
+        var x0 = 50, U = 38;
+        var y0 = p > 0 ? 236 : 140, H = p > 0 ? 280 : 460;
         var ax = x0 + A * U, ay = y0 - f(A) * U;
-        var inner = RNG.svgCourbe(f, 0, 8, 70, x0, y0, U);
-        inner += '<line x1="' + (ax - 1.1 * U) + '" y1="' + (ay + 1.1 * p * U) + '" x2="' + (ax + 2.6 * U) + '" y2="' + (ay - 2.6 * p * U) + '" stroke="#047857" stroke-width="2.2"/>';
+        var inner = "";
+        if (p < 0) {
+          var g;
+          for (g = 1; g <= 8; g++) inner += '<line x1="' + (x0 + g * U) + '" y1="' + y0 + '" x2="' + (x0 + g * U) + '" y2="' + (H - 12) + '" stroke="#dde5f2"/>';
+          for (g = 1; g <= 8; g++) inner += '<line x1="' + x0 + '" y1="' + (y0 + g * U) + '" x2="' + (x0 + 9 * U) + '" y2="' + (y0 + g * U) + '" stroke="#dde5f2"/>';
+        }
+        inner += RNG.svgCourbe(f, 0, 8, 70, x0, y0, U);
+        inner += '<line x1="' + (ax - (p > 0 ? 1.1 : 1.0) * U) + '" y1="' + (ay + 1.1 * p * U) + '" x2="' + (ax + (p > 0 ? 2.6 : 1.6) * U) + '" y2="' + (ay - (p > 0 ? 2.6 : 1.6) * p * U) + '" stroke="#047857" stroke-width="2.2"/>';
         inner += '<circle cx="' + ax + '" cy="' + ay + '" r="5" fill="#047857"/>';
         inner += '<text x="' + (ax + 9) + '" y="' + (ay - 9) + '" font-size="13" font-weight="bold" fill="#047857">A</text>';
-        inner += '<text x="40" y="270" font-size="12" fill="#43506f">1 carreau = 1 unité sur chaque axe ; tangente tracée en vert</text>';
-        var svg = RNG.svgCadre(460, 280, x0, y0, U, 9, 5, "Courbe avec tangente en A, un carreau vaut une unité", inner);
-        var d1 = p === 1 ? 2 : 1;
-        var o = RNG.mel("$" + p + "$", "$" + d1 + "$", "$-" + p + "$", "$0{,}5$");
+        inner += '<text x="40" y="' + (H - 10) + '" font-size="12" fill="#43506f">1 carreau = 1 unité sur chaque axe ; tangente tracée en vert</text>';
+        var svg = RNG.svgCadre(460, H, x0, y0, U, 9, 5, "Courbe avec tangente en A, un carreau vaut une unité", inner);
+        var d1 = Math.abs(p) === 1 ? 2 : 1;
+        var o = RNG.mel("$" + p + "$", "$" + d1 + "$", "$" + (-p) + "$", "$0{,}5$");
         return {
           q: "La courbe ci-dessous représente une fonction $f$ avec sa tangente en $A$. Combien vaut la pente de cette tangente ?<br>\n" + svg,
           opts: o.opts, ok: o.ok,
-          sol: "<b>D'abord</b>, la pente de la tangente en $A$ est le nombre dérivé en l'abscisse de $A$. <b>Ensuite</b>, lire le triangle de pente : en partant de $A$ et en avançant de $1$ carreau horizontalement, la tangente monte de $" + p + "$ carreaux. <b>Donc</b> la pente vaut $" + p + "$. <b>Enfin</b>, cohérence : la courbe monte au point $A$, donc le nombre dérivé doit être positif, ce qui élimine $" + "-" + p + "$ et $0$.",
+          sol: "<b>D'abord</b>, la pente de la tangente en $A$ est le nombre dérivé en l'abscisse de $A$. <b>Ensuite</b>, lire le triangle de pente : en partant de $A$ et en avançant de $1$ carreau horizontalement, la tangente " + (p > 0 ? "monte de $" + p + "$ carreaux" : "descend de $" + (-p) + "$ carreaux") + ". <b>Donc</b> la pente vaut $" + p + "$. <b>Enfin</b>, cohérence : la courbe " + (p > 0 ? "monte au point $A$, donc le nombre dérivé doit être positif" : "descend au point $A$, donc le nombre dérivé doit être négatif") + ", ce qui élimine $" + (-p) + "$ et $0{,}5$.",
           chk: { type: "graphpente", good: p }
         };
       },
       function () {
-        var s = RNG.ri(2, 4), a = RNG.pick([1, 1.5]);
+        var s = RNG.ri(2, 5), a = RNG.pick([1, 1.5, -1, -1.5]);
         var f = function (v) { return a * (v - s) * (v - s); };
         var x0 = 50, y0 = 236, U = 38;
         var sx = x0 + s * U, sy = y0;
@@ -1120,26 +1134,29 @@ var SERIES = [
         return {
           q: "Sur la courbe ci-dessous, la tangente au sommet $S$ est tracée. Combien vaut le nombre dérivé en l'abscisse de $S$ ?<br>\n" + svg,
           opts: o.opts, ok: o.ok,
-          sol: "<b>D'abord</b>, la tangente au sommet est horizontale. <b>Ensuite</b>, une droite horizontale a une pente nulle. <b>Donc</b> le nombre dérivé en l'abscisse du sommet vaut $0$. <b>Enfin</b>, c'est exactement le critère d'extremum de la section 8 : la dérivée s'annule au sommet, et elle y change de signe, donc le sommet est bien un extremum (ici un minimum)."
+          sol: "<b>D'abord</b>, la tangente au sommet est horizontale. <b>Ensuite</b>, une droite horizontale a une pente nulle. <b>Donc</b> le nombre dérivé en l'abscisse du sommet vaut $0$. <b>Enfin</b>, c'est exactement le critère d'extremum de la section 8 : la dérivée s'annule au sommet, et elle y change de signe, donc le sommet est bien un extremum (ici un " + (a < 0 ? "maximum" : "minimum") + ", la parabole est tournée vers le " + (a < 0 ? "bas" : "haut") + ")."
         };
       },
       function () {
-        var s = RNG.ri(3, 5), K = RNG.ri(10, 14);
+        var s = RNG.ri(3, 5), K = RNG.ri(10, 14), dec = RNG.pick([true, false]);
         var f = function (v) { return K - (v - s) * (v - s); };
         var x0 = 50, y0 = 236, U = 38;
-        var inner = '<rect x="' + (x0 + s * U) + '" y="14" width="' + (9 * U - s * U) + '" height="222" fill="rgba(190,18,60,.10)"/>';
+        var inner = dec
+          ? '<rect x="' + (x0 + s * U) + '" y="14" width="' + (9 * U - s * U) + '" height="222" fill="rgba(190,18,60,.10)"/>'
+          : '<rect x="' + x0 + '" y="14" width="' + (s * U) + '" height="222" fill="rgba(190,18,60,.10)"/>';
         inner += RNG.svgCourbe(f, 0, 9, 80, x0, y0, U);
-        inner += '<text x="' + (x0 + s * U + 8) + '" y="40" font-size="13" fill="#be123c" font-weight="bold">portion grisée</text>';
-        var svg = RNG.svgCadre(460, 280, x0, y0, U, 9, 5, "Courbe décroissante sur la portion grisée à droite", inner);
-        var o = RNG.mel("$f'(x) < 0$", "$f'(x) > 0$", "$f'(x) = 0$", "aucun signe particulier");
+        inner += '<text x="' + (dec ? x0 + s * U + 8 : x0 + 8) + '" y="40" font-size="13" fill="#be123c" font-weight="bold">portion grisée</text>';
+        var svg = RNG.svgCadre(460, 280, x0, y0, U, 9, 5, dec ? "Courbe décroissante sur la portion grisée à droite" : "Courbe croissante sur la portion grisée à gauche", inner);
+        var good = dec ? "$f'(x) < 0$" : "$f'(x) > 0$";
+        var o = RNG.mel(good, dec ? "$f'(x) > 0$" : "$f'(x) < 0$", "$f'(x) = 0$", "aucun signe particulier");
         return {
-          q: "Sur la courbe ci-dessous, la portion grisée est celle où la fonction décroît. Quel est le signe de $f'(x)$ sur cette portion ?<br>\n" + svg,
+          q: "Sur la courbe ci-dessous, la portion grisée est celle où la fonction " + (dec ? "décroît" : "croît") + ". Quel est le signe de $f'(x)$ sur cette portion ?<br>\n" + svg,
           opts: o.opts, ok: o.ok,
-          sol: "<b>D'abord</b>, sur la portion grisée, toutes les tangentes descendent. <b>Ensuite</b>, une tangente qui descend a une pente négative. <b>Donc</b> $f'(x) < 0$ sur cette portion, ce qui traduit exactement la décroissance de $f$. <b>Enfin</b>, retenez la correspondance dans les deux sens : $f$ décroît là où $f' < 0$, et réciproquement le signe de $f'$ se lit sur le sens des tangentes."
+          sol: "<b>D'abord</b>, sur la portion grisée, toutes les tangentes " + (dec ? "descendent" : "montent") + ". <b>Ensuite</b>, une tangente qui " + (dec ? "descend a une pente négative" : "monte a une pente positive") + ". <b>Donc</b> " + good + " sur cette portion, ce qui traduit exactement la " + (dec ? "décroissance" : "croissance") + " de $f$. <b>Enfin</b>, retenez la correspondance dans les deux sens : $f$ " + (dec ? "décroît là où $f' < 0$" : "croît là où $f' > 0$") + ", et réciproquement le signe de $f'$ se lit sur le sens des tangentes."
         };
       },
       function () {
-        var v = RNG.pick([2, 4]);
+        var v = RNG.pick([2, 3, 4, 5]);
         var x0 = 56, y0 = 246, U = 36;
         var inner = '<line x1="' + x0 + '" y1="' + y0 + '" x2="' + (x0 + 8 * U) + '" y2="' + (y0 - 8 * U) + '" stroke="#5b21b6" stroke-width="2.6"/>';
         inner += '<text x="42" y="30" font-size="12" fill="#43506f">x (m) en fonction de t (s) : 1 carreau horizontal = 1 s, 1 carreau vertical = ' + v + ' m</text>';
@@ -1166,22 +1183,38 @@ var SERIES = [
         };
       },
       function () {
-        var F = RNG.nomFct(), V = RNG.nomVar(), a = RNG.ri(1, 3), s = RNG.ri(2, 6), c = RNG.ri(1, 9);
-        var o = RNG.mel("$]-\\infty\\,;" + s + "]$", "$[" + s + "\\,;+\\infty[$", "$]-\\infty\\,;+\\infty[$", "$[0\\,;" + (2 * s) + "]$");
+        var F = RNG.nomFct(), V = RNG.nomVar(), a = RNG.pick([-1, 1]) * RNG.ri(1, 3), s = RNG.ri(2, 6), c = RNG.ri(1, 9);
+        var ac = a === 1 ? "" : (a === -1 ? "-" : String(a));
+        var m = -2 * a * s;
+        var mSign = m < 0 ? " - " + (-m) : " + " + m;
+        var mTxt = mSign + V;
+        var good = a > 0 ? "$]-\\infty\\,;" + s + "]$" : "$[" + s + "\\,;+\\infty[$";
+        var autre = a > 0 ? "$[" + s + "\\,;+\\infty[$" : "$]-\\infty\\,;" + s + "]$";
+        var o = RNG.mel(good, autre, "$]-\\infty\\,;+\\infty[$", "$[0\\,;" + (2 * s) + "]$");
+        var vs = c - a * s * s;
+        var vsTxt = vs === 0 ? "0" : String(vs);
         return {
-          q: "Pour $" + F + "(" + V + ") = " + (a === 1 ? "" : a) + V + "^2 - " + (2 * a * s) + V + " + " + c + "$, la dérivée est $" + F + "'(" + V + ") = " + (2 * a) + V + " - " + (2 * a * s) + "$. Sur quel intervalle $" + F + "$ est-elle décroissante ?",
+          q: "Pour $" + F + "(" + V + ") = " + ac + V + "^2" + mTxt + " + " + c + "$, la dérivée est $" + F + "'(" + V + ") = " + (2 * a) + V + mSign + "$. Sur quel intervalle $" + F + "$ est-elle décroissante ?",
           opts: o.opts, ok: o.ok,
-          sol: "<b>D'abord</b>, factoriser la dérivée : $" + F + "'(" + V + ") = " + (2 * a) + "(" + V + " - " + s + ")$, une fonction affine qui s'annule en $" + s + "$. <b>Ensuite</b>, tableau de signes : $" + F + "'(" + V + ") < 0$ pour " + V + " $< " + s + "$ et $" + F + "'(" + V + ") > 0$ pour " + V + " $> " + s + "$. <b>Donc</b> $" + F + "$ est décroissante sur $]-\\infty\\,;" + s + "]$ puis croissante sur $[" + s + "\\,;+\\infty[$. <b>Enfin</b>, calcul du sommet pour vérifier : $" + F + "(" + s + ") = " + (a * s * s) + " - " + (2 * a * s * s) + " + " + c + " = " + (c - a * s * s) + "$, le minimum, atteint là où la dérivée s'annule en changeant de signe.",
+          sol: "<b>D'abord</b>, factoriser la dérivée : $" + F + "'(" + V + ") = " + (2 * a) + "(" + V + " - " + s + ")$, une fonction affine qui s'annule en $" + s + "$, de coefficient directeur $" + (2 * a) + "$ " + (a > 0 ? "positif" : "négatif") + ". <b>Ensuite</b>, tableau de signes : $" + F + "'(" + V + ") < 0$ pour " + V + (a > 0 ? " $< " + s + "$ et $" + F + "'(" + V + ") > 0$ pour " + V + " $> " + s + "$" : " $> " + s + "$ et $" + F + "'(" + V + ") > 0$ pour " + V + " $< " + s + "$") + ". <b>Donc</b> $" + F + "$ est décroissante sur " + good + " et croissante sur " + autre + ". <b>Enfin</b>, forme canonique pour vérifier : $" + F + "(" + V + ") = " + ac + "(" + V + " - " + s + ")^2" + (vs < 0 ? " - " + (-vs) : " + " + vs) + "$, donc $" + F + "(" + s + ") = " + vsTxt + "$ est le " + (a > 0 ? "minimum" : "maximum") + ", atteint là où la dérivée s'annule en changeant de signe.",
           chk: { type: "vardec", a: a, s: s, good: s }
         };
       },
       function () {
-        var F = RNG.nomFct(), V = RNG.nomVar(), a = RNG.ri(1, 3), s = RNG.ri(2, 6), c = RNG.ri(1, 9);
+        var F = RNG.nomFct(), V = RNG.nomVar(), a = RNG.pick([-1, 1]) * RNG.ri(1, 3), s = RNG.ri(2, 6), c = RNG.ri(1, 9);
+        var ac = a === 1 ? "" : (a === -1 ? "-" : String(a));
+        var m = -2 * a * s;
+        var mSign = m < 0 ? " - " + (-m) : " + " + m;
+        var ext = a > 0 ? "minimum" : "maximum";
+        var t = 2 * a * s;
+        var tTxt = t < 0 ? "(-" + (-t) + ")" : String(t);
+        var vs = c - a * s * s;
         var o = RNG.mel("parce que $" + F + "'(" + s + ") = 0$ et $" + F + "'$ change de signe en $" + s + "$", "parce que $" + F + "'(" + s + ") = 0$ suffit", "parce que $" + F + "(" + s + ") = 0$", "parce que $" + s + "$ est le milieu de l'intervalle");
         return {
-          q: "Pour $" + F + "(" + V + ") = " + (a === 1 ? "" : a) + V + "^2 - " + (2 * a * s) + V + " + " + c + "$, pourquoi " + V + " $= " + s + "$ donne-t-il un minimum ?",
+          q: "Pour $" + F + "(" + V + ") = " + ac + V + "^2" + mSign + V + " + " + c + "$, pourquoi " + V + " $= " + s + "$ donne-t-il un " + ext + " ?",
           opts: o.opts, ok: o.ok,
-          sol: "<b>D'abord</b>, calcul : $" + F + "'(" + V + ") = " + (2 * a) + V + " - " + (2 * a * s) + "$, donc $" + F + "'(" + s + ") = " + (2 * a * s) + " - " + (2 * a * s) + " = 0$, la tangente en " + V + " $= " + s + "$ est horizontale. <b>Ensuite</b>, la condition complète : $" + F + "'$ passe du signe $-$ au signe $+$ en $" + s + "$. <b>Donc</b> $" + F + "$ décroît puis croît : $" + F + "(" + s + ") = " + (c - a * s * s) + "$ est bien le minimum. <b>Enfin</b>, gardez le contre-exemple en tête : pour " + V + "$^3$, la dérivée s'annule en $0$ sans changer de signe, et $0$ n'est pas un extremum. S'annuler ne suffit pas."
+          sol: "<b>D'abord</b>, calcul : $" + F + "'(" + V + ") = " + (2 * a) + V + mSign + "$, donc $" + F + "'(" + s + ") = " + tTxt + " - " + tTxt + " = 0$, la tangente en " + V + " $= " + s + "$ est horizontale. <b>Ensuite</b>, la condition complète : $" + F + "'$ passe " + (a > 0 ? "du signe $-$ au signe $+$" : "du signe $+$ au signe $-$") + " en $" + s + "$. <b>Donc</b> $" + F + "$ " + (a > 0 ? "décroît puis croît" : "croît puis décroît") + " : $" + F + "(" + s + ") = " + vs + "$ est bien le " + ext + ". <b>Enfin</b>, gardez le contre-exemple en tête : pour " + V + "$^3$, la dérivée s'annule en $0$ sans changer de signe, et $0$ n'est pas un extremum. S'annuler ne suffit pas.",
+          chk: { type: "extwhy", a: a, s: s, c: c }
         };
       },
       function () {

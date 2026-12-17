@@ -508,8 +508,8 @@ var PSUP = (function () {
 })();
 </script>
 <script>
-var VERSION_NUM = 21;
-var VERSION_TXT = 'v21 · publiée le 13/12/2026 à 17:58 (heure de Paris)';
+var VERSION_NUM = 22;
+var VERSION_TXT = 'v22 · publiée le 17/12/2026 à 09:30 (heure de Paris)';
 function lireVersionTexte(page) {
   var p = page.indexOf('var VERSION_TXT = ');
   if (p < 0) return '';
@@ -1873,6 +1873,7 @@ function voirDetail(r) {
   var f = r.fiche;
   var id = r.e.id;
   ELEVE_COURANT = id;
+  try { cxAvertirConsultation(id); } catch (e) {}
   var st = statutFiche(f);
   var reps = (f.reps || []).map(function (s) { return '<span>⏱ ' + fmt(s) + '</span>'; }).join('') || '—';
   var srcs = (f.sources || []).map(function (s) {
@@ -2257,9 +2258,9 @@ function cxCloturer(debutIso, dur, propre) {
 function cxFileAttente(ev) {
   var f = cxLit("psup_cx_file_" + CX_SUF, []);
   if (!Array.isArray(f)) f = [];
-  if (f.some(function (x) { return x.ev === ev.ev && x.s === ev.s; })) return;
+  if (f.some(function (x) { return x.ev === ev.ev && x.s === ev.s && x.id === ev.id; })) return;
   f.push(ev);
-  if (f.length > 20) f = f.slice(-20);
+  if (f.length > 40) f = f.slice(-40);
   cxECrit("psup_cx_file_" + CX_SUF, f);
 }
 function cxViderFileAttente() {
@@ -2269,13 +2270,13 @@ function cxViderFileAttente() {
   if (!Array.isArray(f) || !f.length) return;
   f.slice().forEach(function (ev) {
     cxCodePromise(CX_NOM()).then(function (code) {
-      var corps = JSON.stringify({ type: "connexion", mdp: rel.mdp, code: code, s: ev.s, ev: ev.ev, dur: ev.dur || 0 });
+      var corps = JSON.stringify({ type: "connexion", mdp: rel.mdp, code: code, s: ev.s, ev: ev.ev, dur: ev.dur || 0, id: (ev.ev === "e" && ev.id) ? String(ev.id) : undefined });
       return fetch(rel.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: corps, keepalive: true }).then(function (r) { return r.json(); });
     }).then(function (j) {
-      if (j && j.ok === false && /inconnu/i.test(String(j.message || ""))) return;
+      if (j && j.ok === false && (ev.ev === "e" || /inconnu/i.test(String(j.message || "")))) return;
       var f2 = cxLit("psup_cx_file_" + CX_SUF, []);
       if (!Array.isArray(f2)) f2 = [];
-      cxECrit("psup_cx_file_" + CX_SUF, f2.filter(function (x) { return !(x.ev === ev.ev && x.s === ev.s); }));
+      cxECrit("psup_cx_file_" + CX_SUF, f2.filter(function (x) { return !(x.ev === ev.ev && x.s === ev.s && x.id === ev.id); }));
     }).catch(function () {});
   });
 }
@@ -2299,6 +2300,13 @@ function cxRendreLocal() {
     "<th style=\"padding:6px 8px\">Fiabilité</th></tr></thead>" +
     "<tbody>" + rows + "</tbody></table>" +
     "<p class=\"sub\">" + h.length + " session(s) conservée(s) dans ce navigateur — durée cumulée " + cxDureeTxt(tot) + ", moyenne " + cxDureeTxt(moy) + ".</p>";
+}
+function cxAvertirConsultation(id) {
+  if (!id) return;
+  var cur = cxLit("psup_cx_" + CX_SUF, null);
+  if (!cur || !cur.s) return;
+  cxFileAttente({ ev: "e", s: cur.s, id: String(id) });
+  cxViderFileAttente();
 }
 function cxQuitter() {
   var cur = cxLit("psup_cx_" + CX_SUF, null);

@@ -106,7 +106,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
   <div>
     <h1>Console enseignant PARCOURSUP</h1>
     <div class="sub">Modération, validation et lecture des fiches chiffrées — tout se passe dans votre navigateur</div>
-    <div class="sub" style="font-size:.72rem">Console <b>v32</b> · publiée le 17/12/2026 à 18:30</div>
+    <div class="sub" style="font-size:.72rem">Console <b>v33</b> · publiée le 17/12/2026 à 23:30</div>
   </div>
   <a class="btn avenir" href="https://lyc-vinci-saint-germain.ac-versailles.fr/-Le-portail-unique-du-lycee-" target="_blank" rel="noopener" title="Portail unique du lycée : orientation, stages, vie lycéenne">🧭 Parcours Avenir</a>
 </header>
@@ -782,8 +782,8 @@ var PSUP = (function () {
 if (typeof module !== 'undefined' && module.exports) module.exports = PSUP;
 </script>
 <script>
-var VERSION_NUM = 32;
-var VERSION_TXT = 'v32 · publiée le 17/12/2026 à 18:30 (heure de Paris)';
+var VERSION_NUM = 33;
+var VERSION_TXT = 'v33 · publiée le 17/12/2026 à 23:30 (heure de Paris)';
 function lireVersionTexte(page) {
   var p = page.indexOf('var VERSION_TXT = ');
   if (p < 0) return '';
@@ -1966,7 +1966,7 @@ function voirDetail(r) {
       '<div id="comListe">Chargement des commentaires…</div>' +
       '<label>Nouveau commentaire (taille libre, jusqu&#39;à 10 000 caractères) <span class="sub" id="comCompteur"></span></label>' +
       '<textarea id="comTexte" rows="6" maxlength="10000" placeholder="Ex. : Ta motivation est trop courte : précise ce qui t&#x27;attire vraiment dans ce métier…"></textarea>' +
-      '<label>Signature (facultative, affichée à l&#x27;élève)</label>' +
+      '<label>Votre nom (obligatoire, affiché à l&#x27;élève sur chaque commentaire, même rédigé avec l&#x27;IA ; ex. : M. Merdy - Mathématiques)</label>' +
       '<input type="text" id="comSignature" maxlength="48" placeholder="Ex. : M. Merdy">' +
       '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">' +
         '<button class="btn violet" id="btnComPublier">✏️ Publier le commentaire</button>' +
@@ -2054,6 +2054,16 @@ function b64AleaP(n) {
   return PSUP._internes.b64(u);
 }
 
+function auteurEffectif(msgZone) {
+  var s = '';
+  try { s = ($('comSignature') ? $('comSignature').value : '').trim(); } catch (e) {}
+  if (!s) {
+    if (msgZone) msgZone.innerHTML = '<div class="msg bad">Indiquez votre nom dans le champ « Votre nom » de la carte 💬 : chaque commentaire publié porte le nom de l\'enseignant qui en assume la responsabilité.</div>';
+    return null;
+  }
+  try { localStorage.setItem('psup_signature', s); } catch (e) {}
+  return s;
+}
 function chiffrerCommentaire(cc, texte, auteur, bilan, res) {
   var iv = new Uint8Array(12);
   (typeof window !== 'undefined' ? window.crypto : globalThis.crypto).getRandomValues(iv);
@@ -2081,11 +2091,9 @@ function publierBilanIA(id, f, texte, pseudo) {
     return;
   }
   var t = pseudo ? String(texte).split(pseudo).join('l\'élève') : String(texte);
-  var sig = 'Analyse IA';
-  try {
-    var s = ($('comSignature') ? $('comSignature').value : '').trim();
-    if (s) sig = s + ' · analyse IA';
-  } catch (e) {}
+  var sig = auteurEffectif(msg);
+  if (!sig) return;
+  sig = sig + ' · analyse IA Mistral';
   msg.innerHTML = '<div class="msg warn">Chiffrement du bilan puis envoi au relais…</div>';
   var LIGNE_PUBLIEE = '';
   chiffrerCommentaire(f.cc, t, sig, true).then(function (ligne) {
@@ -2178,11 +2186,8 @@ function publierCommentaire(id, f) {
   }
   msg.innerHTML = '<div class="msg warn">Chiffrement puis envoi au relais…</div>';
   var LIGNE_PUBLIEE = '';
-  var sig = '';
-  try {
-    sig = ($('comSignature') ? $('comSignature').value : '').trim();
-    localStorage.setItem('psup_signature', sig);
-  } catch (e) {}
+  var sig = auteurEffectif(msg);
+  if (!sig) return;
   chiffrerCommentaire(f.cc, texte, sig).then(function (ligne) {
     LIGNE_PUBLIEE = ligne;
     var corps = JSON.stringify({ type: 'comment', mdp: RELAIS_MDP, id: id, ligne: ligne });
@@ -2220,8 +2225,8 @@ function voieManuelleCommentaire(id, f) {
   var texte = $('comTexte').value.trim();
   if (!texte) { msg.innerHTML = '<div class="msg bad">Saisissez d\'abord un commentaire.</div>'; return; }
   if (!f || !f.cc) { msg.innerHTML = '<div class="msg bad">Pas de clé de commentaires pour cet élève.</div>'; return; }
-  var sigMan = '';
-  try { sigMan = ($('comSignature') ? $('comSignature').value : '').trim(); } catch (e) {}
+  var sigMan = auteurEffectif(msg);
+  if (!sigMan) return;
   chiffrerCommentaire(f.cc, texte, sigMan).then(function (ligne) {
     var chemin = 'PARCOURSUP/COMMENTAIRES/' + id + '.txt';
     var urlEdit = 'https://github.com/ldv78100ym-hub/SEPT2026-JUIN2027/edit/main/' + chemin;
@@ -3184,7 +3189,9 @@ function publierResultatsProf(id, f) {
   if (!rows.length) { msg.innerHTML = '<div class="msg warn">Aucune matière saisie : indiquez au moins une matière et sa moyenne.</div>'; return; }
   msg.innerHTML = '<div class="msg warn">Chiffrement des résultats puis envoi au relais…</div>';
   var LIGNE_PUBLIEE = '';
-  chiffrerCommentaire(f.cc, JSON.stringify({ res: rows, fort: forts }), 'Résultats scolaires', false, true).then(function (ligne) {
+  var auteurRes = auteurEffectif(msg);
+  if (!auteurRes) return;
+  chiffrerCommentaire(f.cc, JSON.stringify({ res: rows, fort: forts }), auteurRes, false, true).then(function (ligne) {
     LIGNE_PUBLIEE = ligne;
     var corps = JSON.stringify({ type: 'comment', mdp: RELAIS_MDP, id: id, ligne: ligne });
     var poster = function (aveugle) {

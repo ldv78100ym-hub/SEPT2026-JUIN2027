@@ -421,6 +421,18 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:26px}
     <div id="listeEnquetes" style="margin-top:10px"></div>
   </div>
 
+  <div class="card" id="cardResultats">
+    <h2><span class="num">8</span>Mes résultats scolaires <span id="stRes" class="pill bad">0</span></h2>
+    <p class="hint">Tes moyennes du bulletin, matière par matière, avec ou sans appréciation : elles
+    servent à préparer tes vœux Parcoursup, car chaque formation ne valorise pas les mêmes matières.
+    Ton professeur pourra les corriger et en désigner certaines à poids fort : sa version chiffrée
+    s'affichera dans l'onglet 💬 Commentaires et affinera l'avis IA sur tes formations demandées.</p>
+    <div id="listeResultats"></div>
+    <div style="margin-top:8px">
+      <button class="btn ghost small" id="btnAjouterResultat" type="button">+ Ajouter une matière</button>
+    </div>
+  </div>
+
 </div>
 
 <!-- ---- ONGLET RÉPÉTITION ---- -->
@@ -785,6 +797,7 @@ function ficheVide() {
     journal: { j1: "", j2: "", j3: "", j4: "", j5: "", j6: "", j7: "" },
     plan: { accroche: "", concret: "", chemin: "", surprise: "", avis: "" },
     chiffres: ["", ""],
+    resultats: [],
     ia: { utilise: false, declare: false, verifie: false },
     reps: [], maj: ""
   };
@@ -931,6 +944,7 @@ function construireFiche() {
   $('iaVer').checked = !!ET.ia.verifie;
   $('iaZone').hidden = !ET.ia.utilise;
   ET.notes = ET.notes || [];
+  ET.resultats = ET.resultats || [];
   ET.enquetes = ET.enquetes || [];
   ET.audit = ET.audit || [];
   if (!ET.id) ET.id = CFG.id;
@@ -939,6 +953,7 @@ function construireFiche() {
   majNotesStats();
   renderAnnee();
   renderHistorique();
+  renderResultats();
   majStatut();
 }
 
@@ -959,6 +974,44 @@ function lireFiche() {
   });
   ['j1','j2','j3','j4','j5','j6','j7'].forEach(function (k) { ET.journal[k] = txt('jour-' + k, 280); });
   PLAN_DEFS.forEach(function (pd) { ET.plan[pd[0]] = txt('plan-' + pd[0], 1200); });
+  ET.resultats = [];
+  Array.prototype.forEach.call(document.querySelectorAll('.res-row'), function (d) {
+    var m = d.querySelector('.res-m').value.trim();
+    if (m) ET.resultats.push({ m: m.slice(0, 48), n: d.querySelector('.res-n').value.trim().slice(0, 12), a: d.querySelector('.res-a').value.trim().slice(0, 120) });
+  });
+}
+
+
+function ligneResultat(x) {
+  x = x || {};
+  var d = document.createElement('div');
+  d.className = 'res-row';
+  d.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px';
+  d.innerHTML =
+    '<input type="text" class="res-m" maxlength="48" placeholder="Matière (ex. : Mathématiques)" style="flex:2 1 150px;min-width:130px">' +
+    '<input type="text" class="res-n" maxlength="12" placeholder="Moyenne (ex. : 14,5)" style="flex:1 1 90px;min-width:80px">' +
+    '<input type="text" class="res-a" maxlength="120" placeholder="Appréciation (facultatif)" style="flex:3 1 180px;min-width:140px">' +
+    '<button class="btn ghost small" type="button" style="flex:0 0 auto">✕</button>';
+  d.querySelector('.res-m').value = x.m || '';
+  d.querySelector('.res-n').value = (x.n == null ? '' : String(x.n));
+  d.querySelector('.res-a').value = x.a || '';
+  d.querySelector('button').onclick = function () { d.remove(); renderResultats(); };
+  return d;
+}
+
+function renderResultats() {
+  var l = $('listeResultats');
+  if (!l) return;
+  l.innerHTML = '';
+  ET.resultats = ET.resultats || [];
+  ET.resultats.forEach(function (x) { l.appendChild(ligneResultat(x)); });
+  if (!ET.resultats.length) l.appendChild(ligneResultat(null));
+  var n = ET.resultats.filter(function (x) { return String((x && x.m) || '').trim(); }).length;
+  var p = $('stRes');
+  if (p) {
+    p.textContent = n + ' matière' + (n > 1 ? 's' : '');
+    p.className = 'pill ' + (n > 0 ? 'ok' : 'bad');
+  }
 }
 
 function majStatut() {
@@ -2033,11 +2086,28 @@ function chargerComs(marquerVus) {
     var bilans = coms.filter(function (c) { return c.b; });
     if (bilans.length > 1) bilans = [bilans[bilans.length - 1]];
     var dejaLus = {};
-    var simples = coms.filter(function (c) { return !c.b; }).filter(function (c) {
+    var simples = coms.filter(function (c) { return !c.b && !c.r; }).filter(function (c) {
       var cle = (c.a || '') + '|' + c.t;
       if (dejaLus[cle]) return false;
       dejaLus[cle] = true; return true;
     });
+    var resLignes = coms.filter(function (c) { return c.r; });
+    var resCard = '';
+    if (resLignes.length) {
+      var rr = resLignes[resLignes.length - 1];
+      var rObj = null;
+      try { rObj = JSON.parse(rr.t); } catch (e) {}
+      if (rObj && rObj.res && rObj.res.length) {
+        resCard = '<div class="card" style="border:2px dashed var(--line)"><b>🎓 Tes résultats scolaires</b>' +
+          '<span class="sub" style="float:right">corrigés par ton professeur le ' + esc((rr.d || '').slice(0, 16).replace('T', ' à ')) + '</span>' +
+          '<p class="sub" style="margin:6px 0 0">Ces moyennes servent à affiner les conseils sur tes vœux Parcoursup.</p>' +
+          rObj.res.map(function (x) {
+            return '<div style="margin-top:6px"><b>' + esc(x.m || 'Matière') + '</b> : moyenne ' + esc(x.n == null ? '' : String(x.n)) + (x.a ? ' · ' + esc(x.a) : '') + '</div>';
+          }).join('') +
+          (rObj.fort && rObj.fort.length ? '<p class="sub" style="margin:8px 0 0">⭐ Matières à poids fort pour tes vœux : ' + esc(rObj.fort.join(', ')) + '</p>' : '') +
+          '</div>';
+      }
+    }
     coms = bilans.concat(simples);
     coms.sort(function (a, b) { return (a.d || '').localeCompare(b.d || ''); });
     $('bilansZone').hidden = !bilans.length;
@@ -2054,12 +2124,12 @@ function chargerComs(marquerVus) {
       (nouveaux > 0 ? ' <span class="pill bad" style="margin-left:6px">' + nouveaux +
         ' nouveau' + (nouveaux > 1 ? 'x' : '') + '</span>' : '');
     $('comsStatut').textContent = coms.length ? (coms.length + ' commentaire(s)') : '';
-    $('comsListe').innerHTML = coms.length ? simples.map(function (c) {
+    $('comsListe').innerHTML = coms.length ? resCard + simples.map(function (c) {
       var d = (c.d || '').slice(0, 16).replace('T', ' à ');
       return '<div class="card" style="border:2px dashed var(--line)"><b>' + (c.a ? esc(c.a) : 'Professeur') + '</b>' +
         '<span class="sub" style="float:right">' + esc(d) + '</span>' +
         '<p style="margin:8px 0 0;white-space:pre-wrap">' + esc(c.t) + '</p></div>';
-    }).join('') : '<div class="msg warn">Aucun commentaire pour l\'instant. Publiez votre fiche pour que votre professeur puisse vous en laisser.</div>';
+    }).join('') : resCard + '<div class="msg warn">Aucun commentaire pour l\'instant. Publiez votre fiche pour que votre professeur puisse vous en laisser.</div>';
     if (!ET.cc) $('comsListe').innerHTML = '<div class="msg warn">Cette fiche n\'a pas encore de clé de commentaires : enregistrez votre fiche (onglet 🔐 Enregistrer) pour l\'activer.</div>';
     if (marquerVus) { try { localStorage.setItem(cleVus(), String(coms.length)); } catch (e) {} }
   }).catch(function () {
@@ -2076,6 +2146,7 @@ $('btnComsRafraichir').onclick = function () { chargerComs(true); };
 
 /* ================= Événements fiche ================= */
 $('btnAddSrc').onclick = function () { $('listeSrc').appendChild(ligneSource(null)); };
+$('btnAjouterResultat').onclick = function () { $('listeResultats').appendChild(ligneResultat(null)); };
 $('sujetType').addEventListener('change', majStatut);
 ['sujetTitre','sujetMotiv','chiffre1','chiffre2'].forEach(function (id) {
   $(id).addEventListener('input', majStatut);

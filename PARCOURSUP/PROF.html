@@ -106,7 +106,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
   <div>
     <h1>Console enseignant PARCOURSUP</h1>
     <div class="sub">Modération, validation et lecture des fiches chiffrées — tout se passe dans votre navigateur</div>
-    <div class="sub" style="font-size:.72rem">Console <b>v28</b> · publiée le 17/12/2026 à 17:25</div>
+    <div class="sub" style="font-size:.72rem">Console <b>v29</b> · publiée le 17/12/2026 à 17:35</div>
   </div>
   <a class="btn avenir" href="https://lyc-vinci-saint-germain.ac-versailles.fr/-Le-portail-unique-du-lycee-" target="_blank" rel="noopener" title="Portail unique du lycée : orientation, stages, vie lycéenne">🧭 Parcours Avenir</a>
 </header>
@@ -178,6 +178,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
 <div id="tab-bord" hidden>
   <div id="bordListe">
   <div id="alertesSession"></div>
+  <div id="exclusZone"></div>
   <div class="card" id="cardActu">
     <h2>📰 Actualités &amp; information</h2>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
@@ -781,8 +782,8 @@ var PSUP = (function () {
 if (typeof module !== 'undefined' && module.exports) module.exports = PSUP;
 </script>
 <script>
-var VERSION_NUM = 28;
-var VERSION_TXT = 'v28 · publiée le 17/12/2026 à 17:25 (heure de Paris)';
+var VERSION_NUM = 29;
+var VERSION_TXT = 'v29 · publiée le 17/12/2026 à 17:35 (heure de Paris)';
 function lireVersionTexte(page) {
   var p = page.indexOf('var VERSION_TXT = ');
   if (p < 0) return '';
@@ -1440,6 +1441,45 @@ function blocNouveautes(id) {
     esc(libellesSections(ks).join(', ')) + '</div>';
 }
 
+/* ================= Eleves masques (preference locale) ================= */
+var CLE_EXCLUS = 'psup_exclus_prof';
+function lireExclus() {
+  try { return JSON.parse(localStorage.getItem(CLE_EXCLUS) || '{}'); } catch (e) { return {}; }
+}
+function ecrireExclus(o) {
+  try { localStorage.setItem(CLE_EXCLUS, JSON.stringify(o)); } catch (e) {}
+}
+function estExclu(id) { return !!lireExclus()[id]; }
+function exclureEleve(id, pseudo) { var o = lireExclus(); o[id] = pseudo || id; ecrireExclus(o); }
+function reintegrerEleve(id) { var o = lireExclus(); delete o[id]; ecrireExclus(o); }
+function rendreExclusZone() {
+  var z = $('exclusZone');
+  if (!z) return;
+  var o = lireExclus();
+  var ids = Object.keys(o);
+  if (!ids.length) { z.innerHTML = ''; return; }
+  z.innerHTML = '<div class="msg warn" style="font-size:.8rem">🙈 Masqué(s) pour vous (' + ids.length + ') : ' +
+    ids.map(function (id) {
+      return '<label style="cursor:pointer;white-space:nowrap"><input type="checkbox" data-reint="' + esc(id) + '"> ' + esc(nomVrai(o[id])) + '</label>';
+    }).join(' · ') + ' <span class="sub">— cochez un élève pour le réintégrer</span></div>';
+  Array.prototype.forEach.call(z.querySelectorAll('input[data-reint]'), function (inp) {
+    inp.onchange = function () {
+      if (inp.checked) { reintegrerEleve(inp.getAttribute('data-reint')); relancerBord(); }
+    };
+  });
+}
+function brancherCaseAff(d, id) {
+  var inp = d.querySelector('input.chkAff');
+  if (!inp) return;
+  var lab = inp.parentNode;
+  function stop(ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); }
+  if (lab && lab.tagName === 'LABEL') lab.onclick = stop;
+  inp.onclick = stop;
+  inp.onchange = function () {
+    if (!inp.checked) { exclureEleve(id, inp.getAttribute('data-ps')); relancerBord(); }
+  };
+}
+function relancerBord() { if ($('btnCharger')) { $('btnCharger').onclick(); } }
 /* ================= Tableau de bord ================= */
 $('btnCharger').onclick = function () {
   if (!CLEPRIV) {
@@ -1471,8 +1511,10 @@ $('btnCharger').onclick = function () {
     LIGNES_BORD = ok; MODIFIEES_BORD = {};
     var ko = res.filter(function (r) { return !r.fiche; });
     var complets = ok.filter(function (r) { return statutFiche(r.fiche).pct >= 85; }).length;
+    var masques = ok.filter(function (r) { return estExclu(r.e.id); }).length;
     $('bordStats').innerHTML = ' ' + ok.length + ' fiche(s) lisible(s) · ' +
-      complets + ' au protocole complet · ' + ko.length + ' en échec.';
+      complets + ' au protocole complet · ' + ko.length + ' en échec.' +
+      (masques ? ' 🙈 ' + masques + ' masquée(s).' : '');
     var g = $('bordGrid');
     g.innerHTML = '';
     var ancienne = lireVisite();
@@ -1483,6 +1525,7 @@ $('btnCharger').onclick = function () {
     var premiereVisite = Object.keys(ancienne).length === 0;
     var maintenant = new Date().toISOString();
     ok.forEach(function (r, idx) {
+      if (estExclu(r.e.id)) { if (ancienne[r.e.id]) nouvelle[r.e.id] = ancienne[r.e.id]; return; }
       var st = statutFiche(r.fiche);
       var d = document.createElement('div');
       d.className = 'elv';
@@ -1529,18 +1572,23 @@ $('btnCharger').onclick = function () {
         '<div style="margin-top:8px" class="noprint">' +
         '<button class="btn small" data-i="' + idx + '">👁 Lire & commenter</button> ' +
         '<a class="btn ghost small" target="_blank" rel="noopener" href="' + CFG.base + 'ELEVES/' +
-        encodeURIComponent(r.e.id) + '.html">Sa page</a></div>';
+        encodeURIComponent(r.e.id) + '.html">Sa page</a> ' +
+        '<label class="sub" style="font-size:.72rem;cursor:pointer"><input type="checkbox" class="chkAff" data-id="' + esc(r.e.id) + '" data-ps="' + esc(r.e.pseudo) + '" checked> afficher cet élève</label></div>';
       d.querySelector('button').onclick = function () { voirDetail(r); };
+      brancherCaseAff(d, r.e.id);
       cartes.push({ el: d, rang: rang });
     });
     cartes.sort(function (a, b) { return a.rang - b.rang; }).forEach(function (c) { g.appendChild(c.el); });
     ko.forEach(function (r) {
+      if (estExclu(r.e.id)) return;
       var d = document.createElement('div');
       d.className = 'elv';
       d.innerHTML = '<b>' + esc(nomVrai(r.e.pseudo)) + '</b><div class="sub">ID ' + esc(r.e.id) +
         '</div><div class="msg bad" style="font-size:.75rem">' + esc(r.err || 'illisible') +
-        '</div><div class="sub" style="font-size:.72rem">Clé privée obsolète ou fichier endommagé ? Mot de passe perdu ? Demandez son fichier PSUP_secours_ELEVExx.json à l\'élève (onglet 🛟 Restaurer).</div>';
+        '</div><div class="sub" style="font-size:.72rem">Clé privée obsolète ou fichier endommagé ? Mot de passe perdu ? Demandez son fichier PSUP_secours_ELEVExx.json à l\'élève (onglet 🛟 Restaurer).</div>' +
+        '<label class="sub" style="font-size:.72rem;cursor:pointer"><input type="checkbox" class="chkAff" data-id="' + esc(r.e.id) + '" data-ps="' + esc(r.e.pseudo) + '" checked> afficher cet élève</label>';
       g.appendChild(d);
+      brancherCaseAff(d, r.e.id);
     });
     ko.forEach(function (r) { if (ancienne[r.e.id]) nouvelle[r.e.id] = ancienne[r.e.id]; });
     ecrireVisite(nouvelle);
@@ -1559,6 +1607,7 @@ $('btnCharger').onclick = function () {
         : '<div class="msg ok">Aucune fiche modifiée depuis votre dernière visite.</div>'));
     DATA_IMP = pourChart;
     rendreImplication();
+    rendreExclusZone();
     $('bordMsg').innerHTML = ok.length ? '<div class="msg ok">Lecture locale terminée.</div>' : '';
   }).catch(function (e) {
     $('bordMsg').innerHTML = '<div class="msg bad">' + esc(e.message) + '</div>';
@@ -1747,7 +1796,7 @@ function normaliserRecherche(s) {
   return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 function elevesNavigables() {
-  return LIGNES_BORD.slice().sort(function (a, b) {
+  return LIGNES_BORD.slice().filter(function (x) { return !estExclu(x.e.id); }).sort(function (a, b) {
     var x = normaliserRecherche(nomVrai((a.fiche && a.fiche.pseudo) || a.e.pseudo));
     var y = normaliserRecherche(nomVrai((b.fiche && b.fiche.pseudo) || b.e.pseudo));
     return x < y ? -1 : (x > y ? 1 : 0);

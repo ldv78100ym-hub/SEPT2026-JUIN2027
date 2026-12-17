@@ -44,7 +44,8 @@ var RE_PSEUDO = /^[A-Za-zÀ-ÿ0-9 '’\-_.]+$/;
 var RE_ID = /^E[A-Z0-9]{1,12}$/;
 var RE_AVISC = /^AVISC\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]+$/;
 var MAX_COMS = 100;
-var VERSION = '2026-12-13-a';   // marqueur : visible dans la réponse du ping /exec
+var VERSION = '2026-12-17-a';   // marqueur : visible dans la réponse du ping /exec
+// 2026-12-17-a : événement de connexion 'e' (consultation d'une fiche élève) avec identifiant id (RE_ID).
 
 /* ================= Cœur pur (testé hors ligne) ================= */
 
@@ -502,14 +503,19 @@ function validerConnexion(d) {
   var s = String(d.s || '');
   if (!RE_CX_SESSION.test(s)) return { ok: false, message: 'Session invalide.' };
   var ev = String(d.ev || '');
-  if (ev !== 'o' && ev !== 'f') return { ok: false, message: 'Événement invalide.' };
+  if (ev !== 'o' && ev !== 'f' && ev !== 'e') return { ok: false, message: 'Événement invalide.' };
   var dur = 0;
   if (ev === 'f') {
     dur = Number(d.dur || 0);
     if (!isFinite(dur) || dur < 0 || dur > 172800) return { ok: false, message: 'Durée invalide.' };
     dur = Math.round(dur);
   }
-  return { ok: true, code: code, s: s, ev: ev, dur: dur };
+  var id = '';
+  if (ev === 'e') {
+    id = String(d.id || '').trim().toUpperCase();
+    if (!RE_ID.test(id)) return { ok: false, message: 'Identifiant élève invalide.' };
+  }
+  return { ok: true, code: code, s: s, ev: ev, dur: dur, id: id };
 }
 
 function ajouterConnexion(contenu, entree, maintenant) {
@@ -518,13 +524,16 @@ function ajouterConnexion(contenu, entree, maintenant) {
   lignes.forEach(function (l) {
     try {
       var x = JSON.parse(l);
-      if (x && x.ev === entree.ev && x.s === entree.s) deja = true;
+      if (x && x.ev === entree.ev && x.s === entree.s &&
+          (entree.ev !== 'e' || x.id === entree.id)) deja = true;
     } catch (err) {}
   });
   if (deja) return { texte: null, deja: true };
   var ligne = entree.ev === 'o'
     ? { ev: 'o', code: entree.code, s: entree.s, d: maintenant }
-    : { ev: 'f', s: entree.s, dur: entree.dur, d: maintenant };
+    : entree.ev === 'e'
+      ? { ev: 'e', code: entree.code, s: entree.s, id: entree.id, d: maintenant }
+      : { ev: 'f', s: entree.s, dur: entree.dur, d: maintenant };
   lignes.push(JSON.stringify(ligne));
   if (lignes.length > MAX_CX_LIGNES) lignes = lignes.slice(-MAX_CX_LIGNES);
   return { texte: lignes.join('\n') + '\n', deja: false };
@@ -538,7 +547,7 @@ function recevoirConnexion(d) {
   var r = ajouterConnexion(existant, v, new Date().toISOString());
   if (r.deja) return { ok: true, message: 'Connexion déjà enregistrée.' };
   var cr = commitFichiers([{ chemin: CHEM.connexions, contenu: r.texte }],
-    'relais parcoursup : connexion ' + (v.ev === 'o' ? 'ouverture' : 'fermeture') + ' ' + v.s);
+    'relais parcoursup : connexion ' + (v.ev === 'o' ? 'ouverture' : v.ev === 'e' ? 'consultation ' + v.id : 'fermeture') + ' ' + v.s);
   if (!cr.ok) return { ok: false, message: 'Dépôt GitHub inaccessible (' + cr.message + ').' };
   return { ok: true, message: 'Connexion enregistrée.' };
 }

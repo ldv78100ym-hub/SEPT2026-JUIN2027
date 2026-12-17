@@ -106,7 +106,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
   <div>
     <h1>Console enseignant PARCOURSUP</h1>
     <div class="sub">Modération, validation et lecture des fiches chiffrées — tout se passe dans votre navigateur</div>
-    <div class="sub" style="font-size:.72rem">Console <b>v29</b> · publiée le 17/12/2026 à 17:35</div>
+    <div class="sub" style="font-size:.72rem">Console <b>v30</b> · publiée le 17/12/2026 à 17:50</div>
   </div>
   <a class="btn avenir" href="https://lyc-vinci-saint-germain.ac-versailles.fr/-Le-portail-unique-du-lycee-" target="_blank" rel="noopener" title="Portail unique du lycée : orientation, stages, vie lycéenne">🧭 Parcours Avenir</a>
 </header>
@@ -782,8 +782,8 @@ var PSUP = (function () {
 if (typeof module !== 'undefined' && module.exports) module.exports = PSUP;
 </script>
 <script>
-var VERSION_NUM = 29;
-var VERSION_TXT = 'v29 · publiée le 17/12/2026 à 17:35 (heure de Paris)';
+var VERSION_NUM = 30;
+var VERSION_TXT = 'v30 · publiée le 17/12/2026 à 17:50 (heure de Paris)';
 function lireVersionTexte(page) {
   var p = page.indexOf('var VERSION_TXT = ');
   if (p < 0) return '';
@@ -837,7 +837,7 @@ function montrer(t) {
   });
   if (t === 'imp') { rendreImplication(); }
   if (t === 'inscr') chargerAttente();
-  if (t === 'equipe') chargerEquipe();
+  if (t === 'equipe') { chargerEquipe(); cxRendreCons(); }
   if (t === 'classe') chargerClasse();
   if (t === 'reglages') { rendreNomsZone(); rafraichirReglagesIA(); }
   if (t === 'bord') {
@@ -3393,6 +3393,70 @@ function cxChargerEns() {
     if (zone) zone.innerHTML = "<div class=\"msg warn\">Aucune connexion centralisée pour l'instant : le fichier apparaîtra dès la première connexion signalée, une fois le relais re-déployé en version 2026-12-13-a.</div>";
   });
 }
+var CX_CONS_EVENEMENTS = [];
+var CX_CONS_CONNUS = [];
+var CX_CONS_CHARGE = false;
+function cxRendreCons() {
+  var zone = $("cxConsZone");
+  if (!zone || !CX_CONS_CHARGE) return;
+  var events = CX_CONS_EVENEMENTS.slice();
+  if (!events.length) {
+    zone.innerHTML = "<div class=\"msg warn\">Aucune consultation signalée pour l'instant : ce tableau se remplira dès que des consoles en version v22 ou plus auront ouvert des fiches élèves, une fois le relais re-déployé en version 2026-12-17-a.</div>";
+    return;
+  }
+  events.sort(function (a, b) { return String(a.d || "").localeCompare(String(b.d || "")); });
+  var parId = {};
+  (DERNIERE_LISTE || []).forEach(function (e) { parId[String(e.id).toUpperCase()] = e.pseudo; });
+  var parCode = {};
+  CX_CONS_CONNUS.forEach(function (k) { parCode[k.code] = k; });
+  var groupes = {};
+  events.forEach(function (x) {
+    var k = parCode[x.code] || { nom: "Enseignant " + x.code, vous: false };
+    if (!groupes[x.code]) groupes[x.code] = { nom: k.nom, vous: !!k.vous, nb: 0, parEleve: {}, dernier: "" };
+    var g = groupes[x.code];
+    g.nb++;
+    var id = String(x.id).toUpperCase();
+    var pseudo = parId[id] || null;
+    var cle = id + "|" + (pseudo || "");
+    if (!g.parEleve[cle]) g.parEleve[cle] = { id: id, pseudo: pseudo, dates: [] };
+    g.parEleve[cle].dates.push(String(x.d || ""));
+    if (!g.dernier || String(x.d || "") > g.dernier) g.dernier = String(x.d || "");
+  });
+  var rowsG = Object.keys(groupes).map(function (c) { return groupes[c]; })
+    .sort(function (a, b) { return (b.dernier || "").localeCompare(a.dernier || ""); })
+    .map(function (g) {
+      var elvs = Object.keys(g.parEleve).map(function (k) { return g.parEleve[k]; })
+        .sort(function (a, b) { return String(b.dates[b.dates.length - 1] || "").localeCompare(String(a.dates[a.dates.length - 1] || "")); })
+        .map(function (el) {
+          var nom = el.pseudo ? esc(nomEtPseudo(el.pseudo)) : esc(el.id);
+          return nom + " <span class=\"sub\">consulté " + el.dates.length + " fois</span> : " +
+            el.dates.slice().map(function (d) { return cxDateHeure(d); }).join(", ");
+        }).join("<br>");
+      return "<tr><td style=\"padding:6px 8px 6px 0;vertical-align:top\"><b>" + esc(g.nom) + "</b>" + (g.vous ? " (vous)" : "") + "</td>" +
+        "<td style=\"padding:6px 8px;text-align:center;vertical-align:top\">" + g.nb + "</td>" +
+        "<td style=\"padding:6px 8px;vertical-align:top;font-size:.82rem\">" + elvs + "</td></tr>";
+    }).join("");
+  var hist = events.slice(-30).reverse().map(function (x) {
+    var k = parCode[x.code] || { nom: "Enseignant " + x.code };
+    var id = String(x.id).toUpperCase();
+    var nom = parId[id] ? nomEtPseudo(parId[id]) : id;
+    return "<tr><td style=\"padding:6px 8px 6px 0;white-space:nowrap\">" + cxDateHeure(x.d) + "</td>" +
+      "<td style=\"padding:6px 8px\">" + esc(k.nom) + "</td>" +
+      "<td style=\"padding:6px 8px\">" + esc(nom) + "</td></tr>";
+  }).join("");
+  zone.innerHTML =
+    "<table style=\"width:100%;border-collapse:collapse;font-size:.85rem\">" +
+    "<thead><tr style=\"text-align:left;border-bottom:2px solid var(--line)\">" +
+    "<th style=\"padding:6px 8px 6px 0\">Enseignant</th><th style=\"padding:6px 8px\">Consultations</th>" +
+    "<th style=\"padding:6px 8px\">Élèves consultés (nombre de fois et dates)</th></tr></thead>" +
+    "<tbody>" + rowsG + "</tbody></table>" +
+    "<p class=\"sub\" style=\"margin-top:10px\">Historique détaillé (30 dernières consultations) :</p>" +
+    "<table style=\"width:100%;border-collapse:collapse;font-size:.85rem\">" +
+    "<thead><tr style=\"text-align:left;border-bottom:2px solid var(--line)\">" +
+    "<th style=\"padding:6px 8px 6px 0\">Date</th><th style=\"padding:6px 8px\">Enseignant</th><th style=\"padding:6px 8px\">Élève</th></tr></thead>" +
+    "<tbody>" + hist + "</tbody></table>";
+
+}
 function cxChargerCons() {
   var zone = $("cxConsZone");
   if (!zone) return;
@@ -3404,65 +3468,18 @@ function cxChargerCons() {
       try { x = JSON.parse(l); } catch (e) { return; }
       if (x && x.ev === "e" && x.code && x.id) events.push(x);
     });
+    CX_CONS_EVENEMENTS = events;
+    CX_CONS_CHARGE = true;
     if (!events.length) {
       zone.innerHTML = "<div class=\"msg warn\">Aucune consultation signalée pour l'instant : ce tableau se remplira dès que des consoles en version v22 ou plus auront ouvert des fiches élèves, une fois le relais re-déployé en version 2026-12-17-a.</div>";
       return;
     }
-    events.sort(function (a, b) { return String(a.d || "").localeCompare(String(b.d || "")); });
-    var parId = {};
-    (DERNIERE_LISTE || []).forEach(function (e) { parId[String(e.id).toUpperCase()] = e.pseudo; });
     var noms = [{ n: "Professeur", vous: true }];
     (typeof CX_NOMS_INT !== "undefined" && Array.isArray(CX_NOMS_INT) ? CX_NOMS_INT : []).forEach(function (x) { x = String(x || "").trim(); if (x) noms.push({ n: x }); });
     String(($("cxNoms") && $("cxNoms").value) || "").split(/[;,\n]/).forEach(function (x) { x = x.trim(); if (x) noms.push({ n: x }); });
     Promise.all(noms.map(function (o) { return cxCodePromise(o.n).then(function (c) { return { nom: o.n, code: c, vous: !!o.vous }; }); })).then(function (connus) {
-      var parCode = {};
-      connus.forEach(function (k) { parCode[k.code] = k; });
-      var groupes = {};
-      events.forEach(function (x) {
-        var k = parCode[x.code] || { nom: "Enseignant " + x.code, vous: false };
-        if (!groupes[x.code]) groupes[x.code] = { nom: k.nom, vous: !!k.vous, nb: 0, parEleve: {}, dernier: "" };
-        var g = groupes[x.code];
-        g.nb++;
-        var id = String(x.id).toUpperCase();
-        var pseudo = parId[id] || null;
-        var cle = id + "|" + (pseudo || "");
-        if (!g.parEleve[cle]) g.parEleve[cle] = { id: id, pseudo: pseudo, dates: [] };
-        g.parEleve[cle].dates.push(String(x.d || ""));
-        if (!g.dernier || String(x.d || "") > g.dernier) g.dernier = String(x.d || "");
-      });
-      var rowsG = Object.keys(groupes).map(function (c) { return groupes[c]; })
-        .sort(function (a, b) { return (b.dernier || "").localeCompare(a.dernier || ""); })
-        .map(function (g) {
-          var elvs = Object.keys(g.parEleve).map(function (k) { return g.parEleve[k]; })
-            .sort(function (a, b) { return String(b.dates[b.dates.length - 1] || "").localeCompare(String(a.dates[a.dates.length - 1] || "")); })
-            .map(function (el) {
-              var nom = el.pseudo ? esc(nomEtPseudo(el.pseudo)) : esc(el.id);
-              return nom + " <span class=\"sub\">consulté " + el.dates.length + " fois</span> : " +
-                el.dates.slice().map(function (d) { return cxDateHeure(d); }).join(", ");
-            }).join("<br>");
-          return "<tr><td style=\"padding:6px 8px 6px 0;vertical-align:top\"><b>" + esc(g.nom) + "</b>" + (g.vous ? " (vous)" : "") + "</td>" +
-            "<td style=\"padding:6px 8px;text-align:center;vertical-align:top\">" + g.nb + "</td>" +
-            "<td style=\"padding:6px 8px;vertical-align:top;font-size:.82rem\">" + elvs + "</td></tr>";
-        }).join("");
-      var hist = events.slice(-30).reverse().map(function (x) {
-        var k = parCode[x.code] || { nom: "Enseignant " + x.code };
-        var id = String(x.id).toUpperCase();
-        var nom = parId[id] ? nomEtPseudo(parId[id]) : id;
-        return "<tr><td style=\"padding:6px 8px 6px 0;white-space:nowrap\">" + cxDateHeure(x.d) + "</td>" +
-          "<td style=\"padding:6px 8px\">" + esc(k.nom) + "</td>" +
-          "<td style=\"padding:6px 8px\">" + esc(nom) + "</td></tr>";
-      }).join("");
-      zone.innerHTML =
-        "<table style=\"width:100%;border-collapse:collapse;font-size:.85rem\">" +
-        "<thead><tr style=\"text-align:left;border-bottom:2px solid var(--line)\">" +
-        "<th style=\"padding:6px 8px 6px 0\">Enseignant</th><th style=\"padding:6px 8px\">Consultations</th>" +
-        "<th style=\"padding:6px 8px\">Élèves consultés (nombre de fois et dates)</th></tr></thead>" +
-        "<tbody>" + rowsG + "</tbody></table>" +
-        "<p class=\"sub\" style=\"margin-top:10px\">Historique détaillé (30 dernières consultations) :</p>" +
-        "<table style=\"width:100%;border-collapse:collapse;font-size:.85rem\">" +
-        "<thead><tr style=\"text-align:left;border-bottom:2px solid var(--line)\">" +
-        "<th style=\"padding:6px 8px 6px 0\">Date</th><th style=\"padding:6px 8px\">Enseignant</th><th style=\"padding:6px 8px\">Élève</th></tr></thead>" +
-        "<tbody>" + hist + "</tbody></table>";
+      CX_CONS_CONNUS = connus;
+      cxRendreCons();
     }).catch(function () {});
   }).catch(function () {
     zone.innerHTML = "<div class=\"msg warn\">Aucune consultation centralisée pour l'instant : le fichier apparaîtra dès la première consultation signalée, une fois le relais re-déployé en version 2026-12-17-a.</div>";

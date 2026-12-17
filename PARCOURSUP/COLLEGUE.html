@@ -116,7 +116,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
     <div class="sub">Lecture des fiches que le professeur vous a partagées, co-évaluation du guidage et commentaires
     signés aux élèves — tout se déchiffre dans votre navigateur, rien ne circule en clair.<br>
     Vous ne pouvez pas modifier les fiches : elles restent chiffrées pour l'élève et le professeur.</div>
-    <div class="sub" style="font-size:.72rem">Console <b>v27</b> · publiée le 17/12/2026 à 17:35</div>
+    <div class="sub" style="font-size:.72rem">Console <b>v28</b> · publiée le 17/12/2026 à 18:15</div>
   </div>
   <a class="btn avenir" href="https://lyc-vinci-saint-germain.ac-versailles.fr/-Le-portail-unique-du-lycee-" target="_blank" rel="noopener" title="Portail unique du lycée : orientation, stages, vie lycéenne">🧭 Parcours Avenir</a>
 </header>
@@ -563,8 +563,8 @@ var PSUP = (function () {
 })();
 </script>
 <script>
-var VERSION_NUM = 27;
-var VERSION_TXT = 'v27 · publiée le 17/12/2026 à 17:35 (heure de Paris)';
+var VERSION_NUM = 28;
+var VERSION_TXT = 'v28 · publiée le 17/12/2026 à 18:15 (heure de Paris)';
 function lireVersionTexte(page) {
   var p = page.indexOf('var VERSION_TXT = ');
   if (p < 0) return '';
@@ -878,7 +878,7 @@ function etatChampsFiche(f) {
 }
 
 
-function promptIA(r, bilans) {
+function promptIA(r, bilans, comsIA, resEff) {
   var f = r.fiche;
   var etat = etatChampsFiche(f);
   var auditTxt = (etat.audit || []).map(function (a) {
@@ -894,6 +894,31 @@ function promptIA(r, bilans) {
         return "--- Bilan remis le " + String(b.d || "").slice(0, 16).replace("T", " à ") + " ---\n" + String(b.t || "");
       }).join("\n--- fin du bilan ---\n") + "\n\n";
   }
+  var videsPrompt = etat.vides.slice();
+  var voeux = (Array.isArray(f.enquetes) ? f.enquetes : []).filter(function (e) {
+    return e && e.decision === "voeu" && e.titre;
+  }).map(function (e) { return String(e.titre); });
+  if (f.sujet && f.sujet.type === "formation" && f.sujet.titre) voeux.unshift(String(f.sujet.titre) + " (sujet en cours)");
+  var voeuxTxt = voeux.length
+    ? "Formations ou métiers demandés par l'élève (vœux Parcoursup possibles, extraits de ses enquêtes classées) :\n" +
+      voeux.map(function (v) { return "- " + v; }).join("\n") + "\n\n"
+    : "";
+  var resTxt = "";
+  if (resEff && Array.isArray(resEff.res) && resEff.res.length) {
+    resTxt = "Résultats scolaires de l'élève, moyennes par matière (" + (resEff.src || "fournis") +
+      (resEff.d ? ", arrêtés au " + String(resEff.d).slice(0, 16).replace("T", " à ") : "") + ") :\n" +
+      resEff.res.map(function (x) {
+        return "- " + String(x.m || "matière") + " : moyenne " + String(x.n == null ? "" : x.n) + (x.a ? " · appréciation : " + x.a : "");
+      }).join("\n") + "\n";
+    if (resEff.fort && resEff.fort.length) resTxt += "Matières désignées à poids fort par l'enseignant pour les formations visées : " + resEff.fort.join(", ") + "\n";
+    resTxt += "\n";
+  } else {
+    videsPrompt.push("résultats scolaires (aucune matière renseignée ; section 🎓 de la fiche élève)");
+  }
+  var comsTxt = (comsIA && comsIA.length)
+    ? "Commentaires de l'équipe pédagogique sur cet élève (matière de l'auteur seule, jamais son nom) :\n" +
+      comsIA.map(function (c) { return "- [" + c.m + "] " + c.t; }).join("\n") + "\n\n"
+    : "";
   return "Tu es un assistant pédagogique pour un enseignant de Terminale. Chaque élève prépare une " +
     "présentation orale de 3 à 4 minutes sur un métier ou une formation (démarche Parcoursup) en " +
     "suivant un protocole en 7 jours : sujet validé, au moins 4 sources dont une source vivante, " +
@@ -904,17 +929,24 @@ function promptIA(r, bilans) {
     JSON.stringify(etat.filtree, null, 1) + "\n\n" +
     histTxt +
     bilansTxt +
-    (etat.vides.length
+    voeuxTxt +
+    resTxt +
+    comsTxt +
+    (videsPrompt.length
       ? "Champs laissés vides par l'élève (absents du JSON ci-dessus, ne les devine pas) :\n" +
-        etat.vides.map(function (v) { return "- " + v; }).join("\n") + "\n\n"
+        videsPrompt.map(function (v) { return "- " + v; }).join("\n") + "\n\n"
       : "Tous les champs attendus par le protocole sont remplis.\n\n") +
     "Analyse en français, de façon concise et structurée, en te fondant UNIQUEMENT sur les champs remplis :\n" +
     (bilans && bilans.length
       ? "- ÉVOLUTION : à partir de l'historique et du dernier bilan, mets en valeur ce que l'élève a ajouté ou corrigé depuis ; ne répète pas tels quels les conseils déjà donnés ;\n"
       : "") +
-    (etat.vides.length
+    (videsPrompt.length
       ? "- La section « 📌 À compléter par l'élève » : une puce par champ vide listé ci-dessus, chacune avec une consigne concrète de remplissage et l'endroit de la fiche où compléter ;\n"
       : "") +
+    (resEff && Array.isArray(resEff.res) && resEff.res.length
+      ? "- La section « 🎓 Résultats scolaires et formations demandées » : pour CHAQUE formation demandée listée, identifie ses matières à poids fort d'après les attendus et coefficients Parcoursup (chaque formation ne pondère pas les mêmes matières), confronte les résultats et appréciations de l'élève dans ces matières (y compris les commentaires de son équipe fournis), puis donne un avis plus fin : atouts nets pour cette formation, matières de vigilance, conseil concret de mise en valeur ou de rattrapage ; signale explicitement les matières à poids fort non renseignées dans les résultats ; si aucune formation n'est listée, appuie-toi sur son sujet en cours et son auto-portrait ;\n"
+      : "- Les résultats scolaires ne sont pas renseignés : ne crée PAS la section « 🎓 Résultats scolaires et formations demandées » et ajoute, dans 📌, une puce invitant l'élève à saisir ses moyennes matière par matière dans la section 🎓 de sa fiche ;\n") +
+
     "- ALERTES : erreurs factuelles probables, incohérences, sources douteuses, attendus du protocole non respectés dans les champs remplis ;\n" +
     "- La section « 📚 L'essentiel sur ton sujet (sources citées) » : pour le métier ou la formation visée, rédige un résumé factuel riche (missions, études et sélectivité, débouchés, salaire débutant, évolutions de carrière, lieux ou établissements emblématiques) ; après CHAQUE fait, indique sa source entre crochets, par exemple [ONISEP], [INSEE], [ministère], [site de l'établissement] ; n'invente aucune URL ni aucun chiffre : toute donnée incertaine doit porter la mention « à vérifier » ; termine par une ligne invitant l'élève à recouper ces informations et à les ajouter à ses sources ;\n" +
     "- COMPLÉMENTS : idées, chiffres ou questions à faire creuser par l'élève à partir de ce qu'il a déjà écrit ;\n" +
@@ -931,8 +963,9 @@ function promptIA(r, bilans) {
 
 
 function copierPromptIA(r) {
-  bilansAnterieursIA(r.e.id, r.fiche).then(function (bilans) {
-  var corps = promptIA(r, bilans);
+  Promise.all([bilansAnterieursIA(r.e.id, r.fiche), commentairesEquipeIA(r.e.id, r.fiche), lireResultatsEffectifs(r.e.id, r.fiche)]).then(function (trip) {
+  var bilans = trip[0], comsIA = trip[1], resEff = trip[2];
+  var corps = promptIA(r, bilans, comsIA, resEff);
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(corps).then(function () {
       $('iaMsg').innerHTML = '<div class="msg ok">Prompt copié : collez-le dans l\'IA de votre choix.</div>';
@@ -1040,7 +1073,7 @@ function formaterAnalyseIA(t) {
   lignes.forEach(function (l) {
     var s = String(l || '').trim();
     if (!s) { cloturer(); return; }
-    var mt = s.match(/^(?:#{1,6}\s+)?([📌🌱🎯✅🔧📚🗣⭐🧭💡].*)$/u);
+    var mt = s.match(/^(?:#{1,6}\s+)?([📌🌱🎓🎯✅🔧📚🗣⭐🧭💡].*)$/u);
     if (mt) {
       cloturer();
       fermerReco();
@@ -1123,6 +1156,95 @@ function bilansAnterieursIA(id, f) {
       .catch(function () { resoudre([]); });
   });
 }
+
+function matiereDepuisSignature(a) {
+  var s = String(a || "").trim();
+  if (!s) return "matière non précisée";
+  var i = s.lastIndexOf(" - ");
+  if (i >= 0 && i + 3 < s.length) return s.slice(i + 3);
+  var j = s.lastIndexOf("-");
+  if (j >= 0 && j + 1 < s.length) return s.slice(j + 1).trim();
+  return "matière non précisée";
+}
+function commentairesEquipeIA(id, f) {
+  return new Promise(function (resoudre) {
+    var txt = (typeof COMS_CACHE !== "undefined" && COMS_CACHE[id]) || "";
+    var lignes = String(txt).split(/\r?\n/).filter(function (l) { return l.indexOf("AVISC|") === 0; });
+    if (!lignes.length || !f || !f.cc) { resoudre([]); return; }
+    crypto.subtle.importKey("raw", PSUP._internes.unb64(f.cc), { name: "AES-GCM" }, false, ["decrypt"])
+      .then(function (k) {
+        return Promise.all(lignes.map(function (l) {
+          var p = l.split("|");
+          return crypto.subtle.decrypt({ name: "AES-GCM", iv: PSUP._internes.unb64(p[1]) }, k, PSUP._internes.unb64(p[2]))
+            .then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); })
+            .catch(function () { return null; });
+        }));
+      })
+      .then(function (cs) {
+        var coms = (cs || []).filter(function (c) { return c && c.t && !c.b && !c.r; });
+        coms.sort(function (a, b) { return (a.d || "").localeCompare(b.d || ""); });
+        resoudre(coms.slice(-10).map(function (c) {
+          return { d: c.d, m: matiereDepuisSignature(c.a), t: String(c.t).slice(0, 600) };
+        }));
+      })
+      .catch(function () { resoudre([]); });
+  });
+}
+function lireResultatsEffectifs(id, f) {
+  return new Promise(function (resoudre) {
+    var base = (f && Array.isArray(f.resultats) && f.resultats.length)
+      ? { res: f.resultats, fort: [], src: "fiche de l'élève" } : null;
+    var txt = (typeof COMS_CACHE !== "undefined" && COMS_CACHE[id]) || "";
+    var lignes = String(txt).split(/\r?\n/).filter(function (l) { return l.indexOf("AVISC|") === 0; });
+    if (!lignes.length || !f || !f.cc) { resoudre(base); return; }
+    crypto.subtle.importKey("raw", PSUP._internes.unb64(f.cc), { name: "AES-GCM" }, false, ["decrypt"])
+      .then(function (k) {
+        return Promise.all(lignes.map(function (l) {
+          var p = l.split("|");
+          return crypto.subtle.decrypt({ name: "AES-GCM", iv: PSUP._internes.unb64(p[1]) }, k, PSUP._internes.unb64(p[2]))
+            .then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); })
+            .catch(function () { return null; });
+        }));
+      })
+      .then(function (cs) {
+        var rs = (cs || []).filter(function (c) { return c && c.r && c.t; });
+        rs.sort(function (a, b) { return (a.d || "").localeCompare(b.d || ""); });
+        if (!rs.length) { resoudre(base); return; }
+        var c = rs[rs.length - 1];
+        var obj = null;
+        try { obj = JSON.parse(c.t); } catch (e) {}
+        if (obj && Array.isArray(obj.res) && obj.res.length) {
+          resoudre({ res: obj.res, fort: Array.isArray(obj.fort) ? obj.fort : [], d: c.d, src: "correction du professeur" });
+        } else { resoudre(base); }
+      })
+      .catch(function () { resoudre(base); });
+  });
+}
+
+function renderResultatsDetail(id, f) {
+  var corps = $('resCorps');
+  if (!corps) return;
+  lireResultatsEffectifs(id, f).then(function (resEff) {
+    var rows = (resEff && resEff.res) || [];
+    var fort = (resEff && resEff.fort) || [];
+    var pill = $('resPill');
+    if (pill) {
+      pill.textContent = rows.length + ' matière' + (rows.length > 1 ? 's' : '');
+      pill.className = 'pill ' + (rows.length ? 'ok' : 'bad');
+    }
+    if (!rows.length) {
+      corps.innerHTML = '<div class="msg warn">Aucun résultat scolaire renseigné : l\'élève peut les saisir dans la section 🎓 de sa fiche.</div>';
+      return;
+    }
+    corps.innerHTML =
+      (resEff && resEff.d ? '<p class="sub">Source : correction du professeur du ' + dateHeureFr(resEff.d) + '.</p>' : '<p class="sub">Source : fiche de l\'élève (saisie par lui-même).</p>') +
+      '<div class="kv">' + rows.map(function (x) {
+        return '<div class="k">' + esc(x.m || 'Matière') + (fort.indexOf(x.m) >= 0 ? ' ⭐' : '') + '</div><div>moyenne ' + esc(x.n == null ? '' : String(x.n)) + (x.a ? ' · ' + esc(x.a) : '') + '</div>';
+      }).join('') + '</div>' +
+      (fort.length ? '<p class="sub" style="margin-top:8px">⭐ Matières désignées à poids fort pour les vœux : ' + esc(fort.join(', ')) + '.</p>' : '');
+  });
+}
+
 function analyserIA(r) {
   var msg = $('iaMsg');
   var cle = $('iaCle').value.trim();
@@ -1134,15 +1256,19 @@ function analyserIA(r) {
     msg.innerHTML = '<div class="msg warn">Sans clé API : utilisez « 📋 Copier le prompt » et collez-le dans une IA (Mistral, etc.).</div>';
     return;
   }
-  msg.innerHTML = '<div class="msg warn">Lecture des bilans antérieurs et de la traçabilité…</div>';
+  msg.innerHTML = '<div class="msg warn">Lecture des bilans antérieurs, des commentaires de l\'équipe et des résultats scolaires…</div>';
   $('iaResultat').innerHTML = '';
-  bilansAnterieursIA(r.e.id, r.fiche).then(function (bilans) {
+  Promise.all([bilansAnterieursIA(r.e.id, r.fiche), commentairesEquipeIA(r.e.id, r.fiche), lireResultatsEffectifs(r.e.id, r.fiche)]).then(function (trip) {
+  var bilans = trip[0], comsIA = trip[1], resEff = trip[2];
   var etatIA = etatChampsFiche(r.fiche);
+  if (!resEff || !resEff.res || !resEff.res.length) etatIA.vides.push("résultats scolaires (aucune matière renseignée ; section 🎓 de la fiche élève)");
   msg.innerHTML = '<div class="msg warn">Analyse en cours… ' + (etatIA.vides.length
     ? etatIA.vides.length + " champ(s) vide(s) seront listés en tête du bilan ; "
     : "tous les champs attendus sont remplis ; ") + (bilans.length
     ? bilans.length + " bilan(s) antérieur(s) déjà remis à cet élève pris en compte (pas de répétition, suivi des points non traités) ; "
-    : "premier bilan pour cet élève ; ") + (etatIA.profil.ok
+    : "premier bilan pour cet élève ; ") +
+    (comsIA.length ? comsIA.length + " commentaire(s) de l'équipe pris en compte ; " : "") +
+    (resEff && resEff.res && resEff.res.length ? resEff.res.length + " matière(s) de résultats scolaires dont " + (resEff.fort || []).length + " à poids fort : la section 🎓 du bilan sera fournie ; " : "aucun résultat scolaire renseigné : l'élève sera invité à saisir ses moyennes ; ") + (etatIA.profil.ok
     ? "profil suffisamment dessiné : une recommandation mise en évidence et des ouvertures vers d'autres champs seront proposées."
     : "profil pas encore assez dessiné : ni recommandation d'orientation ni ouvertures vers d'autres champs.") + (etatIA.profil.remplis >= 1 ? " Des pistes pour enrichir son cahier de recherche seront aussi proposées." : "") + '</div>';
   fetch('https://api.mistral.ai/v1/chat/completions', {
@@ -1153,8 +1279,8 @@ function analyserIA(r) {
       temperature: 0.3,
       max_tokens: 2000,
       messages: [
-        { role: "system", content: "Tu es un relecteur pédagogique rigoureux, concret et bienveillant. Tu écris directement à l'élève, sur le ton du tuteur qui le tutoie. Réponds en TEXTE BRUT, sans AUCUN formatage Markdown : pas de #, pas d'astérisques (ni gras ni italique), pas de soulignés doubles, pas de guillemets inversés, pas de tableaux. Le bilan sera copié et collé tel quel pour l'élève : il doit rester parfaitement lisible sans aucune mise en forme. Structure, dans cet ordre : si des bilans antérieurs te sont fournis, la ligne « 🌱 Depuis le dernier bilan » puis une liste avec un tiret et une espace en début de ligne, une puce par ajout ou correction de l'élève depuis ce bilan (s'il n'y a rien de nouveau, une seule puce qui le dit) ; si la fiche signale des champs vides, la ligne « 📌 À compléter par l'élève » puis une liste avec un tiret et une espace en début de ligne, une puce par champ vide signalé, chacune avec une consigne concrète de remplissage et l'endroit de la fiche où le faire ; la ligne « 🎯 Bilan de ta démarche » et une phrase d'accroche ; la ligne « ✅ Ce qui est réussi » ; la ligne « 🔧 À améliorer » : reprends explicitement, marqués « toujours attendu », les points déjà signalés dans les bilans antérieurs et que l'élève n'a pas encore traités ; la ligne « 📚 L'essentiel sur ton sujet (sources citées) » : résumé factuel du métier ou de la formation visée, chaque fait suivi de sa source entre crochets, toute donnée incertaine marquée « à vérifier » ; la ligne « 🗣 Conseils pour ton oral de 3 à 4 minutes » ; si et seulement si on t'indique que l'auto-portrait de l'élève contient au moins un élément, la ligne « 💡 Des pistes pour ton cahier de recherche » puis 2 à 4 pistes d'activités concrètes à ajouter à son cahier (par exemple une visite ou un salon, une rencontre ou un entretien, un documentaire ou un podcast, un MOOC, une journée portes ouvertes, une lecture, une petite expérience, une association ou un projet), cohérentes avec son auto-portrait et ses aspirations mais ouvrant vers des activités auxquelles il n'a probablement pas pensé, chacune reliée en une ligne à un élément précis de son profil, sans répéter ce qui figure déjà dans son cahier ; sinon, ne crée pas cette section ; si et seulement si on t'indique que le profil de l'élève est suffisamment dessiné, la ligne « ⭐ À retenir : ce qui te conviendrait le mieux a priori » puis 2 à 4 pistes concrètes justifiées chacune par un élément précis du profil, puis la ligne « 🧭 Des ouvertures à explorer » avec 2 à 4 ouvertures vers d'autres champs, métiers ou domaines susceptibles de l'intéresser (voisins de son sujet ou inattendus mais cohérents avec son profil), chacune justifiée en une ligne par un élément précis de sa fiche, présentées comme des pistes à explorer et non comme des recommandations ; sinon, ne crée NI l'une NI l'autre de ces deux sections et indique en une ligne ce qu'il faut compléter pour en obtenir une ; et une conclusion encourageante d'une ligne. Reste concret et appuie-toi uniquement sur les champs remplis de la fiche : ne devine jamais le contenu d'un champ vide, demande son remplissage. Ne répète pas les conseils des bilans antérieurs : mets l'accent sur les progrès et sur ce qui reste à faire. Ne mentionne aucun pseudo ni identifiant, aucune note chiffrée. Maximum 700 mots." },
-        { role: 'user', content: promptIA(r, bilans) }
+        { role: "system", content: "Tu es un relecteur pédagogique rigoureux, concret et bienveillant. Tu écris directement à l'élève, sur le ton du tuteur qui le tutoie. Réponds en TEXTE BRUT, sans AUCUN formatage Markdown : pas de #, pas d'astérisques (ni gras ni italique), pas de soulignés doubles, pas de guillemets inversés, pas de tableaux. Le bilan sera copié et collé tel quel pour l'élève : il doit rester parfaitement lisible sans aucune mise en forme. Structure, dans cet ordre : si des bilans antérieurs te sont fournis, la ligne « 🌱 Depuis le dernier bilan » puis une liste avec un tiret et une espace en début de ligne, une puce par ajout ou correction de l'élève depuis ce bilan (s'il n'y a rien de nouveau, une seule puce qui le dit) ; si la fiche signale des champs vides, la ligne « 📌 À compléter par l'élève » puis une liste avec un tiret et une espace en début de ligne, une puce par champ vide signalé, chacune avec une consigne concrète de remplissage et l'endroit de la fiche où le faire ; si et seulement si des résultats scolaires te sont fournis, la ligne « 🎓 Résultats scolaires et formations demandées » : pour chaque formation demandée, identifie les matières à poids fort d'après les attendus et coefficients Parcoursup (chaque formation ne valorise pas les mêmes matières), confronte les moyennes et appréciations de l'élève dans ces matières avec les commentaires de son équipe, et donne un avis plus fin : atouts nets par formation, matières de vigilance, conseil concret de mise en valeur ou de rattrapage, en signalant explicitement les matières à poids fort non renseignées ; sinon, ne crée pas cette section ; la ligne « 🎯 Bilan de ta démarche » et une phrase d'accroche ; la ligne « ✅ Ce qui est réussi » ; la ligne « 🔧 À améliorer » : reprends explicitement, marqués « toujours attendu », les points déjà signalés dans les bilans antérieurs et que l'élève n'a pas encore traités ; la ligne « 📚 L'essentiel sur ton sujet (sources citées) » : résumé factuel du métier ou de la formation visée, chaque fait suivi de sa source entre crochets, toute donnée incertaine marquée « à vérifier » ; la ligne « 🗣 Conseils pour ton oral de 3 à 4 minutes » ; si et seulement si on t'indique que l'auto-portrait de l'élève contient au moins un élément, la ligne « 💡 Des pistes pour ton cahier de recherche » puis 2 à 4 pistes d'activités concrètes à ajouter à son cahier (par exemple une visite ou un salon, une rencontre ou un entretien, un documentaire ou un podcast, un MOOC, une journée portes ouvertes, une lecture, une petite expérience, une association ou un projet), cohérentes avec son auto-portrait et ses aspirations mais ouvrant vers des activités auxquelles il n'a probablement pas pensé, chacune reliée en une ligne à un élément précis de son profil, sans répéter ce qui figure déjà dans son cahier ; sinon, ne crée pas cette section ; si et seulement si on t'indique que le profil de l'élève est suffisamment dessiné, la ligne « ⭐ À retenir : ce qui te conviendrait le mieux a priori » puis 2 à 4 pistes concrètes justifiées chacune par un élément précis du profil, puis la ligne « 🧭 Des ouvertures à explorer » avec 2 à 4 ouvertures vers d'autres champs, métiers ou domaines susceptibles de l'intéresser (voisins de son sujet ou inattendus mais cohérents avec son profil), chacune justifiée en une ligne par un élément précis de sa fiche, présentées comme des pistes à explorer et non comme des recommandations ; sinon, ne crée NI l'une NI l'autre de ces deux sections et indique en une ligne ce qu'il faut compléter pour en obtenir une ; et une conclusion encourageante d'une ligne. Reste concret et appuie-toi uniquement sur les champs remplis de la fiche : ne devine jamais le contenu d'un champ vide, demande son remplissage. Ne répète pas les conseils des bilans antérieurs : mets l'accent sur les progrès et sur ce qui reste à faire. Ne mentionne aucun pseudo ni identifiant ; aucune note chiffrée, hormis les moyennes scolaires fournies, et uniquement dans la section 🎓. Maximum 700 mots." },
+        { role: 'user', content: promptIA(r, bilans, comsIA, resEff) }
       ]
     })
   }).then(function (rep) {
@@ -2008,6 +2134,7 @@ function voirDetail(r) {
     itemLecture('d-plan', '🗺 Plan en 5 parties', ['plan']) +
     itemLecture('guideCard', '🧭 Auto-portrait &amp; guidage', []) +
     itemLecture('notesCard', '📓 Cahier de recherche', ['cahier']) +
+    itemLecture('resCard', '🎓 Résultats scolaires', []) +
     itemLecture('comCard', '💬 Commentaires', []) +
     itemLecture('iaCard', '🤖 Aide IA', []);
   var h =
@@ -2066,6 +2193,11 @@ function voirDetail(r) {
       '<p class="sub">Brouillon complet de l\'élève : trouvailles, idées et questions, avec leurs sources.</p>' +
       renderNotesHtml(f) +
     '</div>' +
+    '<div class="card" id="resCard">' +
+      '<h2>🎓 Résultats scolaires <span class="pill warn" id="resPill">chargement…</span></h2>' +
+      '<p class="sub">Moyennes par matière saisies par l\'élève ou corrigées par le professeur : elles servent à l\'analyse IA des vœux Parcoursup. La correction reste réservée au professeur.</p>' +
+      '<div id="resCorps"></div>' +
+    '</div>' +
     '<div class="card" id="comCard">' +
       '<h2>💬 Commentaires pour ' + esc(nomVrai(f.pseudo || r.e.pseudo)) + '</h2>' +
       '<p class="sub">Vos commentaires sont chiffrés avec la clé de commentaires de l\'élève : seuls lui et ' +
@@ -2082,7 +2214,7 @@ function voirDetail(r) {
     '<div class="card" id="iaCard">' +
       '<h2>🤖 Aide de l\'IA — alertes erreurs &amp; compléments</h2>' +
       '<p class="sub">L\'IA analyse la fiche de cet élève : évolution depuis le dernier bilan, conseils non répétés, points non ' +
-      "traités repris, résumé factuel du métier ou de la formation avec ses sources, et recommandation mise en évidence si le " +
+      "traités repris, résultats scolaires confrontés aux attendus des formations demandées (matières à poids fort), résumé factuel du métier ou de la formation avec ses sources, et recommandation mise en évidence si le " +
       "profil de l'élève est assez dessiné. La clé API Mistral reste dans ce navigateur (jamais publiée) ; sans clé, le bouton " +
       "prépare un prompt à copier vers n'importe quelle IA.</p>" +
       '<div class="row">' +
@@ -2103,6 +2235,7 @@ function voirDetail(r) {
     '</div></div></div>';
   $('bordDetail').innerHTML = h;
   renderComs(id, f);
+  renderResultatsDetail(id, f);
   $('btnComPublier').onclick = function () { publierCommentaire(id, f); };
   $('btnComManuel').onclick = function () { voieManuelle(id, f); };
   var majCompteurCom = function () {
@@ -2210,7 +2343,7 @@ function renderComs(id, f) {
           .catch(function () { return null; });
       }));
     }).then(function (cs) {
-      var coms = (cs || []).filter(function (c) { return c && c.t; });
+      var coms = (cs || []).filter(function (c) { return c && c.t && !c.r; });
       coms.sort(function (a, b) { return (a.d || '').localeCompare(b.d || ''); });
       var bilans = coms.filter(function (c) { return c.b; });
       var simples = coms.filter(function (c) { return !c.b; });

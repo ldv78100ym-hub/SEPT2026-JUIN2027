@@ -37,6 +37,48 @@ var CHEM = {
   secours: 'PARCOURSUP/SECOURS/',
   connexions: 'PARCOURSUP/CONNEXIONS.txt'
 };
+/* ================= Classes multiples (2026-12-17-b) =================
+   Un POST peut porter un champ « cls » : code dossier de la classe (ex. '1STI2D-A').
+   - cls absent   : comportement historique, tout sous PARCOURSUP/ (la Terminale actuelle,
+                    dont les adresses ne doivent jamais changer).
+   - cls présent  : tout passe sous PARCOURSUP/CLASSES/<cls>/ (LISTE, ATTENTE, REFUS,
+                    TEMPLATE_ELEVE, ELEVES/, DATA/, COMMENTAIRES/, EQUIPE/, SECOURS/,
+                    CONNEXIONS.txt) et les messages renvoient les adresses Pages de la
+                    classe. Une classe sans LISTE.txt dans le dépôt est refusée : le
+                    relais ne crée jamais de dossier de classe fantôme. */
+var RE_CLASSE = /^[A-Z0-9][A-Z0-9_-]{0,23}$/;
+function codeClasse(d) {
+  var c = String((d && d.cls) || '').trim().toUpperCase();
+  if (!c) return '';
+  if (!RE_CLASSE.test(c)) throw new Error('Code de classe invalide.');
+  return c;
+}
+function cheminsClasse(d) {
+  var c = codeClasse(d);
+  if (!c) return CHEM;
+  var p = 'PARCOURSUP/CLASSES/' + c + '/';
+  return {
+    attente: p + 'ATTENTE.json',
+    liste: p + 'LISTE.txt',
+    refus: p + 'REFUS.txt',
+    template: p + 'TEMPLATE_ELEVE.html',
+    page: p + 'ELEVES/',
+    data: p + 'DATA/',
+    coms: p + 'COMMENTAIRES/',
+    equipe: p + 'EQUIPE/',
+    secours: p + 'SECOURS/',
+    connexions: p + 'CONNEXIONS.txt'
+  };
+}
+function pagesClasse(d) {
+  var c = codeClasse(d);
+  return c ? PAGES + '/CLASSES/' + c : PAGES;
+}
+/* Garde : un POST porteur d'un cls exige que la classe existe (LISTE.txt présent). */
+function classeConnue(d, C) {
+  if (!d || !d.cls) return true;
+  return lireDepot(C.liste) !== null;
+}
 var MAXLIGNE = 200000;
 var RE_LIGNE1 = /^PSUP1\|[A-Za-z0-9+/=]{16,30}\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]+$/;
 var RE_LIGNE2 = /^PSUP2\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]{300,900}\|[A-Za-z0-9+/=]+$/;
@@ -44,8 +86,11 @@ var RE_PSEUDO = /^[A-Za-zÀ-ÿ0-9 '’\-_.]+$/;
 var RE_ID = /^E[A-Z0-9]{1,12}$/;
 var RE_AVISC = /^AVISC\|[A-Za-z0-9+/=]{12,24}\|[A-Za-z0-9+/=]+$/;
 var MAX_COMS = 100;
-var VERSION = '2026-12-17-a';   // marqueur : visible dans la réponse du ping /exec
+var VERSION = '2026-12-17-b';   // marqueur : visible dans la réponse du ping /exec
 // 2026-12-17-a : événement de connexion 'e' (consultation d'une fiche élève) avec identifiant id (RE_ID).
+// 2026-12-17-b : champ optionnel « cls » dans les POST (multi-classes) : quand il est présent,
+//                toutes les lectures/écritures passent sous PARCOURSUP/CLASSES/<cls>/ ; quand il
+//                est absent, comportement 2026-12-17-a strictement inchangé (classe racine).
 
 /* ================= Cœur pur (testé hors ligne) ================= */
 
@@ -121,13 +166,15 @@ function fusionAttente(attente, ligne) {
 }
 
 /* Validation Oui : prépare les fichiers (pure, à partir du dépôt lu). */
-function preparerValidation(entree, listeTxt, template, maintenant) {
+function preparerValidation(entree, listeTxt, template, maintenant, C, PGS) {
+  if (!C) C = CHEM;
+  if (!PGS) PGS = PAGES;
   var liste = listeTxt ? JSON.parse(listeTxt) : { classe: 'Terminale', eleves: [] };
   var existant = (liste.eleves || []).filter(function (x) { return x.id === entree.id; })[0] || null;
-  var fichiers = [{ chemin: CHEM.data + entree.id + '.txt',
+  var fichiers = [{ chemin: C.data + entree.id + '.txt',
                     contenu: entree.bloc1 + '\n' + entree.bloc2 + '\n' }];
   if (entree.s1 && entree.s2) {
-    fichiers.push({ chemin: CHEM.secours + entree.id + '.txt',
+    fichiers.push({ chemin: C.secours + entree.id + '.txt',
                     contenu: entree.s1 + '\n' + entree.s2 + '\n' });
   }
   var message;
@@ -136,17 +183,17 @@ function preparerValidation(entree, listeTxt, template, maintenant) {
       return { ok: false, message: 'Pseudo différent du registre : refusez la demande.' };
     }
     existant.maj = maintenant;
-    message = 'Mise à jour publiée : ' + PAGES + '/ELEVES/' + entree.id + '.html';
+    message = 'Mise à jour publiée : ' + PGS + '/ELEVES/' + entree.id + '.html';
   } else {
     if (!template) return { ok: false, message: 'TEMPLATE_ELEVE.html introuvable dans le dépôt.' };
     var classe = liste.classe || 'Terminale';
-    fichiers.push({ chemin: CHEM.page + entree.id + '.html',
+    fichiers.push({ chemin: C.page + entree.id + '.html',
                     contenu: ecrirePageEleve(template, entree.id, entree.pseudo, classe) });
     (liste.eleves = liste.eleves || []).push(
       { id: entree.id, pseudo: entree.pseudo, gh: '', inscrit: maintenant, maj: maintenant });
-    message = 'Page créée : ' + PAGES + '/ELEVES/' + entree.id + '.html';
+    message = 'Page créée : ' + PGS + '/ELEVES/' + entree.id + '.html';
   }
-  fichiers.push({ chemin: CHEM.liste, contenu: JSON.stringify(liste, null, 1) + '\n' });
+  fichiers.push({ chemin: C.liste, contenu: JSON.stringify(liste, null, 1) + '\n' });
   return { ok: true, fichiers: fichiers, message: message };
 }
 
@@ -254,13 +301,15 @@ function doGet() {
 function recevoirInscription(d) {
   var v = validerInscription(d);
   if (!v.ok) return { ok: false, message: v.message };
-  var listeTxt = lireDepot(CHEM.liste);
+  var C = cheminsClasse(d);
+  if (!classeConnue(d, C)) return { ok: false, message: 'Classe inconnue : ' + String(d.cls || '') + '.' };
+  var listeTxt = lireDepot(C.liste);
   var liste = listeTxt ? JSON.parse(listeTxt) : { classe: 'Terminale', eleves: [] };
   var existant = (liste.eleves || []).filter(function (x) { return x.id === d.id; })[0] || null;
   if (existant && existant.pseudo !== d.pseudo) {
     return { ok: false, message: 'Ce pseudo est déjà utilisé dans la classe : choisissez-en un autre.' };
   }
-  var att = lireJSON(CHEM.attente, { attente: [] });
+  var att = lireJSON(C.attente, { attente: [] });
   if ((att.attente || []).length >= MAX_ATTENTE) {
     return { ok: false, message: 'File d\'attente pleine : prévenez le professeur.' };
   }
@@ -269,7 +318,7 @@ function recevoirInscription(d) {
                 date: new Date().toISOString(), bloc1: d.bloc1, bloc2: d.bloc2,
                 s1: String(d.s1 || ''), s2: String(d.s2 || '') };
   var nouvelle = fusionAttente(att, ligne);
-  var r = commitFichiers([{ chemin: CHEM.attente, contenu: JSON.stringify(nouvelle, null, 1) + '\n' }],
+  var r = commitFichiers([{ chemin: C.attente, contenu: JSON.stringify(nouvelle, null, 1) + '\n' }],
     'relais parcoursup : inscription en attente ' + d.id);
   if (!r.ok) return { ok: false, message: 'Dépôt GitHub inaccessible (' + r.message + ').' };
   return { ok: true, type: ligne.type,
@@ -305,15 +354,17 @@ function comparerMdp(mdp, attendu) {
    Le relais ne voit jamais le contenu. */
 function recevoirEquipe(d) {
   if (!verifierMdpProf(d.mdp)) return { ok: false, message: 'Mot de passe enseignant incorrect.' };
+  var C = cheminsClasse(d);
+  if (!classeConnue(d, C)) return { ok: false, message: 'Classe inconnue : ' + String(d.cls || '') + '.' };
   var id = String(d.id || '');
   if (!RE_ID.test(id)) return { ok: false, message: 'Identifiant invalide.' };
-  var listeTxt = lireDepot(CHEM.liste);
+  var listeTxt = lireDepot(C.liste);
   if (!listeTxt) return { ok: false, message: 'Registre LISTE.txt introuvable.' };
   var liste = JSON.parse(listeTxt);
   if (!(liste.eleves || []).some(function (x) { return x.id === id; })) {
     return { ok: false, message: 'Élève inconnu au registre : ' + id + '.' };
   }
-  var chemin = CHEM.equipe + id + '.txt';
+  var chemin = C.equipe + id + '.txt';
   if (d.supprimer) {
     if (lireDepot(chemin) === null) return { ok: false, message: 'Aucune vue équipe publiée pour cet élève.' };
     var rs = commitFichiers([{ chemin: chemin, suppression: true }],
@@ -334,12 +385,14 @@ function recevoirEquipe(d) {
 /* Renommer / réinitialiser un élève implanté (console enseignant, via PROF.html). */
 function recevoirEleve(d) {
   if (!verifierMdpProf(d.mdp)) return { ok: false, message: 'Mot de passe enseignant incorrect.' };
+  var C = cheminsClasse(d);
+  if (!classeConnue(d, C)) return { ok: false, message: 'Classe inconnue : ' + String(d.cls || '') + '.' };
   var id = normaliserId(d.pseudo);
   var v = validerInscription({ pseudo: d.pseudo, id: id, bloc1: d.bloc1, bloc2: d.bloc2, s1: d.s1, s2: d.s2 });
   if (!v.ok) return { ok: false, message: v.message };
   var ancien = String(d.ancienId || '');
   if (!RE_ID.test(ancien)) return { ok: false, message: 'Ancien identifiant invalide.' };
-  var listeTxt = lireDepot(CHEM.liste);
+  var listeTxt = lireDepot(C.liste);
   if (!listeTxt) return { ok: false, message: 'Registre LISTE.txt introuvable.' };
   var liste = JSON.parse(listeTxt);
   var entree = (liste.eleves || []).filter(function (x) { return x.id === ancien; })[0] || null;
@@ -347,7 +400,7 @@ function recevoirEleve(d) {
   if (id !== ancien) {
     var collision = (liste.eleves || []).some(function (x) { return x.id === id; });
     if (collision) return { ok: false, message: 'Ce pseudo est déjà utilisé par un autre élève.' };
-    if (lireDepot(CHEM.page + id + '.html') !== null) {
+    if (lireDepot(C.page + id + '.html') !== null) {
       return { ok: false, message: 'Une page existe déjà pour ce pseudo.' };
     }
   }
@@ -355,27 +408,27 @@ function recevoirEleve(d) {
   entree.id = id;
   entree.pseudo = d.pseudo;
   entree.maj = maintenant;
-  var template = lireDepot(CHEM.template);
+  var template = lireDepot(C.template);
   if (!template) return { ok: false, message: 'TEMPLATE_ELEVE.html introuvable dans le dépôt.' };
   var fichiers = [
-    { chemin: CHEM.data + id + '.txt', contenu: d.bloc1 + '\n' + d.bloc2 + '\n' },
-    { chemin: CHEM.page + id + '.html', contenu: ecrirePageEleve(template, id, d.pseudo, liste.classe || 'Terminale') },
-    { chemin: CHEM.liste, contenu: JSON.stringify(liste, null, 1) + '\n' }
+    { chemin: C.data + id + '.txt', contenu: d.bloc1 + '\n' + d.bloc2 + '\n' },
+    { chemin: C.page + id + '.html', contenu: ecrirePageEleve(template, id, d.pseudo, liste.classe || 'Terminale') },
+    { chemin: C.liste, contenu: JSON.stringify(liste, null, 1) + '\n' }
   ];
   if (d.s1 && d.s2) {
-    fichiers.push({ chemin: CHEM.secours + id + '.txt', contenu: d.s1 + '\n' + d.s2 + '\n' });
+    fichiers.push({ chemin: C.secours + id + '.txt', contenu: d.s1 + '\n' + d.s2 + '\n' });
   }
   if (id !== ancien) {
-    fichiers.push({ chemin: CHEM.page + ancien + '.html', suppression: true });
-    fichiers.push({ chemin: CHEM.data + ancien + '.txt', suppression: true });
-    if (lireDepot(CHEM.secours + ancien + '.txt') !== null) {
-      fichiers.push({ chemin: CHEM.secours + ancien + '.txt', suppression: true });
+    fichiers.push({ chemin: C.page + ancien + '.html', suppression: true });
+    fichiers.push({ chemin: C.data + ancien + '.txt', suppression: true });
+    if (lireDepot(C.secours + ancien + '.txt') !== null) {
+      fichiers.push({ chemin: C.secours + ancien + '.txt', suppression: true });
     }
   }
   var r = commitFichiers(fichiers, 'relais parcoursup : élève ' + ancien + (id !== ancien ? ' renommé en ' + id : ' réinitialisé'));
   if (!r.ok) return { ok: false, message: 'Dépôt GitHub inaccessible (' + r.message + ').' };
   return { ok: true, message: (id !== ancien ? 'Élève renommé (' + ancien + ' → ' + id + '). ' : 'Élève réinitialisé. ') +
-    'Page : ' + PAGES + '/ELEVES/' + id + '.html' };
+    'Page : ' + pagesClasse(d) + '/ELEVES/' + id + '.html' };
 }
 
 /* Commentaire chiffré du professeur pour un élève (la clé de commentaire, dans la fiche
@@ -388,20 +441,22 @@ function recevoirCommentaire(d) {
   if (!RE_AVISC.test(ligne) || ligne.length > MAXLIGNE) {
     return { ok: false, message: 'Commentaire illisible (bloc AVISC invalide).' };
   }
-  var listeTxt = lireDepot(CHEM.liste);
+  var C = cheminsClasse(d);
+  if (!classeConnue(d, C)) return { ok: false, message: 'Classe inconnue : ' + String(d.cls || '') + '.' };
+  var listeTxt = lireDepot(C.liste);
   if (!listeTxt) return { ok: false, message: 'Registre LISTE.txt introuvable.' };
   var liste = JSON.parse(listeTxt);
   if (!(liste.eleves || []).some(function (x) { return x.id === id; })) {
     return { ok: false, message: 'Élève inconnu au registre : ' + id + '.' };
   }
-  var existant = lireDepot(CHEM.coms + id + '.txt') || '';
+  var existant = lireDepot(C.coms + id + '.txt') || '';
   var lignes = existant.split(/\r?\n/).filter(function (l) { return l.length > 0; });
   if (lignes.length >= MAX_COMS) {
     return { ok: false, message: 'Trop de commentaires pour cet élève (' + MAX_COMS + ' max).' };
   }
   lignes.push(ligne);
   var contenu = lignes.join('\n') + '\n';
-  var r = commitFichiers([{ chemin: CHEM.coms + id + '.txt', contenu: contenu }],
+  var r = commitFichiers([{ chemin: C.coms + id + '.txt', contenu: contenu }],
     'relais parcoursup : commentaire pour ' + id);
   if (!r.ok) return { ok: false, message: 'Dépôt GitHub inaccessible (' + r.message + ').' };
   return { ok: true, message: 'Commentaire publié (' + lignes.length + ' au total pour ' + id + ').' };
@@ -462,21 +517,23 @@ function recevoirCourriel(d) {
 function recevoirDecision(d) {
   if (!verifierMdpProf(d.mdp)) return { ok: false, message: 'Mot de passe enseignant incorrect.' };
   if (d.decision !== 'oui' && d.decision !== 'non') return { ok: false, message: 'Décision inconnue.' };
-  var att = lireJSON(CHEM.attente, { attente: [] });
+  var C = cheminsClasse(d);
+  if (!classeConnue(d, C)) return { ok: false, message: 'Classe inconnue : ' + String(d.cls || '') + '.' };
+  var att = lireJSON(C.attente, { attente: [] });
   var entree = (att.attente || []).filter(function (x) { return x.id === d.id; })[0] || null;
   if (!entree) return { ok: false, message: 'Inscription introuvable dans la file d\'attente (déjà traitée ?).' };
   var reste = (att.attente || []).filter(function (x) { return x.id !== d.id; });
-  var fichiers = [{ chemin: CHEM.attente, contenu: JSON.stringify({ attente: reste }, null, 1) + '\n' }];
+  var fichiers = [{ chemin: C.attente, contenu: JSON.stringify({ attente: reste }, null, 1) + '\n' }];
   var message;
   if (d.decision === 'oui') {
     var maintenant = new Date().toISOString();
-    var res = preparerValidation(entree, lireDepot(CHEM.liste), lireDepot(CHEM.template), maintenant);
+    var res = preparerValidation(entree, lireDepot(C.liste), lireDepot(C.template), maintenant, C, pagesClasse(d));
     if (!res.ok) return { ok: false, message: res.message };
     fichiers = fichiers.concat(res.fichiers);
     message = res.message;
   } else {
-    var refusTxt = lireDepot(CHEM.refus) || '';
-    fichiers.push({ chemin: CHEM.refus,
+    var refusTxt = lireDepot(C.refus) || '';
+    fichiers.push({ chemin: C.refus,
                     contenu: refusTxt + entree.id + '|' + entree.pseudo + '|' + new Date().toISOString() + '\n' });
     message = 'Inscription refusée et retirée de la file d\'attente.';
   }
@@ -541,12 +598,14 @@ function ajouterConnexion(contenu, entree, maintenant) {
 
 function recevoirConnexion(d) {
   if (!verifierMdpProf(d.mdp) && !verifierMdpEquipe(d.mdp)) return { ok: false, message: 'Mot de passe incorrect (professeur ou équipe requis).' };
+  var C = cheminsClasse(d);
+  if (!classeConnue(d, C)) return { ok: false, message: 'Classe inconnue : ' + String(d.cls || '') + '.' };
   var v = validerConnexion(d);
   if (!v.ok) return { ok: false, message: v.message };
-  var existant = lireDepot(CHEM.connexions);
+  var existant = lireDepot(C.connexions);
   var r = ajouterConnexion(existant, v, new Date().toISOString());
   if (r.deja) return { ok: true, message: 'Connexion déjà enregistrée.' };
-  var cr = commitFichiers([{ chemin: CHEM.connexions, contenu: r.texte }],
+  var cr = commitFichiers([{ chemin: C.connexions, contenu: r.texte }],
     'relais parcoursup : connexion ' + (v.ev === 'o' ? 'ouverture' : v.ev === 'e' ? 'consultation ' + v.id : 'fermeture') + ' ' + v.s);
   if (!cr.ok) return { ok: false, message: 'Dépôt GitHub inaccessible (' + cr.message + ').' };
   return { ok: true, message: 'Connexion enregistrée.' };

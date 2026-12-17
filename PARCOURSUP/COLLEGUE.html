@@ -116,7 +116,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
     <div class="sub">Lecture des fiches que le professeur vous a partagées, co-évaluation du guidage et commentaires
     signés aux élèves — tout se déchiffre dans votre navigateur, rien ne circule en clair.<br>
     Vous ne pouvez pas modifier les fiches : elles restent chiffrées pour l'élève et le professeur.</div>
-    <div class="sub" style="font-size:.72rem">Console <b>v26</b> · publiée le 17/12/2026 à 17:25</div>
+    <div class="sub" style="font-size:.72rem">Console <b>v27</b> · publiée le 17/12/2026 à 17:35</div>
   </div>
   <a class="btn avenir" href="https://lyc-vinci-saint-germain.ac-versailles.fr/-Le-portail-unique-du-lycee-" target="_blank" rel="noopener" title="Portail unique du lycée : orientation, stages, vie lycéenne">🧭 Parcours Avenir</a>
 </header>
@@ -166,6 +166,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
 <div id="tab-bord" hidden>
   <div id="bordListe">
   <div id="alertesSession"></div>
+  <div id="exclusZone"></div>
   <div class="card" id="cardActu">
     <h2>📰 Actualités &amp; information</h2>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
@@ -562,8 +563,8 @@ var PSUP = (function () {
 })();
 </script>
 <script>
-var VERSION_NUM = 26;
-var VERSION_TXT = 'v26 · publiée le 17/12/2026 à 17:25 (heure de Paris)';
+var VERSION_NUM = 27;
+var VERSION_TXT = 'v27 · publiée le 17/12/2026 à 17:35 (heure de Paris)';
 function lireVersionTexte(page) {
   var p = page.indexOf('var VERSION_TXT = ');
   if (p < 0) return '';
@@ -1738,6 +1739,45 @@ function rendreImplication() {
   $('tableImplication').innerHTML = tableImplication(lignes);
   if ($('impVide')) { $('impVide').hidden = !!lignes.length; }
 }
+/* ================= Eleves masques (preference locale) ================= */
+var CLE_EXCLUS = 'psup_exclus_equipe';
+function lireExclus() {
+  try { return JSON.parse(localStorage.getItem(CLE_EXCLUS) || '{}'); } catch (e) { return {}; }
+}
+function ecrireExclus(o) {
+  try { localStorage.setItem(CLE_EXCLUS, JSON.stringify(o)); } catch (e) {}
+}
+function estExclu(id) { return !!lireExclus()[id]; }
+function exclureEleve(id, pseudo) { var o = lireExclus(); o[id] = pseudo || id; ecrireExclus(o); }
+function reintegrerEleve(id) { var o = lireExclus(); delete o[id]; ecrireExclus(o); }
+function rendreExclusZone() {
+  var z = $('exclusZone');
+  if (!z) return;
+  var o = lireExclus();
+  var ids = Object.keys(o);
+  if (!ids.length) { z.innerHTML = ''; return; }
+  z.innerHTML = '<div class="msg warn" style="font-size:.8rem">🙈 Masqué(s) pour vous (' + ids.length + ') : ' +
+    ids.map(function (id) {
+      return '<label style="cursor:pointer;white-space:nowrap"><input type="checkbox" data-reint="' + esc(id) + '"> ' + esc(nomVrai(o[id])) + '</label>';
+    }).join(' · ') + ' <span class="sub">— cochez un élève pour le réintégrer</span></div>';
+  Array.prototype.forEach.call(z.querySelectorAll('input[data-reint]'), function (inp) {
+    inp.onchange = function () {
+      if (inp.checked) { reintegrerEleve(inp.getAttribute('data-reint')); relancerBord(); }
+    };
+  });
+}
+function brancherCaseAff(d, id) {
+  var inp = d.querySelector('input.chkAff');
+  if (!inp) return;
+  var lab = inp.parentNode;
+  function stop(ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); }
+  if (lab && lab.tagName === 'LABEL') lab.onclick = stop;
+  inp.onclick = stop;
+  inp.onchange = function () {
+    if (!inp.checked) { exclureEleve(id, inp.getAttribute('data-ps')); relancerBord(); }
+  };
+}
+function relancerBord() { chargerClasse(); }
 /* ---------- Chargement de la classe (vues équipe) ---------- */
 function chargerClasse() {
   if (!CLEQ) return;
@@ -1765,7 +1805,8 @@ function chargerClasse() {
     var ok = res.filter(function (r) { return r.fiche; });
     LIGNES_BORD = ok; MODIFIEES_BORD = {};
     var ko = res.filter(function (r) { return !r.fiche; });
-    $('bordStats').textContent = ' ' + ok.length + ' fiche(s) partagée(s) · ' + ko.length + ' non partagée(s)';
+    var masques = res.filter(function (r) { return estExclu(r.e.id); }).length;
+    $('bordStats').textContent = ' ' + ok.length + ' fiche(s) partagée(s) · ' + ko.length + ' non partagée(s)' + (masques ? ' · 🙈 ' + masques + ' masquée(s)' : '');
     var g = $('bordGrid');
     g.innerHTML = '';
     var ancienne = lireVisite();
@@ -1776,6 +1817,7 @@ function chargerClasse() {
     var premiereVisite = Object.keys(ancienne).length === 0;
     var maintenant = new Date().toISOString();
     res.forEach(function (r) {
+      if (estExclu(r.e.id)) { if (ancienne[r.e.id]) nouvelle[r.e.id] = ancienne[r.e.id]; return; }
       var d = document.createElement('div');
       d.className = 'elv';
       var rang = 3;
@@ -1815,14 +1857,18 @@ function chargerClasse() {
           '<span class="pill" style="margin:6px 6px 0 0">💬 ' + ((COMS_CACHE[r.e.id] || '').split(/\r?\n/).filter(function (l) { return l.indexOf('AVISC|') === 0; }).length) + '</span>' +
           (fresher ? '<span class="pill warn" style="margin:6px 0 0 0">maj publiée le ' + dateFr(majPub) + '</span>' : '') +
           badgeSession +
-          '<p class="sub" style="margin:8px 0 0">vue du ' + dateFr(r.date) + ' · dernière modif. élève ' + dateHeureFr(r.fiche.maj) + '</p>';
+          '<p class="sub" style="margin:8px 0 0">vue du ' + dateFr(r.date) + ' · dernière modif. élève ' + dateHeureFr(r.fiche.maj) + '</p>' +
+        '<label class="sub" style="font-size:.72rem;cursor:pointer"><input type="checkbox" class="chkAff" data-id="' + esc(r.e.id) + '" data-ps="' + esc((r.fiche.pseudo || r.e.pseudo)) + '" checked> afficher cet élève</label>';
         d.style.cursor = 'pointer';
         d.onclick = function () { voirDetail(r); };
+        brancherCaseAff(d, r.e.id);
       } else {
         d.innerHTML = '<b>' + esc(nomVrai(r.e.pseudo)) + '</b>' +
           '<span class="pill warn" style="float:right">non partagée</span>' +
-          '<p class="sub" style="margin:8px 0 0">Le professeur n\'a pas (encore) publié de vue équipe pour cet élève.</p>';
+          '<p class="sub" style="margin:8px 0 0">Le professeur n\'a pas (encore) publié de vue équipe pour cet élève.</p>' +
+        '<label class="sub" style="font-size:.72rem;cursor:pointer"><input type="checkbox" class="chkAff" data-id="' + esc(r.e.id) + '" data-ps="' + esc(r.e.pseudo) + '" checked> afficher cet élève</label>';
         d.style.opacity = '.55';
+        brancherCaseAff(d, r.e.id);
       }
       cartes.push({ el: d, rang: rang });
     });
@@ -1844,6 +1890,7 @@ function chargerClasse() {
         : '<div class="msg ok">Aucune fiche modifiée depuis votre dernière visite.</div>'));
     DATA_IMP = pourChart;
     rendreImplication();
+    rendreExclusZone();
     $('bordMsg').innerHTML = '';
   }).catch(function (e) {
     $('bordMsg').innerHTML = '<div class="msg bad">LISTE.txt introuvable ou illisible.</div>';
@@ -1868,7 +1915,7 @@ function normaliserRecherche(s) {
   return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 function elevesNavigables() {
-  return LIGNES_BORD.slice().sort(function (a, b) {
+  return LIGNES_BORD.slice().filter(function (x) { return !estExclu(x.e.id); }).sort(function (a, b) {
     var x = normaliserRecherche(nomVrai((a.fiche && a.fiche.pseudo) || a.e.pseudo));
     var y = normaliserRecherche(nomVrai((b.fiche && b.fiche.pseudo) || b.e.pseudo));
     return x < y ? -1 : (x > y ? 1 : 0);

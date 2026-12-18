@@ -1,30 +1,45 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Derniere verification automatique : 2026-12-15
+# Derniere verification automatique : 2026-12-18
 """
-Bandeau « Droits d'auteur » v1 - ajout idempotent sur tous les fichiers HTML du depot.
+Bandeau « Droits d'auteur » v1.1 - ajout idempotent sur tous les fichiers HTML du depot.
 
 - Insere en bas de chaque page (avant </body>, sinon avant </html>, sinon a la fin)
   un bandeau complet : (c) 2026 Yann Merdy, contact yann.merdy@gmail.com,
   usage educatif libre, interdiction de toute commercialisation du code et du
   contenu, textes de loi (Code de la propriete intellectuelle).
+- v1.1 (18/12/2026) : le bandeau affiche desormais sa version (v1.1) et sa date
+  de derniere mise a jour. Un ancien bloc v1, un bloc retouche a la main ou un
+  bloc duplique est remplace par le bloc standard v1.1 unique : le bandeau est
+  ainsi strictement identique (bouton, textes de loi, version, date) sur
+  toutes les pages du depot.
 - Les fichiers deja equipes d'un element « droits d'auteur » (marqueurs
   btnCopyright / showCopyright / « tous droits reserves ») recoivent AUSSI le
   bandeau complet (leur element d'origine est conserve) : ils sont listes dans
   RAPPORT_DROITS_AUTEUR.txt (racine du depot).
 - Ne touche a rien d'autre (le snippet de suivi CountAPI est conserve tel quel).
-- Idempotent : relancer ne change rien (marqueur DROITS_AUTEUR v1).
+- Idempotent : relancer ne change rien (marqueur DROITS_AUTEUR v1.1).
 - Le bloc insere est en ASCII pur (entites HTML) : compatible tout encodage.
-Relance 2026-12-17
+Relance 2026-12-18
 """
 import os
+import re
 import datetime
 
 MARK = "<!-- DROITS_AUTEUR"
+END = "<!-- /DROITS_AUTEUR -->"
+VER = "1.1"
 SKIP = ["btncopyright", "showcopyright", "droits réserv", "droits r&eacute;serv"]
 REPORT = "RAPPORT_DROITS_AUTEUR.txt"
+VER_RE = re.compile(r"DROITS_AUTEUR v([0-9]+(?:\.[0-9]+)?)")
+DATE_RE = re.compile(r"mise &agrave; jour : ([0-9]{2}/[0-9]{2}/[0-9]{4})")
 
-BLOCK = '''<!-- DROITS_AUTEUR v1 : bandeau de droits d'auteur - ne pas supprimer (insertion automatique idempotente) -->
+
+def today_fr():
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%d/%m/%Y")
+
+
+TPL = '''<!-- DROITS_AUTEUR v1.1 : bandeau de droits d'auteur - ne pas supprimer (insertion automatique idempotente) -->
 <style id="daStyle">
 #daBand{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.35em 1.1em;margin:0;padding:.6em 1em;background:#141a2e;color:#eef1fb;font-family:system-ui,"Segoe UI",Arial,sans-serif;font-size:13px;line-height:1.5;text-align:center;border-top:2px solid #2e3d6b}
 #daBand *{box-sizing:border-box}
@@ -43,17 +58,20 @@ BLOCK = '''<!-- DROITS_AUTEUR v1 : bandeau de droits d'auteur - ne pas supprimer
 #daCard .daClose:hover{background:#d9dcea}
 #daCard .daLoi{font-size:.88em;color:#2c3247}
 #daCard .daLoi li{margin:.45em 0}
+#daCard .daMeta{font-size:.85em;color:#555d78;margin:-.15em 0 .7em}
 </style>
 <footer id="daBand">
  <span><strong>&copy; 2026 Yann Merdy</strong> &mdash; Tous droits r&eacute;serv&eacute;s</span>
  <span>Utilisation libre &agrave; des fins &eacute;ducatives uniquement &middot; toute commercialisation du code et du contenu, totale ou partielle, est interdite</span>
  <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a>
  <button type="button" id="daBtn">&copy; Droits d&#39;auteur &amp; textes de loi</button>
+ <span>Bandeau v1.1 &middot; mise &agrave; jour : {DATE}</span>
 </footer>
 <div id="daModal" hidden>
  <div id="daCard" role="dialog" aria-modal="true" aria-label="Droits d&#39;auteur et textes de loi">
   <button class="daClose" type="button" id="daClose">Fermer</button>
   <h2>&copy; 2026 Yann Merdy &mdash; Tous droits r&eacute;serv&eacute;s</h2>
+  <p class="daMeta">Version du bandeau : 1.1 &middot; derni&egrave;re mise &agrave; jour : {DATE}</p>
   <p>Contact : <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a></p>
   <h3>Utilisation autoris&eacute;e</h3>
   <p>Seule l&#39;utilisation &agrave; des fins strictement &eacute;ducatives, p&eacute;dagogiques ou personnelles est autoris&eacute;e librement et gratuitement, dans le respect des licences de ce type (licence d&#39;usage non commercial avec attribution de l&#39;auteur, du type Creative Commons BY-NC).</p>
@@ -86,6 +104,19 @@ BLOCK = '''<!-- DROITS_AUTEUR v1 : bandeau de droits d'auteur - ne pas supprimer
 <!-- /DROITS_AUTEUR -->'''
 
 
+def find_blocks(src):
+    """Retourne (liste des blocs (debut, fin), marqueur_tronque)."""
+    spans = []
+    i = src.find(MARK)
+    while i >= 0:
+        j = src.find(END, i)
+        if j < 0:
+            return spans, True
+        spans.append((i, j + len(END)))
+        i = src.find(MARK, j + len(END))
+    return spans, False
+
+
 def process(path):
     """Traite un fichier HTML. Retourne (statut, equip, detail)."""
     try:
@@ -93,31 +124,55 @@ def process(path):
             src = f.read()
     except OSError as e:
         return ("erreur", False, str(e))
-    if MARK in src:
-        return ("deja", False, None)
+    spans, tronque = find_blocks(src)
+    if tronque:
+        # Marqueur DROITS_AUTEUR present mais fermeture absente : ne pas
+        # toucher le fichier, signaler l'anomalie dans le rapport.
+        return ("erreur", False, "bloc DROITS_AUTEUR incomplet (marqueur sans fermeture)")
     low = src.lower()
     equip = any(m in low for m in SKIP)
-    i = low.rfind("</body>")
-    if i >= 0:
-        new = src[:i] + BLOCK + "\n" + src[i:]
-    else:
-        i = low.rfind("</html>")
+    d = today_fr()
+    bloc = TPL.replace("{DATE}", d)
+    if not spans:
+        i = low.rfind("</body>")
         if i >= 0:
-            new = src[:i] + BLOCK + "\n" + src[i:]
+            new = src[:i] + bloc + "\n" + src[i:]
         else:
-            new = src.rstrip() + "\n" + BLOCK + "\n"
+            i = low.rfind("</html>")
+            if i >= 0:
+                new = src[:i] + bloc + "\n" + src[i:]
+            else:
+                new = src.rstrip() + "\n" + bloc + "\n"
+        statut = "modif"
+    elif len(spans) == 1:
+        a, b = spans[0]
+        ancien = src[a:b]
+        m = VER_RE.search(ancien)
+        if m and float(m.group(1)) > float(VER):
+            return ("deja", equip, None)
+        if m and float(m.group(1)) == float(VER):
+            dm = DATE_RE.search(ancien)
+            if dm and TPL.replace("{DATE}", dm.group(1)) == ancien:
+                return ("deja", equip, None)
+        new = src[:a] + bloc + src[b:]
+        statut = "maj"
+    else:
+        a = spans[0][0]
+        b = spans[-1][1]
+        new = src[:a] + bloc + src[b:]
+        statut = "maj"
     try:
         with open(path, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
             f.write(new)
     except OSError as e:
         return ("erreur", equip, str(e))
-    return ("modif", equip, None)
+    return (statut, equip, None)
 
 
 def main():
     if not os.path.isdir(".git"):
         print("AVERTISSEMENT : .git absent, execution quand meme.")
-    compteur = {"modif": 0, "deja": 0, "erreur": 0}
+    compteur = {"modif": 0, "maj": 0, "deja": 0, "erreur": 0}
     modifies, equipes, erreurs = [], [], []
     for root, dirs, files in os.walk("."):
         dirs[:] = [d for d in dirs if d not in (".git", "node_modules", "__pycache__")]
@@ -144,17 +199,20 @@ def main():
     # STATISTIQUES_GITHUB.html, la date du passage est inscrite -> 1 commit/jour
     # qui prouve que la verification quotidienne a bien eu lieu.
     lignes = []
-    lignes.append("RAPPORT DROITS D'AUTEUR v1")
+    lignes.append("RAPPORT DROITS D'AUTEUR v1.1")
     if os.path.exists("STATISTIQUES_GITHUB.html"):
         lignes.append("Dernier passage quotidien : " + datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d") + " (horodatage de controle, depot principal)")
     lignes.append("Bandeau (c) 2026 Yann Merdy : usage educatif libre, commercialisation du code")
     lignes.append("et du contenu interdite, textes de loi (CPI). Insertion automatique idempotente.")
+    lignes.append("Bandeau standard unique v1.1 : bouton, textes de loi, version et date de mise a jour.")
     lignes.append("")
     lignes.append("Fichiers modifies cette execution : " + str(len(modifies)))
     for p in modifies:
         lignes.append("  + " + p)
     lignes.append("")
-    lignes.append("Fichiers deja traites (marqueur present, rien a faire) : " + str(compteur["deja"]))
+    lignes.append("Fichiers mis a jour vers le bandeau standard v1.1 : " + str(compteur["maj"]))
+    lignes.append("")
+    lignes.append("Fichiers deja traites (bandeau v1.1 standard, rien a faire) : " + str(compteur["deja"]))
     lignes.append("")
     lignes.append("Fichiers deja equipes d'un element droits d'auteur, completes par le")
     lignes.append("bandeau complet (element d'origine conserve) : " + str(len(equipes)))

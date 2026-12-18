@@ -53,7 +53,16 @@ main { max-width: 920px; margin: 0 auto; padding: 14px 14px 90px; }
 .card { background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; padding: 13px 14px; display: flex; flex-direction: column; gap: 4px; position: relative; }
 .card:active { border-color: var(--acc); }
 .card .t { font-weight: 650; font-size: .9rem; padding-right: 64px; }
-.card .p { font-size: .7rem; color: var(--sub); word-break: break-all; }
+.card .p { font-size: .7rem; color: var(--sub); word-break: break-all; padding-right: 34px; }
+.card .pin { position: absolute; bottom: 8px; right: 10px; font-size: .95rem; line-height: 1; padding: 5px 7px; border-radius: 8px; background: #eef0fa; border: 1px solid var(--line); }
+.card .pin.on { background: #fff7dc; border-color: #e2c25c; }
+.news { background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; }
+.news .ntitre { font-weight: 650; font-size: .88rem; margin-bottom: 4px; color: var(--new); }
+.news .nitem { display: block; width: 100%; text-align: left; background: #f6f8ff; border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; margin-top: 6px; font-size: .82rem; color: var(--txt); }
+.news .nplus { font-size: .74rem; color: var(--sub); margin-top: 8px; }
+.recents { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.recents .rlab { font-size: .74rem; color: var(--sub); }
+.recents .rchip { border: 1.5px solid #c9bdf5; background: #f3efff; color: var(--acc); border-radius: 999px; padding: 6px 12px; font-size: .78rem; }
 .badge { position: absolute; top: 10px; right: 10px; font-size: .62rem; font-weight: 700; border-radius: 999px; padding: 3px 8px; color: #fff; }
 .badge.new { background: var(--new); }
 .badge.maj { background: var(--maj); }
@@ -99,6 +108,8 @@ main { max-width: 920px; margin: 0 auto; padding: 14px 14px 90px; }
     <h1>🎓 Parcoursup · Orientation</h1>
     <div class="tools">
       <span class="bstatut" id="statut">—</span>
+      <button class="bbtn" id="btnZoomMoins" title="Réduire la taille du texte">A−</button>
+      <button class="bbtn" id="btnZoomPlus" title="Agrandir la taille du texte">A+</button>
       <button class="bbtn" id="btnSync">↻ Actualiser</button>
       <button class="bbtn" id="btnBioOn" title="Activer le déverrouillage par empreinte">✋ Empreinte</button>
       <button class="bbtn" id="btnLock">🔒 Verrouiller</button>
@@ -107,8 +118,10 @@ main { max-width: 920px; margin: 0 auto; padding: 14px 14px 90px; }
 
   <main>
     <div class="aide" id="aide">
-      <b>Application d’orientation et Parcoursup</b> du lycée. Elle se met à jour toute seule depuis le site du lycée : les nouveautés et mises à jour sont signalées par un badge. Pour l’installer : menu Chrome → <b>« Ajouter à l’écran d’accueil »</b>. Verrouillage automatique après 10 minutes sans utilisation.
+      <b>Application d’orientation et Parcoursup</b> du lycée. Elle se met à jour toute seule depuis le site du lycée : les nouveautés et mises à jour sont signalées par un badge. Pour l’installer : menu Chrome → <b>« Ajouter à l’écran d’accueil »</b>. Verrouillage automatique après 10 minutes sans utilisation. Astuces : l’étoile ☆ épingle une page en tête de liste ; les guides 🎓 restent consultables sans connexion.
     </div>
+    <div class="news hidden" id="newsBox"></div>
+    <div class="recents hidden" id="recents"></div>
     <div class="chips" id="chips"></div>
     <input class="recherche" id="q" placeholder="🔍 Rechercher une page…">
     <div class="cards" id="cards"></div>
@@ -117,7 +130,7 @@ main { max-width: 920px; margin: 0 auto; padding: 14px 14px 90px; }
       <button class="petit" id="btnAideSecu">ℹ️ Sécurité & contenu</button>
     </div>
   </main>
-  <div class="droits"><span>© 2026-2027 <b>Yann Merdy</b> · <b>Parcoursup Orientation v<span id="daVer">1.0</span></b> · MAJ <b>18/12/2026</b></span></div>
+  <div class="droits"><span>© 2026-2027 <b>Yann Merdy</b> · <b>Parcoursup Orientation v<span id="daVer">1.1</span></b> · MAJ <b>18/12/2026</b></span></div>
 </section>
 
 <section id="viewer" class="hidden">
@@ -132,7 +145,7 @@ main { max-width: 920px; margin: 0 auto; padding: 14px 14px 90px; }
 
 <script>
 'use strict';
-var APP_VERSION = '1.0';
+var APP_VERSION = '1.1';
 var DATE_VERSION = '18/12/2026';
 var SITE = 'https://ldv78100ym-hub.github.io/SEPT2026-JUIN2027/';
 var API_TREE = 'https://api.github.com/repos/ldv78100ym-hub/SEPT2026-JUIN2027/git/trees/main?recursive=1';
@@ -156,7 +169,10 @@ var TITRES = {
   'PARCOURSUP/CLASSES/1STI2D-A/COLLEGUE.html': { t: 'Console équipe · 1 STI2D A', c: 'cls' },
   'PARCOURSUP/CLASSES/1STI2D-A/INSCRIPTION.html': { t: 'Inscription · 1 STI2D A', c: 'cls' },
   'PARCOURSUP_APP/DOCS/PUBIPPOSTAGE_PARCOURSUP.html': { t: 'Publipostage des mises à jour', c: 'out' },
-  'PARCOURSUP_APP/DOCS/TEST_RELAIS_PARCOURSUP.html': { t: 'Test du relais', c: 'out' }
+  'PARCOURSUP_APP/DOCS/TEST_RELAIS_PARCOURSUP.html': { t: 'Test du relais', c: 'out' },
+  'PARCOURSUP_APP/DOCS/CALENDRIER_PARCOURSUP.html': { t: '📅 Calendrier Parcoursup 2026-2027', c: 'ori' },
+  'PARCOURSUP_APP/DOCS/REUSSIR_MES_VOEUX.html': { t: '📝 Réussir mes vœux', c: 'ori' },
+  'PARCOURSUP_APP/DOCS/LIENS_ORIENTATION.html': { t: '🔗 Liens officiels d’orientation', c: 'ori' }
 };
 for (var ne = 1; ne <= 16; ne++) {
   var ide = (ne < 10 ? '0' : '') + ne;
@@ -391,6 +407,80 @@ function toutVu() {
   rendre();
 }
 
+/* ============ Épingles, récents, nouveautés, taille du texte ============ */
+function epingles() { try { return JSON.parse(lsGet('pa_pins_v1') || '[]'); } catch (e) { return []; } }
+function basculerEpingle(p) {
+  var l = epingles();
+  var i = l.indexOf(p);
+  if (i >= 0) l.splice(i, 1);
+  else { l.push(p); if (l.length > 6) l.shift(); }
+  lsSet('pa_pins_v1', JSON.stringify(l));
+  rendre();
+}
+function recents() { try { return JSON.parse(lsGet('pa_recents_v1') || '[]'); } catch (e) { return []; } }
+function noterRecent(f) {
+  var l = recents().filter(function (r) { return r.p !== f.p; });
+  l.unshift({ p: f.p, t: infoPage(f.p).t });
+  if (l.length > 6) l.length = 6;
+  lsSet('pa_recents_v1', JSON.stringify(l));
+}
+function renderRecents() {
+  var z = $('recents');
+  var l = recents();
+  z.classList.toggle('hidden', !l.length);
+  if (!l.length) return;
+  z.textContent = '';
+  var lab = document.createElement('span');
+  lab.className = 'rlab';
+  lab.textContent = '🕘 Dernièrement :';
+  z.appendChild(lab);
+  l.forEach(function (r) {
+    var b = document.createElement('button');
+    b.className = 'rchip';
+    b.textContent = r.t || r.p;
+    b.onclick = function () {
+      var f = null;
+      FICHIERS.forEach(function (x) { if (x.p === r.p) f = x; });
+      if (f) ouvrirPage(f);
+      else statutTxt('Page absente de la liste synchronisée.');
+    };
+    z.appendChild(b);
+  });
+}
+function renderNews() {
+  var z = $('newsBox');
+  var nv = FICHIERS.filter(function (f) { return f.badge === 'new' || f.badge === 'maj'; });
+  z.classList.toggle('hidden', !nv.length);
+  if (!nv.length) { z.textContent = ''; return; }
+  z.textContent = '';
+  var h = document.createElement('div');
+  h.className = 'ntitre';
+  h.textContent = '🆕 Nouveautés depuis votre dernière visite';
+  z.appendChild(h);
+  nv.slice(0, 8).forEach(function (f) {
+    var b = document.createElement('button');
+    b.className = 'nitem';
+    b.textContent = (f.badge === 'new' ? 'Nouveau · ' : 'Mis à jour · ') + infoPage(f.p).t;
+    b.onclick = function () { ouvrirPage(f); };
+    z.appendChild(b);
+  });
+  if (nv.length > 8) {
+    var pl = document.createElement('div');
+    pl.className = 'nplus';
+    pl.textContent = '+ ' + (nv.length - 8) + ' autre(s) : suivez les badges sur les pages ci-dessous.';
+    z.appendChild(pl);
+  }
+}
+var ZOOMS = [0.85, 1, 1.15, 1.3];
+var zi = 1;
+function appliquerZoom() {
+  var s = lsGet('pa_zoom_v1');
+  if (s !== null) { var n = parseInt(s, 10); if (n >= 0 && n < ZOOMS.length) zi = n; }
+  document.documentElement.style.fontSize = Math.round(16 * ZOOMS[zi]) + 'px';
+  $('btnZoomMoins').style.opacity = zi === 0 ? '.45' : '1';
+  $('btnZoomPlus').style.opacity = zi === ZOOMS.length - 1 ? '.45' : '1';
+}
+
 /* ============ Affichage ============ */
 function rendreChips() {
   var z = $('chips');
@@ -405,6 +495,8 @@ function rendreChips() {
   });
 }
 function rendre() {
+  renderNews();
+  renderRecents();
   rendreChips();
   var q = plier(RECHERCHE).split(' ').filter(function (m) { return m; });
   var z = $('cards');
@@ -418,7 +510,10 @@ function rendre() {
     }
     return true;
   });
+  var ep = epingles();
   visibles.sort(function (a, b) {
+    var pa = ep.indexOf(a.p) >= 0, pb = ep.indexOf(b.p) >= 0;
+    if (pa !== pb) return pa ? -1 : 1;
     var ia = infoPage(a.p), ib = infoPage(b.p);
     return ia.t < ib.t ? -1 : (ia.t > ib.t ? 1 : 0);
   });
@@ -447,6 +542,13 @@ function rendre() {
       b.textContent = f.badge === 'new' ? 'Nouveau' : 'Mis à jour';
       c.appendChild(b);
     }
+    var epOn = epingles().indexOf(f.p) >= 0;
+    var pin = document.createElement('span');
+    pin.className = 'pin' + (epOn ? ' on' : '');
+    pin.textContent = epOn ? '⭐' : '☆';
+    pin.title = epOn ? 'Détacher cette page' : 'Épingler cette page en tête de liste';
+    pin.onclick = function (ev) { if (ev) { ev.stopPropagation(); } basculerEpingle(f.p); };
+    c.appendChild(pin);
     c.onclick = function () { ouvrirPage(f); };
     z.appendChild(c);
   });
@@ -457,6 +559,7 @@ var OUVERTE = null;
 function ouvrirPage(f) {
   OUVERTE = f;
   f.badge = '';
+  noterRecent(f);
   var vu = {};
   try { vu = JSON.parse(lsGet('pa_seen_v1') || '{}'); } catch (e) {}
   vu[f.p] = f.s;
@@ -489,6 +592,8 @@ document.addEventListener('visibilitychange', function () {
 });
 
 /* ============ Branchement ============ */
+$('btnZoomMoins').onclick = function () { if (zi > 0) { zi--; lsSet('pa_zoom_v1', String(zi)); appliquerZoom(); } };
+$('btnZoomPlus').onclick = function () { if (zi < ZOOMS.length - 1) { zi++; lsSet('pa_zoom_v1', String(zi)); appliquerZoom(); } };
 $('btnDefinir').onclick = definirCode;
 $('btnEntrer').onclick = testerCode;
 $('codeE').addEventListener('keydown', function (e) { if (e.key === 'Enter') testerCode(); });
@@ -511,6 +616,7 @@ if (window.isSecureContext) {
     navigator.serviceWorker.register('sw.js').catch(function () {});
   }
 }
+appliquerZoom();
 preparation();
 </script>
 <!-- DROITS_AUTEUR v1.1 : bandeau de droits d'auteur - ne pas supprimer (insertion automatique idempotente) -->

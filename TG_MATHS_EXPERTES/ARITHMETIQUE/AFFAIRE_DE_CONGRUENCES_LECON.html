@@ -1222,3 +1222,637 @@ function genMethodDisjunction() {
 const ruleGenerators = {
     'congruence-def': genCongruenceDef,
     'equiv-relation': genEquivRelation,
+    'operations': genOperations,
+    'div-11': genDiv11,
+    'inv-prime': genInvPrime,
+    'fermat': genFermat,
+    'inv-composite': genInvComposite,
+    'method-disjunction': genMethodDisjunction
+};
+
+/* ==============================================================
+   GESTION DE LA MODALE "EXEMPLE DYNAMIQUE"
+   ============================================================== */
+let currentRuleId = null;
+let ruleHoverTimer = null;
+
+function showRuleModal(ruleId) {
+    const ruleModal = document.getElementById('ruleModal');
+    const ruleModalTitle = document.getElementById('ruleModalTitle');
+    const ruleModalBody = document.getElementById('ruleModalBody');
+    if (!ruleModal || !ruleModalTitle || !ruleModalBody) {
+        console.error("Éléments de la modale règle introuvables.");
+        return;
+    }
+    const gen = ruleGenerators[ruleId];
+    if (!gen) {
+        console.error("Générateur inconnu :", ruleId);
+        return;
+    }
+    currentRuleId = ruleId;
+    const { title, body } = gen();
+    ruleModalTitle.textContent = title;
+    ruleModalBody.innerHTML = body;
+    ruleModal.classList.add('active');
+    if (window.MathJax && MathJax.typesetPromise) {
+        MathJax.typesetPromise([ruleModalBody]).catch(e => console.warn('MathJax rule error:', e));
+    }
+}
+
+function closeRuleModal() {
+    const ruleModal = document.getElementById('ruleModal');
+    if (!ruleModal) return;
+    ruleModal.classList.remove('active');
+    currentRuleId = null;
+}
+
+function regenerateRuleModal() {
+    if (currentRuleId) showRuleModal(currentRuleId);
+}
+
+function initRuleModals() {
+    const ruleModal = document.getElementById('ruleModal');
+    const btnFermerRule = document.getElementById('btnFermerRule');
+    const btnRegenerateRule = document.getElementById('btnRegenerateRule');
+
+    if (!ruleModal) {
+        console.error("Modale 'ruleModal' introuvable.");
+        return;
+    }
+
+    document.querySelectorAll('.rule-block').forEach(block => {
+        const ruleId = block.dataset.rule;
+        if (!ruleId) return;
+
+        block.addEventListener('mouseenter', () => {
+            clearTimeout(ruleHoverTimer);
+            ruleHoverTimer = setTimeout(() => {
+                showRuleModal(ruleId);
+            }, 500);
+        });
+
+        block.addEventListener('mouseleave', () => {
+            clearTimeout(ruleHoverTimer);
+        });
+
+        block.addEventListener('click', () => {
+            clearTimeout(ruleHoverTimer);
+            showRuleModal(ruleId);
+        });
+    });
+
+    if (btnFermerRule) btnFermerRule.addEventListener('click', closeRuleModal);
+    if (btnRegenerateRule) btnRegenerateRule.addEventListener('click', regenerateRuleModal);
+
+    ruleModal.addEventListener('click', e => {
+        if (e.target === ruleModal) closeRuleModal();
+    });
+
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+            const m = document.getElementById('ruleModal');
+            if (m && m.classList.contains('active')) closeRuleModal();
+        }
+    });
+}
+
+/* ==============================================================
+   GÉNÉRATION DU PUZZLE
+   ============================================================== */
+function generatePuzzle() {
+    const d1Choices = [3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+    const primeChoices = [5, 7, 13];
+
+    let d1, p3, p5, n4;
+    for (let t = 0; t < 1000; t++) {
+        d1 = pick(d1Choices);
+        p3 = pick(primeChoices);
+        p5 = pick(primeChoices.filter(p => p !== p3));
+        n4 = pick([6, 8, 10]);
+        if (lcmMany([d1, 11, p3, n4, p5]) > 950) break;
+    }
+
+    let N = null;
+    for (let t = 0; t < 2000; t++) {
+        const cand = 11 * randInt(5, 90);
+        if (cand < 50 || cand > 999) continue;
+        if (gcd(cand, n4) !== 1) continue;
+        if (cand % p3 === 0) continue;
+        if (cand % p5 === 0) continue;
+        N = cand;
+        break;
+    }
+    if (N === null) N = 121;
+
+    const r1 = N % d1;
+    const r3 = N % p3;
+    const r4 = N % n4;
+    const r5 = N % p5;
+
+    const a3 = modInv(r3, p3);
+    const a4 = modInv(r4, n4);
+    const a5 = randInt(2, p5 - 1);
+    const b5 = (a5 * r5) % p5;
+
+    return { N, d1, r1, p3, r3, a3, n4, r4, a4, p5, r5, a5, b5 };
+}
+
+function candidatesAfter(v, upto) {
+    const result = [];
+    for (let m = 50; m <= 999; m++) {
+        if (upto >= 1 && m % v.d1 !== v.r1) continue;
+        if (upto >= 2 && m % 11 !== 0) continue;
+        if (upto >= 3 && m % v.p3 !== v.r3) continue;
+        if (upto >= 4 && m % v.n4 !== v.r4) continue;
+        if (upto >= 5 && m % v.p5 !== v.r5) continue;
+        result.push(m);
+    }
+    return result;
+}
+
+function formatCandidates(arr) {
+    if (arr.length === 0) return '(aucun)';
+    if (arr.length <= 30) return arr.join(', ');
+    return arr.slice(0, 30).join(', ') + `, … (${arr.length} au total)`;
+}
+
+function applyValues(v) {
+    document.getElementById('d1-dial-d').textContent = v.d1;
+    document.getElementById('d1-d').textContent = v.d1;
+    document.getElementById('d1-d2').textContent = v.d1;
+    document.getElementById('d1-r').textContent = v.r1;
+    document.getElementById('d1-r2').textContent = v.r1;
+
+    const base1 = randInt(2, 5) * v.d1 + v.r1;
+    const nums1 = [0, 1, 2, 3, 4, 5].map(i => base1 + i * v.d1);
+    const q1 = (nums1[0] - v.r1) / v.d1;
+    document.getElementById('d1-list').innerHTML = '\\( ' + nums1.join(',\\; ') + ' \\)';
+
+    const first = nums1[0];
+    document.getElementById('d1-form').innerHTML =
+        `\\(${first} = ${v.d1} \\times ${q1} + ${v.r1} \\quad \\Rightarrow \\quad ${first} \\equiv ${v.r1} \\pmod{${v.d1}}\\)`;
+    document.getElementById('d1-prose').innerHTML =
+        `Tous les nombres de la lettre vérifient la même congruence : \\(\\equiv ${v.r1} \\pmod{${v.d1}}\\). ` +
+        `Le numéro <span class="important">\\(N\\)</span> du voleur doit donc satisfaire ` +
+        `\\(N \\equiv ${v.r1} \\pmod{${v.d1}}\\).`;
+
+    const c1 = candidatesAfter(v, 1);
+    document.getElementById('d1-count').textContent = c1.length + ' candidat' + (c1.length > 1 ? 's' : '');
+    document.getElementById('d1-candidates').textContent = formatCandidates(c1);
+
+    const c2 = candidatesAfter(v, 2);
+    document.getElementById('d2-count').textContent = c2.length + ' candidat' + (c2.length > 1 ? 's' : '');
+    document.getElementById('d2-candidates').textContent = formatCandidates(c2);
+
+    document.getElementById('d3-p-title').textContent = v.p3;
+    document.getElementById('d3-p-text').textContent = v.p3;
+    document.getElementById('d3-p-text2').textContent = v.p3;
+    document.getElementById('d3-p-count').textContent = v.p3;
+    document.getElementById('d3-a3-text').textContent = v.a3;
+    document.getElementById('d3-a3-inline2').textContent = v.a3;
+
+    document.getElementById('d3-eq1').innerHTML =
+        `\\(N \\times ${v.a3} \\equiv 1 \\pmod{${v.p3}}\\)`;
+    document.getElementById('d3-eq2').innerHTML =
+        `\\(N \\equiv ${v.r3} \\pmod{${v.p3}}\\)`;
+
+    let invHtml = '';
+    for (let k = 1; k < v.p3; k++) {
+        const i = modInv(k, v.p3);
+        const prod = k * i;
+        const prodStr = prod === 1 ? '1' : `${prod}`;
+        const suffix = prod === 1 ? '' : ` \\equiv 1 \\pmod{${v.p3}}`;
+        invHtml += `<li>\\(${k}^{-1} \\equiv ${i}\\) car \\(${k} \\times ${i} = ${prodStr}${suffix}\\).</li>`;
+    }
+    document.getElementById('d3-list').innerHTML = invHtml;
+
+    const c3 = candidatesAfter(v, 3);
+    document.getElementById('d3-count').textContent = c3.length + ' candidat' + (c3.length > 1 ? 's' : '');
+    document.getElementById('d3-candidates').textContent = formatCandidates(c3);
+
+    document.getElementById('d4-n-title').textContent = v.n4;
+    document.getElementById('d4-n-text1').textContent = v.n4;
+    document.getElementById('d4-n-text2').textContent = v.n4;
+    document.getElementById('d4-n-text3').textContent = v.n4;
+    document.getElementById('d4-n-text4').textContent = v.n4;
+    document.getElementById('d4-n-text5').textContent = v.n4;
+    document.getElementById('d4-n-inline').textContent = v.n4;
+    document.getElementById('d4-n-inline2').textContent = v.n4;
+    document.getElementById('d4-n-count').textContent = v.n4;
+    document.getElementById('d4-a4-text').textContent = v.a4;
+
+    document.getElementById('d4-eq1').innerHTML =
+        `\\(N \\times ${v.a4} \\equiv 1 \\pmod{${v.n4}}\\)`;
+    document.getElementById('d4-eq2').innerHTML =
+        `\\(N \\equiv ${v.r4} \\pmod{${v.n4}}\\)`;
+
+    const coprimes = [], nonCoprimes = [];
+    for (let k = 1; k < v.n4; k++) {
+        if (gcd(k, v.n4) === 1) coprimes.push(k);
+        else nonCoprimes.push(k);
+    }
+    document.getElementById('d4-coprimes').innerHTML = '\\( ' + coprimes.join(',\\; ') + ' \\)';
+    document.getElementById('d4-noncoprimes').innerHTML = '\\( ' + nonCoprimes.join(',\\; ') + ' \\)';
+
+    let inv4Html = '';
+    coprimes.forEach(k => {
+        const i = modInv(k, v.n4);
+        if (i !== null) {
+            const prod = k * i;
+            inv4Html += `<li>\\(${k}^{-1} \\equiv ${i}\\) (car \\(${k} \\times ${i} = ${prod} \\equiv ${prod % v.n4} \\pmod{${v.n4}}\\)).</li>`;
+        }
+    });
+    document.getElementById('d4-list').innerHTML = inv4Html;
+
+    const odds = [];
+    for (let k = 1; k < v.n4; k++) if (k % 2 === 1) odds.push(k);
+    const bOdd = pick(odds);
+    document.getElementById('d4-method-text').innerHTML =
+        `Gauss explique la <span class="important">disjonction de cas</span> souvent nécessaire modulo un nombre composé : ` +
+        `par exemple \\(2x \\equiv ${bOdd} \\pmod{${v.n4}}\\). Or \\(2x\\) est toujours pair, ` +
+        `donc ne peut jamais être congru à \\(${bOdd}\\) (impair) : l'équation n'a pas de solution. ` +
+        `C'est pourquoi la donnée \\(\\gcd(N, ${v.n4}) = 1\\) est indispensable.`;
+
+    const c4 = candidatesAfter(v, 4);
+    document.getElementById('d4-count').textContent = c4.length + ' candidat' + (c4.length > 1 ? 's' : '');
+    document.getElementById('d4-candidates').textContent = formatCandidates(c4);
+
+    const inv5 = modInv(v.a5, v.p5);
+    document.getElementById('d5-eq').innerHTML =
+        `\\(${v.a5} \\times x \\equiv ${v.b5} \\pmod{${v.p5}}\\)`;
+
+    document.getElementById('d5-inv-text').innerHTML =
+        `Gauss pose \\(x = N\\), le numéro de la maison. Comme \\(${v.p5}\\) est premier, ` +
+        `\\(${v.a5}\\) admet un inverse modulo \\(${v.p5}\\). ` +
+        `En testant les valeurs, Lemaître trouve que ` +
+        `\\(${v.a5} \\times ${inv5} = ${v.a5 * inv5} \\equiv 1 \\pmod{${v.p5}}\\).`;
+
+    document.getElementById('d5-sol-inline').innerHTML =
+        `\\(x \\equiv ${v.r5} \\pmod{${v.p5}}\\)`;
+
+    document.getElementById('d5-sol').innerHTML =
+        `\\(x \\equiv ${inv5} \\times ${v.b5} \\equiv ${v.r5} \\pmod{${v.p5}}\\)`;
+
+    document.getElementById('d5-address-text').innerHTML =
+        `Avec cette dernière congruence \\(N \\equiv ${v.r5} \\pmod{${v.p5}}\\), ` +
+        `la liste des candidats fond à <span class="important">un seul numéro</span> : ` +
+        `\\(N = ${v.N}\\). Le voleur est démasqué.`;
+
+    const c5 = candidatesAfter(v, 5);
+    document.getElementById('d5-count').textContent = c5.length + ' candidat unique';
+    document.getElementById('d5-candidates').textContent = c5.join(', ');
+
+    const names = ['Vermeer', 'Rothko', 'Kahlo', 'Basquiat', 'Hokusai', 'Klimt', 'Matisse', 'Miró', 'Picasso', 'Dali'];
+    const culpritName = names[v.N % names.length];
+    document.getElementById('final-address').textContent = `numéro ${v.N}`;
+    document.getElementById('culprit-name').textContent = culpritName;
+
+    dessinerClasses(v.d1, v.r1);
+}
+
+/* ==============================================================
+   CANVAS
+   ============================================================== */
+function dessinerClasses(nbClasses, coupable) {
+    const canvas = document.getElementById('canvasClasses');
+    if (!canvas) { console.error("Canvas introuvable."); return; }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) { console.error("Contexte 2D indisponible."); return; }
+
+    const W = canvas.width, H = canvas.height;
+    const cx = W / 2, cy = H / 2 + 10;
+    const rayon = 70;
+
+    let fontSize, labelFactor, markerR, markerRing;
+    if      (nbClasses <= 6)  { fontSize = 14; labelFactor = 0.68; markerR = 4; markerRing = 8; }
+    else if (nbClasses <= 10) { fontSize = 12; labelFactor = 0.65; markerR = 4; markerRing = 8; }
+    else if (nbClasses <= 14) { fontSize = 10; labelFactor = 0.62; markerR = 3; markerRing = 7; }
+    else if (nbClasses <= 17) { fontSize = 9;  labelFactor = 0.58; markerR = 3; markerRing = 6; }
+    else                      { fontSize = 8;  labelFactor = 0.55; markerR = 2; markerRing = 5; }
+
+    ctx.clearRect(0, 0, W, H);
+
+    const gradient = ctx.createRadialGradient(cx, cy, rayon * 0.3, cx, cy, rayon * 1.6);
+    gradient.addColorStop(0, 'rgba(80,85,100,0.06)');
+    gradient.addColorStop(1, 'rgba(80,85,100,0)');
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rayon * 1.6, 0, 2 * Math.PI);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, rayon, 0, 2 * Math.PI);
+    ctx.strokeStyle = '#4a4e5a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    for (let i = 0; i < nbClasses; i++) {
+        const a0 = (i * 2 * Math.PI) / nbClasses - Math.PI / 2;
+        const a1 = ((i + 1) * 2 * Math.PI) / nbClasses - Math.PI / 2;
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, rayon, a0, a1);
+        ctx.closePath();
+        ctx.fillStyle = (i % 2 === 0) ? '#f5f6fa' : '#e8eaf0';
+        ctx.fill();
+        ctx.strokeStyle = '#b6bac4';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        const am = (a0 + a1) / 2;
+        const lx = cx + (rayon * labelFactor) * Math.cos(am);
+        const ly = cy + (rayon * labelFactor) * Math.sin(am);
+        const isCulprit = (i === coupable);
+        ctx.fillStyle = isCulprit ? '#0d0f16' : '#4a4e5a';
+        ctx.font = (isCulprit ? 'bold ' : '') + fontSize + 'px "Share Tech Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(i.toString(), lx, ly);
+
+        if (isCulprit) {
+            const mx = cx + (rayon * 1.14) * Math.cos(am);
+            const my = cy + (rayon * 1.14) * Math.sin(am);
+            ctx.beginPath();
+            ctx.arc(mx, my, markerR, 0, 2 * Math.PI);
+            ctx.fillStyle = '#0d0f16';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(mx, my, markerRing, 0, 2 * Math.PI);
+            ctx.strokeStyle = '#0d0f16';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+        }
+    }
+
+    ctx.fillStyle = '#4a4e5a';
+    ctx.font = '11px "Share Tech Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(`// SIGNAL — CLASSES DE CONGRUENCE MODULO ${nbClasses}`, cx, 20);
+}
+
+/* ==============================================================
+   MATHJAX
+   ============================================================== */
+function mathJaxReady() {
+    return new Promise(resolve => {
+        const check = () => {
+            if (window.MathJax && MathJax.startup && MathJax.startup.promise) {
+                MathJax.startup.promise.then(resolve).catch(resolve);
+            } else {
+                setTimeout(check, 40);
+            }
+        };
+        check();
+        setTimeout(resolve, 6000);
+    });
+}
+
+/* ==============================================================
+   NAVIGATION
+   ============================================================== */
+let currentPage = 0;
+let allPages = [];
+
+function showPage(index) {
+    if (!allPages.length) allPages = Array.from(document.querySelectorAll('.page'));
+    if (index < 0 || index >= allPages.length) return;
+    allPages.forEach((p, i) => p.classList.toggle('active', i === index));
+    currentPage = index;
+    const hudPage = document.getElementById('hudPage');
+    if (hudPage) hudPage.textContent = `${index + 1} / ${allPages.length}`;
+    const fill = document.getElementById('scrollFill');
+    if (fill) fill.style.width = `${((index + 1) / allPages.length) * 100}%`;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function initNavigation() {
+    allPages = Array.from(document.querySelectorAll('.page'));
+    document.querySelectorAll('.nav a').forEach(a => {
+        a.addEventListener('click', e => {
+            const href = a.getAttribute('href') || '';
+            const m = href.match(/#partie(\d+)/);
+            if (m) { e.preventDefault(); showPage(parseInt(m[1], 10) - 1); }
+        });
+    });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'ArrowRight') showPage(Math.min(currentPage + 1, allPages.length - 1));
+        else if (e.key === 'ArrowLeft') showPage(Math.max(currentPage - 1, 0));
+    });
+}
+
+/* ==============================================================
+   MODALE LICENCE
+   ============================================================== */
+function ouvrirModalLicence() {
+    const modal = document.getElementById('modalLicence');
+    if (!modal) return;
+    modal.classList.add('active');
+    const btn = document.getElementById('btnFermerLicence');
+    if (btn) btn.focus();
+}
+function fermerModalLicence() {
+    const modal = document.getElementById('modalLicence');
+    if (!modal) return;
+    modal.classList.remove('active');
+    const btn = document.getElementById('btnLicence');
+    if (btn) btn.focus();
+}
+
+/* ==============================================================
+   HORLOGE HUD
+   ============================================================== */
+function initHudClock() {
+    const el = document.getElementById('hudTime');
+    if (!el) return;
+    const start = Date.now();
+    const pad = n => String(n).padStart(2, '0');
+    const tick = () => {
+        const t = Math.floor((Date.now() - start) / 1000);
+        el.textContent = `${pad(Math.floor(t / 3600))}:${pad(Math.floor((t % 3600) / 60))}:${pad(t % 60)}`;
+    };
+    tick();
+    setInterval(tick, 1000);
+}
+
+/* ==============================================================
+   INITIALISATION
+   ============================================================== */
+window.addEventListener('load', async () => {
+    try {
+        await mathJaxReady();
+        const v = generatePuzzle();
+        applyValues(v);
+        if (window.MathJax && MathJax.typesetPromise) await MathJax.typesetPromise();
+
+        document.body.classList.add('loaded');
+        initNavigation();
+        initRuleModals();
+        showPage(0);
+        initHudClock();
+
+        const btnLicence = document.getElementById('btnLicence');
+        if (btnLicence) btnLicence.addEventListener('click', ouvrirModalLicence);
+        const btnFermer = document.getElementById('btnFermerLicence');
+        if (btnFermer) btnFermer.addEventListener('click', fermerModalLicence);
+        const modal = document.getElementById('modalLicence');
+        if (modal) modal.addEventListener('click', e => { if (e.target === modal) fermerModalLicence(); });
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') {
+                const m = document.getElementById('modalLicence');
+                if (m && m.classList.contains('active')) fermerModalLicence();
+            }
+        });
+
+        const loader = document.getElementById('loader');
+        if (loader) loader.classList.add('hidden');
+    } catch (err) {
+        console.error('Erreur init :', err);
+        const loader = document.getElementById('loader');
+        if (loader) loader.classList.add('hidden');
+        document.body.classList.add('loaded');
+    }
+});
+
+window.addEventListener('resize', () => {
+    const canvas = document.getElementById('canvasClasses');
+    if (!canvas) return;
+    const d = parseInt(document.getElementById('d1-d')?.textContent || '12', 10);
+    const r = parseInt(document.getElementById('d1-r')?.textContent || '1', 10);
+    if (!isNaN(d) && !isNaN(r)) dessinerClasses(d, r);
+});
+</script>
+
+<script>
+/* Suivi d'usage anonyme et invisible v4 (compteurs publics CountAPI, aucune donnee personnelle, aucune inscription).
+   Incremente 15 compteurs d'usage : document, depot et global, chacun sur 5 periodes (total, annee, mois, semaine ISO, jour).
+   Ajoute 6 compteurs de dispersion : un identifiant aleatoire LOCAL (localStorage, jamais transmis) range anonymement
+   dans 1 panier parmi 64 (total, annee, mois, jour) et, par document, le cumul et le jour du panier,
+   pour estimer le nombre de postes distincts et dater leurs visites par document, sans donnee personnelle.
+   v4 : 2 compteurs supplementaires par document et par panier (cumul, jour) pour dater les visites de chaque poste.
+   v3 : exclusion du poste de l'auteur. Ouvrir une fois une page avec ?nocount (ou #nocount) installe un marqueur local
+   qui desactive le comptage pour ce navigateur ; ?recompte le reactive. Effet futur uniquement, par navigateur.
+   Page d'analyse : STATISTIQUES_GITHUB.html a la racine de SEPT2026-JUIN2027. Rien ne s'affiche sur la page. */
+(function(){
+  try{
+    var B="ymc7k2x9";
+    var q=(location.search+"#"+location.hash).toLowerCase();
+    var msg="";
+    if(q.indexOf("nocount")>-1){
+      try{localStorage.setItem(B+"_off","1")}catch(e2){}
+      msg="Comptage d\xE9sactiv\xE9 sur ce navigateur : vos futures visites ne compteront plus. R\xE9activation : ?recompte.";
+    }else if(q.indexOf("recompte")>-1){
+      try{localStorage.removeItem(B+"_off")}catch(e2){}
+      msg="Comptage r\xE9activ\xE9 sur ce navigateur.";
+    }
+    if(msg){
+      try{
+        var nb=document.createElement("div");
+        nb.textContent=msg;
+        nb.setAttribute("style","position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483647;background:#101632;color:#fff;padding:10px 16px;border-radius:10px;font:13px/1.45 system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.35);max-width:90vw;text-align:center");
+        (document.body||document.documentElement).appendChild(nb);
+        setTimeout(function(){if(nb.parentNode)nb.parentNode.removeChild(nb)},9000);
+      }catch(e2){}
+    }
+    var off=false;
+    try{off=localStorage.getItem(B+"_off")==="1"}catch(e2){}
+    if(off)return;
+    var IDS=["h364","r26","GLOBAL"];
+    var seen=B+"_v_"+IDS[0];
+    if(sessionStorage.getItem(seen))return;
+    sessionStorage.setItem(seen,"1");
+    var d=new Date();
+    var y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),j=String(d.getDate()).padStart(2,"0");
+    var t=new Date(Date.UTC(y,d.getMonth(),d.getDate()));
+    t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));
+    var ys=new Date(Date.UTC(t.getUTCFullYear(),0,1));
+    var w=Math.ceil(((t-ys)/86400000+1)/7);
+    var P=["total",String(y),y+"-"+m,y+"-W"+String(w).padStart(2,"0"),y+"-"+m+"-"+j];
+    var U="https://countapi.mileshilliard.com/api/v1/hit/";
+    for(var a=0;a<3;a++)for(var b2=0;b2<5;b2++)
+      fetch(U+B+"_"+IDS[a]+"_"+P[b2]).catch(function(){});
+    try{
+      var L=window.localStorage;
+      var did=L.getItem(B+"_did");
+      if(!did){
+        var h=function(){try{var o=new Uint8Array(1);crypto.getRandomValues(o);return String("0"+o[0].toString(16)).slice(-2);}catch(e){return String("0"+Math.floor(Math.random()*256).toString(16)).slice(-2);}};
+        did=h()+h();
+        L.setItem(B+"_did",did);
+      }
+      var bk="D"+String(parseInt(did.slice(0,2),16)%64).padStart(2,"0");
+      fetch(U+B+"_"+bk).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y+"-"+m).catch(function(){});
+      fetch(U+B+"_"+bk+"_"+y+"-"+m+"-"+j).catch(function(){});
+      fetch(U+B+"_"+IDS[0]+"_"+bk).catch(function(){});
+      fetch(U+B+"_"+IDS[0]+"_"+bk+"_"+y+"-"+m+"-"+j).catch(function(){});
+    }catch(e){}
+  }catch(e){}
+})();
+</script>
+<!-- DROITS_AUTEUR v1.1 : bandeau de droits d'auteur - ne pas supprimer (insertion automatique idempotente) -->
+<style id="daStyle">
+#daBand{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.35em 1.1em;margin:0;padding:.6em 1em;background:#141a2e;color:#eef1fb;font-family:system-ui,"Segoe UI",Arial,sans-serif;font-size:13px;line-height:1.5;text-align:center;border-top:2px solid #2e3d6b}
+#daBand *{box-sizing:border-box}
+#daBand a{color:#a9c4ff;text-decoration:none}
+#daBand a:hover{text-decoration:underline}
+#daBand button{cursor:pointer;font:inherit;font-size:12.5px;color:#fff;background:#33479c;border:1px solid #6b83d9;border-radius:999px;padding:.3em 1em;margin:.15em 0}
+#daBand button:hover{background:#4258b8}
+#daModal{position:fixed;inset:0;z-index:2147483000;background:rgba(10,14,26,.6);display:flex;align-items:center;justify-content:center;padding:1em}
+#daModal[hidden]{display:none}
+#daCard{background:#fbfbf8;color:#181d31;max-width:660px;width:100%;max-height:84vh;overflow:auto;border-radius:12px;padding:1.3em 1.5em;font:14px/1.6 system-ui,"Segoe UI",Arial,sans-serif;box-shadow:0 14px 44px rgba(0,0,0,.4)}
+#daCard h2{margin:0 0 .4em;font-size:1.15em}
+#daCard h3{margin:1em 0 .3em;font-size:1em}
+#daCard p,#daCard li{margin:.35em 0}
+#daCard ul{margin:.3em 0;padding-left:1.25em}
+#daCard .daClose{float:right;cursor:pointer;border:none;background:#e7e9f2;color:#181d31;border-radius:8px;padding:.28em .8em;font:inherit;font-size:.9em;margin:.1em .2em .6em 0}
+#daCard .daClose:hover{background:#d9dcea}
+#daCard .daLoi{font-size:.88em;color:#2c3247}
+#daCard .daLoi li{margin:.45em 0}
+#daCard .daMeta{font-size:.85em;color:#555d78;margin:-.15em 0 .7em}
+</style>
+<footer id="daBand">
+ <span><strong>&copy; 2026 Yann Merdy</strong> &mdash; Tous droits r&eacute;serv&eacute;s</span>
+ <span>Utilisation libre &agrave; des fins &eacute;ducatives uniquement &middot; toute commercialisation du code et du contenu, totale ou partielle, est interdite</span>
+ <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a>
+ <button type="button" id="daBtn">&copy; Droits d&#39;auteur &amp; textes de loi</button>
+ <span>Bandeau v1.1 &middot; mise &agrave; jour : 18/12/2026</span>
+</footer>
+<div id="daModal" hidden>
+ <div id="daCard" role="dialog" aria-modal="true" aria-label="Droits d&#39;auteur et textes de loi">
+  <button class="daClose" type="button" id="daClose">Fermer</button>
+  <h2>&copy; 2026 Yann Merdy &mdash; Tous droits r&eacute;serv&eacute;s</h2>
+  <p class="daMeta">Version du bandeau : 1.1 &middot; derni&egrave;re mise &agrave; jour : 18/12/2026</p>
+  <p>Contact : <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a></p>
+  <h3>Utilisation autoris&eacute;e</h3>
+  <p>Seule l&#39;utilisation &agrave; des fins strictement &eacute;ducatives, p&eacute;dagogiques ou personnelles est autoris&eacute;e librement et gratuitement, dans le respect des licences de ce type (licence d&#39;usage non commercial avec attribution de l&#39;auteur, du type Creative Commons BY-NC).</p>
+  <h3>Commercialisation interdite</h3>
+  <p>Toute commercialisation, totale ou partielle, du code et du contenu, de quelque mani&egrave;re que ce soit (vente, location, abonnement, mon&eacute;tisation directe ou indirecte, incorporation dans un produit ou un service payant), est strictement interdite sans autorisation &eacute;crite pr&eacute;alable de l&#39;auteur : yann.merdy@gmail.com.</p>
+  <h3>Textes de loi en vigueur (Code de la propri&eacute;t&eacute; intellectuelle fran&ccedil;ais)</h3>
+  <ul class="daLoi">
+   <li><strong>Article L.111-1</strong> : l&#39;auteur d&#39;une &oelig;uvre de l&#39;esprit jouit, du seul fait de sa cr&eacute;ation, d&#39;un droit de propri&eacute;t&eacute; incorporelle exclusif et opposable &agrave; tous.</li>
+   <li><strong>Articles L.112-1 et L.112-2</strong> : les &oelig;uvres de l&#39;esprit sont prot&eacute;g&eacute;es, quel qu&#39;en soit le genre, la forme d&#39;expression, le m&eacute;rite ou la destination ; le code source est prot&eacute;g&eacute; au m&ecirc;me titre.</li>
+   <li><strong>Article L.121-1</strong> : l&#39;auteur jouit perp&eacute;tuellement du droit au respect de son nom, de sa qualit&eacute; et de son &oelig;uvre (droit moral).</li>
+   <li><strong>Article L.122-4</strong> : toute repr&eacute;sentation ou reproduction, int&eacute;grale ou partielle, faite sans le consentement de l&#39;auteur ou de ses ayants droit est illicite ; il en est de m&ecirc;me de la traduction, de l&#39;adaptation ou de la transformation, par un art ou un proc&eacute;d&eacute; quelconques.</li>
+   <li><strong>Article L.123-1</strong> : les droits patrimoniaux durent soixante-dix ans apr&egrave;s le d&eacute;c&egrave;s de l&#39;auteur.</li>
+   <li><strong>Articles L.335-2 et L.335-3</strong> : toute atteinte port&eacute;e aux droits d&#39;auteur constitue un d&eacute;lit de contrefa&ccedil;on, puni de trois ans d&#39;emprisonnement et de 300 000 euros d&#39;amende.</li>
+  </ul>
+ </div>
+</div>
+<script>
+(function(){
+ "use strict";
+ var b=document.getElementById("daBtn"),m=document.getElementById("daModal"),c=document.getElementById("daClose");
+ if(!b||!m||!c){return;}
+ function open(e){if(e){e.preventDefault();}m.hidden=false;}
+ function close(){m.hidden=true;}
+ b.addEventListener("click",open);
+ c.addEventListener("click",function(e){e.preventDefault();close();});
+ m.addEventListener("click",function(e){if(e.target===m){close();}});
+ document.addEventListener("keydown",function(e){if(e.key==="Escape"){close();}});
+})();
+</script>
+<!-- /DROITS_AUTEUR -->
+</body>
+</html>

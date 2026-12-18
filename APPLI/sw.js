@@ -1,6 +1,6 @@
 /* Service worker du Hub Maths : coque applicative en cache, contenu toujours réseau d'abord.
-   v1.1 (18/12/2026) : lanceur local content://, stratégie inchangée (network-first, cache de secours). */
-var CACHE = "hub-maths-v2";
+   v1.2 (18/12/2026) : bouton d'installation restauré, stratégie inchangée (network-first, cache de secours). */
+var CACHE = "hub-maths-v3";
 var SHELL = [
   "./",
   "./index.html",

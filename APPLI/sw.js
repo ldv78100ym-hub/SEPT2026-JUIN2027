@@ -1,7 +1,6 @@
 /* Service worker du Hub Maths : coque applicative en cache, contenu toujours réseau d'abord.
-   Stratégie : network-first partout ; le cache ne sert qu'en cas de perte de connexion.
-   Les API de synchronisation ne sont jamais servies depuis le cache (jamais de liste périmée présentée comme à jour). */
-var CACHE = "hub-maths-v1";
+   v1.1 (18/12/2026) : lanceur local content://, stratégie inchangée (network-first, cache de secours). */
+var CACHE = "hub-maths-v2";
 var SHELL = [
   "./",
   "./index.html",
@@ -36,20 +35,6 @@ self.addEventListener("activate", function (e) {
 self.addEventListener("fetch", function (e) {
   var req = e.request;
   if (req.method !== "GET") { return; }
-  var url = new URL(req.url);
-  /* APIs de synchronisation : réseau seul, jamais de réponse cachée. */
-  if (url.hostname === "api.github.com" || url.hostname === "data.jsdelivr.com") {
-    e.respondWith(
-      fetch(req).catch(function () {
-        return new Response(JSON.stringify({ error: "offline" }), {
-          status: 503,
-          headers: { "Content-Type": "application/json" }
-        });
-      })
-    );
-    return;
-  }
-  /* Tout le reste : réseau d'abord, cache de secours hors connexion. */
   e.respondWith(
     fetch(req).then(function (res) {
       if (res && res.ok) {

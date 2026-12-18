@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1d6fd1">
+<title>Flashcards Maths — App</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<script>
+window.MathJax = {tex: {inlineMath: [['\\(','\\)'], ['$','$']], displayMath: [['\\[','\\]'], ['$$','$$']]},
+                 svg: {fontCache: 'global'},
+                 options: {skipHtmlTags: ['script','noscript','style','textarea','pre','code']},
+                 startup: {typeset: false}};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js" id="mj"></script>
+<style>
+:root{
+  --bg:#e7ebf2; --card:#ffffff; --txt:#1d2433; --mut:#5a6478;
+  --acc:#1d6fd1; --acc2:#6d4fd4; --ok:#0e8a5f; --bad:#c0392b; --warn:#e08a00;
+  font-family:'Segoe UI',Inter,system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--txt);min-height:100vh;padding-bottom:calc(70px + env(safe-area-inset-bottom,0px))}
+header{padding:16px 16px 8px;text-align:center;position:relative}
+header h1{font-size:1.25rem;letter-spacing:.3px}
+header h1 span{color:var(--acc)}
+header p{color:var(--mut);font-size:.8rem;margin-top:3px}
+#syncBtn{position:absolute;top:14px;right:14px;border:1px solid #c4cddd;background:var(--card);color:var(--mut);
+  border-radius:10px;padding:6px 10px;font-size:.8rem;cursor:pointer}
+#syncBtn.spin{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#syncInfo{font-size:.72rem;color:var(--mut);margin-top:4px;min-height:1em}
+#syncInfo .new{color:var(--ok);font-weight:600}
+/* barre de recherche + filtres */
+#barre{max-width:1050px;margin:0 auto;padding:8px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#search{flex:1;min-width:160px;background:var(--card);border:1px solid #c4cddd;color:var(--txt);border-radius:10px;
+  padding:9px 12px;font-size:.88rem;outline:none}
+#search:focus{border-color:var(--acc)}
+select#fLv,#fMode{border:1px solid #c4cddd;background:var(--card);color:var(--txt);border-radius:10px;
+  padding:9px 10px;font-size:.82rem;cursor:pointer}
+/* layout principal */
+#layout{display:flex;gap:14px;max-width:1050px;margin:6px auto 0;padding:0 14px;align-items:flex-start}
+#side{flex:0 0 240px;width:240px;position:sticky;top:10px;max-height:calc(100vh - 90px);overflow-y:auto;
+  background:var(--card);border:1px solid #c4cddd;border-radius:14px;padding:10px}
+#sidehead{display:flex;align-items:center;justify-content:space-between;font-size:.7rem;font-weight:700;
+  color:var(--mut);text-transform:uppercase;letter-spacing:1px;margin:0 2px 8px}
+#sidehead .sidebtn{display:none;border:none;background:none;font-size:1rem;cursor:pointer;color:var(--mut);padding:2px 6px}
+#chapters{display:flex;flex-direction:column;gap:4px}
+.chip{position:relative;display:flex;align-items:center;gap:7px;width:100%;text-align:left;
+  border:1px solid #c4cddd;background:var(--card);color:var(--txt);border-radius:9px;
+  padding:7px 9px;font-size:.78rem;cursor:pointer;transition:.15s;overflow:hidden}
+.chip:hover{border-color:var(--acc)}
+.chip.on{background:var(--acc);color:#fff;font-weight:600;border-color:var(--acc)}
+.chip .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip small{opacity:.7;margin-left:auto;flex:none;font-size:.72rem}
+.chip i{position:absolute;left:0;bottom:0;height:3px;background:var(--ok);max-width:100%}
+.chip.on i{background:#9fe8c8}
+.chip.zero{opacity:.45}
+#btnMenu{display:none;position:fixed;top:10px;left:10px;z-index:60;border:1px solid #c4cddd;background:var(--card);
+  color:var(--txt);border-radius:10px;padding:8px 12px;font-size:.95rem;cursor:pointer;box-shadow:0 2px 8px rgba(30,40,70,.15)}
+#backdrop{display:none}
+#main{flex:1;min-width:0}
+/* stats */
+#stats{display:flex;gap:8px;justify-content:center;margin:4px 0 10px;flex-wrap:wrap}
+.stat{background:var(--card);border:1px solid #c4cddd;border-radius:10px;padding:6px 12px;font-size:.78rem;color:var(--mut)}
+.stat b{color:var(--txt);font-size:.9rem}
+.stat .ok{color:var(--ok)} .stat .todo{color:var(--warn)}
+/* paquet de cartes */
+#deck{max-width:680px;margin:10px auto 0;padding:0 14px;perspective:1400px}
+#card{display:grid;position:relative;width:100%;min-height:320px;cursor:pointer;transition:transform .45s;transform-style:preserve-3d}
+#card.flip{transform:rotateY(180deg)}
+.face{grid-area:1/1;position:relative;backface-visibility:hidden;border-radius:16px;
+  display:flex;flex-direction:column;padding:22px 24px;overflow-wrap:break-word}
+.front{background:linear-gradient(145deg,#ffffff,#f2f5fa);border:1px solid #c4cddd;box-shadow:0 8px 24px rgba(30,40,70,.10)}
+.back{background:linear-gradient(145deg,#f6f9ff,#eef3fb);border:1px solid #9db8dd;transform:rotateY(180deg);box-shadow:0 8px 24px rgba(30,40,70,.12)}
+.tag{font-size:.7rem;color:var(--acc);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+.q{flex:1;display:flex;flex-direction:column;justify-content:center}
+#fq{font-size:1rem;line-height:1.65;text-align:center}
+#fq > svg{display:block;width:100%;max-width:20em;height:auto;margin:0 auto}
+.a{font-size:1rem;line-height:1.65;flex:1;overflow-wrap:break-word}
+.a > svg{max-width:20em;height:auto}
+.hint{color:var(--mut);font-size:.7rem;text-align:center;margin-top:8px}
+/* anti-débordement formules */
+mjx-container[display="true"]{max-width:100%;overflow-x:auto;overflow-y:hidden;padding:2px 0;-webkit-overflow-scrolling:touch}
+/* nav */
+#nav{max-width:680px;margin:12px auto 0;display:flex;gap:8px;justify-content:center;align-items:center;padding:0 14px}
+#nav button{flex:1;max-width:100px;background:var(--card);border:1px solid #c4cddd;color:var(--txt);
+  border-radius:10px;padding:9px;font-size:.82rem;cursor:pointer;text-align:center}
+#nav button:hover{border-color:var(--acc);color:var(--acc)}
+#counter{color:var(--mut);font-size:.82rem;min-width:100px;text-align:center}
+.judge{max-width:680px;margin:8px auto 0;display:flex;gap:8px;padding:0 14px}
+.judge button{flex:1;padding:11px;font-weight:600;background:var(--card);border:1px solid #c4cddd;border-radius:10px;cursor:pointer;font-size:.85rem}
+#btnNo{color:var(--bad)} #btnYes{color:var(--ok)} #btnSkip{color:var(--mut)}
+#empty{max-width:680px;margin:40px auto;text-align:center;color:var(--mut);padding:0 20px;display:none}
+#empty.on{display:block}
+#empty h2{font-size:1.1rem;margin-bottom:8px;color:var(--txt)}
+/* modale stats détaillées */
+#modal{display:none;position:fixed;inset:0;z-index:90;background:rgba(20,26,40,.5);padding:18px;overflow:auto}
+#modal.on{display:flex}
+#modalBox{margin:auto;max-width:460px;background:var(--card);border:1px solid #c4cddd;border-radius:14px;padding:20px 24px}
+#modalBox h2{font-size:1.1rem;margin-bottom:10px}
+#modalBox .row{display:flex;justify-content:space-between;font-size:.86rem;padding:5px 0;border-bottom:1px dashed #e2e7f0}
+#modalBox .row b{color:var(--acc)}
+#modalClose{margin-top:14px;width:100%;background:var(--acc);color:#fff;border:none;border-radius:10px;padding:10px;font-size:.9rem;cursor:pointer;font-weight:600}
+footer{position:fixed;bottom:0;left:0;right:0;background:#f4f6faee;border-top:1px solid #c4cddd;
+  display:flex;justify-content:center;align-items:center;gap:10px;padding:7px;font-size:.72rem;color:var(--mut);flex-wrap:wrap;z-index:50}
+#btnLegal{background:var(--card);border:1px solid #c4cddd;color:var(--txt);border-radius:999px;padding:3px 12px;font-weight:700;font-size:.72rem;cursor:pointer}
+/* tiroir mobile */
+@media (max-width:860px){
+  #layout{flex-direction:column}
+  #side{position:fixed;top:0;left:0;bottom:0;width:min(85vw,300px);max-height:none;z-index:70;border-radius:0 14px 14px 0;
+    transform:translateX(-105%);transition:transform .25s ease;box-shadow:8px 0 24px rgba(30,40,70,.18)}
+  body.menu-open #side{transform:none}
+  body.menu-open{overflow:hidden}
+  body.menu-open #backdrop{display:block;position:fixed;inset:0;background:rgba(20,26,40,.35);z-index:65}
+  #sidehead .sidebtn{display:block}
+  #btnMenu{display:block}
+  header{padding-left:52px}
+}
+@media print{#side,#btnMenu,#nav,.judge,#syncBtn,footer{display:none!important}#layout{display:block}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🃏 Flashcards <span>Maths</span></h1>
+  <p>Toutes les notions du programme, mises à jour automatiquement</p>
+  <button id="syncBtn" title="Synchroniser avec GitHub">↻</button>
+  <div id="syncInfo"></div>
+</header>
+
+<div id="barre">
+  <input id="search" type="search" placeholder="🔍 Rechercher une carte…" aria-label="Rechercher">
+  <select id="fLv" title="Filtrer par niveau">
+    <option value="">Tous niveaux</option>
+    <option value="Seconde">Seconde</option>
+    <option value="Première">Première</option>
+    <option value="Terminale">Terminale</option>
+    <option value="Post-bac">Post-bac</option>
+  </select>
+  <select id="fMode" title="Mode de révision">
+    <option value="all">Toutes les cartes</option>
+    <option value="todo">À revoir</option>
+    <option value="ok">Maîtrisées</option>
+    <option value="rand">Aléatoire</option>
+  </select>
+</div>
+
+<button id="btnMenu" aria-label="Menu">☰</button>
+<div id="backdrop"></div>
+
+<div id="layout">
+  <aside id="side">
+    <div id="sidehead"><span>Chapitres</span><button class="sidebtn" id="btnSideClose" aria-label="Fermer">✕</button></div>
+    <div id="chapters"></div>
+  </aside>
+  <main id="main">
+    <div id="stats">
+      <div class="stat">Cartes : <b id="stTotal">0</b></div>
+      <div class="stat ok">Maîtrisées : <b class="ok" id="stOk">0</b></div>
+      <div class="stat todo">À revoir : <b class="todo" id="stTodo">0</b></div>
+      <div class="stat">Progression : <b id="stPct">0 %</b></div>
+      <button class="stat" id="btnStats" style="cursor:pointer">📊 Détails</button>
+    </div>
+    <div id="deck">
+      <div id="card" tabindex="0" role="button" aria-label="Retourner la carte">
+        <div class="face front"><div class="tag" id="tag">—</div><div class="q"><div id="fq"></div></div><div class="hint">toucher pour retourner</div></div>
+        <div class="face back"><div class="tag">Réponse</div><div class="a" id="ba"></div></div>
+      </div>
+    </div>
+    <div id="empty"><h2>Aucune carte</h2><p>Aucune flashcard ne correspond aux filtres actifs.</p></div>
+    <div id="nav">
+      <button id="btnPrev">← Préc.</button>
+      <span id="counter">0 / 0</span>
+      <button id="btnNext">Suiv. →</button>
+    </div>
+    <div class="judge">
+      <button id="btnNo">❌ À revoir</button>
+      <button id="btnSkip">⏭ Passer</button>
+      <button id="btnYes">✅ Maîtrisée</button>
+    </div>
+  </main>
+</div>
+
+<div id="modal"><div id="modalBox">
+  <h2>📊 Progression détaillée</h2>
+  <div id="modalRows"></div>
+  <button id="modalClose">Fermer</button>
+</div></div>
+
+<footer>
+  <span>© 2026 Yann Merdy — mise à jour auto</span>
+  <button id="btnLegal">© Droits d'auteur</button>
+</footer>
+
+<script>
+"use strict";
+/* ===== Configuration ===== */
+var REPO = "ldv78100ym-hub/SEPT2026-JUIN2027";
+var FC_PATH = "FLASHCARDS_MATHS_TOUTES_LES_NOTIONS.html";
+var API_SHA = "https://api.github.com/repos/"+REPO+"/contents/"+FC_PATH;
+var RAW_URL = "https://raw.githubusercontent.com/"+REPO+"/main/"+FC_PATH;
+var LS_CH = "fapp_ch_v1";
+var LS_SHA = "fapp_sha_v1";
+var LS_PROG = "fapp_prog_v1";
+var LS_LV = "fapp_lv_v1";
+var LS_CHAP = "fapp_chap_v1";
+var LS_SEEN = "fapp_seen_v1";
+var APP_VERSION = "1.0";
+var APP_UPDATED = "18/12/2026";
+
+var $ = function(id){ return document.getElementById(id); };
+var CH = [];          // chapitres [{n, lv, ic, c:[[q,a,niveau?],...]}]
+var SEL = [];         // cartes sélectionnées (références)
+var IDX = 0;
+var activeCh = -1;    // -1 = tous
+var seen = {};        // sha -> true (semis anti-badge)
+
+/* ===== Progression ===== */
+function loadProg(){ try{ return JSON.parse(localStorage.getItem(LS_PROG)||"{}"); }catch(e){ return {}; } }
+function saveProg(p){ try{ localStorage.setItem(LS_PROG, JSON.stringify(p)); }catch(e){} }
+
+/* ===== Extraction du const CH depuis le HTML distant ===== */
+function extractCH(html){
+  var m = html.match(/const\s+CH\s*=\s*(\[[\s\S]*?\n\]);/);
+  if(!m) return null;
+  try{ return eval(m[1]); }catch(e){ return null; }
+}
+
+/* ===== Synchronisation GitHub ===== */
+function setSync(txt, cls){ var s=$("syncInfo"); s.textContent=txt||""; s.className=cls||""; }
+function sync(force){
+  $("syncBtn").classList.add("spin");
+  setSync("Vérification des mises à jour…");
+  fetch(API_SHA, {cache:"no-store"}).then(function(r){
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    return r.json();
+  }).then(function(j){
+    var sha = j.sha;
+    var old = localStorage.getItem(LS_SHA);
+    if(!force && old === sha){ setSync("À jour · "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})); return; }
+    setSync("Téléchargement de la nouvelle version…");
+    return fetch(RAW_URL, {cache:"no-store"}).then(function(r){ return r.text(); }).then(function(html){
+      var data = extractCH(html);
+      if(!data){ setSync("Erreur : données introuvables"); return; }
+      localStorage.setItem(LS_CH, JSON.stringify(data));
+      localStorage.setItem(LS_SHA, sha);
+      CH = data;
+      var first = !localStorage.getItem(LS_SEEN);
+      localStorage.setItem(LS_SEEN, "1");
+      setSync(first ? "Première installation terminée" : "✅ Mise à jour reçue", "new");
+      buildMenu(); syncSel();
+    });
+  }).catch(function(e){
+    // hors ligne : repli sur la copie locale
+    var local = localStorage.getItem(LS_CH);
+    if(local && CH.length===0){
+      try{ CH = JSON.parse(local); }catch(e2){}
+      buildMenu(); syncSel();
+    }
+    setSync(CH.length ? "Hors ligne · dernière version locale" : "Hors ligne · aucune donnée locale");
+  }).finally(function(){ $("syncBtn").classList.remove("spin"); });
+}
+
+/* ===== Normalisation ===== */
+function norm(s){ return (s||"").toString().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(); }
+
+/* ===== Menu chapitres ===== */
+function buildMenu(){
+  var box = $("chapters"); box.innerHTML = "";
+  var prog = loadProg();
+  var all = document.createElement("button");
+  all.className = "chip" + (activeCh===-1 ? " on" : "");
+  var tot = CH.reduce(function(a,c){ return a+c.c.length; },0);
+  var totOk = CH.reduce(function(a,c){ return a + c.c.filter(function(x){ return prog[norm(c.n)+"|"+norm(x[0])]===1; }).length; },0);
+  all.innerHTML = '<span class="nm">📚 Tous les chapitres</span><small>'+tot+'</small><i style="width:'+(tot?Math.round(totOk/tot*100):0)+'%"></i>';
+  all.onclick = function(){ activeCh=-1; try{localStorage.setItem(LS_CHAP,"-1")}catch(e){}; buildMenu(); syncSel(); closeMenu(); };
+  box.appendChild(all);
+  CH.forEach(function(c, i){
+    var b = document.createElement("button");
+    b.className = "chip" + (activeCh===i ? " on" : "");
+    var ok = c.c.filter(function(x){ return prog[norm(c.n)+"|"+norm(x[0])]===1; }).length;
+    var pct = c.c.length ? Math.round(ok/c.c.length*100) : 0;
+    b.innerHTML = '<span class="nm">'+(c.ic||"📖")+' '+c.n+'</span><small>'+c.c.length+'</small><i style="width:'+pct+'%"></i>';
+    b.onclick = function(){ activeCh=i; try{localStorage.setItem(LS_CHAP,String(i))}catch(e){}; buildMenu(); syncSel(); closeMenu(); };
+    box.appendChild(b);
+  });
+}
+
+/* ===== Sélection des cartes ===== */
+function lvOf(c, card){ return card[2] || c.lv || ""; }
+function syncSel(){
+  var q = norm($("search").value);
+  var lv = $("fLv").value;
+  var mode = $("fMode").value;
+  var prog = loadProg();
+  SEL = [];
+  CH.forEach(function(c, ci){
+    if(activeCh!==-1 && ci!==activeCh) return;
+    c.c.forEach(function(card){
+      var key = norm(c.n)+"|"+norm(card[0]);
+      var st = prog[key]; // 1=ok, 0=todo
+      if(lv && lvOf(c,card)!==lv) return;
+      if(mode==="todo" && st!==0 && st!==undefined) { if(st===1) return; }
+      if(mode==="ok" && st!==1) return;
+      if(q){ var hay = norm(c.n+" "+card[0]+" "+card[1]); if(q.split(/\s+/).some(function(w){ return w && hay.indexOf(w)===-1; })) return; }
+      SEL.push({c:c, card:card, key:key, st:st});
+    });
+  });
+  if(mode==="rand"){ for(var i=SEL.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=SEL[i]; SEL[i]=SEL[j]; SEL[j]=t; } }
+  IDX = 0;
+  render(); updateStats();
+}
+
+/* ===== Rendu carte ===== */
+function render(){
+  var card = $("card");
+  card.classList.remove("flip");
+  if(!SEL.length){ $("empty").classList.add("on"); $("deck").style.display="none"; $("nav").style.display="none"; $(".judge").style.display="none"; return; }
+  $("empty").classList.remove("on"); $("deck").style.display="block"; $("nav").style.display="flex"; $(".judge").style.display="flex";
+  var s = SEL[IDX];
+  $("tag").textContent = s.c.ic + " " + s.c.n + (lvOf(s.c,s.card) ? " · " + lvOf(s.c,s.card) : "");
+  $("fq").innerHTML = s.card[0];
+  $("ba").innerHTML = s.card[1];
+  $("counter").textContent = (IDX+1)+" / "+SEL.length;
+  if(window.MathJax && MathJax.typesetPromise){ MathJax.typesetPromise([$("fq"),$("ba")]).catch(function(){}); }
+}
+function flip(){ $("card").classList.toggle("flip"); }
+
+/* ===== Évaluation ===== */
+function judge(v){
+  if(!SEL.length) return;
+  var s = SEL[IDX]; var p = loadProg();
+  if(v===1){ p[s.key]=1; } else if(v===0){ p[s.key]=0; } else { delete p[s.key]; }
+  saveProg(p);
+  next(); updateStats();
+}
+function next(){ if(SEL.length){ IDX=(IDX+1)%SEL.length; render(); } }
+function prev(){ if(SEL.length){ IDX=(IDX-1+SEL.length)%SEL.length; render(); } }
+
+/* ===== Stats ===== */
+function updateStats(){
+  var p = loadProg(); var tot=0, ok=0;
+  CH.forEach(function(c){ c.c.forEach(function(x){ tot++; if(p[norm(c.n)+"|"+norm(x[0])]===1) ok++; }); });
+  $("stTotal").textContent = tot;
+  $("stOk").textContent = ok;
+  $("stTodo").textContent = Math.max(0, tot-ok);
+  $("stPct").textContent = (tot?Math.round(ok/tot*100):0)+" %";
+  // met à jour les barres du menu
+  var chips = $("chapters").children;
+  CH.forEach(function(c,i){
+    var el = chips[i+1]; if(!el) return;
+    var o = c.c.filter(function(x){ return p[norm(c.n)+"|"+norm(x[0])]===1; }).length;
+    var bar = el.querySelector("i"); if(bar) bar.style.width = (c.c.length?Math.round(o/c.c.length*100):0)+"%";
+  });
+}
+function openStats(){
+  var p = loadProg(); var rows = "";
+  CH.forEach(function(c){
+    var o = c.c.filter(function(x){ return p[norm(c.n)+"|"+norm(x[0])]===1; }).length;
+    rows += '<div class="row"><span>'+(c.ic||"")+" "+c.n+'</span><b>'+o+" / "+c.c.length+"</b></div>";
+  });
+  $("modalRows").innerHTML = rows;
+  $("modal").classList.add("on");
+}
+
+/* ===== Menu tiroir mobile ===== */
+function openMenu(){ document.body.classList.add("menu-open"); }
+function closeMenu(){ document.body.classList.remove("menu-open"); }
+
+/* ===== Événements ===== */
+$("card").addEventListener("click", flip);
+$("btnNext").onclick = next;
+$("btnPrev").onclick = prev;
+$("btnYes").onclick = function(){ judge(1); };
+$("btnNo").onclick = function(){ judge(0); };
+$("btnSkip").onclick = function(){ judge(null); };
+$("search").addEventListener("input", syncSel);
+$("fLv").addEventListener("change", function(){ try{localStorage.setItem(LS_LV,this.value)}catch(e){}; syncSel(); });
+$("fMode").addEventListener("change", syncSel);
+$("syncBtn").onclick = function(){ sync(true); };
+$("btnMenu").onclick = openMenu;
+$("btnSideClose").onclick = closeMenu;
+$("backdrop").onclick = closeMenu;
+$("btnStats").onclick = openStats;
+$("modalClose").onclick = function(){ $("modal").classList.remove("on"); };
+document.addEventListener("keydown", function(e){
+  if(e.key==="ArrowRight"){ next(); }
+  else if(e.key==="ArrowLeft"){ prev(); }
+  else if(e.key===" " || e.key==="Enter"){ e.preventDefault(); flip(); }
+  else if(e.key==="Escape"){ closeMenu(); $("modal").classList.remove("on"); }
+});
+
+/* ===== Init ===== */
+(function init(){
+  // restaure préférences
+  try{ $("fLv").value = localStorage.getItem(LS_LV)||""; }catch(e){}
+  try{ var c = localStorage.getItem(LS_CHAP); if(c!==null) activeCh = parseInt(c,10); }catch(e){}
+  var local = localStorage.getItem(LS_CH);
+  if(local){ try{ CH = JSON.parse(local); }catch(e){} }
+  buildMenu(); syncSel();
+  sync(false);
+  setInterval(function(){ sync(false); }, 10*60*1000);
+  document.addEventListener("visibilitychange", function(){ if(!document.hidden) sync(false); });
+})();
+
+/* ===== Enregistrement du service worker (hors ligne) ===== */
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js").catch(function(){});
+}
+</script>
+<!-- DROITS_AUTEUR v1 : bandeau de droits d'auteur - ne pas supprimer (insertion automatique idempotente) -->
+<style id="daStyle">
+#daBand{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.35em 1.1em;margin:0;padding:.6em 1em;background:#141a2e;color:#eef1fb;font-family:system-ui,"Segoe UI",Arial,sans-serif;font-size:13px;line-height:1.5;text-align:center;border-top:2px solid #2e3d6b}
+#daBand *{box-sizing:border-box}
+#daBand a{color:#a9c4ff;text-decoration:none}
+#daBand a:hover{text-decoration:underline}
+#daBand button{cursor:pointer;font:inherit;font-size:12.5px;color:#fff;background:#33479c;border:1px solid #6b83d9;border-radius:999px;padding:.3em 1em;margin:.15em 0}
+#daBand button:hover{background:#4258b8}
+#daModal{position:fixed;inset:0;z-index:2147483000;background:rgba(10,14,26,.6);display:flex;align-items:center;justify-content:center;padding:1em}
+#daModal[hidden]{display:none}
+#daCard{background:#fbfbf8;color:#181d31;max-width:660px;width:100%;max-height:84vh;overflow:auto;border-radius:12px;padding:1.3em 1.5em;font:14px/1.6 system-ui,"Segoe UI",Arial,sans-serif;box-shadow:0 14px 44px rgba(0,0,0,.4)}
+#daCard h2{margin:0 0 .4em;font-size:1.15em}
+#daCard h3{margin:1em 0 .3em;font-size:1em}
+#daCard p,#daCard li{margin:.35em 0}
+#daCard ul{margin:.3em 0;padding-left:1.25em}
+#daCard .daClose{float:right;cursor:pointer;border:none;background:#e7e9f2;color:#181d31;border-radius:8px;padding:.28em .8em;font:inherit;font-size:.9em;margin:.1em .2em .6em 0}
+#daCard .daClose:hover{background:#d9dcea}
+#daCard .daLoi{font-size:.88em;color:#2c3247}
+#daCard .daLoi li{margin:.45em 0}
+</style>
+<footer id="daBand">
+ <span><strong>&copy; 2026 Yann Merdy</strong> &mdash; Tous droits r&eacute;serv&eacute;s</span>
+ <span>Version <span id="daVer">1.0</span> &middot; mise &agrave; jour <span id="daUpd">18/12/2026</span></span>
+ <span>Utilisation libre &agrave; des fins &eacute;ducatives uniquement &middot; commercialisation interdite</span>
+ <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a>
+ <button type="button" id="daBtn">&copy; Droits d'auteur &amp; textes de loi</button>
+</footer>
+<div id="daModal" hidden>
+ <div id="daCard" role="dialog" aria-modal="true" aria-label="Droits d'auteur et textes de loi">
+  <button class="daClose" type="button" id="daClose">Fermer</button>
+  <h2>&copy; 2026 Yann Merdy &mdash; Tous droits r&eacute;serv&eacute;s</h2>
+  <p>Contact : <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a></p>
+  <h3>Utilisation autoris&eacute;e</h3>
+  <p>Seule l'utilisation &agrave; des fins strictement &eacute;ducatives, p&eacute;dagogiques ou personnelles est autoris&eacute;e.</p>
+  <h3>Commercialisation interdite</h3>
+  <p>Toute commercialisation du code et du contenu est strictement interdite sans autorisation &eacute;crite pr&eacute;alable.</p>
+  <h3>Textes de loi (CPI fran&ccedil;ais)</h3>
+  <ul class="daLoi">
+   <li><strong>L.111-1</strong> : droit de propri&eacute;t&eacute; incorporelle exclusif.</li>
+   <li><strong>L.112-1/2</strong> : &oelig;uvres prot&eacute;g&eacute;es, code source compris.</li>
+   <li><strong>L.121-1</strong> : droit moral perp&eacute;tuel.</li>
+   <li><strong>L.122-4</strong> : reproduction sans consentement illicite.</li>
+   <li><strong>L.123-1</strong> : droits patrimoniaux 70 ans.</li>
+   <li><strong>L.335-2/3</strong> : contrefa&ccedil;on : 3 ans et 300 000 &euro; d'amende.</li>
+  </ul>
+ </div>
+</div>
+<script>
+(function(){
+ "use strict";
+ var b=document.getElementById("daBtn"),m=document.getElementById("daModal"),c=document.getElementById("daClose");
+ if(!b||!m||!c){return;}
+ b.addEventListener("click",function(e){e.preventDefault();m.hidden=false;});
+ c.addEventListener("click",function(e){e.preventDefault();m.hidden=true;});
+ m.addEventListener("click",function(e){if(e.target===m){m.hidden=true;}});
+ document.addEventListener("keydown",function(e){if(e.key==="Escape"){m.hidden=true;}});
+ var v=document.getElementById("daVer"); if(v&&typeof APP_VERSION!=="undefined"){v.textContent=APP_VERSION;}
+ var u=document.getElementById("daUpd"); if(u&&typeof APP_UPDATED!=="undefined"){u.textContent=APP_UPDATED;}
+})();
+</script>
+<!-- /DROITS_AUTEUR -->
+</body>
+</html>

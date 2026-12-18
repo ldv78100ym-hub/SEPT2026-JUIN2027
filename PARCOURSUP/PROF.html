@@ -106,7 +106,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
   <div>
     <h1>Console enseignant PARCOURSUP</h1>
     <div class="sub">Modération, validation et lecture des fiches chiffrées — tout se passe dans votre navigateur</div>
-    <div class="sub" style="font-size:.72rem">Console <b>v33</b> · publiée le 17/12/2026 à 23:30</div>
+    <div class="sub" style="font-size:.72rem">Console <b>v34</b> · publiée le 18/12/2026 à 07:45</div>
   </div>
   <a class="btn avenir" href="https://lyc-vinci-saint-germain.ac-versailles.fr/-Le-portail-unique-du-lycee-" target="_blank" rel="noopener" title="Portail unique du lycée : orientation, stages, vie lycéenne">🧭 Parcours Avenir</a>
 </header>
@@ -198,10 +198,11 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
       </div>
       <div id="jpoBloc" style="border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;background:#f8faff">
         <b>🚪 Portes ouvertes 2027 : BUT, écoles d'ingénieurs, universités</b>
-        <p class="sub" style="margin:6px 0">Toutes les journées portes ouvertes à moins de 50 km du
-        lycée, orientées STI2D et champs d'activités accessibles (IUT, écoles
-        post-bac, licences), pour les terminales comme pour les premières. Les dates
-        passées disparaissent automatiquement du document.</p>
+        <p class="sub" style="margin:6px 0">Toutes les journées portes ouvertes dans deux zones, à moins de 50 km
+        puis de 50 à 200 km du lycée, orientées STI2D et champs d'activités accessibles
+        (IUT, écoles post-bac, licences), pour les terminales comme pour les premières.
+        Les dates passées disparaissent automatiquement du document, et une zone dont
+        toutes les dates sont passées disparaît à son tour.</p>
         <a class="btn" href="https://ldv78100ym-hub.github.io/SEPT2026-JUIN2027/PARCOURSUP/PORTES_OUVERTES_2027.html" target="_blank" rel="noopener">🚪 Voir le programme</a>
       </div>
       <div id="cioBloc" style="border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;background:#f8faff">
@@ -219,7 +220,7 @@ footer{color:var(--dim);font-size:.75rem;text-align:center;margin-top:24px}
           var b = document.getElementById('cordeesBloc');
           if (b) b.style.display = 'none';
         }
-        if (new Date() >= new Date(2027, 2, 7)) {
+        if (new Date() >= new Date(2027, 3, 1)) {
           var j = document.getElementById('jpoBloc');
           if (j) j.style.display = 'none';
         }
@@ -782,8 +783,8 @@ var PSUP = (function () {
 if (typeof module !== 'undefined' && module.exports) module.exports = PSUP;
 </script>
 <script>
-var VERSION_NUM = 33;
-var VERSION_TXT = 'v33 · publiée le 17/12/2026 à 23:30 (heure de Paris)';
+var VERSION_NUM = 34;
+var VERSION_TXT = 'v34 · publiée le 18/12/2026 à 07:45 (heure de Paris)';
 function lireVersionTexte(page) {
   var p = page.indexOf('var VERSION_TXT = ');
   if (p < 0) return '';
@@ -2373,49 +2374,58 @@ function publierToutesVues() {
   RELAIS_URL = $('relaisUrl').value.trim();
   RELAIS_MDP = $('relaisMdp').value;
   if (!RELAIS_URL || !RELAIS_MDP) {
-    msg.innerHTML = '<div class="msg warn">Configurez d\'abord le relais (onglet 📥 Inscriptions) : c\'est lui qui écrit les vues.</div>';
+    msg.innerHTML = '<div class="msg warn">' + "Configurez d'abord le relais (onglet 📥 Inscriptions) : c'est lui qui écrit les vues." + '</div>';
     return;
   }
   if (!CLEPRIV) {
-    msg.innerHTML = '<div class="msg warn">Déverrouillez d\'abord votre clé privée (onglet 🔑 Clés) : les fiches sont déchiffrées localement une par une.</div>';
+    msg.innerHTML = '<div class="msg warn">' + "Déverrouillez d'abord votre clé privée (onglet 🔑 Clés) : les fiches sont déchiffrées localement une par une." + '</div>';
     return;
   }
+  var btnLot = $('btnEqTout');
+  btnLot.disabled = true;
   msg.innerHTML = '<div class="msg warn">Préparation…</div>';
-  fetchTexte(CFG.liste).then(function (t) {
-    var eleves = (JSON.parse(t).eleves) || [];
+  fetchTexte(CFG.liste).then(function (t2) {
+    var eleves = (JSON.parse(t2).eleves) || [];
     var faites = 0, echecs = 0;
-    function suivant(i) {
-      if (i >= eleves.length) {
-        msg.innerHTML = '<div class="msg ' + (echecs ? 'warn' : 'ok') + '">' + (echecs ?
-          'Terminé avec ' + echecs + ' échec(s) sur ' + eleves.length + ' : réessayez ou publiez ces élèves à la main depuis leur fiche.' :
-          '✔ Vues publiées pour les ' + eleves.length + ' élèves : toute l\'équipe peut maintenant les lire et les commenter.') + '</div>';
-        chargerEquipe();
-        return;
-      }
-      var e = eleves[i];
-      fetchTexte(CFG.base + 'DATA/' + e.id + '.txt').then(function (dt) {
+    function fin() {
+      btnLot.disabled = false;
+      msg.innerHTML = '<div class="msg ' + (echecs ? 'warn' : 'ok') + '">' + (echecs ?
+        "Terminé avec " + echecs + " échec(s) sur " + eleves.length + " : chaque échec a déjà été retenté une fois automatiquement. Relancez le lot (seules les vues manquantes seront republiées) ou publiez ces élèves à la main depuis leur fiche." :
+        "✔ Vues publiées pour les " + eleves.length + " élèves : toute l'équipe peut maintenant les lire et les commenter.") + '</div>';
+      chargerEquipe();
+    }
+    function publierUne(e, tentative) {
+      return fetchTexte(CFG.base + 'DATA/' + e.id + '.txt').then(function (dt) {
         var d = PSUP.lireFichier(dt);
         if (!d) throw new Error('fichier illisible');
         return PSUP.dechiffrerProf(CLEPRIV, d.l2);
       }).then(function (j) {
         return blocVue(e.id, JSON.parse(j));
       }).then(function (bloc) {
-        return fetch(RELAIS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ type: 'equipe', mdp: RELAIS_MDP, id: e.id, bloc: bloc }) })
+        return fetch(RELAIS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'equipe', mdp: RELAIS_MDP, id: e.id, bloc: bloc }) })
           .then(function (r) { return r.json(); });
       }).then(function (j) {
-        faites++;
-        if (!j || !j.ok) echecs++;
-        msg.innerHTML = '<div class="msg warn">Publication des vues : ' + faites + '/' + eleves.length + '…</div>';
-        return suivant(i + 1);
+        if (!j || !j.ok) throw new Error('refus du relais');
       }).catch(function () {
+        if (!tentative) return publierUne(e, 1);
+        throw new Error('echec');
+      });
+    }
+    function suivant(i) {
+      if (i >= eleves.length) { fin(); return; }
+      var e = eleves[i];
+      publierUne(e, 0).then(function () {
+        faites++;
+      }, function () {
         faites++; echecs++;
-        msg.innerHTML = '<div class="msg warn">Publication des vues : ' + faites + '/' + eleves.length + '…</div>';
-        return suivant(i + 1);
+      }).then(function () {
+        msg.innerHTML = '<div class="msg warn">' + "Publication des vues : " + faites + "/" + eleves.length + "… (un nouvel essai automatique est fait en cas d'échec)" + '</div>';
+        setTimeout(function () { suivant(i + 1); }, 2500);
       });
     }
     suivant(0);
   }).catch(function (e) {
+    btnLot.disabled = false;
     msg.innerHTML = '<div class="msg bad">' + esc(e.message || 'Erreur inattendue.') + '</div>';
   });
 }
@@ -3248,8 +3258,17 @@ function analyserIA(r) {
     (resEff && resEff.res && resEff.res.length ? resEff.res.length + " matière(s) de résultats scolaires dont " + (resEff.fort || []).length + " à poids fort : la section 🎓 du bilan sera fournie ; " : "aucun résultat scolaire renseigné : l'élève sera invité à saisir ses moyennes ; ") + (etatIA.profil.ok
     ? "profil suffisamment dessiné : une recommandation mise en évidence et des ouvertures vers d'autres champs seront proposées."
     : "profil pas encore assez dessiné : ni recommandation d'orientation ni ouvertures vers d'autres champs.") + (etatIA.profil.remplis >= 1 ? " Des pistes pour enrichir son cahier de recherche seront aussi proposées." : "") + '</div>';
+  var annulIA = new AbortController();
+  var delaiIA = setTimeout(function () { try { annulIA.abort(); } catch (e2) {} }, 90000);
+  var btnAnnulIA = document.createElement('button');
+  btnAnnulIA.className = 'btn small';
+  btnAnnulIA.style.margin = '6px 0 0';
+  btnAnnulIA.textContent = "✖ Annuler l'analyse (attente limitée à 90 secondes)";
+  btnAnnulIA.onclick = function () { try { annulIA.abort(); } catch (e2) {} };
+  try { msg.appendChild(btnAnnulIA); } catch (e2) {}
   fetch('https://api.mistral.ai/v1/chat/completions', {
     method: 'POST',
+    signal: annulIA.signal,
     headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cle },
     body: JSON.stringify({
       model: $('iaModele').value,
@@ -3261,6 +3280,8 @@ function analyserIA(r) {
       ]
     })
   }).then(function (rep) {
+    clearTimeout(delaiIA);
+    try { btnAnnulIA.remove(); } catch (e2) {}
     if (!rep.ok) throw new Error('HTTP ' + rep.status);
     return rep.json();
   }).then(function (j) {
@@ -3300,6 +3321,12 @@ function analyserIA(r) {
     };
     $('btnIAPublier').onclick = function () { publierBilanIA(r.e.id, r.fiche, t, (r.fiche && r.fiche.pseudo) || r.e.pseudo); };
   }).catch(function (e) {
+    clearTimeout(delaiIA);
+    try { btnAnnulIA.remove(); } catch (e2) {}
+    if (e && e.name === "AbortError") {
+      msg.innerHTML = '<div class="msg warn">' + "Analyse arrêtée : délai de 90 secondes dépassé ou annulation demandée. Réessayez ; si le blocage persiste, utilisez « 📋 Copier le prompt » (repli)." + '</div>';
+      return;
+    }
     msg.innerHTML = '<div class="msg bad">Appel impossible (' + esc(e.message) + ') : utilisez « 📋 Copier le prompt » (repli).</div>';
   });
   });

@@ -1258,7 +1258,7 @@ Interpréter : $|\lambda|\gt 1$ explique l'amplification observée, et l'argumen
 </style>
 <footer id="daBand">
  <span><strong>&copy; 2026 Yann Merdy</strong> &mdash; Tous droits r&eacute;serv&eacute;s</span>
- <span id="daVer">Version 1.13 &middot; mise &agrave; jour du 19/12/2026</span>
+ <span id="daVer">Version 1.14 &middot; mise &agrave; jour du 19/12/2026</span>
  <span>Utilisation libre &agrave; des fins &eacute;ducatives uniquement &middot; toute commercialisation du code et du contenu, totale ou partielle, est interdite</span>
  <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a>
  <button type="button" id="daBtn">&copy; Droits d&#39;auteur &amp; textes de loi</button>
@@ -1286,7 +1286,7 @@ Interpréter : $|\lambda|\gt 1$ explique l'amplification observée, et l'argumen
 <script>
 "use strict";
 /* APP version */
-var APP_VERSION = "1.13";
+var APP_VERSION = "1.14";
 var APP_UPDATED = "19/12/2026";
 /* filtres */
 (function(){
@@ -2656,6 +2656,46 @@ function syncPost(salon,pack){
 function syncPull(salon,since){
  return fetch(SYNC.url+"?type=mexdefi&salon="+encodeURIComponent(salon)+"&since="+since,{method:"GET"}).then(function(r){return r.json();});
 }
+/* ---- v1.14 : remise a zero pilotee (fichier MEX_REINIT.json, console CONSOLE_REINIT_MEX du professeur) ---- */
+var REINIT={IV:null,PER:60000};
+REINIT.url=function(){try{return location.origin+location.pathname.replace(/[^/]*$/,"")+"MEX_REINIT.json";}catch(e){return null;}};
+REINIT.matches=function(cmd){
+ if(!cmd||typeof cmd.v!=="number"||!(cmd.v>0))return false;
+ if(cmd.resetAll===true)return true;
+ var want={},i,j,k,o;
+ if(cmd.salons&&cmd.salons.length){
+  for(i=0;i<cmd.salons.length;i++)want[String(cmd.salons[i]).trim().toUpperCase()]=1;
+  try{
+   for(j=localStorage.length-1;j>=0;j--){
+    k=localStorage.key(j);
+    if(k&&k.indexOf("mex_syncdist_")===0){
+     try{o=JSON.parse(localStorage.getItem(k)||"{}");}catch(e2){o=null;}
+     if(o&&o.s&&want[String(o.s).trim().toUpperCase()])return true;
+    }
+   }
+  }catch(e3){}
+ }
+ return false;
+};
+REINIT.check=function(){
+ var u=REINIT.url();if(!u)return;
+ fetch(u+"?t="+Date.now(),{method:"GET"}).then(function(r){return r.ok?r.json():null;}).then(function(cmd){
+  if(!cmd)return;
+  var seen=0;try{seen=parseInt(localStorage.getItem("mex_reinit_v1")||"0",10)||0;}catch(e){}
+  if(!(cmd.v>seen))return;
+  if(!REINIT.matches(cmd))return;
+  var msg=cmd.msg||"Votre professeur a d\u00e9cid\u00e9 une remise \u00e0 z\u00e9ro : cette page repart neuve.";
+  try{
+   var ks=[],i;for(i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf("mex_")===0)ks.push(k);}
+   for(i=0;i<ks.length;i++)localStorage.removeItem(ks[i]);
+  }catch(e2){}
+  try{localStorage.setItem("mex_reinit_v1",String(cmd.v));}catch(e3){}
+  alert("\ud83e\uddf9 "+msg);
+  try{location.reload();}catch(e4){}
+ }).catch(function(){});
+};
+REINIT.start=function(){if(REINIT.IV)return;REINIT.check();try{REINIT.IV=setInterval(REINIT.check,REINIT.PER);}catch(e){}};
+REINIT.start();
 /* ---- v1.8 : MODULE GRAPHES INTERACTIFS (lire, compléter, construire) ---- */
 var GW={N:0,CFG:{},ST:{}};
 GW.C={

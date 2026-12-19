@@ -307,6 +307,9 @@ article.act.gated .genact{display:none}
 .qedit .qeh{font-size:.78rem;font-weight:700;color:#7a6410;margin-bottom:6px}
 .qedit textarea{width:100%;min-height:90px;box-sizing:border-box;font:inherit;font-size:.92rem;padding:8px 10px;border:1px solid #c9bf86;border-radius:8px;background:#fff}
 .qedit .rbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.qedit .ztog.on{background:#e2f5e9;border-color:#bde3cc;color:#1a7a42}
+.qedit .ztog.off{background:#f1f2f6;border-color:#c9cedd;color:#5b688a}
+.qedit .ztog[disabled]{opacity:.55;cursor:not-allowed}
 .qedit .rbtns button{cursor:pointer;font:inherit;font-size:.82rem;font-weight:700;border-radius:999px;padding:6px 14px;border:2px solid #d8c878;background:#fdf6dd;color:#7a6410}
 .qedit .rlist{margin-top:6px}
 /* v1.7 : bilans éditables + édition partagée en équipe */
@@ -1258,7 +1261,7 @@ Interpréter : $|\lambda|\gt 1$ explique l'amplification observée, et l'argumen
 </style>
 <footer id="daBand">
  <span><strong>&copy; 2026 Yann Merdy</strong> &mdash; Tous droits r&eacute;serv&eacute;s</span>
- <span id="daVer">Version 1.14 &middot; mise &agrave; jour du 19/12/2026</span>
+ <span id="daVer">Version 1.15 &middot; mise &agrave; jour du 19/12/2026</span>
  <span>Utilisation libre &agrave; des fins &eacute;ducatives uniquement &middot; toute commercialisation du code et du contenu, totale ou partielle, est interdite</span>
  <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a>
  <button type="button" id="daBtn">&copy; Droits d&#39;auteur &amp; textes de loi</button>
@@ -1286,7 +1289,7 @@ Interpréter : $|\lambda|\gt 1$ explique l'amplification observée, et l'argumen
 <script>
 "use strict";
 /* APP version */
-var APP_VERSION = "1.14";
+var APP_VERSION = "1.15";
 var APP_UPDATED = "19/12/2026";
 /* filtres */
 (function(){
@@ -2681,6 +2684,7 @@ REINIT.check=function(){
  var u=REINIT.url();if(!u)return;
  fetch(u+"?t="+Date.now(),{method:"GET"}).then(function(r){return r.ok?r.json():null;}).then(function(cmd){
   if(!cmd)return;
+  try{var pol0=(cmd.policy==="partage"||cmd.policy==="perso")?cmd.policy:"eleve";if(ZMODE.policy()!==pol0){ZMODE.setPolicy(pol0);ZMODE.apply();}}catch(eP){}
   var seen=0;try{seen=parseInt(localStorage.getItem("mex_reinit_v1")||"0",10)||0;}catch(e){}
   if(!(cmd.v>seen))return;
   if(!REINIT.matches(cmd))return;
@@ -2696,6 +2700,39 @@ REINIT.check=function(){
 };
 REINIT.start=function(){if(REINIT.IV)return;REINIT.check();try{REINIT.IV=setInterval(REINIT.check,REINIT.PER);}catch(e){}};
 REINIT.start();
+/* ---- v1.15 : mode de partage des zones (choix de l'eleve, ou consigne professeur via MEX_REINIT.json) ---- */
+var ZMODE={POLKEY:"mex_policy_v1",ZKEY:"mex_zpart_v1",hooks:[]};
+ZMODE.policy=function(){try{var p=localStorage.getItem(ZMODE.POLKEY);return (p==="partage"||p==="perso")?p:"eleve";}catch(e){return "eleve";}};
+ZMODE.setPolicy=function(p){try{if(p==="partage"||p==="perso")localStorage.setItem(ZMODE.POLKEY,p);else localStorage.removeItem(ZMODE.POLKEY);}catch(e){}};
+ZMODE.map=function(){try{return JSON.parse(localStorage.getItem(ZMODE.ZKEY)||"{}");}catch(e){return {};}};
+ZMODE.setChoice=function(zk,sh){var m=ZMODE.map();m[zk]=sh?1:0;try{localStorage.setItem(ZMODE.ZKEY,JSON.stringify(m));}catch(e){}};
+ZMODE.shared=function(zk,nat){
+ if(ZMODE.policy()==="perso")return false;
+ if(ZMODE.policy()==="partage")return true;
+ var m=ZMODE.map();var c=m[zk];
+ if(c===1)return true;
+ if(c===0)return false;
+ return !!nat;
+};
+ZMODE.locked=function(){return ZMODE.policy()!=="eleve";};
+ZMODE.paintOne=function(el){
+ if(!el||!el.getAttribute)return;
+ var zk=el.getAttribute("data-zk");if(zk===null)return;
+ var nat=el.getAttribute("data-nat")==="1";
+ var sh=ZMODE.shared(zk,nat);
+ el.className="ztog "+(sh?"on":"off");
+ el.textContent=sh?"\ud83c\udf10 Partag\u00e9":"\ud83d\udd12 Personnel";
+ el.disabled=ZMODE.locked();
+ el.setAttribute("title",ZMODE.locked()?"Mode impos\u00e9 par votre professeur pour toute la classe.":(sh?"Cliquez pour garder cette zone personnelle : rien ne partira au salon.":"Cliquez pour partager cette zone : sa prochaine proposition enregistr\u00e9e partira au salon."));
+};
+ZMODE.paintAll=function(){
+ try{
+  var ts=document.querySelectorAll(".ztog");
+  for(var i=0;i<ts.length;i++)ZMODE.paintOne(ts[i]);
+ }catch(e){}
+ for(var j=0;j<ZMODE.hooks.length;j++){try{ZMODE.hooks[j]();}catch(e2){}}
+};
+ZMODE.apply=ZMODE.paintAll;
 /* ---- v1.8 : MODULE GRAPHES INTERACTIFS (lire, compléter, construire) ---- */
 var GW={N:0,CFG:{},ST:{}};
 GW.C={
@@ -3454,7 +3491,7 @@ DV.render=function(){
 DV.edHTML=function(key,title){
   return "<div class='qedit deved'><div class='qeh'>\ud83d\udcdd "+title+"</div>"+
    "<textarea class='rta' placeholder='R\u00e9digez ici votre proposition de r\u00e9solution \u2014 id\u00e9es, calculs, doutes\u2026'></textarea>"+
-   "<div class='rbtns'><button class='rsv' data-devkey='"+key+"'>\ud83d\udcbe Enregistrer ma proposition</button></div>"+
+   "<div class='rbtns'><button class='ztog' data-zk='dv|"+key+"' data-nat='1'></button><button class='rsv' data-devkey='"+key+"'>\ud83d\udcbe Enregistrer ma proposition</button></div>"+
    "<div class='rlist' data-devlist='"+key+"'></div></div>";
 };
 DV.listRender=function(sec){
@@ -3540,6 +3577,7 @@ DV.paint=function(){
   }
   sec.innerHTML=h;
   DV.listRender(sec);
+  try{ZMODE.paintAll();}catch(eZ1){}
   if(over)DV.lockInputs(sec);
   if(started&&!over)DV.startTick(key);
 };
@@ -3638,6 +3676,11 @@ DV.handleClick=function(ev){
    alert("Vous avez quitt\u00e9 le salon "+qsq+". Vos propositions d\u00e9j\u00e0 enregistr\u00e9es restent sur cet appareil ; les futures \u00e9critures resteront personnelles.");
    DV.syRefresh();return;
   }
+  if(cl.contains("ztog")){
+   if(ZMODE.locked()){alert("Mode impos\u00e9 par votre professeur : vous ne pouvez pas changer le partage.");return;}
+   var zk3=t.getAttribute("data-zk")||"";var nat3=t.getAttribute("data-nat")==="1";
+   ZMODE.setChoice(zk3,!ZMODE.shared(zk3,nat3));ZMODE.paintAll();return;
+  }
   if(cl.contains("rsv")&&t.getAttribute("data-devkey")){
     var ed=VR.up(t,"qedit");
     if(!ed)return;
@@ -3649,7 +3692,7 @@ DV.handleClick=function(ev){
     if(!o[k])o[k]=[];
     o[k].push({d:new Date().toLocaleString(),txt:txt});
     DV.propSave(o);
-    if(DV.sy&&DV.sy.on&&DV.sy.key){
+    if(DV.sy&&DV.sy.on&&DV.sy.key&&ZMODE.shared("dv|"+k,1)){
      syncEnc(DV.sy.key,{k:"p",key:k,t:txt,n:DV.sy.name,d:new Date().toLocaleString()})
       .then(function(pack){return syncPost(DV.sy.salon,pack);})
       .then(function(r2){if(!r2||!r2.ok)alert("\u26a0 Relais : proposition non transmise \u2014 r\u00e9essayez.");})
@@ -3790,10 +3833,12 @@ document.addEventListener("keydown",VR.onKey);
   for(var i3=0;i3<sps.length;i3++){
    var el=sps[i3];var ins=el.getAttribute("data-inst");
    if(!syncState.on){el.className="sbadge";el.style.display="none";continue;}
-   if(ins==="o"){el.className="sbadge on";el.style.display="inline-block";el.textContent="\ud83c\udf10 Partag\u00e9";el.setAttribute("title","\u00c9diteur partag\u00e9 : vos propositions partent chiffr\u00e9es vers le salon de votre \u00e9quipe.");}
-   else{el.className="sbadge off";el.style.display="inline-block";el.textContent="\ud83d\udd12 Personnel";el.setAttribute("title","\u00c9diteur personnel : rien n'est transmis au salon (les bilans du protocole restent priv\u00e9s).");}
+   var shZ=ZMODE.shared(el.getAttribute("data-zk")||"",el.getAttribute("data-nat")==="1");
+   if(shZ){el.className="sbadge on";el.style.display="inline-block";el.textContent="\ud83c\udf10 Partag\u00e9";el.setAttribute("title","\u00c9diteur partag\u00e9 : vos propositions partent chiffr\u00e9es vers le salon de votre \u00e9quipe.");}
+   else{el.className="sbadge off";el.style.display="inline-block";el.textContent="\ud83d\udd12 Personnel";el.setAttribute("title","\u00c9diteur personnel : rien n'est transmis au salon, sauf si vous cliquez sur son bouton de bascule.");}
   }
  }
+ try{ZMODE.hooks.push(syncBadges);}catch(eH){}
  function syncQuit(){
   try{localStorage.removeItem(SPK);}catch(e){}
   if(syncState.iv){clearInterval(syncState.iv);syncState.iv=null;}
@@ -3818,13 +3863,15 @@ document.addEventListener("keydown",VR.onKey);
    }).catch(function(){syncState.on=false;});
   }catch(e){}
  }
- function sharedSave(qi,txt){
+ function sharedSaveZ(inst,qi,txt){
   if(!syncState.on||!syncState.key)return;
-  syncEnc(syncState.key,{k:"p",q:qi,t:txt,n:syncState.name,d:new Date().toLocaleString()})
+  var zq=(inst==="o")?qi:(inst+":"+qi);
+  syncEnc(syncState.key,{k:"p",q:zq,t:txt,n:syncState.name,d:new Date().toLocaleString()})
    .then(function(pack){return syncPost(syncState.salon,pack);})
    .then(function(r){if(!r||!r.ok)alert("⚠ Relais : proposition non transmise — réessayez.");})
    .catch(function(){alert("⚠ Relais injoignable : votre proposition reste enregistrée sur cet appareil.");});
  }
+ function sharedSave(qi,txt){sharedSaveZ("o",qi,txt);}
  function legRender(){
   var arr=[];var lbs=document.querySelectorAll(".legbox");
   for(var i2=0;i2<lbs.length;i2++)arr.push(lbs[i2]);
@@ -3904,6 +3951,14 @@ document.addEventListener("keydown",VR.onKey);
    var sn2=art.querySelector(".distbox .dsnom");if(sn2&&!sn2.value)sn2.value=syncState.name;
   }
  }
+ function syncApplyP(m,seq){
+  var zi="o",qq=m.q;
+  if(typeof qq==="string"&&qq.indexOf(":")>0){var pp=qq.split(":");zi=pp[0];qq=parseInt(pp[1],10)||0;}
+  var st=rLoad();var k=rK(zi,qq);if(!st[k])st[k]=[];
+  var dup=st[k].some(function(x){return x.a===m.n&&x.txt===m.t;});
+  if(!dup){st[k].push({i:Date.now()+(seq||0),d:m.d||new Date().toLocaleString(),txt:m.t,a:m.n});rSave(st);}
+  qRenderEd(zi,qq);
+ }
  function syncPoll(){
   if(!syncState.on||!syncState.key)return;
   syncPull(syncState.salon,syncState.last).then(function(r){
@@ -3917,12 +3972,7 @@ document.addEventListener("keydown",VR.onKey);
      if(!m||!m.k)return;
      if(m.n&&m.n!==syncState.name){syncState.members[m.n]=SYNC.pal[colIdx(m.n)];legRender();}
      if(m.k==="hello"){legRender();return;}
-     if(m.k==="p"&&m.n&&m.n!==syncState.name){
-      var st=rLoad();var k=rK("o",m.q);if(!st[k])st[k]=[];
-      var dup=st[k].some(function(x){return x.a===m.n&&x.txt===m.t;});
-      if(!dup){st[k].push({i:Date.now()+seq,d:m.d||new Date().toLocaleString(),txt:m.t,a:m.n});rSave(st);}
-      qRenderEd("o",m.q);
-     }
+     if(m.k==="p"&&m.n&&m.n!==syncState.name){syncApplyP(m,seq);}
     }).catch(function(){});
    });
   }).catch(function(){});
@@ -3957,9 +4007,10 @@ document.addEventListener("keydown",VR.onKey);
  function qRenderEd(inst,qi){var e=EDREF[inst]&&EDREF[inst][qi];if(e)qRender(e,inst,qi);}
  function makeQedit(inst,qi,title,noun,onSave){
   var ed=document.createElement("div");ed.className="qedit";
-  ed.innerHTML="<div class='qeh'>📝 "+title+" <span class='sbadge' data-inst='"+inst+"'></span></div>"+
+  var zk=rK(inst,qi);var nat=inst==="o"?1:0;
+  ed.innerHTML="<div class='qeh'>📝 "+title+" <span class='sbadge' data-inst='"+inst+"' data-zk='"+zk+"' data-nat='"+nat+"'></span></div>"+
    "<textarea class='rta' aria-label='"+title+"' placeholder='Écrivez ici votre proposition de résolution : idées, calculs, doutes… Chaque enregistrement conserve une trace datée et définitive"+(noun?", puis déverrouille la "+noun+" suivante.":".")+"'></textarea>"+
-   "<div class='rbtns'><button class='rsv'>💾 Enregistrer ma proposition</button><button class='rcp'>⧉ Copier mes propositions</button></div>"+
+   "<div class='rbtns'><button class='ztog' data-zk='"+zk+"' data-nat='"+nat+"'></button><button class='rsv'>💾 Enregistrer ma proposition</button><button class='rcp'>⧉ Copier mes propositions</button></div>"+
    "<div class='rlist'></div>";
   ed.addEventListener("click",function(ev){
    var t=ev.target;if(!t||!t.classList)return;var cl2=t.classList;
@@ -3968,9 +4019,13 @@ document.addEventListener("keydown",VR.onKey);
     if(!txt){alert("Rien à enregistrer : écrivez d'abord votre proposition"+(noun?" pour la "+noun+" "+(qi+1)+".":"."));return;}
     var st=rLoad();var k=rK(inst,qi);if(!st[k])st[k]=[];
     var rec={i:Date.now(),d:new Date().toLocaleString(),txt:txt};
-    if(inst==="o"&&syncState.on)rec.a=syncState.name;
+    if(ZMODE.shared(zk,nat)&&syncState.on)rec.a=syncState.name;
     st[k].push(rec);rSave(st);ta.value="";qRender(ed,inst,qi);
     if(onSave)onSave(qi,txt);
+   } else if(cl2.contains("ztog")){
+    if(ZMODE.locked()){alert("Mode impos\u00e9 par votre professeur : vous ne pouvez pas changer le partage.");return;}
+    var zk2=t.getAttribute("data-zk")||zk;var nat2=t.getAttribute("data-nat")==="1";
+    ZMODE.setChoice(zk2,!ZMODE.shared(zk2,nat2));ZMODE.paintAll();
    } else if(cl2.contains("rcp")){
     var st=rLoad();var a=st[rK(inst,qi)]||[];
     var txt="MES PROPOSITIONS — "+id.replace("a","Activité ")+(inst==="o"?"":" · "+inst)+(noun?" · "+noun+" "+(qi+1):"")+"\n\n"+
@@ -3983,6 +4038,7 @@ document.addEventListener("keydown",VR.onKey);
   });
   if(!EDREF[inst])EDREF[inst]={};EDREF[inst][qi]=ed;
   qRender(ed,inst,qi);
+  try{ZMODE.paintOne(ed.querySelector(".ztog"));}catch(eZ2){}
   return ed;
  }
  function armZone(zone,inst,lock,noun){
@@ -3992,7 +4048,7 @@ document.addEventListener("keydown",VR.onKey);
    li.appendChild(makeQedit(inst,idx,"Ma proposition de résolution — "+(noun||"question")+" "+(idx+1),noun||"question",function(qi,txt){
     var ls=refreshLocks(arr,inst);
     if(ls>=0&&ls+1<arr.length){var nx=arr[ls+1];if(nx)nx.scrollIntoView({behavior:"smooth",block:"start"});}
-    if(inst==="o")sharedSave(qi,txt);
+    if(ZMODE.shared(rK(inst,qi),inst==="o"))sharedSaveZ(inst,qi,txt);
    }));
   });
   if(lock!==false)refreshLocks(arr,inst);

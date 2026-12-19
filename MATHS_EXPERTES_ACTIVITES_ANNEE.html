@@ -241,7 +241,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .sbadge.off{display:inline-block;background:#f1f2f7;color:#5b688a;border:1px solid #d9dced}
 .syncbox button.dsquit,.syncbox button.synquit{color:#b3261e;border-color:#eec3be}
 .syncbox button.dsquit:hover,.syncbox button.synquit:hover{background:#fbeae7}
-@media print{.sbadge{display:none!important}}
+.tchip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:7px 0 0;font-size:.78rem;font-style:italic;color:#5b688a}
+.tchip .tdot{width:7px;height:7px;border-radius:50%;background:#0d7ec2;animation:tblink 1.4s infinite}
+@keyframes tblink{0%,100%{opacity:1}50%{opacity:.25}}
+@media print{.sbadge,.tchip{display:none!important}}
 @media print{#vmenu,#vfly{display:none}}
 .genact details ol{margin:6px 0 6px 22px}
 .corr{background:#f6f9fd;border:1px solid #c9dbf2;border-radius:12px;padding:12px 15px;margin-top:10px;font-size:.93rem}
@@ -1261,7 +1264,7 @@ Interpréter : $|\lambda|\gt 1$ explique l'amplification observée, et l'argumen
 </style>
 <footer id="daBand">
  <span><strong>&copy; 2026 Yann Merdy</strong> &mdash; Tous droits r&eacute;serv&eacute;s</span>
- <span id="daVer">Version 1.15 &middot; mise &agrave; jour du 19/12/2026</span>
+ <span id="daVer">Version 1.16 &middot; mise &agrave; jour du 19/12/2026</span>
  <span>Utilisation libre &agrave; des fins &eacute;ducatives uniquement &middot; toute commercialisation du code et du contenu, totale ou partielle, est interdite</span>
  <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a>
  <button type="button" id="daBtn">&copy; Droits d&#39;auteur &amp; textes de loi</button>
@@ -1289,7 +1292,7 @@ Interpréter : $|\lambda|\gt 1$ explique l'amplification observée, et l'argumen
 <script>
 "use strict";
 /* APP version */
-var APP_VERSION = "1.15";
+var APP_VERSION = "1.16";
 var APP_UPDATED = "19/12/2026";
 /* filtres */
 (function(){
@@ -2625,7 +2628,8 @@ var RELAIS_URL_DEFAUT="https://script.google.com/macros/s/AKfycbz_pvqyiy1LZP3JBB
 var SYNC={
  url:(function(){try{return localStorage.getItem("mex_relais_v1")||RELAIS_URL_DEFAUT;}catch(e){return RELAIS_URL_DEFAUT;}})(),
  mdp:(function(){try{return localStorage.getItem("mex_mdp_defi_v1")||"";}catch(e){return "";}})(),
- pal:["#0d6aa8","#1a7a42","#b3541e","#7a4bd0","#a8215f","#7c6a00","#0e7c86","#c22b2b"]
+ pal:["#0d6aa8","#1a7a42","#b3541e","#7a4bd0","#a8215f","#7c6a00","#0e7c86","#c22b2b"],
+ typ:false
 };
 function colIdx(n){var h=0;var x=String(n);for(var i=0;i<x.length;i++){h=((h*31)+x.charCodeAt(i))>>>0;}return h%SYNC.pal.length;}
 function syncRelaiSet(u,m){try{if(u){localStorage.setItem("mex_relais_v1",u);}else{localStorage.removeItem("mex_relais_v1");}}catch(e){}try{localStorage.setItem("mex_mdp_defi_v1",m||"");}catch(e){}SYNC.url=u||RELAIS_URL_DEFAUT;SYNC.mdp=m||"";}
@@ -2656,9 +2660,44 @@ function syncPost(salon,pack){
  var fd=new FormData();fd.append("type","mexdefi");fd.append("salon",salon);fd.append("mdp",SYNC.mdp);fd.append("ct",pack);
  return fetch(SYNC.url,{method:"POST",body:fd}).then(function(r){return r.json();});
 }
+function syncPostTyp(salon,pack){
+ var fd=new FormData();fd.append("type","mexdefi");fd.append("salon",salon);fd.append("mdp",SYNC.mdp);fd.append("cache","1");fd.append("ct",pack);
+ return fetch(SYNC.url,{method:"POST",body:fd}).then(function(r){return r.json();});
+}
 function syncPull(salon,since){
  return fetch(SYNC.url+"?type=mexdefi&salon="+encodeURIComponent(salon)+"&since="+since,{method:"GET"}).then(function(r){return r.json();});
 }
+/* ---- v1.16 : indicateur « quelqu'un écrit » (ping éphémère chiffré en cache du relais, jamais inscrit dans le fichier du salon, aucun texte en cours ne circule) ---- */
+var TYP={map:{},last:{},chk:0,iv:null};
+TYP.esc=function(x){return String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");};
+TYP.check=function(){try{fetch(SYNC.url+"?ping=1",{method:"GET"}).then(function(r){return r.json();}).then(function(r){SYNC.typ=!!(r&&r.typ===1);}).catch(function(){});}catch(e){}};
+TYP.ping=function(zk,key,salon,nom){
+ if(!zk||!key||!salon||!nom)return;
+ if(!SYNC.typ){var n0=Date.now();if(n0-TYP.chk>600000){TYP.chk=n0;TYP.check();}return;}
+ var now=Date.now();
+ if(TYP.last[zk]&&now-TYP.last[zk]<5000)return;
+ TYP.last[zk]=now;
+ syncEnc(key,{k:"t",z:zk,n:nom}).then(function(pack){return syncPostTyp(salon,pack);}).catch(function(){});
+};
+TYP.show=function(zk,nom){if(!zk||!nom)return;if(!TYP.map[zk])TYP.map[zk]={};TYP.map[zk][nom]=Date.now();TYP.paint();};
+TYP.paint=function(){
+ var now=Date.now();var zs=Object.keys(TYP.map);
+ for(var i=0;i<zs.length;i++){
+  var zk=zs[i],ms=TYP.map[zk],ns=Object.keys(ms),names=[];
+  for(var j=0;j<ns.length;j++){if(now-ms[ns[j]]<7000)names.push(ns[j]);else delete ms[ns[j]];}
+  var el=null;try{el=document.querySelector('.ztog[data-zk="'+zk+'"]');}catch(e1){}
+  var ed=el?el.closest(".qedit"):null;
+  if(!names.length){delete TYP.map[zk];if(ed){var c0=ed.querySelector(".tchip");if(c0&&c0.remove)c0.remove();}continue;}
+  if(!ed){delete TYP.map[zk];continue;}
+  var chip=ed.querySelector(".tchip");
+  var h="<span class='tdot'></span>";
+  names.forEach(function(nm){h+="<span class='mchip' style='background:"+SYNC.pal[colIdx(nm)]+"'>"+TYP.esc(nm)+"</span>";});
+  h+=(names.length>1?"écrivent…":"écrit…");
+  if(!chip){chip=document.createElement("div");chip.className="tchip";ed.insertBefore(chip,ed.querySelector(".rlist"));}
+  chip.innerHTML=h;
+ }
+};
+try{TYP.iv=setInterval(TYP.paint,2500);}catch(eIV){}
 /* ---- v1.14 : remise a zero pilotee (fichier MEX_REINIT.json, console CONSOLE_REINIT_MEX du professeur) ---- */
 var REINIT={IV:null,PER:60000};
 REINIT.url=function(){try{return location.origin+location.pathname.replace(/[^/]*$/,"")+"MEX_REINIT.json";}catch(e){return null;}};
@@ -3407,6 +3446,7 @@ DV.syPoll=function(){
  if(!DV.sy||!DV.sy.key||!DV.cur)return;
  syncPull(DV.sy.salon,DV.sy.last).then(function(r){
   if(!r||!r.ok||!r.lines||!DV.sy)return;
+  if(r.typ&&r.typ.length&&DV.sy.key){r.typ.forEach(function(tc){syncDec(DV.sy.key,tc).then(function(m){if(m&&m.k==="t"&&m.n&&m.n!==DV.sy.name&&m.z)TYP.show(m.z,m.n);}).catch(function(){});});}
   r.lines.forEach(function(ln){
    var sp=ln.indexOf("|");if(sp<1)return;
    var seq=parseInt(ln.slice(0,sp),10);var pack=ln.slice(sp+1);
@@ -3415,6 +3455,7 @@ DV.syPoll=function(){
    syncDec(DV.sy.key,pack).then(function(m){
     if(!m||!m.k||!DV.sy)return;
     if(m.n&&m.n!==DV.sy.name){DV.sy.members[m.n]=SYNC.pal[colIdx(m.n)];DV.syLeg();}
+    if(m.k==="t"){if(m.n&&m.n!==DV.sy.name&&m.z)TYP.show(m.z,m.n);return;}
     if(m.k==="hello"){DV.syLeg();return;}
     if(m.k==="p"&&m.n&&m.n!==DV.sy.name&&m.key){
      var o=DV.propLoad();if(!o[m.key])o[m.key]=[];
@@ -3436,6 +3477,7 @@ DV.syJoin=function(salon,nom){
  DV.sy.members[nom]=SYNC.pal[colIdx(nom)];
  syncKey(salon).then(function(k){
   DV.sy.key=k;
+  TYP.check();
   DV.syStart();
   syncEnc(k,{k:"hello",n:nom}).then(function(pack){return syncPost(salon,pack);}).catch(function(){});
   DV.syPersist();DV.syRefresh();DV.syLeg();
@@ -3450,7 +3492,7 @@ DV.syResume=function(d){
   DV.sy={on:true,salon:o.s,name:o.n,key:null,last:o.l||0,iv:null,members:{}};
   DV.sy.members[o.n]=SYNC.pal[colIdx(o.n)];
   (o.mem||[]).forEach(function(nm){if(nm)DV.sy.members[nm]=SYNC.pal[colIdx(nm)];});
-  syncKey(o.s).then(function(k){DV.sy.key=k;DV.syStart();DV.syLeg();}).catch(function(){DV.sy=null;});
+  syncKey(o.s).then(function(k){DV.sy.key=k;TYP.check();DV.syStart();DV.syLeg();}).catch(function(){DV.sy=null;});
  }catch(e){}
 };
 DV.distHTML=function(d){
@@ -3458,12 +3500,12 @@ DV.distHTML=function(d){
  var h="<div class='distbox devdist'><div class='lib'>\ud83c\udf10 ENSEMBLE \u00c0 DISTANCE \u2014 DEVOIR PARTAG\u00c9</div>";
  if(on){
   h+="<p><b>Salon : "+String(DV.sy.salon)+" \u2014 connect\u00e9</b> ("+String(DV.sy.name).replace(/&/g,"&amp;").replace(/</g,"&lt;")+")</p>"+
-  "<p class='dstx'>Chaque proposition enregistr\u00e9e dans une question part chiffr\u00e9e (AES-256-GCM) vers les co\u00e9quipiers du salon. Les questions pr\u00e9liminaires restent locales ; le chrono de 50 minutes reste celui de chacun, sur son propre appareil.</p>"+
+  "<p class='dstx'>Chaque proposition enregistr\u00e9e dans une question part chiffr\u00e9e (AES-256-GCM) vers les co\u00e9quipiers du salon. Les questions pr\u00e9liminaires restent locales ; le chrono de 50 minutes reste celui de chacun, sur son propre appareil. Quand quelqu\u2019un \u00e9crit dans un \u00e9diteur partag\u00e9, un \u270f\ufe0f color\u00e9 \u00e0 son pr\u00e9nom appara\u00eet chez les autres (jamais le texte en cours).</p>"+
   "<div class='rbtns'><button class='dvleg' title='L\u00e9gende couleur et membres'>\ud83c\udf9a</button> <button class='dvquit' title='Quitter le salon partag\u00e9'>\ud83d\udeaa Quitter le salon</button></div>"+
   "<div class='legbox dvlegbox' style='display:none'></div></div>";
   return h;
  }
- h+="<p>Travaillez ce devoir \u00e0 plusieurs, chacun sur son ordinateur, <b>au lyc\u00e9e comme \u00e0 la maison</b> : chaque proposition enregistr\u00e9e dans une question part chiffr\u00e9e (AES-256-GCM) vers vos co\u00e9quipiers et s'affiche en couleur dans le m\u00eame \u00e9diteur. Les questions pr\u00e9liminaires restent locales ; le chrono de 50 minutes reste celui de chacun.</p>"+
+ h+="<p>Travaillez ce devoir \u00e0 plusieurs, chacun sur son ordinateur, <b>au lyc\u00e9e comme \u00e0 la maison</b> : chaque proposition enregistr\u00e9e dans une question part chiffr\u00e9e (AES-256-GCM) vers vos co\u00e9quipiers et s'affiche en couleur dans le m\u00eame \u00e9diteur. Les questions pr\u00e9liminaires restent locales ; le chrono de 50 minutes reste celui de chacun. Quand quelqu\u2019un \u00e9crit dans un \u00e9diteur partag\u00e9, un \u270f\ufe0f color\u00e9 \u00e0 son pr\u00e9nom appara\u00eet chez les autres (jamais le texte en cours).</p>"+
  "<div class='rbtns'><button class='dvnew'>\ud83c\udfb2 Cr\u00e9er un code salon pour ce devoir</button><span class='dscode dvcode'></span></div>"+
  "<div class='syncbox'><input class='dvsal' placeholder='Code salon (donn\u00e9 par votre \u00e9quipe)'> <input class='dvnom' placeholder='Pr\u00e9nom Nom'> "+
  "<button class='dvjoin'>Rejoindre l'\u00e9diteur partag\u00e9</button> <button class='dvcfg' title='Configurer le relais (URL)'>\u2699</button></div>"+
@@ -3719,7 +3761,17 @@ DV.handleClick=function(ev){
    "</ul><p style='font-size:.8rem;color:#5b688a'>Tol\u00e9rance : une petite marge d'erreur num\u00e9rique est admise, sans jamais accepter une r\u00e9ponse fausse.</p>";
   document.body.appendChild(cb);
 })();
+DV.handleInput=function(ev){
+ var t=ev.target;if(!t||!t.classList||!t.classList.contains("rta"))return;
+ var ed=VR.up(t,"qedit");if(!ed)return;
+ var zt=ed.querySelector(".ztog");if(!zt)return;
+ var zk=zt.getAttribute("data-zk")||"";
+ if(zk.indexOf("dv|")!==0)return;
+ if(!DV.sy||!DV.sy.on||!ZMODE.shared(zk,1))return;
+ TYP.ping(zk,DV.sy.key,DV.sy.salon,DV.sy.name);
+};
 document.addEventListener("click",DV.handleClick);
+document.addEventListener("input",DV.handleInput);
 document.addEventListener("input",VR.onInput);
 document.addEventListener("change",VR.onChange);
 document.addEventListener("keydown",VR.onKey);
@@ -3805,6 +3857,7 @@ document.addEventListener("keydown",VR.onKey);
    syncState.members[nom]=SYNC.pal[colIdx(nom)];
    syncKey(salon).then(function(k){
     syncState.key=k;
+    TYP.check();
     if(syncState.iv)clearInterval(syncState.iv);
     syncState.iv=setInterval(syncPoll,2500);
     syncEnc(k,{k:"hello",n:nom}).then(function(pack){return syncPost(salon,pack);}).catch(function(){});
@@ -3856,6 +3909,7 @@ document.addEventListener("keydown",VR.onKey);
    (o.mem||[]).forEach(function(nm){if(nm)syncState.members[nm]=SYNC.pal[colIdx(nm)];});
    syncKey(o.s).then(function(k){
     syncState.key=k;
+    TYP.check();
     if(syncState.iv)clearInterval(syncState.iv);
     syncState.iv=setInterval(syncPoll,2500);
     syncPoll();legRender();syncBadges();
@@ -3892,7 +3946,7 @@ document.addEventListener("keydown",VR.onKey);
   if(ex){ex.style.display="block";return;}
   var b=document.createElement("div");b.className="distbox";
   b.innerHTML="<div class='lib'>🌐 ENSEMBLE À DISTANCE — SANS DÉFI</div>"
-   +"<p>Travaillez à plusieurs, chacun sur son ordinateur, <b>au lycée comme à la maison</b> : chaque proposition enregistrée part chiffrée (AES-256-GCM) vers vos coéquipiers et s'affiche en couleur dans le même éditeur. Aucune compétition, aucun chrono d'équipe.</p>"
+   +"<p>Travaillez à plusieurs, chacun sur son ordinateur, <b>au lycée comme à la maison</b> : chaque proposition enregistrée part chiffrée (AES-256-GCM) vers vos coéquipiers et s'affiche en couleur dans le même éditeur. Aucune compétition, aucun chrono d'équipe. Quand quelqu'un écrit dans un éditeur partagé, un ✏️ coloré à son prénom apparaît chez les autres (jamais le texte en cours).</p>"
    +"<p class='dstx'>L'un de vous <b>crée le code salon</b> et le communique aux autres (oral, tableau, messagerie de classe) ; puis chacun rejoint avec son Prénom Nom.</p>"
    +"<div class='rbtns'><button class='dsnew'>🎲 Créer un code salon pour cette activité</button><span class='dscode'></span></div>"
    +"<div class='syncbox'><input class='synsalon dssal' placeholder='Code salon (donné par votre équipe)'> <input class='synnom dsnom' placeholder='Prénom Nom'> "
@@ -3936,6 +3990,7 @@ document.addEventListener("keydown",VR.onKey);
     syncState.members[nom]=SYNC.pal[colIdx(nom)];
     syncKey(salon).then(function(k){
      syncState.key=k;
+     TYP.check();
      if(syncState.iv)clearInterval(syncState.iv);
      syncState.iv=setInterval(syncPoll,2500);
      syncEnc(k,{k:"hello",n:nom}).then(function(pack){return syncPost(salon,pack);}).catch(function(){});
@@ -3963,6 +4018,7 @@ document.addEventListener("keydown",VR.onKey);
   if(!syncState.on||!syncState.key)return;
   syncPull(syncState.salon,syncState.last).then(function(r){
    if(!r||!r.ok||!r.lines)return;
+   if(r.typ&&r.typ.length&&syncState.key){r.typ.forEach(function(tc){syncDec(syncState.key,tc).then(function(m){if(m&&m.k==="t"&&m.n&&m.n!==syncState.name&&m.z)TYP.show(m.z,m.n);}).catch(function(){});});}
    r.lines.forEach(function(ln){
     var sp=ln.indexOf("|");if(sp<1)return;
     var seq=parseInt(ln.slice(0,sp),10);var pack=ln.slice(sp+1);
@@ -3971,6 +4027,7 @@ document.addEventListener("keydown",VR.onKey);
     syncDec(syncState.key,pack).then(function(m){
      if(!m||!m.k)return;
      if(m.n&&m.n!==syncState.name){syncState.members[m.n]=SYNC.pal[colIdx(m.n)];legRender();}
+     if(m.k==="t"){if(m.n&&m.n!==syncState.name&&m.z)TYP.show(m.z,m.n);return;}
      if(m.k==="hello"){legRender();return;}
      if(m.k==="p"&&m.n&&m.n!==syncState.name){syncApplyP(m,seq);}
     }).catch(function(){});
@@ -4036,6 +4093,8 @@ document.addEventListener("keydown",VR.onKey);
     alert(ok?"Propositions copiées dans le presse-papiers (et affichées dans la zone de texte).":"Propositions affichées dans la zone de texte : sélectionnez puis Ctrl+C pour les copier.");
    }
   });
+  var rt=ed.querySelector(".rta");
+  if(rt)rt.addEventListener("input",function(){if(ZMODE.shared(zk,nat)&&syncState.on)TYP.ping(zk,syncState.key,syncState.salon,syncState.name);});
   if(!EDREF[inst])EDREF[inst]={};EDREF[inst][qi]=ed;
   qRender(ed,inst,qi);
   try{ZMODE.paintOne(ed.querySelector(".ztog"));}catch(eZ2){}

@@ -239,6 +239,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .sbadge{display:none;font-size:.68rem;font-weight:700;border-radius:999px;padding:2px 9px;vertical-align:middle;margin-left:6px}
 .sbadge.on{display:inline-block;background:#e2f2e8;color:#166534;border:1px solid #b7dfc5}
 .sbadge.off{display:inline-block;background:#f1f2f7;color:#5b688a;border:1px solid #d9dced}
+.qeh .sbadge.on,.qeh .sbadge.off{cursor:pointer}
 .syncbox button.dsquit,.syncbox button.synquit{color:#b3261e;border-color:#eec3be}
 .syncbox button.dsquit:hover,.syncbox button.synquit:hover{background:#fbeae7}
 .tchip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:7px 0 0;font-size:.78rem;font-style:italic;color:#5b688a}
@@ -1264,7 +1265,7 @@ Interpréter : $|\lambda|\gt 1$ explique l'amplification observée, et l'argumen
 </style>
 <footer id="daBand">
  <span><strong>&copy; 2026 Yann Merdy</strong> &mdash; Tous droits r&eacute;serv&eacute;s</span>
- <span id="daVer">Version 1.16 &middot; mise &agrave; jour du 19/12/2026</span>
+ <span id="daVer">Version 1.17 &middot; mise &agrave; jour du 19/12/2026</span>
  <span>Utilisation libre &agrave; des fins &eacute;ducatives uniquement &middot; toute commercialisation du code et du contenu, totale ou partielle, est interdite</span>
  <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a>
  <button type="button" id="daBtn">&copy; Droits d&#39;auteur &amp; textes de loi</button>
@@ -1292,7 +1293,7 @@ Interpréter : $|\lambda|\gt 1$ explique l'amplification observée, et l'argumen
 <script>
 "use strict";
 /* APP version */
-var APP_VERSION = "1.16";
+var APP_VERSION = "1.17";
 var APP_UPDATED = "19/12/2026";
 /* filtres */
 (function(){
@@ -2743,8 +2744,9 @@ REINIT.start();
 var ZMODE={POLKEY:"mex_policy_v1",ZKEY:"mex_zpart_v1",hooks:[]};
 ZMODE.policy=function(){try{var p=localStorage.getItem(ZMODE.POLKEY);return (p==="partage"||p==="perso")?p:"eleve";}catch(e){return "eleve";}};
 ZMODE.setPolicy=function(p){try{if(p==="partage"||p==="perso")localStorage.setItem(ZMODE.POLKEY,p);else localStorage.removeItem(ZMODE.POLKEY);}catch(e){}};
-ZMODE.map=function(){try{return JSON.parse(localStorage.getItem(ZMODE.ZKEY)||"{}");}catch(e){return {};}};
-ZMODE.setChoice=function(zk,sh){var m=ZMODE.map();m[zk]=sh?1:0;try{localStorage.setItem(ZMODE.ZKEY,JSON.stringify(m));}catch(e){}};
+ZMODE.MEM={};
+ZMODE.map=function(){var m={};var k2;for(k2 in ZMODE.MEM)m[k2]=ZMODE.MEM[k2];try{var o=JSON.parse(localStorage.getItem(ZMODE.ZKEY)||"{}");for(k2 in o){if(!(k2 in ZMODE.MEM))m[k2]=o[k2];}}catch(e){}return m;};
+ZMODE.setChoice=function(zk,sh){ZMODE.MEM[zk]=sh?1:0;var m=ZMODE.map();try{localStorage.setItem(ZMODE.ZKEY,JSON.stringify(m));}catch(e){}};
 ZMODE.shared=function(zk,nat){
  if(ZMODE.policy()==="perso")return false;
  if(ZMODE.policy()==="partage")return true;
@@ -3887,8 +3889,8 @@ document.addEventListener("keydown",VR.onKey);
    var el=sps[i3];var ins=el.getAttribute("data-inst");
    if(!syncState.on){el.className="sbadge";el.style.display="none";continue;}
    var shZ=ZMODE.shared(el.getAttribute("data-zk")||"",el.getAttribute("data-nat")==="1");
-   if(shZ){el.className="sbadge on";el.style.display="inline-block";el.textContent="\ud83c\udf10 Partag\u00e9";el.setAttribute("title","\u00c9diteur partag\u00e9 : vos propositions partent chiffr\u00e9es vers le salon de votre \u00e9quipe.");}
-   else{el.className="sbadge off";el.style.display="inline-block";el.textContent="\ud83d\udd12 Personnel";el.setAttribute("title","\u00c9diteur personnel : rien n'est transmis au salon, sauf si vous cliquez sur son bouton de bascule.");}
+   if(shZ){el.className="sbadge on";el.style.display="inline-block";el.textContent="\ud83c\udf10 Partag\u00e9";el.setAttribute("title","\u00c9diteur partag\u00e9 : vos propositions partent chiffr\u00e9es vers le salon de votre \u00e9quipe. Cliquez ici (ou sur le bouton sous l\u2019\u00e9diteur) pour basculer.");}
+   else{el.className="sbadge off";el.style.display="inline-block";el.textContent="\ud83d\udd12 Personnel";el.setAttribute("title","\u00c9diteur personnel : rien n'est transmis au salon. Cliquez ici (ou sur le bouton sous l\u2019\u00e9diteur) pour basculer.");}
   }
  }
  try{ZMODE.hooks.push(syncBadges);}catch(eH){}
@@ -4083,6 +4085,10 @@ document.addEventListener("keydown",VR.onKey);
     if(ZMODE.locked()){alert("Mode impos\u00e9 par votre professeur : vous ne pouvez pas changer le partage.");return;}
     var zk2=t.getAttribute("data-zk")||zk;var nat2=t.getAttribute("data-nat")==="1";
     ZMODE.setChoice(zk2,!ZMODE.shared(zk2,nat2));ZMODE.paintAll();
+   } else if(cl2.contains("sbadge")){
+    if(ZMODE.locked()){alert("Mode impos\u00e9 par votre professeur : vous ne pouvez pas changer le partage.");return;}
+    var zk3=t.getAttribute("data-zk")||zk;var nat3=t.getAttribute("data-nat")==="1";
+    ZMODE.setChoice(zk3,!ZMODE.shared(zk3,nat3));ZMODE.paintAll();
    } else if(cl2.contains("rcp")){
     var st=rLoad();var a=st[rK(inst,qi)]||[];
     var txt="MES PROPOSITIONS — "+id.replace("a","Activité ")+(inst==="o"?"":" · "+inst)+(noun?" · "+noun+" "+(qi+1):"")+"\n\n"+

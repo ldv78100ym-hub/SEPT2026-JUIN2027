@@ -488,7 +488,7 @@ article.act.gated .genact{display:none}
 <li><strong>✏️ « Prénom écrit… »</strong> — un indicateur signale quand un membre est en train de rédiger dans une zone partagée.</li>
 <li><strong>Reconnexion automatique.</strong> Recharger la page ne déconnecte pas du salon ; le bouton 🚪 permet de quitter volontairement.</li>
 <li><strong>Pilotage par l'enseignant.</strong> Depuis sa console, votre professeur peut à tout moment <strong>inviter</strong> la classe (bandeau 📣 avec bouton « Rejoindre »), <strong>admettre</strong>, <strong>exclure</strong> ou <strong>retirer</strong> quelqu'un d'un salon.</li>
-<li><strong>Confidentialité totale.</strong> Textes et noms sont <strong>chiffrés de bout en bout</strong> (AES-256-GCM, clé dérivée du code salon par PBKDF2) dans le navigateur : le relais de transmission ne voit jamais que du chiffré. Le relais de l'enseignant est déjà intégré : rien à configurer, aucun mot de passe à saisir.</li>
+<li><strong>Confidentialité totale.</strong> Textes et noms sont <strong>chiffrés de bout en bout</strong> (AES-256-GCM, clé dérivée du code salon par PBKDF2) dans le navigateur : le relais de transmission ne voit jamais que du chiffré. Le relais de l'enseignant est déjà intégré : rien à configurer, aucun mot de passe à saisir. Une <strong>archive scellée</strong> du salon (entrées et messages, chiffrée à la clé publique de l’enseignant, purgée après 90 jours) existe pour les cas graves : aucun identifiant technique (IP, adresse MAC) n’y figure, les navigateurs l’interdisent.</li>
 <li><strong>Sans réseau</strong>, tout le reste de l'application fonctionne localement, sur un seul appareil.</li>
 </ul>
 
@@ -571,6 +571,7 @@ article.act.gated .genact{display:none}
 </details>
 <details><summary>Qui peut lire mes propositions partagées ?</summary>
 <p>Uniquement les membres du salon qui connaissent le <strong>code salon</strong> (et l'enseignant, qui peut inspecter un salon et en écarter quelqu'un). Le relais de transmission ne stocke que du chiffré.</p>
+<p>De plus, à des fins de modération, chaque message partagé et chaque entrée dans un salon sont recopiés dans une <strong>archive scellée</strong>, chiffrée avec la clé publique de votre enseignant : lui seul peut la lire et, en cas de problème grave (propos blessants, menaces), la transmettre aux autorités compétentes. Aucune adresse IP ni adresse MAC n’est collectée (les navigateurs l’interdisent) ; seul un numéro aléatoire propre à ce navigateur accompagne vos messages. Cette archive est purgée au bout de 90 jours.</p>
 </details>
 <details><summary>Une proposition enregistrée peut-elle être supprimée ?</summary>
 <p>Non, par conception : chaque proposition datée reste la trace du chemin parcouru. Vous pouvez en revanche quitter un salon, basculer un éditeur en 🔒 Personnel, ou demander un nouvel énoncé (②).</p>
@@ -1404,7 +1405,7 @@ Interpréter : $|\lambda|\gt 1$ explique l'amplification observée, et l'argumen
 </style>
 <footer id="daBand">
  <span><strong>&copy; 2026 Yann Merdy</strong> &mdash; Tous droits r&eacute;serv&eacute;s</span>
- <span id="daVer">Version 1.20 &middot; mise &agrave; jour du 19/12/2026</span>
+ <span id="daVer">Version 1.21 &middot; mise &agrave; jour du 19/12/2026</span>
  <span>Utilisation libre &agrave; des fins &eacute;ducatives uniquement &middot; toute commercialisation du code et du contenu, totale ou partielle, est interdite</span>
  <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a>
  <button type="button" id="daBtn">&copy; Droits d&#39;auteur &amp; textes de loi</button>
@@ -1432,7 +1433,7 @@ Interpréter : $|\lambda|\gt 1$ explique l'amplification observée, et l'argumen
 <script>
 "use strict";
 /* APP version */
-var APP_VERSION = "1.20";
+var APP_VERSION = "1.21";
 var APP_UPDATED = "19/12/2026";
 /* filtres */
 (function(){
@@ -2807,6 +2808,49 @@ function syncPostTyp(salon,pack){
 function syncPull(salon,since){
  return fetch(SYNC.url+"?type=mexdefi&salon="+encodeURIComponent(salon)+"&since="+since,{method:"GET"}).then(function(r){return r.json();});
 }
+/* ---- v1.21 : sceau enseignant (copie scell\u00e9e de chaque salon : entr\u00e9es et propositions recopi\u00e9es, chiffr\u00e9es avec la cl\u00e9 PUBLIQUE RSA-4096 de l\u2019enseignant publi\u00e9e dans MEX_REINIT.json champ \"pk\" ; sans cl\u00e9 publi\u00e9e, AUCUN scell\u00e9 n\u2019est \u00e9mis ; \u00e9l\u00e8ves inform\u00e9s dans la FAQ de la page Le principe ; aucun identifiant technique (IP, MAC) : seul un num\u00e9ro al\u00e9atoire propre \u00e0 ce navigateur) ---- */
+var SEAL={key:null,_u:null,_pkin:null};
+SEAL.uid=function(){
+ try{
+  if(SEAL._u)return SEAL._u;
+  var u=null;try{u=localStorage.getItem("mex_uid_v1");}catch(e2){}
+  if(!u||!/^[0-9a-f]{32}$/.test(u)){var b=crypto.getRandomValues(new Uint8Array(16));u="";for(var i=0;i<16;i++)u+=("0"+b[i].toString(16)).slice(-2);try{localStorage.setItem("mex_uid_v1",u);}catch(e3){}}
+  SEAL._u=u;return u;
+ }catch(e){return "";}
+};
+SEAL.setPK=function(b64){
+ if(!b64||typeof b64!=="string"||b64.length<100)return;
+ if(SEAL._pkin===b64)return;
+ SEAL._pkin=b64;
+ try{localStorage.setItem("mex_pk_v1",b64);}catch(e){}
+ crypto.subtle.importKey("spki",unb64u(b64),{name:"RSA-OAEP",hash:"SHA-256"},false,["encrypt"]).then(function(k){SEAL.key=k;}).catch(function(){SEAL.key=null;});
+};
+SEAL.enc=function(obj){
+ if(!SEAL.key)return Promise.reject("nokey");
+ var iv=crypto.getRandomValues(new Uint8Array(12));
+ var data=new TextEncoder().encode(JSON.stringify(obj));
+ return crypto.subtle.generateKey({name:"AES-GCM",length:256},true,["encrypt"]).then(function(ak){
+  return crypto.subtle.encrypt({name:"AES-GCM",iv:iv},ak,data).then(function(ct){
+   return crypto.subtle.exportKey("raw",ak).then(function(raw){
+    return crypto.subtle.encrypt({name:"RSA-OAEP"},SEAL.key,new Uint8Array(raw)).then(function(wk){
+     return JSON.stringify({v:1,iv:b64u(iv),ek:b64u(new Uint8Array(wk)),ct:b64u(new Uint8Array(ct))});
+    });
+   });
+  });
+ });
+};
+SEAL.post=function(rec){
+ if(!SEAL.key)return;
+ try{
+  rec.u=SEAL.uid();if(!rec.d)rec.d=new Date().toLocaleString();
+  SEAL.enc(rec).then(function(env){
+   var fd=new FormData();fd.append("type","mexscelle");fd.append("salon",rec.salon||"-");fd.append("mdp","");fd.append("ct",env);
+   fetch(SYNC.url,{method:"POST",body:fd}).then(function(r){return r.json();}).catch(function(){});
+  }).catch(function(){});
+ }catch(e){}
+};
+try{var _pk0=null;try{_pk0=localStorage.getItem("mex_pk_v1");}catch(e0){}if(_pk0)SEAL.setPK(_pk0);}catch(e1){}
+
 /* ---- v1.16 : indicateur « quelqu'un écrit » (ping éphémère chiffré en cache du relais, jamais inscrit dans le fichier du salon, aucun texte en cours ne circule) ---- */
 var TYP={map:{},last:{},chk:0,iv:null};
 TYP.esc=function(x){return String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");};
@@ -2865,6 +2909,7 @@ REINIT.check=function(){
   if(!cmd)return;
   try{var pol0=(cmd.policy==="partage"||cmd.policy==="perso")?cmd.policy:"eleve";if(ZMODE.policy()!==pol0){ZMODE.setPolicy(pol0);ZMODE.apply();}}catch(eP){}
   try{SALONCTL.poll(cmd);}catch(eS){}
+  try{if(cmd.pk)SEAL.setPK(cmd.pk);}catch(eK){}
   var seen=0;try{seen=parseInt(localStorage.getItem("mex_reinit_v1")||"0",10)||0;}catch(e){}
   if(!(cmd.v>seen))return;
   if(!REINIT.matches(cmd))return;
@@ -3738,6 +3783,7 @@ DV.syJoin=function(salon,nom){
   DV.syStart();
   syncEnc(k,{k:"hello",n:nom}).then(function(pack){return syncPost(salon,pack);}).catch(function(){});
   DV.syPersist();DV.syRefresh();DV.syLeg();
+  SEAL.post({k:"j",salon:salon,n:nom,a:(DV.cur&&DV.cur.id)?DV.cur.id:"devoir",mode:"devoir"});
   alert("\ud83d\udd17 \u00c9diteur partag\u00e9 actif (salon "+salon+"). Vos propositions enregistr\u00e9es partiront chiffr\u00e9es ; celles de vos co\u00e9quipiers appara\u00eetront en couleur dans le m\u00eame \u00e9diteur. Tout l'historique du salon vous est envoy\u00e9 automatiquement \u00e0 la connexion, m\u00eame si vous arrivez en cours de route.");
  }).catch(function(){DV.sy=null;alert("Chiffrement indisponible (WebCrypto requis : navigateur r\u00e9cent).");});
 };
@@ -3993,6 +4039,7 @@ DV.handleClick=function(ev){
     o[k].push({d:new Date().toLocaleString(),txt:txt});
     DV.propSave(o);
     if(DV.sy&&DV.sy.on&&DV.sy.key&&ZMODE.shared("dv|"+k,1)){
+     SEAL.post({k:"p",salon:DV.sy.salon,key:k,n:DV.sy.name,a:(DV.cur&&DV.cur.id)?DV.cur.id:"devoir",t:txt,mode:"devoir"});
      syncEnc(DV.sy.key,{k:"p",key:k,t:txt,n:DV.sy.name,d:new Date().toLocaleString()})
       .then(function(pack){return syncPost(DV.sy.salon,pack);})
       .then(function(r2){if(!r2||!r2.ok)alert("\u26a0 Relais : proposition non transmise \u2014 r\u00e9essayez.");})
@@ -4123,6 +4170,7 @@ document.addEventListener("keydown",VR.onKey);
     syncState.iv=setInterval(syncPoll,2500);
     syncEnc(k,{k:"hello",n:nom}).then(function(pack){return syncPost(salon,pack);}).catch(function(){});
     syncPoll();legRender();syncBadges();syncPersist("defi");
+    SEAL.post({k:"j",salon:salon,n:nom,a:id,mode:"defi"});
     alert("🔗 Éditeur partagé actif (salon "+salon+"). Vos propositions enregistrées partiront chiffrées ; celles de vos coéquipiers apparaîtront en couleur dans le même éditeur. Tout l'historique du salon vous est envoyé automatiquement à la connexion, même si vous arrivez en cours de route.");
    }).catch(function(){syncState.on=false;alert("Chiffrement indisponible (WebCrypto requis : navigateur récent).");});
    });
@@ -4196,6 +4244,7 @@ document.addEventListener("keydown",VR.onKey);
  function sharedSaveZ(inst,qi,txt){
   if(!syncState.on||!syncState.key)return;
   var zq=(inst==="o")?qi:(inst+":"+qi);
+  SEAL.post({k:"p",salon:syncState.salon,q:zq,n:syncState.name,a:id,t:txt,mode:syncState.mode});
   syncEnc(syncState.key,{k:"p",q:zq,t:txt,n:syncState.name,d:new Date().toLocaleString()})
    .then(function(pack){return syncPost(syncState.salon,pack);})
    .then(function(r){if(!r||!r.ok)alert("⚠ Relais : proposition non transmise — réessayez.");})
@@ -4274,6 +4323,7 @@ document.addEventListener("keydown",VR.onKey);
      syncState.iv=setInterval(syncPoll,2500);
      syncEnc(k,{k:"hello",n:nom}).then(function(pack){return syncPost(salon,pack);}).catch(function(){});
      syncPoll();legRender();syncBadges();syncPersist("dist");
+     SEAL.post({k:"j",salon:salon,n:nom,a:id,mode:"dist"});
      alert("🔗 Éditeur partagé actif (salon "+salon+"). Vos propositions enregistrées partiront chiffrées ; celles de vos coéquipiers apparaîtront en couleur dans le même éditeur. Tout l'historique du salon vous est envoyé automatiquement à la connexion, même si vous arrivez en cours de route.");
     }).catch(function(){syncState.on=false;alert("Chiffrement indisponible (WebCrypto requis : navigateur récent).");});
     });

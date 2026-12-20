@@ -615,7 +615,7 @@ ul.qcan{list-style:none;margin:10px 0 0;padding:0;font-size:.87rem;}
 </style>
 <style id='mex-map-css'>
 /* v1.34/E2.9 : vues carte des origines + bibliothèque histoire (boutons vmap/vhst, sections mapview/histview) */
-#mapview{display:none;max-width:1100px;margin:0 auto;padding:0 16px 60px}
+#mapview{display:none;max-width:1100px;margin:0 auto;padding:0 16px 60px;position:relative}
 body[data-view="carte"] #mapview{display:block}
 body[data-view="carte"] #filtres,body[data-view="carte"] h2.phase,body[data-view="carte"] p.pdesc{display:none}
 .mktitle{margin:26px 0 4px;font-size:1.35rem;color:#12213c}
@@ -656,6 +656,22 @@ body[data-view="histoire"] #filtres,body[data-view="histoire"] h2.phase,body[dat
 .hlock{font-size:.75rem;color:#8a92a6;font-style:italic}
 /* v1.37 : bibliothèque sur la carte + boutons d'affichage */
 #mapview .mktogs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 2px}
+/* v1.42 : frontières, relief, zones et étiquette de survol */
+#mapview{position:relative}
+#mapview .hovz{pointer-events:all;fill:transparent;stroke:none}
+#mapview .brdA{stroke:#7d8ea3}
+#mapview .brdO{stroke:#a5713d}
+#mapview .relS{stroke:#8f7152}
+#mkhovbox{position:absolute;display:none;z-index:50;pointer-events:none;background:#fffdf5;border:1px solid #d9c8a4;border-radius:8px;padding:6px 10px;font-size:13px;color:#12213c;box-shadow:0 2px 10px rgba(18,33,60,.18);transform:translateX(-50%);max-width:240px}
+#mkhovbox .mkhovn{font-weight:600}
+#mkhovbox .mkhovo{font-style:italic;color:#a5713d;font-size:12px}
+#mapview .mksw{display:inline-block;width:26px;height:0;border-top:2px solid #7d8ea3;vertical-align:middle;margin-right:5px}
+#mapview .mkswd{display:inline-block;width:26px;height:0;border-top:2px dashed #a5713d;vertical-align:middle;margin-right:5px}
+#mapview .mkswr{display:inline-block;width:26px;height:6px;background:linear-gradient(180deg,#d9c8a4 0,#8f7152 100%);border-radius:2px;vertical-align:middle;margin-right:5px}
+@media print{#mkhovbox{display:none!important}}
+#mapview.no-fro .brdA{display:none}
+#mapview.no-fan .brdO{display:none}
+#mapview.no-rel .relS{display:none}
 #mapview .mktog{font:inherit;font-size:.82rem;border:1.5px solid #b7c8da;background:#f2f6fb;color:#1d3b55;border-radius:999px;padding:6px 13px;cursor:pointer;transition:background .15s}
 #mapview .mktog.on{background:#eaf2fb;border-color:#0d6aa8;font-weight:700}
 #mapview.no-orig .mb12{display:none}
@@ -1697,7 +1713,7 @@ Interpréter : $|\lambda|\gt 1$ explique l'amplification observée, et l'argumen
 </style>
 <footer id="daBand">
  <span><strong>&copy; 2026 Yann Merdy</strong> &mdash; Tous droits r&eacute;serv&eacute;s</span>
- <span id="daVer">Version 1.40 &middot; mise &agrave; jour du 20/12/2026</span>
+ <span id="daVer">Version 1.43 &middot; mise &agrave; jour du 20/12/2026</span>
  <span>Utilisation libre &agrave; des fins &eacute;ducatives uniquement &middot; toute commercialisation du code et du contenu, totale ou partielle, est interdite</span>
  <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a>
  <button type="button" id="daBtn">&copy; Droits d&#39;auteur &amp; textes de loi</button>
@@ -1725,7 +1741,7 @@ Interpréter : $|\lambda|\gt 1$ explique l'amplification observée, et l'argumen
 <script>
 "use strict";
 /* APP version */
-var APP_VERSION = "1.40";
+var APP_VERSION = "1.43";
 var APP_UPDATED = "20/12/2026";
 /* filtres */
 (function(){
@@ -1900,6 +1916,7 @@ var APP_UPDATED = "20/12/2026";
    Math exprimée en HTML/unicode (compatible sans MathJax).
 ============================================================ */
 "use strict";
+var MEXENS=false;/* drapeau : true uniquement dans l'édition enseignant dérivée */
 (function(){
 var R=function(a,b){return a+Math.floor(Math.random()*(b-a+1));};
 var pick=function(arr){return arr[R(0,arr.length-1)];};
@@ -2834,6 +2851,7 @@ var STKEY="mex_started_v1";
 function startedLoad(){try{return JSON.parse(localStorage.getItem(STKEY)||"{}");}catch(e){return {};}}
 function markStarted(id){var s=startedLoad();if(!s[id]){s[id]=1;try{localStorage.setItem(STKEY,JSON.stringify(s));}catch(e){}}}
 function visibleActs(){
+  if(MEXENS){var va={};for(var vi=1;vi<=42;vi++){va["a"+String(vi).padStart(2,"0")]="vis";}return va;}
   var done={};try{done=JSON.parse(localStorage.getItem("mex_activities_done")||"{}");}catch(e){done={};}
   var st=startedLoad();
   var vis={},next=null;
@@ -3475,7 +3493,7 @@ var CRATACT={a01:"Il manquait un nombre",a02:"Le miroir algébrique",a03:"Divise
 var CR={
  started:function(){var s={};try{s=JSON.parse(localStorage.getItem("mex_started_v1")||"{}");}catch(e){s={};}return s;},
  done:function(){var s={};try{s=JSON.parse(localStorage.getItem("mex_activities_done")||"{}");}catch(e){s={};}return s;},
- open:function(ch){var a=ch.after||"a01";return !!(CR.done()[a]||CR.started()[a]);},
+ open:function(ch){if(MEXENS)return true;var a=ch.after||"a01";return !!(CR.done()[a]||CR.started()[a]);},
  actLink:function(a){var n=parseInt(String(a).slice(1),10);return "Activité "+n+" \u00b7 "+(CRATACT[a]||"");},
  countDemos:function(){var ex=0,inx=0;CRDATA.forEach(function(ch){ch.secs.forEach(function(sc){if(String(sc.x).indexOf("\u270d")>=0)ex++;if(String(sc.x).indexOf("\ud83d\udd0e")>=0)inx++;});});return {ex:ex,inx:inx};},
  render:function(){
@@ -4131,7 +4149,7 @@ MAP.svg1=function(){
  s+="<rect x='0' y='0' width='993.75' height='492' fill='#cfe3f2' rx='10'></rect>";
  s+=MAP.grat(1);
  var i;for(i=0;i<MAPN.polys1.length;i++)s+=MAP.poly(MAPN.polys1[i]);
- s+=MAP.trop(1);
+ s+=MAP.trop(1);s+=MAP.relStroke(1);s+=MAP.brdLines(1);s+=MAP.brdOld(1);s+=MAP.hovZones(1);
  s+="<rect x='0.6' y='0.6' width='992.55' height='490.8' fill='none' stroke='#7b93ad' stroke-width='1.2' rx='10'></rect>";
  for(i=0;i<MAPN.nodes.length;i++){if(MAPN.nodes[i].band===1)s+=MAP.nd(MAPN.nodes[i],true);}
  return s+"</svg>";
@@ -4146,7 +4164,7 @@ MAP.svg2=function(){
  s+="<rect x='0' y='0' width='1200' height='718' fill='#cfe3f2' rx='10'></rect>";
  s+=MAP.grat(2);
  var i;for(i=0;i<MAPN.polys2.length;i++)s+=MAP.poly(MAPN.polys2[i]);
- s+=MAP.trop(2);
+ s+=MAP.trop(2);s+=MAP.relStroke(2);s+=MAP.brdLines(2);s+=MAP.brdOld(2);s+=MAP.hovZones(2);
  s+="<rect x='0.6' y='0.6' width='1198.8' height='716.8' fill='none' stroke='#7b93ad' stroke-width='1.2' rx='10'></rect>";
  for(i=0;i<MAPN.arr2.length;i++){var a=MAPN.arr2[i];if(!MAP.unl(a.f)||!MAP.unl(a.t))continue;s+="<path d='"+a.d+"' fill='none' stroke='"+MAPN.themes[a.th].col+"' stroke-width='2.4' opacity='.85' marker-end='url(#arr"+a.th+"2)'></path>";}
  for(i=0;i<MAPN.hubs.length;i++)s+=MAP.nd(MAPN.hubs[i],false);
@@ -4161,9 +4179,10 @@ MAP.render=function(){
  var i,nun=0;for(i=0;i<MAPN.nodes.length;i++){if(MAP.unl(MAPN.nodes[i].k))nun++;}
  var nc=0;for(i=0;i<MAPN.CAP.length;i++){if(MAP.hopen(MAPN.CAP[i].k,tr))nc++;}
  s+="<h2 class='mktitle'>🗺️ La carte des origines</h2>";
- s+="<p class='mkintro'>Chaque grande partie de l'année est née quelque part : un problème de partage à Bologne, sept ponts à Königsberg, des baguettes alignées en Chine. Les trois cartes, dessinées à la manière d'un atlas, montrent comment ces notions ont voyagé, et placent aussi les intellectuels de la bibliothèque des grands récits. <b>Cliquez sur un point</b> pour ouvrir sa fiche ou sa capsule. "+(ens?"Toutes les origines, tous les chemins et toutes les figures sont accessibles d'office.":("Les points gris se dévoilent au fil des activités : "+(nun===0?"aucune origine n'est encore révélée.":("<b>"+nun+" origine"+(nun>1?"s":"")+" sur 17</b> "+(nun>1?"sont déjà révélées.":"est déjà révélée."))))+" Les points violets et cyan des pionnières et des pionniers apparaissent au fil de la bibliothèque.")+"</p>";
- s+="<div class='mkleg'><span class='mkchip'><span class='mkdot2' style='background:#0d7ec2'></span>Nombres complexes</span><span class='mkchip'><span class='mkdot2' style='background:#157a3e'></span>Matrices et graphes</span><span class='mkchip'><span class='mkdot2' style='background:#b26a00'></span>Arithmétique</span><span class='mkchip'><span class='mkdot2' style='background:#8e24aa'></span>Pionnières</span><span class='mkchip'><span class='mkdot2' style='background:#0097a7'></span>Pionniers</span><span class='mkchip'><span class='mkdot2' style='background:#546e7a'></span>Chemins des idées</span><span class='mkchip'>\ud83d\udc46 Cliquez sur un point</span></div>";
- s+="<div class='mktogs'><button type='button' class='mktog' data-tog='orig'>🏛️ Origines des notions</button><button type='button' class='mktog' data-tog='fem'>👩‍🔬 Pionnières</button><button type='button' class='mktog' data-tog='hom'>👨‍🔬 Pionniers</button><button type='button' class='mktog' data-tog='chem'>➡️ Chemins des idées</button></div>";
+ s+="<p class='mkintro'>Chaque grande partie de l'année est née quelque part : un problème de partage à Bologne, sept ponts à Königsberg, des baguettes alignées en Chine. Les trois cartes, dessinées à la manière d'un atlas, montrent comment ces notions ont voyagé, et placent aussi les intellectuels de la bibliothèque des grands récits. <b>Cliquez sur un point</b> pour ouvrir sa fiche ou sa capsule. Survolez ou touchez un pays ou un ancien empire : une étiquette affiche son nom ; les frontières actuelles sont en trait plein, les anciennes en pointillés sépia, le relief des grandes chaînes est ombré à la manière des atlas. "+(ens?"Toutes les origines, tous les chemins et toutes les figures sont accessibles d'office.":("Les points gris se dévoilent au fil des activités : "+(nun===0?"aucune origine n'est encore révélée.":("<b>"+nun+" origine"+(nun>1?"s":"")+" sur 17</b> "+(nun>1?"sont déjà révélées.":"est déjà révélée."))))+" Les points violets et cyan des pionnières et des pionniers apparaissent au fil de la bibliothèque.")+"</p>";
+ s+="<div class='mkleg'><span class='mkchip'><span class='mkdot2' style='background:#0d7ec2'></span>Nombres complexes</span><span class='mkchip'><span class='mkdot2' style='background:#157a3e'></span>Matrices et graphes</span><span class='mkchip'><span class='mkdot2' style='background:#b26a00'></span>Arithmétique</span><span class='mkchip'><span class='mkdot2' style='background:#8e24aa'></span>Pionnières</span><span class='mkchip'><span class='mkdot2' style='background:#0097a7'></span>Pionniers</span><span class='mkchip'><span class='mkdot2' style='background:#546e7a'></span>Chemins des idées</span><span class='mkchip'>\ud83d\udc46 Cliquez sur un point</span><span class='mkchip'><span class='mksw'></span>Frontières actuelles</span><span class='mkchip'><span class='mkswd'></span>Frontières anciennes</span><span class='mkchip'><span class='mkswr'></span>Relief</span><span class='mkchip'>\ud83d\udc46 Survolez ou touchez un pays</span></div>";
+ s+="<div class='mktogs'><button type='button' class='mktog' data-tog='orig'>🏛️ Origines des notions</button><button type='button' class='mktog' data-tog='fem'>👩‍🔬 Pionnières</button><button type='button' class='mktog' data-tog='hom'>👨‍🔬 Pionniers</button><button type='button' class='mktog' data-tog='chem'>➡️ Chemins des idées</button><button type='button' class='mktog' data-tog='fro'>🌎 Frontières actuelles</button><button type='button' class='mktog' data-tog='fan'>⏳ Frontières anciennes</button><button type='button' class='mktog' data-tog='rel'>⛰️ Relief</button></div>";
+ s+="<div id='mkhovbox'></div>";
  s+="<div class='mkband mb12'><h3>1 \u00b7 Le berceau : d'où partent les notions</h3><p class='mkcap'>"+(ens?"Dix lieux de naissance sur une carte de type atlas, en projection Mercator (tracés côtiers simplifiés). La couleur rappelle le thème ; chaque point ouvre une fiche.":"Dix lieux de naissance sur une carte de type atlas, en projection Mercator (tracés côtiers simplifiés). La couleur rappelle le thème ; chaque point coloré ouvre une fiche, les gris attendent leur activité.")+"</p>"+MAP.svg1()+"</div>";
  s+="<div class='mkband mb12'><h3>2 \u00b7 La propagation mondiale</h3><p class='mkcap'>Sur la mappemonde Mercator, trois cheminements, simplifiés à dessein : en bleu, les complexes passent de l'Italie à l'Allemagne, puis à l'Irlande et aux États-Unis ; en ambre, l'arithmétique va d'Alexandrie à Bagdad, Toulouse, Göttingen et Boston ; en vert, les tableaux chinois et japonais rejoignent Londres, puis Stanford. Les petits points renvoient aux fiches du berceau. "+(ens?"Tous les chemins sont tracés d'office.":"Une flèche apparaît quand ses deux extrémités sont révélées.")+"</p>"+MAP.svg2()+"</div>";
  s+="<div class='mkband mb3'><h3>3 \u00b7 La bibliothèque des grands récits sur la carte</h3><p class='mkcap'>Les quarante-sept intellectuels de la bibliothèque des grands récits, placés aux lieux qui les ont vus naître ou travailler : pionnières en violet, pionniers en cyan. Les flèches grises tracent, quand elles sont documentées, le chemin de propagation de leurs idées. Chaque point ouvre la capsule du personnage, avec ses sources. "+(ens?"Tout est dévoilé d'office.":(nc===0?"Aucune figure n'est encore révélée.":"<b>"+nc+" figures sur 47</b> déjà révélées ; les points gris attendent leur activité."))+"</p>"+MAP.svg3()+"</div>";
@@ -4192,6 +4211,9 @@ MAP.wire=function(){
   var c=ev.target&&ev.target.closest?ev.target.closest("[data-cap]"):null;
   if(c){ev.preventDefault();try{PBLH.show(c.getAttribute("data-cap"));}catch(e){}}
  });
+ el.addEventListener("pointermove",function(ev){MAP.hovMove(ev);});
+ el.addEventListener("pointerdown",function(ev){MAP.hovMove(ev);});
+ el.addEventListener("pointerleave",function(ev){MAP.hovHide();});
  MAP.wired=true;
 };
 MAP.show=function(k){
@@ -4320,6 +4342,178 @@ MAPN.CAPARR=[
  {k:"robinson",cv:14,pts:[[-117.16,32.72,"San Diego"],[-122.27,37.87,"Berkeley"]]},
  {k:"ross",cv:12,pts:[[-94.95,35.50,"Park Hill"],[-118.31,34.18,"Burbank"]]}
 ];
+/* v1.42 : données géographiques (frontières actuelles, anciens empires, zones de survol, relief) */
+MAPN.BRD=[
+{b:1,pts:[[-1.6,43.4],[-0.7,42.9],[0.7,42.7],[2.1,42.4],[3,42.5]]},
+{b:1,pts:[[7.6,43.8],[6.9,44.4],[6.8,45.2],[7.4,45.9]]},
+{b:1,pts:[[2.55,51.05],[4.15,50.35],[5.85,49.55],[6.4,49.2],[6.35,48.3],[7.6,47.6],[7.6,47.25]]},
+{b:1,pts:[[13.9,48.6],[12.1,49],[12.4,49.5],[13.2,50.2],[14.6,50.9],[15,50.45]]},
+{b:1,pts:[[14.6,51],[14.85,52.3],[15,52.9],[14.6,53.3],[14.15,53.9]]},
+{b:1,pts:[[15,50.45],[16.5,50.4],[17.8,50.25],[18.85,49.52]]},
+{b:1,pts:[[18.85,49.52],[19.5,49.4],[20.9,49.3],[22.6,49.1]]},
+{b:1,pts:[[22.8,54.4],[23.5,52.7],[23.6,51.4],[24,50.4],[23.5,49.1],[22.6,49.1]]},
+{b:1,pts:[[13.2,47.7],[12.1,47.5],[11,47.3],[10.1,47.3],[9,47.6]]},
+{b:1,pts:[[10.5,47],[11.7,47],[12.4,47.1],[13.9,46.6],[14.5,46.4]]},
+{b:1,pts:[[14.5,45.9],[16.4,46.4],[18.4,45.6],[19.4,45.3]]},
+{b:1,pts:[[22.1,46.2],[22.8,47.6],[24.2,47.9],[25.1,47.4]]},
+{b:1,pts:[[22.6,44.1],[24.2,43.7],[25.6,43.7],[27,43.8],[27.9,44.1],[28.6,44.1]]},
+{b:1,pts:[[22.55,49.1],[22.6,48.8],[22.2,48.4]]},
+{b:1,pts:[[23.6,51.4],[24.5,51.6],[25.8,51.8],[28,51.6],[30.5,51.3],[31.6,52.1],[31.7,53.2]]},
+{b:1,pts:[[31.7,53.2],[34.4,52.1],[35.6,51.2],[38,50.1],[40.1,49.6],[40.2,48.9]]},
+{b:1,pts:[[26.5,60.5],[28.2,61],[29.8,61.6],[30.3,62.5],[30,64],[29.4,65.3],[28.9,66]]},
+{b:1,pts:[[12,65.5],[13.2,65],[14.5,64.5],[15.7,63.5],[16.8,62.5],[17.5,61.5],[17,60.5],[16,59.5],[14.5,58.9]]},
+{b:1,pts:[[21.4,60],[22.8,60.3],[24.1,61.2],[23.5,62.4],[22.7,63.6],[21.5,64.7],[20.6,65.8]]},
+{b:1,pts:[[-8.2,42.1],[-7,41.9],[-6.5,41.6],[-6.9,41],[-6.8,40.3],[-7.3,39.7],[-7.5,39],[-7,38.2],[-7.9,37.1]]},
+{b:1,pts:[[47,50.4],[51,51.5],[54,51.5],[55,53.2],[56,54.2],[58,54.8],[59.5,54],[61.5,52.5],[61,51.2],[58.5,51.2],[55,51],[52.3,51.5],[50.2,51.4],[47,51.2]]},
+{b:1,pts:[[40,43.5],[41.5,43.6],[43.5,43.9],[44.8,43.5],[46.5,44],[47.5,44.2]]},
+{b:1,pts:[[44.3,37.9],[44.8,38.4],[44.4,39.2],[44.2,39.7]]},
+{b:1,pts:[[45.4,35.9],[46,36.2],[46.4,36.9],[46.1,37.4],[45.5,37.7]]},
+{b:1,pts:[[60.9,29.9],[61.3,31],[60.6,31.5],[60.5,32.2],[60.9,33.5],[60.5,34.2],[61.2,35.6],[61.6,36.6],[60.9,37.5],[60.5,38.4]]},
+{b:1,pts:[[71,24],[70.1,25],[70.3,26],[69.9,27.5],[71,28.5],[72.9,29],[74.6,29.9],[75.3,31],[74.5,32],[75,33.2],[74.2,34.5],[73.9,35.5],[74.5,36.9],[75,37.2]]},
+{b:1,pts:[[75,37.2],[78,36],[79,35.5],[81,35],[83,34.5],[85,34.5],[87,34],[88,33.5],[89,32.8],[91,32.5],[93,32.2],[95,31.5],[96.5,30],[97,28.3]]},
+{b:1,pts:[[92.3,25],[92,23.6],[91.2,23.7],[89.1,22.1],[88.7,24.3],[88.1,24.7],[88.9,25.3],[89.1,26.3],[89.8,26.2]]},
+{b:1,pts:[[92.3,25],[93.5,23.9],[94.5,23.2],[94.2,22],[93.3,21.2],[92.6,21.9],[92.3,22.6]]},
+{b:1,pts:[[87.8,49],[91.5,47.9],[95,47.9],[96.5,46.7],[100,45.2],[101.8,45.2],[103.8,44.2],[105,44.3],[107.5,45],[110,45],[111.9,45.1],[115,45.4],[116.7,46.4],[117.5,47.7],[119,47.9],[119.9,46.7]]},
+{b:1,pts:[[117.8,47.7],[119.3,48],[119.9,46.7],[121,47.7],[123,47.7],[125,48.1],[127.5,49.2],[130.7,48.9],[133.1,45.1],[134.7,45.1],[134.5,44],[131,42.9],[130.6,42.4],[131.8,42.2]]},
+{b:1,pts:[[124.4,40],[125.2,40.5],[126.9,41.6],[128,41.4],[128.4,42],[129.7,42.4],[130.7,42.3]]},
+{b:1,pts:[[-2.2,35.1],[-1.5,34.7],[-1.2,33.9],[-2,32.6],[-1.1,32.2],[-1.2,31.4],[-1.5,30.5],[-1.9,29.8],[-3,29.2]]},
+{b:2,pts:[[-123,49],[-95.15,49],[-82.4,45],[-79,43.3],[-76.4,44],[-70,45.3],[-67.8,47.1]]},
+{b:2,pts:[[-117.1,32.5],[-114.8,32.5],[-111,31.3],[-108.2,31.3],[-106.5,31.8],[-103,29],[-99.5,26.4],[-97.1,25.9],[-97.4,24.5]]},
+{b:2,pts:[[-68.6,-52],[-70.5,-50],[-71.5,-46.5],[-72,-42],[-71.5,-37],[-70.5,-33.5],[-70,-27],[-68.5,-22],[-67,-17.5]]},
+{b:2,pts:[[-64.6,-22.4],[-62.6,-22.2],[-61.7,-24],[-60.2,-23.8],[-58.5,-24],[-57.6,-25.2],[-56,-27.3],[-55.7,-28.5],[-57.6,-30.2],[-55.6,-31.5],[-57.5,-33.9],[-57.3,-34.6],[-58.4,-34]]},
+{b:2,pts:[[87.8,49],[96.5,46.7],[104,49.9],[117.8,47.7]]},
+{b:2,pts:[[68.2,23.8],[70.1,25],[71,28.5],[74.6,29.9],[75.3,31],[74.5,32.5],[75,34],[74,35.5],[75,37]]},
+{b:2,pts:[[75,37],[79,35],[83,34.5],[87,34],[91,32.5],[95,31],[97.3,28.2]]},
+{b:2,pts:[[24.9,22],[36.5,22]]},
+{b:2,pts:[[47,50.5],[55,51.5],[60,51.5],[62,53.5],[58,55],[53,51.5],[48.5,50.5]]},
+{b:2,pts:[[141,-1],[141,-9.1]]}
+];
+MAPN.BRDO=[
+{k:"roman",b:1,pts:[[-4,36],[-2,36.2],[0.2,36.5],[3,36.8],[6,37],[8.6,37],[10.5,36.8],[12.5,37.5],[14.5,38],[15.5,40],[16,41.9],[18.5,40.5],[20,39.8],[23.5,40.5],[26,41.2],[27.5,42],[28,43.5],[28.6,44.2],[27,44.2],[23.5,44.2],[22.6,44.8],[21.5,46],[19.5,47.5],[17,48.2],[15,48.5],[13.5,48.3],[12,47.4],[10.5,46.8],[9,45.7],[7.5,44.3],[6,43.2],[3,43],[0.5,42.7],[-1.5,43],[-4,43.3],[-4,41],[-5.5,39],[-7,37.5],[-4,36]],n:"Empire romain (an 117)",o:"aujourd'hui : France, Espagne, Italie, Balkans, Turquie, Maghreb"},
+{k:"abbasid",b:1,pts:[[33,31],[34.5,31.3],[36,33],[36.5,36],[38,37.5],[42,37.5],[45,39.5],[48,38],[54,37],[60,36.5],[64,36],[68,37.5],[71.5,39.5],[73,34],[71,28.5],[67,24.5],[62,25.5],[57.8,25.5],[52,22.5],[48,29],[44.5,30.5],[42,32],[39,33],[36,33],[34.5,31.3],[33,31]],n:"Califat abasside (~825)",o:"aujourd'hui : Irak, Iran, Levant, Égypte, Asie centrale"},
+{k:"ottoman",b:1,pts:[[19.5,47.8],[22.5,47.5],[23,44],[26.5,44.2],[28,43.4],[30,42],[33,41.9],[36.5,41.5],[40,41],[43,40.5],[45.5,39],[46.5,38.5],[44.5,37.5],[40,37],[37,36.8],[36,36],[34.8,34.5],[35.5,32.5],[34.5,31.4],[32.3,31.2],[33,29.5],[34.5,27],[33,24],[31.5,22],[25,22],[25,31.6],[23,32.2],[19.5,30.5],[15.5,31.2],[13,33.5],[10.5,35.5],[10,37],[13,38.5],[15.5,40],[17,42.5],[19,42.5],[19.5,47.8]],n:"Empire ottoman (~1550)",o:"aujourd'hui : Turquie, Balkans, Égypte, Proche-Orient, Maghreb"},
+{k:"prussia",b:1,pts:[[9.5,54.5],[14.5,54.4],[16.5,54.4],[19,54.4],[22.6,54.4],[22.8,54],[20.5,53.5],[19.5,52.7],[18.5,52.3],[17,52.5],[15,52.4],[14.6,53.3],[14.15,53.9],[12,54.2],[11,54],[9.5,54.5]],n:"Prusse (~1736)",o:"aujourd'hui : Allemagne, Pologne, Russie (Kaliningrad)"},
+{k:"han",b:1,pts:[[74,40],[80,42],[90,42.5],[100,42.5],[104,41.5],[110,40.5],[114,39.5],[119,40],[122,39.5],[121.5,37],[119,34.5],[117,31],[114,27.5],[112,25.5],[110,21],[108,21.5],[106,22.5],[103,25],[101,27],[98,28],[97,30],[97.5,33],[97,36],[95,38.5],[92,39.5],[88,40.5],[85,42],[80,42.5],[74,40]],n:"Empire des Han (~100)",o:"aujourd'hui : Chine"},
+{k:"andalus",b:1,pts:[[-8.9,43],[-4.5,43.4],[-1.5,43.4],[0.9,41],[3.2,41.9],[0.6,38.9],[-0.3,38.7],[-2.2,36.7],[-5.6,36],[-7,37],[-7.4,37.8],[-7,38.9],[-8.7,40.2],[-9,41.6],[-8.9,43]],n:"al-Andalus (711-1492)",o:"aujourd'hui : Espagne, Portugal"},
+{k:"mali",b:1,pts:[[-12,14],[-11.5,12],[-11,10.5],[-8,10.2],[-5,10],[-4,10.5],[-4,12.5],[-4.5,14.5],[-4.5,16],[-6,16.5],[-9,16],[-11,15],[-12,14.5],[-12,14]],n:"Empire du Mali (~1300)",o:"aujourd'hui : Mali, Sénégal, Guinée"},
+{k:"abyss",b:1,pts:[[34.5,10],[36,10.3],[38,10.6],[40,10.9],[42,11.5],[44,12],[46,13.2],[48,12],[45,11.5],[41.5,10.8],[38,10.3],[35,10],[34.5,10]],n:"Abyssinie (~1500)",o:"aujourd'hui : Éthiopie, Érythrée"},
+{k:"urss",b:2,pts:[[28,60],[28,66],[30,70],[33,69.5],[40,66],[46,68],[55,68.5],[60,70],[70,73],[80,73.5],[90,75],[100,76.5],[105,77],[112,76],[120,73.5],[130,72],[140,72],[150,70],[160,69.5],[170,69],[178,68],[178,64],[170,62],[163,58],[160,55],[157,51.5],[155,50],[150,59],[142,53],[135,49],[130,45],[125,43],[118,42.5],[115,45],[108,49],[104,50.5],[97,51],[90,50.5],[85,50.5],[80,51],[76,54],[73,54],[70,55],[68,56],[64,56.5],[60,56],[56,53],[51,52.5],[48.5,50.5],[47,45],[45,42],[40,43.5],[38,44.5],[35,45],[33,45.5],[33,48],[30,48.5],[28.5,50],[28,60]],n:"URSS (1922-1991)",o:"aujourd'hui : Russie et 14 républiques devenues indépendantes en 1991"}
+];
+MAPN.HOV=[
+{k:"fr",b:1,pts:[[-1.8,43.2],[-1.2,46],[-2.5,47.5],[-1.8,48.6],[2.6,51.05],[5.85,49.55],[6.4,49.2],[7.6,47.6],[6,46.2],[7.4,45.9],[6.8,45.2],[7.6,43.8],[3,43]],n:"France"},
+{k:"es",b:1,pts:[[-8.9,43],[-4.5,43.4],[-1.6,43.4],[3.2,42.3],[0.9,41],[-0.3,38.7],[-2.2,36.7],[-5.6,36],[-7.4,37],[-6.8,38.9],[-8.7,40.2],[-9,41.6]],n:"Espagne"},
+{k:"pt",b:1,pts:[[-8.9,42.1],[-6.5,41.6],[-6.9,41],[-6.8,40.3],[-7.3,39.7],[-7.5,39],[-7,38.2],[-7.9,37.1],[-8.9,37],[-8.8,38.9],[-8.7,40.2],[-8.9,41.6]],n:"Portugal"},
+{k:"it",b:1,pts:[[6.8,45.2],[7.4,45.9],[10.5,46.8],[12.4,47.1],[13.9,46.6],[14.6,45.7],[13.9,45],[12.4,44.2],[13.9,42],[16,41.9],[18.6,40.1],[16.1,37.9],[15.6,40],[13,41.2],[10.2,42.8],[7.6,43.8]],n:"Italie",o:"dans l'Antiquité : Empire romain"},
+{k:"de",b:1,pts:[[6.4,49.2],[6.35,48.3],[7.6,47.6],[9,47.6],[10.1,47.3],[12.1,47.5],[13.9,48.6],[15,50.45],[14.6,51],[14.15,53.9],[11,54],[9,54.5],[7.2,53.7],[6.85,52.4],[6.1,51.8],[6.4,49.9]],n:"Allemagne"},
+{k:"be",b:1,pts:[[2.55,51.05],[3.4,51.4],[4.4,51.5],[5.85,51.1],[6.4,50.2],[5.85,49.55],[4.15,50.35],[3.2,50.8]],n:"Belgique"},
+{k:"nl",b:1,pts:[[3.4,51.4],[4.3,51.5],[5.2,51.4],[6.1,51.8],[6.85,52.4],[7,53.2],[6.2,53.3],[4.8,52.9],[4.3,52.2],[3.6,51.7]],n:"Pays-Bas"},
+{k:"ch",b:1,pts:[[6,46.2],[7.4,45.9],[8.6,46],[9.6,46.4],[10.5,46.8],[9,47.6],[7.6,47.6],[6.4,47.4]],n:"Suisse"},
+{k:"at",b:1,pts:[[9,47.6],[10.1,47.3],[12.1,47.5],[13.2,47.7],[13.9,46.6],[14.5,46.4],[15.1,46.5],[16.4,46.4],[16.5,47.4],[17.1,48],[16.5,48.6],[14.6,48.6],[12.1,49],[10.5,46.8],[9.6,46.4]],n:"Autriche"},
+{k:"pl",b:1,pts:[[14.6,51],[15,50.45],[16.5,50.4],[18.85,49.52],[22.6,49.1],[23.6,51.4],[23.5,52.7],[22.8,54.4],[16.5,54.4],[14.6,53.3],[14.85,52.3]],n:"Pologne"},
+{k:"cz",b:1,pts:[[12.1,49],[12.4,49.5],[13.2,50.2],[14.6,50.9],[18.85,49.52],[20.9,49.3],[22.6,49.1],[19,48.6],[15,49],[13.9,48.6]],n:"Tchéquie"},
+{k:"sk",b:1,pts:[[17.1,48],[18.85,49.52],[22.6,49.1],[22.6,48.9],[22.2,48.4],[18.9,48.4],[17.8,48.9]],n:"Slovaquie"},
+{k:"hu",b:1,pts:[[16.4,46.4],[15.1,46.5],[16.1,47.7],[17.1,48],[18.9,48.4],[22.1,48.4],[22.1,46.2],[21.5,46.2],[18.4,45.6],[17,46]],n:"Hongrie"},
+{k:"ro",b:1,pts:[[22.1,46.2],[22.1,48.4],[24.2,47.9],[26.6,47.8],[28.6,47.9],[29.6,46.3],[28.6,44.1],[27,43.8],[24.2,43.7],[22.6,44.1],[20.7,44.9]],n:"Roumanie",o:"autrefois : Dacie"},
+{k:"bg",b:1,pts:[[22.6,44.1],[28.6,44.1],[28,43.8],[26.5,43.3],[25,41.9],[22.9,41.4],[22.4,42.6],[24.2,43.7],[22.6,44.1]],n:"Bulgarie"},
+{k:"gr",b:1,pts:[[20.7,40],[22.4,42.6],[22.9,41.4],[25,41.9],[26.5,43.3],[28,43.8],[26.3,41.7],[24.5,40.5],[23,38],[22.5,36.4],[21,37],[19.3,39]],n:"Grèce",o:"dans l'Antiquité : cités-États"},
+{k:"tr",b:1,pts:[[26,40],[28,41.9],[33,42],[36.5,41.5],[40,41],[43,40.5],[44.5,39.5],[44.5,37.5],[42,37.2],[38,36.7],[36,36],[34.8,34.5],[32.5,36.2],[30.5,36.3],[28,36.7],[26.5,38.4]],n:"Turquie",o:"autrefois : Empire ottoman"},
+{k:"ua",b:1,pts:[[22.1,48.4],[23.6,51.4],[31.6,52.1],[31.7,53.2],[35.6,51.2],[40.1,49.6],[40.2,48.9],[38,47.9],[36.6,47.9],[33.6,46.1],[30,46.4],[28.6,47.9],[29.6,45.3],[26.6,45.3],[24.2,47.9],[22.1,46.2]],n:"Ukraine"},
+{k:"by",b:1,pts:[[23.6,51.4],[31.6,52.1],[31.7,53.2],[31,54.2],[30.5,55.3],[29,55.8],[26.5,55.3],[25.5,54.2],[24.4,53.9],[23.5,52.7]],n:"Biélorussie"},
+{k:"lt",b:1,pts:[[21,55.3],[23.5,54.4],[24.4,53.9],[25.5,54.2],[26.5,55.3],[26,56],[24.5,56],[23,56.4],[21,56]],n:"Lituanie"},
+{k:"lv",b:1,pts:[[21,56],[23,56.4],[24.5,56],[26,56],[27.5,55.7],[28,56.1],[27.5,57.5],[25.5,58.1],[23.5,58.4],[21.5,57.4],[21,56.5]],n:"Lettonie"},
+{k:"ee",b:1,pts:[[23.5,58.4],[25.5,58.1],[27.5,57.5],[28,58.5],[27.5,59.5],[26,59.6],[24.5,59.5],[23.5,59]],n:"Estonie"},
+{k:"se",b:1,pts:[[11.1,58.4],[12.5,56.2],[14.5,55.4],[16.5,56.2],[19,59],[17.5,61.5],[19,63.5],[20.6,65.8],[23.5,65.8],[25.5,65.3],[23.5,62.4],[21.4,60],[17.5,61.5],[16.5,59],[14.5,58.75],[11.3,59.2]],n:"Suède"},
+{k:"no",b:1,pts:[[4.6,58.4],[7,57.9],[11.1,58.4],[12.3,66],[16,66],[17.5,61.5],[15.5,58.9],[12.5,56.2],[9,58.6],[5.5,58.6]],n:"Norvège"},
+{k:"fi",b:1,pts:[[21.4,60],[21.4,64.7],[23.5,65.8],[20.6,65.8],[28.9,66],[28.9,63.5],[26.5,60.5],[23.5,59.9],[21,60]],n:"Finlande"},
+{k:"dk",b:1,pts:[[8.1,55],[8.6,57.6],[10.6,57.7],[12.6,56.1],[10,54.7],[8.4,54.9],[8.1,55]],n:"Danemark"},
+{k:"uk",b:1,pts:[[-5.7,50],[-3.1,51.2],[-4.8,53.5],[-3,55],[-5,56],[-6,58.4],[-1.8,57.5],[-0.5,54.5],[-2.5,53.3],[-5.3,51.6]],n:"Royaume-Uni"},
+{k:"ie",b:1,pts:[[-10.5,51.4],[-6,52],[-6,54.1],[-8,55.3],[-10,54.2],[-9.8,53.1],[-10.5,51.4]],n:"Irlande"},
+{k:"ma",b:1,pts:[[-2.2,35.1],[-1.5,34.7],[-2,32.6],[-1.2,31.4],[-3,29.2],[-4.8,30.4],[-8.7,28.7],[-8.7,32],[-10.5,31.5],[-9.8,32.6],[-8.7,34.1],[-6,35.8],[-2.2,35.1]],n:"Maroc",o:"au Moyen Âge : Empire almoravide"},
+{k:"dz",b:1,pts:[[-2.2,35.1],[-0.5,36.5],[3,36.8],[6,37],[8.1,37.3],[8.6,34],[9.9,32.5],[9.5,30],[11.5,24],[8,19.1],[4.2,19.1],[-1.5,22],[-4.8,28.7],[-8.7,28.7],[-8.7,32],[-10.5,31.5],[-9.8,32.6],[-8.7,34.1],[-6,35.8],[-2.2,35.1]],n:"Algérie",o:"autrefois : Numidie, puis Algérie française"},
+{k:"tn",b:1,pts:[[8.1,37.3],[11,37.1],[11.6,33.6],[10.2,33],[8.5,33.8],[7.6,35],[8.1,37.3]],n:"Tunisie",o:"dans l'Antiquité : Carthage"},
+{k:"ly",b:1,pts:[[9.5,30],[9.9,32.5],[9.3,34],[10.3,36.2],[11,36.9],[15.2,32.4],[25,31.6],[25,22],[11.5,24],[9.5,30]],n:"Libye"},
+{k:"eg",b:1,pts:[[25,31.6],[25,22],[36.5,22],[34.5,28],[33,31.2],[25,31.6]],n:"Égypte",o:"dans l'Antiquité : Égypte des pharaons"},
+{k:"sy",b:1,pts:[[36,36],[38,36.7],[42,37.2],[42.5,34],[40,32],[36.5,32.4],[35.5,33.9],[35.9,35.6],[36,36]],n:"Syrie"},
+{k:"iq",b:1,pts:[[42.5,37.2],[45.5,39],[46.5,38.5],[45.4,35.9],[46.4,36.9],[47.5,34.5],[46.1,33],[44.5,30.5],[42,32],[38,33],[38,36.7]],n:"Irak",o:"autrefois : Mésopotamie"},
+{k:"ir",b:1,pts:[[44.3,37.9],[44.8,38.4],[44.2,39.7],[48,38],[54,37],[60.5,38.4],[61.6,36.6],[61.2,35.6],[60.5,34.2],[57.8,25.5],[52,27.5],[48,29],[46.4,36.9],[45.4,35.9],[44.3,37.9]],n:"Iran",o:"autrefois : Perse"},
+{k:"sa",b:1,pts:[[34.5,28],[36.5,29.5],[39,32.5],[42,34.5],[46.5,38],[50,23],[55.6,22.5],[52,19],[47.5,17],[43.5,17.3],[39,21],[36.5,25],[34.5,28]],n:"Arabie saoudite"},
+{k:"af",b:1,pts:[[60.5,34.2],[60.9,33.5],[61.2,35.6],[61.6,36.6],[71,38.5],[74.5,37.2],[74,35.5],[71.3,34],[71,31.5],[69,32.5],[69.9,34.5],[66.5,37.5],[64.5,38],[61.2,35.6]],n:"Afghanistan"},
+{k:"pk",b:1,pts:[[71,24],[70.1,25],[69.9,27.5],[71,28.5],[74.6,29.9],[75.3,31],[74.5,32],[75,33.2],[74.2,34.5],[74,35.5],[71.3,36.8],[69,34.5],[69,32.5],[71,31.5],[70.3,26]],n:"Pakistan"},
+{k:"in",b:1,pts:[[71,24],[68.2,23.8],[72.9,19],[75.5,10],[77.5,10],[80.3,13.4],[80,22],[88.1,24.7],[89.1,26.2],[92.3,25],[92.3,22.6],[94.5,23.2],[97,28.3],[96.5,30],[95,31.5],[89,32.8],[87,34],[81,35],[75,37.2],[74.5,36.9],[75,33.2],[74.6,29.9],[71,28.5],[69.9,27.5],[70.1,25]],n:"Inde"},
+{k:"cn",b:1,pts:[[74,38],[80,42],[90,42.5],[104,41.5],[114,39.5],[119,40],[122,39.5],[121.5,37],[119,34.5],[117,31],[114,27.5],[112,25.5],[110,21],[108,21.5],[106,22.5],[103,25],[101,27],[98,28],[97,30],[97.5,33],[97,36],[95,38.5],[92,39.5],[85,42],[80,42.5],[74,40]],n:"Chine",o:"autrefois : Empire des Han"},
+{k:"mn",b:1,pts:[[87.8,49],[91.5,47.9],[96.5,46.7],[100,45.2],[103.8,44.2],[107.5,45],[111.9,45.1],[116.7,46.4],[117.5,47.7],[119,47.9],[119.9,46.7],[119.9,51],[114,49.5],[108,49],[104,50.5],[97,51],[90,50.5],[87.8,49]],n:"Mongolie",o:"au XIIIe siècle : Empire mongol"},
+{k:"jp",b:1,pts:[[129.5,31],[130.5,33.5],[135,34],[137,34.6],[139,35],[141,38],[141.5,40.5],[140.5,43],[143.5,44],[145.5,43.5],[142.5,41.5],[141.5,39],[139.5,35.5],[136.5,34.5],[132,32.5],[130,31]],n:"Japon"},
+{k:"kp",b:1,pts:[[124.4,40],[125.2,40.5],[126.9,41.6],[128.4,42],[129.7,42.4],[130.7,42.3],[130.6,41],[129.5,40],[128,39.5],[126.5,38.5],[125,38.5],[124.6,39.5]],n:"Corée du Nord"},
+{k:"kr",b:1,pts:[[126.5,38.5],[125,38.5],[124.6,39.5],[126,38],[127.5,37],[129,36],[129.5,35.5],[128,34.5],[126.5,34.5],[126,36],[126.5,38.5]],n:"Corée du Sud"},
+{k:"bd",b:1,pts:[[92.3,25],[92,23.6],[91.2,23.7],[89.1,22.1],[88.7,24.3],[88.1,24.7],[88.9,25.3],[89.1,26.3],[89.8,26.2],[92.3,25]],n:"Bangladesh"},
+{k:"us",b:2,pts:[[-124.7,48.4],[-123,49],[-95.15,49],[-82.4,45],[-79,43.3],[-70,45.3],[-67.8,47.1],[-67.1,45.2],[-70,41.5],[-74,40.5],[-76,35],[-81,31],[-80.5,25.5],[-82.7,28],[-85.5,30],[-90,29],[-97.4,24.5],[-99.5,26.4],[-103,29],[-106.5,31.8],[-108.2,31.3],[-111,31.3],[-114.8,32.5],[-117.1,32.5],[-120.5,34.5],[-124.2,40],[-124.7,48.4]],n:"États-Unis"},
+{k:"ca",b:2,pts:[[-123,49],[-95.15,49],[-82.4,45],[-79,43.3],[-76.4,44],[-70,45.3],[-67.8,47.1],[-64,48],[-60,47],[-56,51.5],[-64.5,60],[-68,60],[-78,62],[-80,66],[-85,68],[-95,70],[-105,70],[-115,71],[-125,70],[-133,69.5],[-141,69.5],[-141,60],[-130,55],[-123,49]],n:"Canada"},
+{k:"mx",b:2,pts:[[-117.1,32.5],[-114.8,32.5],[-111,31.3],[-108.2,31.3],[-106.5,31.8],[-103,29],[-99.5,26.4],[-97.1,25.9],[-97.4,24.5],[-95,19],[-92,18.5],[-88.5,21.5],[-87,21],[-92,14.5],[-96,16],[-105,20],[-110,24],[-114.5,28],[-117.1,32.5]],n:"Mexique"},
+{k:"gt",b:2,pts:[[-92.2,14.5],[-89,15],[-88.2,16],[-88.3,17.8],[-89.2,17.8],[-91,16.5],[-92.2,14.5]],n:"Guatemala"},
+{k:"cu",b:2,pts:[[-84.9,21.9],[-84,22.5],[-79,22.5],[-74.1,20.2],[-77.5,20],[-84,22],[-84.9,21.9]],n:"Cuba"},
+{k:"br",b:2,pts:[[-64.6,-22.4],[-58.4,-34],[-53.5,-33.5],[-48.5,-25.5],[-44.5,-23],[-39,-17.5],[-35,-8],[-44.5,-2.5],[-49.5,0],[-60,5],[-67,1],[-70,-9],[-73,-15],[-70.5,-20],[-64.6,-22.4]],n:"Brésil"},
+{k:"ar",b:2,pts:[[-67,-17.5],[-64.6,-22.4],[-58.4,-34],[-57.5,-33.9],[-55.6,-31.5],[-57.6,-30.2],[-56,-27.3],[-57.6,-25.2],[-58.5,-24],[-61.7,-24],[-62.6,-22.2],[-64.6,-22.4],[-68.5,-22],[-70,-27],[-70.5,-33.5],[-71.5,-37],[-72,-42],[-71.5,-46.5],[-70.5,-50],[-68.6,-52],[-73.5,-52],[-73,-45],[-71,-38],[-69.5,-31],[-67,-24],[-67,-17.5]],n:"Argentine"},
+{k:"cl",b:2,pts:[[-68.6,-52],[-70.5,-50],[-71.5,-46.5],[-72,-42],[-71.5,-37],[-70.5,-33.5],[-70,-27],[-68.5,-22],[-70.5,-20],[-73,-15],[-71.5,-10],[-70.5,-2],[-70,-52],[-73.5,-52],[-68.6,-52]],n:"Chili"},
+{k:"pe",b:2,pts:[[-81.3,-6],[-79,-7.5],[-75.5,-10],[-71.5,-10],[-70.5,-16],[-76,-18.5],[-81.3,-6]],n:"Pérou",o:"autrefois : Empire inca"},
+{k:"co",b:2,pts:[[-79,-7.5],[-75.5,-10],[-71.5,-10],[-70,-12.5],[-67.5,-14],[-69.5,-20],[-70.5,-20],[-73,-15],[-76,-18.5],[-81.3,-6],[-79,-7.5]],n:"Colombie"},
+{k:"bo",b:2,pts:[[-69.5,-20],[-67.5,-14],[-64.6,-22.4],[-62.6,-22.2],[-61.7,-24],[-58.5,-24],[-57.6,-25.2],[-56,-27.3],[-58,-30],[-62,-22.5],[-69.5,-20]],n:"Bolivie"},
+{k:"ve",b:2,pts:[[-71.5,-10],[-70,-12.5],[-67.5,-14],[-62.5,-10.5],[-60,8.5],[-64,10.5],[-71.5,12],[-72,7.5],[-71.5,-10]],n:"Venezuela"},
+{k:"au",b:2,pts:[[113.5,-22],[114.5,-26],[115.5,-33],[118.5,-35],[129,-32],[137.5,-35],[140.5,-38],[146.5,-39],[150,-37],[153.5,-28],[146,-19],[142.5,-11],[136.5,-12],[132,-11],[126,-14],[122,-18],[113.5,-22]],n:"Australie"},
+{k:"nz",b:2,pts:[[173,-35],[175.5,-37.5],[178.5,-38],[177,-40.5],[174,-41.5],[171,-44],[168,-46.5],[166.5,-45.5],[171,-42],[173.5,-39.5],[172.5,-43.5],[170,-46],[167,-47],[173,-35]],n:"Nouvelle-Zélande"},
+{k:"id",b:2,pts:[[95,5.5],[100,2],[104,1],[106.5,-3],[110,-3],[114.5,-4],[118.5,-6],[120.5,-9],[117.5,-8.5],[113,-7.5],[110,-6],[105.5,-5.5],[103,-1.5],[100,-1],[95,5.5]],n:"Indonésie"},
+{k:"za",b:2,pts:[[16.5,-29],[18,-34],[20,-34.8],[25,-34],[28,-32.5],[32,-28.5],[31.5,-25.5],[29,-22],[25.5,-25.5],[20.5,-25],[17.5,-28.5],[16.5,-29]],n:"Afrique du Sud"},
+{k:"ng",b:2,pts:[[2.5,6.5],[8.5,4.5],[14.5,12.5],[14,13.5],[10,12],[6.5,9],[3,6],[2.5,6.5]],n:"Nigeria"},
+{k:"ke",b:2,pts:[[34,5],[41.5,4.5],[41,-2],[38,-3.5],[34,-1],[33.9,1],[34,5]],n:"Kenya"},
+{k:"cd",b:2,pts:[[12,-5.5],[18.5,-7],[22,-11],[30,-9],[29.5,-4],[25.5,0.5],[22.5,2.5],[18.5,3.5],[17.5,-1],[14,2],[12,-5.5]],n:"RD Congo"},
+{k:"mg",b:2,pts:[[49.5,-12],[50.5,-16],[47.5,-25],[45,-25.5],[43.5,-21.5],[44,-16],[46.5,-13.5],[49.5,-12]],n:"Madagascar"},
+{k:"kz",b:2,pts:[[47,50.5],[48.5,50.5],[53,51.5],[58,55],[62,53.5],[60,51.5],[55,51.5],[87.8,49],[87,50],[85,51],[80,51.5],[73,54],[70,55],[68,56],[56,53],[51,52.5],[48.5,50.5]],n:"Kazakhstan"},
+{k:"gl",b:2,pts:[[-73.5,78],[-68,76.5],[-60,76],[-45,60.5],[-52,60],[-55,68],[-60,70],[-55,72],[-68,76],[-73.5,78]],n:"Groenland"},
+{k:"is2",b:2,pts:[[-24.5,65.5],[-22.5,66.5],[-18,66.5],[-14,65.5],[-18,63.5],[-22,63.5],[-24.5,65.5]],n:"Islande"},
+{k:"vn",b:2,pts:[[102,22.5],[104.5,23],[106,22.5],[107,21.5],[108.5,21.5],[109.5,20],[106.5,18.5],[108,15.5],[109.5,11.5],[107.5,10.5],[105.5,10],[104.5,10.5],[102.5,10.5],[104,14.5],[102,18],[102,22.5]],n:"Vietnam"},
+{k:"th",b:2,pts:[[97.5,17.5],[100,20.5],[101,22.5],[103,19],[105.5,15],[103,12],[101,12.5],[99,12],[98.5,16],[97.5,17.5]],n:"Thaïlande"}
+];
+MAPN.REL=[
+{b:1,pts:[[-1.6,43.1],[0.5,42.7],[2.6,42.5]]},
+{b:1,pts:[[6,45.2],[7.6,45.9],[9.5,46.4],[11.5,47],[13.5,47.3]]},
+{b:1,pts:[[7.8,44],[9.5,44.3],[12,43],[14,41.5],[15,40.5]]},
+{b:1,pts:[[19.5,49.5],[21.5,48.5],[24.5,47.5],[25.5,45.5]]},
+{b:1,pts:[[5.8,46.4],[6.4,46.6],[6.9,46.9]]},
+{b:1,pts:[[14.5,45.5],[16,44.8],[18.5,43.5],[19.5,42]]},
+{b:1,pts:[[22.5,42],[23.5,42.6],[24.5,42.7]]},
+{b:1,pts:[[13,66],[13.5,63],[15,61],[16,59.5],[17,58.9]]},
+{b:1,pts:[[57,66],[59.5,63.5],[59.5,60],[58.5,55],[58,51.5]]},
+{b:1,pts:[[40,43.5],[45,42.5],[47,41]]},
+{b:1,pts:[[49,37.5],[52,36.5],[55,36.5],[58,36.5]]},
+{b:1,pts:[[46,38.5],[49,37.5],[52,36.5],[56,34.5],[60.5,34.5],[64.5,34]]},
+{b:1,pts:[[74.5,36],[77.5,35.5],[81.5,35],[85.5,34.5],[88.5,33.5],[91.5,32.5]]},
+{b:1,pts:[[75,36.5],[77,35.8],[79.5,34.5]]},
+{b:1,pts:[[87.5,43],[91.5,44.5],[95.5,45],[99,46],[102.5,46.5],[106.5,48],[110.5,49]]},
+{b:1,pts:[[36.5,37],[41.5,38],[46.5,39],[49.5,39.5]]},
+{b:1,pts:[[31,41.5],[35,41],[39.5,40.5],[42.5,40.5]]},
+{b:1,pts:[[42,38.5],[46,38],[48.5,37.5]]},
+{b:1,pts:[[-5,34.5],[-3.8,33.6],[-1.5,32.5]]},
+{b:1,pts:[[38,10.5],[39.5,11.2],[41,12]]},
+{b:1,pts:[[73.5,20],[74.5,17.5],[75.5,13.5],[76.5,11],[77.5,10]]},
+{b:1,pts:[[131,66],[133,65],[136.5,62.5],[140,60.5],[142.5,59.5]]},
+{b:1,pts:[[81.5,30.5],[84,29.5],[86.5,28],[88.5,27.5]]},
+{b:1,pts:[[74,42.5],[78,42.5],[82,43]]},
+{b:2,pts:[[-70.5,-18.5],[-69,-22],[-68,-30],[-70,-35],[-71,-42],[-72.5,-48]]},
+{b:2,pts:[[-115.5,51.5],[-112,47],[-110.5,43.5],[-106.5,40],[-105.5,36]]},
+{b:2,pts:[[-84,34.5],[-81,36],[-78.5,38.5],[-76,39.5],[-73.5,42],[-72,43.8]]},
+{b:2,pts:[[-101.5,29.5],[-98,26.5],[-96.5,23],[-95.5,19.5]]},
+{b:2,pts:[[-116.5,47.5],[-115.5,45],[-114.5,42.5]]},
+{b:2,pts:[[-112,39.5],[-110.5,36.5],[-107.5,34]]},
+{b:2,pts:[[-128,60],[-125,61.5],[-122,63],[-119,64.5]]},
+{b:2,pts:[[-65,58],[-64,59.5],[-62.5,58]]},
+{b:2,pts:[[-48.5,-25.5],[-47,-24.5],[-46,-23.8],[-45,-23.5]]},
+{b:2,pts:[[-54.5,2],[-55.5,3.5],[-57.5,4.5],[-58.5,2.5]]},
+{b:2,pts:[[24.5,-31.5],[27.5,-30],[29.5,-28.5],[31.5,-27]]},
+{b:2,pts:[[145.5,-17],[148,-21],[149.5,-25],[151,-30],[150.5,-34.5]]},
+{b:2,pts:[[172,-43],[173,-42.6],[174,-42]]},
+{b:2,pts:[[137.5,36.5],[139,36],[140.5,36.5],[137,36]]},
+{b:2,pts:[[133,45.5],[135,46],[137,46.5]]},
+{b:2,pts:[[161,69],[165,68],[170,67.5]]}
+];
 MAP.hlockHint=function(hid){var acts=MAP.hacts(hid);if(!acts.length)return "";var tr=MAP.trait();var a=acts[0];for(var i=0;i<acts.length;i++){if(!tr[acts[i]]){a=acts[i];break;}}return "Se dévoile avec : "+MAP.alink(a);};
 MAP.capXY=function(n){return [Math.round((MAP.mx(MAP.gc[2],n.lon)+n.ox)*10)/10,Math.round((MAP.my(MAP.gc[2],n.lat)+n.oy)*10)/10];};
 MAP.capPt=function(n,tr){
@@ -4357,7 +4551,7 @@ MAP.svg3=function(){
  s+="<rect x='0' y='0' width='1200' height='718' fill='#cfe3f2' rx='10'></rect>";
  s+=MAP.grat(2);
  var i;for(i=0;i<MAPN.polys2.length;i++)s+=MAP.poly(MAPN.polys2[i]);
- s+=MAP.trop(2);
+ s+=MAP.trop(2);s+=MAP.relStroke(2);s+=MAP.brdLines(2);s+=MAP.brdOld(2);s+=MAP.hovZones(2);
  s+="<rect x='0.6' y='0.6' width='1198.8' height='716.8' fill='none' stroke='#7b93ad' stroke-width='1.2' rx='10'></rect>";
  s+="<g class='capp'>";
  for(i=0;i<MAPN.CAPARR.length;i++){
@@ -4379,7 +4573,7 @@ MAP.svg3=function(){
  s+="</g>";
  return s+"</svg>";
 };
-MAP.togs={orig:1,fem:1,hom:1,chem:1};
+MAP.togs={orig:1,fem:1,hom:1,chem:1,fro:1,fan:1,rel:1};
 MAP.tog=function(t){if(!(t in MAP.togs))return;MAP.togs[t]=MAP.togs[t]?0:1;MAP.applyTogs();};
 MAP.applyTogs=function(){
  var el=document.getElementById("mapview");if(!el)return;
@@ -4387,11 +4581,59 @@ MAP.applyTogs=function(){
  el.classList.toggle("no-fem",!MAP.togs.fem);
  el.classList.toggle("no-hom",!MAP.togs.hom);
  el.classList.toggle("no-chem",!MAP.togs.chem);
+ el.classList.toggle("no-fro",!MAP.togs.fro);
+ el.classList.toggle("no-fan",!MAP.togs.fan);
+ el.classList.toggle("no-rel",!MAP.togs.rel);
  try{
   var bs=el.querySelectorAll("[data-tog]");
   for(var i=0;i<bs.length;i++){var b=bs[i];b.classList.toggle("on",!!MAP.togs[b.getAttribute("data-tog")]);}
  }catch(e){}
 };
+/* v1.42 : frontières actuelles et anciennes, relief, étiquette flottante */
+MAP.brdLines=function(b){var c=MAP.gc[b],s="",i,j;
+ for(i=0;i<MAPN.BRD.length;i++){var r=MAPN.BRD[i];if(r.b!==b)continue;
+  var p=[];for(j=0;j<r.pts.length;j++){p.push(MAP.mx(c,r.pts[j][0]).toFixed(1)+","+MAP.my(c,r.pts[j][1]).toFixed(1));}
+  s+="<polyline class='brdA' fill='none' stroke='#7d8ea3' stroke-width='1.15' opacity='.85' points='"+p.join(" ")+"'></polyline>";}
+ return s;};
+MAP.brdOld=function(b){var c=MAP.gc[b],s="",i,j;
+ for(i=0;i<MAPN.BRDO.length;i++){var o=MAPN.BRDO[i];if(o.b!==b)continue;
+  var p=[];for(j=0;j<o.pts.length;j++){p.push(MAP.mx(c,o.pts[j][0]).toFixed(1)+","+MAP.my(c,o.pts[j][1]).toFixed(1));}
+  var d="M"+p.join(" L")+" Z";
+  s+="<path class='brdO' fill='none' stroke='#a5713d' stroke-width='1.6' stroke-dasharray='7 4' opacity='.9' d='"+d+"'></path>";
+  s+="<path class='hovz brdO' data-hov='"+o.k+"' d='"+d+"' fill='transparent' stroke='none' pointer-events='all'></path>";}
+ return s;};
+MAP.relStroke=function(b){var c=MAP.gc[b],s="",i,j;
+ for(i=0;i<MAPN.REL.length;i++){var r=MAPN.REL[i];if(r.b!==b)continue;
+  var p=[];for(j=0;j<r.pts.length;j++){p.push(MAP.mx(c,r.pts[j][0]).toFixed(1)+","+MAP.my(c,r.pts[j][1]).toFixed(1));}
+  var q=[];for(j=0;j<p.length;j++){var xy=p[j].split(",");q.push((parseFloat(xy[0])-2).toFixed(1)+","+(parseFloat(xy[1])-2).toFixed(1));}
+  s+="<polyline class='relS' fill='none' stroke='#8f7152' stroke-width='3.2' opacity='.48' points='"+p.join(" ")+"'></polyline>";
+  s+="<polyline class='relS' fill='none' stroke='#d9c8a4' stroke-width='1.1' opacity='.95' points='"+q.join(" ")+"'></polyline>";}
+ return s;};
+MAP.hovZones=function(b){var c=MAP.gc[b],s="",i,j;
+ for(i=0;i<MAPN.HOV.length;i++){var z=MAPN.HOV[i];if(z.b!==b)continue;
+  var p=[];for(j=0;j<z.pts.length;j++){p.push(MAP.mx(c,z.pts[j][0]).toFixed(1)+","+MAP.my(c,z.pts[j][1]).toFixed(1));}
+  s+="<path class='hovz' data-hov='"+z.k+"' d='M"+p.join(" L")+" Z' fill='transparent' stroke='none' pointer-events='all'></path>";}
+ return s;};
+MAP.hovData=function(k){var i;
+ for(i=0;i<MAPN.HOV.length;i++){if(MAPN.HOV[i].k===k)return{n:MAPN.HOV[i].n,o:MAPN.HOV[i].o||""};}
+ for(i=0;i<MAPN.BRDO.length;i++){if(MAPN.BRDO[i].k===k)return{n:MAPN.BRDO[i].n,o:MAPN.BRDO[i].o||""};}
+ return null;};
+MAP.hovShow=function(d,px,py,w){var box=document.getElementById("mkhovbox");if(!box)return;
+ box.innerHTML="<div class='mkhovn'>"+PBLH.esc(d.n)+"</div>"+(d.o?"<div class='mkhovo'>"+PBLH.esc(d.o)+"</div>":"");
+ box.style.display="block";
+ var top=py-((box.offsetHeight||34))-8-14;
+ if(top<2){top=py+24;}
+ var left=px;if(left<90){left=90;}var mr=w-90;if(left>mr){left=mr;}
+ box.style.left=left+"px";box.style.top=top+"px";};
+MAP.hovMove=function(ev){var t=ev.target&&ev.target.closest?ev.target.closest("[data-hov]"):null;
+ if(!t){MAP.hovHide();return;}
+ var d=MAP.hovData(t.getAttribute("data-hov"));
+ if(!d){MAP.hovHide();return;}
+ var el=document.getElementById("mapview");if(!el){return;}
+ var er=el.getBoundingClientRect();
+ MAP.hovShow(d,ev.clientX-er.left,ev.clientY-er.top,er.width);};
+MAP.hovHide=function(){var box=document.getElementById("mkhovbox");if(box){box.style.display="none";box.innerHTML="";}};
+
 /* ---- v1.22 : MODULE PBL (enquetes, sagas, missions) ---- */
 var PBL={LS:"mex_pbl_v1",LS2:"mex_pblprop_v1",cur:null,sy:null};
 PBL.load=function(){try{return JSON.parse(localStorage.getItem(PBL.LS)||"{}");}catch(e){return {};}};
@@ -4399,7 +4641,7 @@ PBL.save=function(o){try{localStorage.setItem(PBL.LS,JSON.stringify(o));}catch(e
 PBL.prog=function(pid){var o=PBL.load();if(!o[pid])o[pid]={ep:{},q:{}};return o[pid];};
 PBL.done=function(pid,key){return !!PBL.prog(pid).q[key];};
 PBL.markQ=function(pid,key){var o=PBL.load();if(!o[pid])o[pid]={ep:{},q:{}};o[pid].q[key]=1;PBL.save(o);};
-PBL.epDone=function(p,i){var st=PBL.prog(p.id);var n=p.eps[i].qs.length;for(var k=1;k<=n;k++){if(!st.q["e"+(i+1)+"q"+k])return false;}return true;};
+PBL.epDone=function(p,i){if(MEXENS)return true;var st=PBL.prog(p.id);var n=p.eps[i].qs.length;for(var k=1;k<=n;k++){if(!st.q["e"+(i+1)+"q"+k])return false;}return true;};
 PBL.epCount=function(p){var st=PBL.prog(p.id);var c=0;p.eps.forEach(function(ep,i){if(PBL.epDone(p,i))c++;});return c;};
 PBL.qCount=function(p){var n=0;p.eps.forEach(function(ep){n+=ep.qs.length;});return n;};
 PBL.qDoneCount=function(p){var st=PBL.prog(p.id);var c=0;for(var k in st.q){if(st.q[k]&&/^e\d+q\d+$/.test(k))c++;}return c;};
@@ -5410,6 +5652,7 @@ VR.gateHTML=function(art,id){
   return h;
 };
 VR.armRegime=function(){
+  if(MEXENS)return;
   var dm=VR.doneMap();
   var arts=document.querySelectorAll("article.act");
   arts.forEach(function(art,idx){
@@ -5709,15 +5952,15 @@ DV.paint=function(){
   var key=d.id+"|"+DV.cur.ver;
   var ch=DV.chLoad();
   var ent=ch[key];
-  var started=!!(ent&&ent.start);
-  var elapsed=started?(Date.now()-ent.start):0;
-  var over=started&&elapsed>=50*60*1000;
+  var started=MEXENS||!!(ent&&ent.start);
+  var elapsed=(!MEXENS&&started&&ent&&ent.start)?(Date.now()-ent.start):0;
+  var over=MEXENS||(started&&elapsed>=50*60*1000);
   var remain=started?Math.max(0,50*60*1000-elapsed):50*60*1000;
   var h="<button class='devback'>\u2190 Tous les devoirs</button>";
   h+="<div class='devmeta'><div class='dct'>"+d.ti+"</div>"+
    "<div class='dcm'>Trimestre "+d.t+" \u00b7 \u00e0 programmer apr\u00e8s l'activit\u00e9 "+d.ap.replace("a","")+" \u00b7 50 minutes chrono, non d\u00e9passable \u00b7 sujet double PAP/standard</div>";
   if(started){
-    h+="<div class='devchrono"+(over?" devover":"")+"'>"+(over?"\u23f1 Temps \u00e9coul\u00e9 \u2014 le devoir est clos. Les 50 minutes ne peuvent pas \u00eatre d\u00e9pass\u00e9es.":"\u23f1 Temps restant : "+DV.fmt(remain)+" (les 50 minutes ne peuvent pas \u00eatre d\u00e9pass\u00e9es)")+"</div>";
+    h+="<div class='devchrono"+(over&&!MEXENS?" devover":"")+"'>"+(MEXENS?"\ud83d\udccd Consultation libre : sujet et corrig\u00e9s ouverts, sans dur\u00e9e impos\u00e9e.":(over?"\u23f1 Temps \u00e9coul\u00e9 \u2014 le devoir est clos. Les 50 minutes ne peuvent pas \u00eatre d\u00e9pass\u00e9es.":"\u23f1 Temps restant : "+DV.fmt(remain)+" (les 50 minutes ne peuvent pas \u00eatre d\u00e9pass\u00e9es)"))+"</div>";
   }else{
     h+="<div class='devchrono'>\u23f1 50:00 \u2014 le chrono d\u00e9marre au d\u00e9verrouillage du devoir</div>";
     h+="<div class='devver'><b>Sujet :</b> <button class='devv"+(DV.cur.ver==="std"?" devon":"")+"' data-devv='std'>Standard ("+d.qs.length+" questions)</button> <button class='devv"+(DV.cur.ver==="pap"?" devon":"")+"' data-devv='pap'>PAP \u2014 sujet all\u00e9g\u00e9 ("+(d.qs.length-1)+" questions, m\u00eame dur\u00e9e)</button></div>";
@@ -5761,7 +6004,7 @@ DV.paint=function(){
   sec.innerHTML=h;
   DV.listRender(sec);
   try{ZMODE.paintAll();}catch(eZ1){}
-  if(over)DV.lockInputs(sec);
+  if(over&&!MEXENS)DV.lockInputs(sec);
   if(started&&!over)DV.startTick(key);
 };
 DV.lockInputs=function(sec){
@@ -5957,6 +6200,7 @@ document.addEventListener("click",function(ev){var t=ev.target;if(t&&t.classList
   if(dshown)sb.textContent="🖡 Masquer le serveur de défi";
  }
  function armGate(){
+  if(MEXENS)return;
   art.classList.add("gated");
   gate.innerHTML="<p>🔒 <b>Énoncé verrouillé.</b> Trois chemins pour le révéler — et le choix est <b>définitif pour cet énoncé</b> : <b>le travail seul</b>, <b>le travail ensemble à distance</b> (sans compétition, au lycée comme à la maison), ou <b>le défi en équipe</b> — l'énoncé ne sera dévoilé, pour tout le monde en même temps, que lorsque <b>toutes</b> les équipes auront cliqué sur leur chrono.</p>";
   var gb=document.createElement("div");gb.className="gatebtns";
@@ -6228,6 +6472,7 @@ document.addEventListener("click",function(ev){var t=ev.target;if(t&&t.classList
   box.innerHTML=h;
  }
  function refreshLocks(arr,inst){
+  if(MEXENS){arr.forEach(function(li){li.classList.remove("qlocked");});return -1;}
   var lastSaved=-1;
   for(var j=0;j<arr.length;j++){if(qHas(inst,j))lastSaved=j;else break;}
   arr.forEach(function(li,idx){

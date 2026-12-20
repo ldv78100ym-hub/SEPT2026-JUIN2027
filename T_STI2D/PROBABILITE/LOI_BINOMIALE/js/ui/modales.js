@@ -26,34 +26,6 @@ function setupTermPanel(){
 }
 
 /* ============================================================
-   16. MODALE DROITS D'AUTEUR
-   ============================================================ */
-function setupCopyrightModal() {
-    const btn = document.getElementById('btnCopyright');
-    if(!btn) return;
-    const modal = document.getElementById('copyrightModal');
-    const closeBtn = document.getElementById('modalCloseBtn');
-    const bodyText = document.getElementById('modalBodyText');
-    const title = document.title;
-    const p1 = setTextWithBreaks("Auteur : Yann Merdy (yann.merdy@gmail.com) — octobre 2026");
-    const p2 = setTextWithBreaks("Licence d'Utilisation Non Commerciale");
-    const p3 = setTextWithBreaks(`Ce code HTML/CSS/JavaScript ainsi que le contenu généré par l'application (« ${title} ») sont la propriété intellectuelle exclusive de l'auteur, Yann Merdy.`);
-    const p4 = setTextWithBreaks("Conditions :");
-    const li1 = setTextWithBreaks("Utilisation Privée et Éducative (Autorisée) : usage personnel, éducatif et non lucratif autorisé.");
-    const li2 = setTextWithBreaks("Utilisation Commerciale (Interdite) : toute utilisation commerciale est strictement interdite sans accord écrit préalable de l'auteur.");
-    const li3 = setTextWithBreaks("Attribution : toute reproduction ou modification doit conserver la mention de l'auteur (Yann Merdy) et la présente notice.");
-    const p5 = setTextWithBreaks("Pour toute demande commerciale, contacter l'auteur à l'adresse ci-dessus.");
-    bodyText.innerHTML = `<p>${p1}</p><p><strong>${p2}</strong></p><p>${p3}</p><p><strong>${p4}</strong></p><ol><li>${li1}</li><li>${li2}</li><li>${li3}</li></ol><p>${p5}</p>`;
-    let lastFocusedElement = null;
-    function openModal(){ lastFocusedElement = document.activeElement; modal.style.display = 'flex'; modal.setAttribute('aria-hidden','false'); closeBtn.focus(); }
-    function closeModal(){ modal.style.display = 'none'; modal.setAttribute('aria-hidden','true'); if(lastFocusedElement) lastFocusedElement.focus(); }
-    btn.addEventListener('click', openModal);
-    closeBtn.addEventListener('click', closeModal);
-    modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && modal.getAttribute('aria-hidden') === 'false') closeModal(); });
-}
-
-/* ============================================================
    16bis. MODALE PÉDAGOGIQUE
    ============================================================ */
 function openPedagoModal(){

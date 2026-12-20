@@ -87,7 +87,6 @@ function setupPersistenceButtons(){
     '<button class="footer-btn" id="btnExport" type="button">💾 Exporter en .json</button>' +
     '<button class="footer-btn" id="btnImport" type="button">📂 Charger un .json</button>' +
     '<button class="footer-btn" id="btnReset" type="button">🔄 Réinitialiser</button>' +
-    '<button class="footer-btn" id="btnCopyright" type="button">⚖️ Droits d\'auteur</button>' +
     '<span class="save-indicator" id="saveIndicator">💾 Sauvegarde automatique active</span>' +
     '<input type="file" id="importFile" accept=".json,application/json" style="display:none">';
   topToolbar.appendChild(container);

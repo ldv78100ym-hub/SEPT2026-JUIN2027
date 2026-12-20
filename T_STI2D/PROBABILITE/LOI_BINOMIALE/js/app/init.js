@@ -22,7 +22,6 @@
     '« À ' + SC.lieu + ', on ne croit pas aux statistiques. On croit au thé. Mais les deux se trompent rarement. »<br>— ' + SC.majordome + ', majordome de ' + SC.seigneur + '.';
 
   setupPersistenceButtons();
-  setupCopyrightModal();
   setupTermPanel();
 
   for(let n = 1; n <= 24; n++){

@@ -365,6 +365,31 @@ body[data-view="devoirs"] #filtres,body[data-view="devoirs"] h2.phase,body[data-
 .devnolock{font-size:.8rem;color:#8a94b3;margin-top:8px}
 button.devgo{font-weight:700}
 button:disabled{opacity:.5;cursor:not-allowed}
+/* v1.39 : rendu LaTeX des propositions (module LTX) */
+.ltxf{display:inline-block;vertical-align:middle;text-align:center;margin:0 2px}
+.ltxfn{display:block;padding:0 4px 1px;border-bottom:1.4px solid currentColor;line-height:1.25}
+.ltxfd{display:block;padding:1px 4px 0;line-height:1.25}
+.ltxr{text-decoration:overline}
+.ltxn{font-size:.7em}
+.ltxol{text-decoration:overline}
+.ltxv,.ltxh{display:inline-block;position:relative;padding:3px 1px 0}
+.ltxv:before{content:"→";position:absolute;top:-6px;left:50%;transform:translateX(-50%);font-size:.75em}
+.ltxh:before{content:"^";position:absolute;top:-7px;left:50%;transform:translateX(-50%);font-size:.8em}
+.ltxo{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;margin:0 1px}
+.ltxos{font-size:1.35em;line-height:1.05}
+.ltxou,.ltxod{font-size:.68em;line-height:1.1}
+.ltxoi{font-size:1.45em}
+.ltxb{font-size:.68em}
+.ltxrm{font-style:normal}
+#ltxbox{position:fixed;left:12px;right:12px;bottom:12px;max-width:640px;margin:0 auto;max-height:80vh;overflow:auto;background:#fff;border:2px solid #12213c;border-radius:14px;padding:14px 16px;z-index:420;box-shadow:0 8px 30px rgba(18,33,60,.25);display:none}
+#ltxbox.open{display:block}
+#ltxbox h4{margin:2px 0 8px;font-size:1rem}
+#ltxbox .ltxclose{float:right}
+#ltxbox .ltxp{font-size:.85rem;color:#3b4a6b;margin:8px 0}
+.ltxgrid{display:grid;grid-template-columns:auto auto 1fr;gap:4px 10px;align-items:center;font-size:.87rem}
+.ltxrow code{background:#eef3fb;border-radius:5px;padding:1px 5px;font-size:.85rem}
+.ltxdemo{color:#12213c}
+.ltxwhy{color:#5b688a;font-size:.8rem}
 #cmdbox{position:fixed;left:12px;right:12px;bottom:12px;max-width:540px;margin:0 auto;max-height:72vh;overflow:auto;background:#fff;border:2px solid #12213c;border-radius:14px;padding:14px 16px;z-index:400;box-shadow:0 8px 30px rgba(18,33,60,.25);display:none}
 #cmdbox.open{display:block}
 #cmdbox h4{margin:2px 0 8px;font-size:1rem}
@@ -1656,7 +1681,7 @@ Interpréter : $|\lambda|\gt 1$ explique l'amplification observée, et l'argumen
 </style>
 <footer id="daBand">
  <span><strong>&copy; 2026 Yann Merdy</strong> &mdash; Tous droits r&eacute;serv&eacute;s</span>
- <span id="daVer">Version 1.38 &middot; mise &agrave; jour du 20/12/2026</span>
+ <span id="daVer">Version 1.39 &middot; mise &agrave; jour du 20/12/2026</span>
  <span>Utilisation libre &agrave; des fins &eacute;ducatives uniquement &middot; toute commercialisation du code et du contenu, totale ou partielle, est interdite</span>
  <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a>
  <button type="button" id="daBtn">&copy; Droits d&#39;auteur &amp; textes de loi</button>
@@ -1684,7 +1709,7 @@ Interpréter : $|\lambda|\gt 1$ explique l'amplification observée, et l'argumen
 <script>
 "use strict";
 /* APP version */
-var APP_VERSION = "1.38";
+var APP_VERSION = "1.39";
 var APP_UPDATED = "20/12/2026";
 /* filtres */
 (function(){
@@ -4507,7 +4532,7 @@ PBL.propsHTML=function(key){
  var o=PBL.propLoad();var arr=(o[key]||[]).slice(-12);
  if(!arr.length)return "";
  var h="<div class='pprops'><div class='ppropsh'>\ud83d\udce5 Propositions de l\u2019\u00e9quipe :</div>";
- arr.forEach(function(x){h+="<div class='pprop'><span class='ppropa'>"+PBLH.esc(x.a)+"</span> \u00b7 <span class='ppropd'>"+PBLH.esc(x.d)+"</span><div class='ppropt'>"+PBLH.esc(x.txt)+"</div></div>";});
+ arr.forEach(function(x){h+="<div class='pprop'><span class='ppropa'>"+PBLH.esc(x.a)+"</span> \u00b7 <span class='ppropd'>"+PBLH.esc(x.d)+"</span><div class='ppropt'>"+LTX.h(PBLH.esc(x.txt))+"</div></div>";});
  return h+"</div>";
 };
 PBL.salonCard=function(p){
@@ -5039,7 +5064,7 @@ VR.eqC=function(a,b){
 };
 VR.cmp1=function(typed,cfg){
   var t=cfg.t;if(!t)return false;
-  var v=String(typed==null?"":typed).trim();
+  var v=LTX.n(String(typed==null?"":typed)).trim();
   if(!v)return false;
   var ans=cfg.a;
   if(t==="n"){
@@ -5103,6 +5128,178 @@ VR.cmp=function(typed,cfg){
   }
   return VR.cmp1(typed,cfg);
 };
+/* v1.39/E2.15 : module LTX - expressions LaTeX interprétées dans les éditeurs (affichage) et les saisies vérifiées (calcul) */
+var LTX=(function(){
+var SYM={pi:"π",tau:"τ",alpha:"α",beta:"β",gamma:"γ",delta:"δ",epsilon:"ε",varepsilon:"ε",zeta:"ζ",eta:"η",theta:"θ",vartheta:"ϑ",iota:"ι",kappa:"κ",lambda:"λ",mu:"μ",nu:"ν",xi:"ξ",rho:"ρ",sigma:"σ",omicron:"ο",upsilon:"υ",phi:"φ",varphi:"φ",chi:"χ",psi:"ψ",omega:"ω",Gamma:"Γ",Delta:"Δ",Theta:"Θ",Lambda:"Λ",Xi:"Ξ",Pi:"Π",Sigma:"Σ",Phi:"Φ",Psi:"Ψ",Omega:"Ω",times:"×",cdot:"·",div:"÷",pm:"±",mp:"∓",le:"≤",leq:"≤",ge:"≥",geq:"≥",ne:"≠",neq:"≠",approx:"≈",equiv:"≡",sim:"∼",simeq:"≃",propto:"∝",infty:"∞",in:"∈",notin:"∉",subset:"⊂",subseteq:"⊆",cup:"∪",cap:"∩",emptyset:"∅",varnothing:"∅",forall:"∀",exists:"∃",nexists:"∄",Rightarrow:"⇒",rightarrow:"→",to:"→",leftarrow:"←",Leftrightarrow:"⇔",leftrightarrow:"↔",mapsto:"↦",circ:"∘",bullet:"•",angle:"∠",perp:"⊥",parallel:"∥",deg:"°",cdots:"⋯",ldots:"…",dots:"…",vdots:"⋮",ddots:"⋱",partial:"∂",nabla:"∇",hbar:"ℏ",ell:"ℓ",Re:"ℜ",Im:"ℑ",star:"⋆",ast:"∗",oplus:"⊕",ominus:"⊖",otimes:"⊗",wedge:"∧",vee:"∨",neg:"¬",lnot:"¬"};
+var BB={R:"ℝ",C:"ℂ",N:"ℕ",Z:"ℤ",Q:"ℚ"};
+var OPS={sum:"∑",prod:"∏",PI:"∏",int:"∫"};
+var NAMES=/^(sqrt|dfrac|tfrac|frac|overline|mathbb|textrm|mathrm|mbox|text|sum|prod|int|PI|bar|vec|hat)(?![a-zA-Z])/;
+function has(s){s=String(s);
+ if(/\\[a-zA-Z]/.test(s))return true;
+ if(/(^|[^a-zA-Z])(sqrt|dfrac|tfrac|frac|overline)\s*[\[{]/.test(s))return true;
+ if(/(^|[^a-zA-Z])(sum|prod|int|PI)(\s*[\{_])/.test(s))return true;
+ if(/(^|[^a-zA-Z])(bar|vec|hat|mathbb)\s*\{/.test(s))return true;
+ if(/[\^_]\{/.test(s))return true;
+ if(/\bPI\b/.test(s))return true;
+ return false;}
+function findB(s,i){var d=0;for(var j=i;j<s.length;j++){var c=s.charAt(j);if(c==="{")d++;else if(c==="}"){d--;if(d===0)return j;}}return -1;}
+function grp(s,i){if(s.charAt(i)!=="{")return null;var e=findB(s,i);if(e<0)return null;return [s.substring(i+1,e),e+1];}
+function gws(s,i){while(i<s.length&&(s.charAt(i)===" "||s.charAt(i)==="\t"))i++;return i;}
+function supTok(s,i){
+ i=gws(s,i);
+ var c=s.charAt(i);
+ if(!c)return null;
+ if(c==="\\"){var m=/^\\([a-zA-Z]+)/.exec(s.substring(i));if(m){return [SYM.hasOwnProperty(m[1])?SYM[m[1]]:m[1],i+1+m[1].length];}return null;}
+ var d=/^[0-9]+/.exec(s.substring(i));
+ if(d)return [d[0],i+d[0].length];
+ if(/[a-zA-Z]/.test(c))return [c,i+1];
+ return null;}
+function op(nm,s,i,mode){
+ var j=gws(s,i),lo=null,hi=null,guard=0;
+ while(guard<2){
+  var c=s.charAt(j);
+  if(c==="_"&&lo===null){var g=grp(s,j+1);if(!g)break;lo=xf(g[0],mode);j=g[1];guard++;continue;}
+  if(c==="^"&&hi===null){var g2=grp(s,j+1);if(!g2)break;hi=xf(g2[0],mode);j=g2[1];guard++;continue;}
+  break;
+ }
+ j=gws(s,j);
+ var oper=grp(s,j),opd=null;
+ if(oper){opd=xf(oper[0],mode);j=oper[1];}
+ if(mode==="n"){
+  if(nm==="PI"&&lo===null&&hi===null&&opd===null)return ["pi",j];
+  return null;
+ }
+ if(nm==="int"){
+  return ["<span class='ltxo ltxoi'>∫"+(lo!==null?"<sub class='ltxb'>"+lo+"</sub>":"")+(hi!==null?"<sup class='ltxb'>"+hi+"</sup>":"")+"</span>"+(opd||""),j];
+ }
+ return ["<span class='ltxo'>"+(hi!==null?"<span class='ltxou'>"+hi+"</span>":"")+"<span class='ltxos'>"+OPS[nm]+"</span>"+(lo!==null?"<span class='ltxod'>"+lo+"</span>":"")+"</span>"+(opd||""),j];}
+function cmd(nm,s,i,bs,mode){
+ if(nm==="sqrt"){
+  var j=gws(s,i),idx=null;
+  if(s.charAt(j)==="["){var k1=s.indexOf("]",j);if(k1<0)return null;idx=s.substring(j+1,k1);j=k1+1;}
+  j=gws(s,j);
+  var g=grp(s,j);if(!g)return null;
+  var inner=xf(g[0],mode);
+  if(mode==="h")return [(idx?"<sup class='ltxn'>"+xf(idx,"h")+"</sup>":"")+"√<span class='ltxr'>"+inner+"</span>",g[1]];
+  if(idx&&/^[0-9]+$/.test(idx))return ["(("+inner+")^(1/"+idx+"))",g[1]];
+  return ["sqrt("+inner+")",g[1]];
+ }
+ if(nm==="frac"||nm==="dfrac"||nm==="tfrac"){
+  var ga=grp(s,gws(s,i));if(!ga)return null;
+  var gb=grp(s,gws(s,ga[1]));if(!gb)return null;
+  var A=xf(ga[0],mode),B=xf(gb[0],mode);
+  if(mode==="h")return ["<span class='ltxf'><span class='ltxfn'>"+A+"</span><span class='ltxfd'>"+B+"</span></span>",gb[1]];
+  return ["("+A+")/("+B+")",gb[1]];
+ }
+ if(nm==="bar"||nm==="overline"){
+  var g3=grp(s,gws(s,i));if(!g3)return null;
+  var in3=xf(g3[0],mode);
+  if(mode==="h")return ["<span class='ltxol'>"+in3+"</span>",g3[1]];
+  return ["conj("+in3+")",g3[1]];
+ }
+ if(nm==="vec"||nm==="hat"){
+  var g4=grp(s,gws(s,i));if(!g4)return null;
+  var in4=xf(g4[0],mode);
+  if(mode==="h")return ["<span class='"+(nm==="vec"?"ltxv":"ltxh")+"'>"+in4+"</span>",g4[1]];
+  return [nm+"("+in4+")",g4[1]];
+ }
+ if(nm==="mathbb"){
+  var g5=grp(s,gws(s,i));if(!g5)return null;
+  var c5=g5[0];
+  var mapped=BB[c5]||(BB[String(c5).toUpperCase()]||null);
+  if(mode==="h")return [mapped?"<span class='ltxrm'>"+mapped+"</span>":"<b>"+xf(c5,"h")+"</b>",g5[1]];
+  return ["\\mathbb{"+c5+"}",g5[1]];
+ }
+ if(nm==="text"||nm==="textrm"||nm==="mathrm"||nm==="mbox"){
+  var g6=grp(s,gws(s,i));if(!g6)return null;
+  if(mode==="h")return ["<span class='ltxrm'>"+xf(g6[0],"h")+"</span>",g6[1]];
+  return [g6[0],g6[1]];
+ }
+ if(nm==="left"||nm==="right")return ["",i];
+ if(nm==="sum"||nm==="prod"||nm==="PI"||nm==="int")return op(nm,s,i,mode);
+ if(bs){
+  if(mode==="h"){if(SYM.hasOwnProperty(nm))return [SYM[nm],i];return null;}
+  if(nm==="times"||nm==="cdot")return ["*",i];
+  if(nm==="div")return ["/",i];
+  if(nm==="pm")return ["+",i];
+  if(nm==="mp")return ["-",i];
+  if(SYM.hasOwnProperty(nm))return [nm,i];
+ }
+ return null;}
+function xf(s,mode){
+ s=String(s);
+ var out="",i=0,N=s.length;
+ while(i<N){
+  var c=s.charAt(i);
+  if(c==="\\"){
+   var m=/^\\([a-zA-Z]+)/.exec(s.substring(i));
+   if(!m){
+    var nx=s.charAt(i+1);
+    if(nx==="{"){out+="{";i+=2;continue;}
+    if(nx==="}"){out+="}";i+=2;continue;}
+    if(nx===","||nx===";"||nx==="!"||nx===" "){if(mode==="h")out+=" ";i+=2;continue;}
+    if(nx==="\\"){out+="\\";i+=2;continue;}
+    i++;continue;
+   }
+   var nm=m[1];i=i+1+nm.length;
+   var r=cmd(nm,s,i,true,mode);
+   if(r){out+=r[0];i=r[1];}
+   else{out+="\\"+nm;}
+   continue;
+  }
+  var la=NAMES.exec(s.substring(i));
+  if(la&&(i===0||!/[a-zA-Z\\]/.test(s.charAt(i-1)))){
+   var r2=cmd(la[1],s,i+la[1].length,false,mode);
+   if(r2){out+=r2[0];i=r2[1];continue;}
+  }
+  if(c==="^"||c==="_"){
+   var gg=grp(s,i+1);
+   if(gg){
+    if(mode==="h"){out+=(c==="^"?"<sup>"+xf(gg[0],"h")+"</sup>":"<sub>"+xf(gg[0],"h")+"</sub>");i=gg[1];continue;}
+    if(c==="^"){out+="^("+xf(gg[0],"n")+")";i=gg[1];continue;}
+    out+="_"+gg[0];i=gg[1];continue;
+   }
+   if(mode==="h"){
+    var tk=supTok(s,i+1);
+    if(tk){out+=(c==="^"?"<sup>"+tk[0]+"</sup>":"<sub>"+tk[0]+"</sub>");i=tk[1];continue;}
+   }
+   out+=c;i++;continue;
+  }
+  out+=c;i++;
+ }
+ return out;}
+function n(s){s=String(s==null?"":s);
+ if(!has(s))return s;
+ var r=xf(s,"n");
+ if(/[{}]/.test(r))r=r.replace(/\{/g,"(").replace(/\}/g,")");
+ return r;}
+function h(s){s=String(s==null?"":s);
+ if(!has(s))return s;
+ return xf(s,"h");}
+function esc(x){return String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+var BOX=null;
+function help(){
+ if(BOX&&BOX.classList&&BOX.classList.contains("open")){BOX.classList.remove("open");return;}
+ if(!BOX){
+  var rows=[["sqrt{2}","racine carrée"],["sqrt[3]{8}","racine cubique"],["frac{1}{2}","fraction"],["dfrac{3}{4}","fraction"],["sum_{k=1}^{n}{k}","somme"],["PI_{k=1}^{n}{k}","produit"],["int_{0}^{1}{x}","intégrale"],["\\pi","constante pi"],["\\times","multiplié par"],["\\leq \\geq \\neq","comparaisons"],["x^{2}","exposant"],["x_{n}","indice"],["\\mathbb{R}","ensemble des réels"],["\\bar{z}","conjugué"],["\\vec{u}","vecteur"],["\\alpha \\beta \\gamma","lettres grecques"],["\\infty","infini"],["\\Rightarrow","implique"]];
+  var hh="<button class='ltxclose'>✕ Fermer</button>"+
+   "<h4>∑ Écriture LaTeX acceptée dans les éditeurs</h4>"+
+   "<p class='ltxp'>Dans chaque éditeur de proposition, ces écritures sont acceptées : après enregistrement, elles s'affichent en mathématiques lisibles.</p>"+
+   "<div class='ltxgrid'>"+
+   rows.map(function(r){return "<div class='ltxrow'><code>"+esc(r[0])+"</code><span class='ltxdemo'>"+h(esc(r[0]))+"</span><span class='ltxwhy'>"+esc(r[1])+"</span></div>";}).join("")+
+   "</div>"+
+   "<p class='ltxp'>Dans les saisies vérifiées 🧮, ces écritures sont de plus <b>calculées</b> : <code>frac{1}{2}</code>, <code>sqrt{2}</code>, <code>sqrt[3]{8}</code>, <code>\\pi</code>, <code>x^{2}</code>, <code>\\bar{z}</code>, <code>2\\times3</code>… sont évaluées comme le ferait un interpréteur LaTeX. Les sommes, produits et intégrales s'affichent mais restent des écritures symboliques.</p>";
+  BOX=document.createElement("div");
+  BOX.id="ltxbox";
+  BOX.innerHTML=hh;
+  BOX.addEventListener("click",function(ev){var t=ev.target;if(t&&t.classList&&t.classList.contains("ltxclose"))BOX.classList.remove("open");});
+  document.body.appendChild(BOX);
+ }
+ BOX.classList.add("open");
+}
+return {n:n,h:h,has:has,help:help};
+})();
+
 /* ---- widget de saisie ---- */
 VR.html=function(lbl,cfg,ctx){
   VR.seq++;
@@ -5461,7 +5658,7 @@ DV.render=function(){
 DV.edHTML=function(key,title){
   return "<div class='qedit deved'><div class='qeh'>\ud83d\udcdd "+title+"</div>"+
    "<textarea class='rta' placeholder='R\u00e9digez ici votre proposition de r\u00e9solution \u2014 id\u00e9es, calculs, doutes\u2026'></textarea>"+
-   "<div class='rbtns'><button class='ztog' data-zk='dv|"+key+"' data-nat='1'></button><button class='rsv' data-devkey='"+key+"'>\ud83d\udcbe Enregistrer ma proposition</button></div>"+
+   "<div class='rbtns'><button class='ztog' data-zk='dv|"+key+"' data-nat='1'></button><button class='rhelp' title='Liste des expressions LaTeX utilisables et interprétables'>∑ LaTeX</button><button class='rsv' data-devkey='"+key+"'>\ud83d\udcbe Enregistrer ma proposition</button></div>"+
    "<div class='rlist' data-devlist='"+key+"'></div></div>";
 };
 DV.listRender=function(sec){
@@ -5474,7 +5671,7 @@ DV.listRender=function(sec){
     if(!a.length){l.innerHTML="<p class='rempty'><em>Aucune proposition enregistr\u00e9e pour l'instant.</em></p>";return;}
     var h="";
     a.slice().reverse().forEach(function(r){
-      h+="<div class='rprop'><div class='rph'>"+(r.a?"<span class='mchip' style='background:"+SYNC.pal[colIdx(r.a)]+"'>"+String(r.a).replace(/&/g,"&amp;").replace(/</g,"&lt;")+"</span>":"")+"\u270f\ufe0f Proposition du "+(r.d||"")+"</div><div class='rbody'>"+String(r.txt).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/\n/g,"<br>")+"</div></div>";
+      h+="<div class='rprop'><div class='rph'>"+(r.a?"<span class='mchip' style='background:"+SYNC.pal[colIdx(r.a)]+"'>"+String(r.a).replace(/&/g,"&amp;").replace(/</g,"&lt;")+"</span>":"")+"\u270f\ufe0f Proposition du "+(r.d||"")+"</div><div class='rbody'>"+LTX.h(String(r.txt).replace(/&/g,"&amp;").replace(/</g,"&lt;")).replace(/\n/g,"<br>")+"</div></div>";
     });
     l.innerHTML=h;
   });
@@ -5688,6 +5885,7 @@ DV.handleClick=function(ev){
    "<li><b>Matrices</b> : <code>[[1,2],[3,4]]</code> ou <code>[1,2;3,4]</code></li>"+
    "<li><b>Mots et expressions cl\u00e9s</b> : majuscules et accents ignor\u00e9s \u2014 <code>Fermat</code> = <code>FERMAT</code>, <code>th\u00e9or\u00e8me de Fermat</code> = <code>theoreme de fermat</code></li>"+
    "<li><b>Expressions litt\u00e9rales</b> : <code>x^2+3x+1</code> = <code>3x+1+x^2</code> ; la multiplication implicite est accept\u00e9e (<code>3x</code>, <code>2i</code>)</li>"+
+   "<li><b>Écriture LaTeX</b> : acceptée dans les éditeurs ET les saisies — <code>sqrt{2}</code>, <code>frac{1}{2}</code>, <code>dfrac{3}{4}</code>, <code>sum_{k=1}^{n}{k}</code>, <code>PI_{k=1}^{n}{k}</code>, <code>int_{0}^{1}{x}</code>, <code>\\pi</code>, <code>x^{2}</code>, <code>\\bar{z}</code>… <button class='rhelp'>∑ Liste complète interprétable</button></li>"+
    "</ul><p style='font-size:.8rem;color:#5b688a'>Tol\u00e9rance : une petite marge d'erreur num\u00e9rique est admise, sans jamais accepter une r\u00e9ponse fausse.</p>";
   document.body.appendChild(cb);
 })();
@@ -5705,6 +5903,8 @@ document.addEventListener("input",DV.handleInput);
 document.addEventListener("input",VR.onInput);
 document.addEventListener("change",VR.onChange);
 document.addEventListener("keydown",VR.onKey);
+/* v1.39 : icône ∑ LaTeX des éditeurs -> liste des expressions interprétables */
+document.addEventListener("click",function(ev){var t=ev.target;if(t&&t.classList&&t.classList.contains("rhelp"))LTX.help();});
 
 /* ---- INJECTION : protocole avant/après + boutons ① et ② ---- */
 (function(){
@@ -6007,7 +6207,7 @@ document.addEventListener("keydown",VR.onKey);
   var h="";
   a.slice().reverse().forEach(function(r){
    h+="<div class='rprop'><div class='rph'>"+qChip(r)+"</div>"+
-      "<div class='rbody'>"+rEsc(r.txt).replace(/\n/g,"<br>")+"</div></div>";
+      "<div class='rbody'>"+LTX.h(rEsc(r.txt)).replace(/\n/g,"<br>")+"</div></div>";
   });
   box.innerHTML=h;
  }
@@ -6027,7 +6227,7 @@ document.addEventListener("keydown",VR.onKey);
   var zk=rK(inst,qi);var nat=inst==="o"?1:0;
   ed.innerHTML="<div class='qeh'>📝 "+title+" <span class='sbadge' data-inst='"+inst+"' data-zk='"+zk+"' data-nat='"+nat+"'></span></div>"+
    "<textarea class='rta' aria-label='"+title+"' placeholder='Écrivez ici votre proposition de résolution : idées, calculs, doutes… Chaque enregistrement conserve une trace datée et définitive"+(noun?", puis déverrouille la "+noun+" suivante.":".")+"'></textarea>"+
-   "<div class='rbtns'><button class='ztog' data-zk='"+zk+"' data-nat='"+nat+"'></button><button class='rsv'>💾 Enregistrer ma proposition</button><button class='rcp'>⧉ Copier mes propositions</button></div>"+
+   "<div class='rbtns'><button class='ztog' data-zk='"+zk+"' data-nat='"+nat+"'></button><button class='rhelp' title='Liste des expressions LaTeX utilisables et interprétables'>∑ LaTeX</button><button class='rsv'>💾 Enregistrer ma proposition</button><button class='rcp'>⧉ Copier mes propositions</button></div>"+
    "<div class='rlist'></div>";
   ed.addEventListener("click",function(ev){
    var t=ev.target;if(!t||!t.classList)return;var cl2=t.classList;

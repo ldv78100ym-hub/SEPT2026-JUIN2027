@@ -622,6 +622,21 @@ body[data-view="histoire"] #filtres,body[data-view="histoire"] h2.phase,body[dat
 .hcard.lock:hover{box-shadow:none;transform:none}
 .hcard.lock .hic{filter:grayscale(1);opacity:.5}
 .hlock{font-size:.75rem;color:#8a92a6;font-style:italic}
+/* v1.37 : bibliothèque sur la carte + boutons d'affichage */
+#mapview .mktogs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 2px}
+#mapview .mktog{font:inherit;font-size:.82rem;border:1.5px solid #b7c8da;background:#f2f6fb;color:#1d3b55;border-radius:999px;padding:6px 13px;cursor:pointer;transition:background .15s}
+#mapview .mktog.on{background:#eaf2fb;border-color:#0d6aa8;font-weight:700}
+#mapview.no-orig .mb12{display:none}
+#mapview.no-fem .capf{display:none}
+#mapview.no-hom .capm{display:none}
+#mapview.no-chem .capp{display:none}
+.mksvg .mkclab{font-size:10.5px;fill:#24344a;font-weight:600;paint-order:stroke;stroke:#f6f9fd;stroke-width:2.6px;stroke-linejoin:round}
+.mksvg .caphop{fill:none;stroke:#546e7a;stroke-width:1.8;opacity:.8}
+.mksvg .cappt circle{stroke:#ffffff;stroke-width:1.6}
+.mksvg .cappt{cursor:pointer;outline:none}
+.mksvg .cappt:hover circle,.mksvg .cappt:focus circle{stroke:#12213c;stroke-width:2.6}
+.mksvg .cappt.lock{cursor:default}
+.mksvg .cappt.lock circle{fill:#aebdcf}
 </style>
 </head>
 <body>
@@ -1641,7 +1656,7 @@ Interpréter : $|\lambda|\gt 1$ explique l'amplification observée, et l'argumen
 </style>
 <footer id="daBand">
  <span><strong>&copy; 2026 Yann Merdy</strong> &mdash; Tous droits r&eacute;serv&eacute;s</span>
- <span id="daVer">Version 1.36 &middot; mise &agrave; jour du 20/12/2026</span>
+ <span id="daVer">Version 1.37 &middot; mise &agrave; jour du 20/12/2026</span>
  <span>Utilisation libre &agrave; des fins &eacute;ducatives uniquement &middot; toute commercialisation du code et du contenu, totale ou partielle, est interdite</span>
  <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a>
  <button type="button" id="daBtn">&copy; Droits d&#39;auteur &amp; textes de loi</button>
@@ -1669,7 +1684,7 @@ Interpréter : $|\lambda|\gt 1$ explique l'amplification observée, et l'argumen
 <script>
 "use strict";
 /* APP version */
-var APP_VERSION = "1.36";
+var APP_VERSION = "1.37";
 var APP_UPDATED = "20/12/2026";
 /* filtres */
 (function(){
@@ -3859,7 +3874,7 @@ var PBLH={
   m.classList.add("open");
  }
 };
-/* ---- v1.36/E2.11 : MODULE CARTE DES ORIGINES + BIBLIOTHEQUE HISTOIRE (boutons vmap/vhst, vues "carte"/"histoire") ---- */
+/* ---- v1.37/E2.13 : MODULE CARTE DES ORIGINES + BIBLIOTHEQUE HISTOIRE (boutons vmap/vhst, vues "carte"/"histoire") ---- */
 var MAPN={
 themes:{
  C:{n:"Nombres complexes",col:"#0d7ec2"},
@@ -4101,27 +4116,40 @@ MAP.render=function(){
  var el=document.getElementById("mapview");if(!el)return;
  var s="";
  var ens=MAP.isEns();
+ var tr=MAP.trait();
  var i,nun=0;for(i=0;i<MAPN.nodes.length;i++){if(MAP.unl(MAPN.nodes[i].k))nun++;}
+ var nc=0;for(i=0;i<MAPN.CAP.length;i++){if(MAP.hopen(MAPN.CAP[i].k,tr))nc++;}
  s+="<h2 class='mktitle'>🗺️ La carte des origines</h2>";
- s+="<p class='mkintro'>Chaque grande partie de l'année est née quelque part : un problème de partage à Bologne, sept ponts à Königsberg, des baguettes alignées en Chine. Les deux cartes, dessinées à la manière d'un atlas, montrent comment ces notions ont voyagé de ville en ville jusqu'au monde entier. <b>Cliquez sur un point</b> pour ouvrir sa fiche : l'histoire du lieu, la notion élémentaire au programme et les sources. "+(ens?"Toutes les origines et tous les chemins sont accessibles d'office.":("Les points gris se dévoilent au fil des activités : "+(nun===0?"aucune origine n'est encore révélée.":("<b>"+nun+" origine"+(nun>1?"s":"")+" sur 17</b> "+(nun>1?"sont déjà révélées.":"est déjà révélée.")))))+"</p>";
- s+="<div class='mkleg'><span class='mkchip'><span class='mkdot2' style='background:#0d7ec2'></span>Nombres complexes</span><span class='mkchip'><span class='mkdot2' style='background:#157a3e'></span>Matrices et graphes</span><span class='mkchip'><span class='mkdot2' style='background:#b26a00'></span>Arithmétique</span><span class='mkchip'>\ud83d\udc46 Cliquez sur un point</span></div>";
- s+="<div class='mkband'><h3>1 \u00b7 Le berceau : d'où partent les notions</h3><p class='mkcap'>"+(ens?"Dix lieux de naissance sur une carte de type atlas, en projection Mercator (tracés côtiers simplifiés). La couleur rappelle le thème ; chaque point ouvre une fiche.":"Dix lieux de naissance sur une carte de type atlas, en projection Mercator (tracés côtiers simplifiés). La couleur rappelle le thème ; chaque point coloré ouvre une fiche, les gris attendent leur activité.")+"</p>"+MAP.svg1()+"</div>";
- s+="<div class='mkband'><h3>2 \u00b7 La propagation mondiale</h3><p class='mkcap'>Sur la mappemonde Mercator, trois cheminements, simplifiés à dessein : en bleu, les complexes passent de l'Italie à l'Allemagne, puis à l'Irlande et aux États-Unis ; en ambre, l'arithmétique va d'Alexandrie à Bagdad, Toulouse, Göttingen et Boston ; en vert, les tableaux chinois et japonais rejoignent Londres, puis Stanford. Les petits points renvoient aux fiches du berceau. "+(ens?"Tous les chemins sont tracés d'office.":"Une flèche apparaît quand ses deux extrémités sont révélées.")+"</p>"+MAP.svg2()+"</div>";
- s+="<p class='mkfoot'>\ud83d\udcda Sources : chaque fiche cite l'ouvrage original, une biographie de référence et l'archive MacTutor (School of Mathematics and Statistics, University of St Andrews). Les cartes sont dessinées à la manière des atlas (projection Mercator, tracés côtiers simplifiés) : les flèches tracent des cheminements intellectuels, pas des itinéraires.</p>";
+ s+="<p class='mkintro'>Chaque grande partie de l'année est née quelque part : un problème de partage à Bologne, sept ponts à Königsberg, des baguettes alignées en Chine. Les trois cartes, dessinées à la manière d'un atlas, montrent comment ces notions ont voyagé, et placent aussi les intellectuels de la bibliothèque des grands récits. <b>Cliquez sur un point</b> pour ouvrir sa fiche ou sa capsule. "+(ens?"Toutes les origines, tous les chemins et toutes les figures sont accessibles d'office.":("Les points gris se dévoilent au fil des activités : "+(nun===0?"aucune origine n'est encore révélée.":("<b>"+nun+" origine"+(nun>1?"s":"")+" sur 17</b> "+(nun>1?"sont déjà révélées.":"est déjà révélée."))))+" Les points violets et cyan des pionnières et des pionniers apparaissent au fil de la bibliothèque.")+"</p>";
+ s+="<div class='mkleg'><span class='mkchip'><span class='mkdot2' style='background:#0d7ec2'></span>Nombres complexes</span><span class='mkchip'><span class='mkdot2' style='background:#157a3e'></span>Matrices et graphes</span><span class='mkchip'><span class='mkdot2' style='background:#b26a00'></span>Arithmétique</span><span class='mkchip'><span class='mkdot2' style='background:#8e24aa'></span>Pionnières</span><span class='mkchip'><span class='mkdot2' style='background:#0097a7'></span>Pionniers</span><span class='mkchip'><span class='mkdot2' style='background:#546e7a'></span>Chemins des idées</span><span class='mkchip'>\ud83d\udc46 Cliquez sur un point</span></div>";
+ s+="<div class='mktogs'><button type='button' class='mktog' data-tog='orig'>🏛️ Origines des notions</button><button type='button' class='mktog' data-tog='fem'>👩‍🔬 Pionnières</button><button type='button' class='mktog' data-tog='hom'>👨‍🔬 Pionniers</button><button type='button' class='mktog' data-tog='chem'>➡️ Chemins des idées</button></div>";
+ s+="<div class='mkband mb12'><h3>1 \u00b7 Le berceau : d'où partent les notions</h3><p class='mkcap'>"+(ens?"Dix lieux de naissance sur une carte de type atlas, en projection Mercator (tracés côtiers simplifiés). La couleur rappelle le thème ; chaque point ouvre une fiche.":"Dix lieux de naissance sur une carte de type atlas, en projection Mercator (tracés côtiers simplifiés). La couleur rappelle le thème ; chaque point coloré ouvre une fiche, les gris attendent leur activité.")+"</p>"+MAP.svg1()+"</div>";
+ s+="<div class='mkband mb12'><h3>2 \u00b7 La propagation mondiale</h3><p class='mkcap'>Sur la mappemonde Mercator, trois cheminements, simplifiés à dessein : en bleu, les complexes passent de l'Italie à l'Allemagne, puis à l'Irlande et aux États-Unis ; en ambre, l'arithmétique va d'Alexandrie à Bagdad, Toulouse, Göttingen et Boston ; en vert, les tableaux chinois et japonais rejoignent Londres, puis Stanford. Les petits points renvoient aux fiches du berceau. "+(ens?"Tous les chemins sont tracés d'office.":"Une flèche apparaît quand ses deux extrémités sont révélées.")+"</p>"+MAP.svg2()+"</div>";
+ s+="<div class='mkband mb3'><h3>3 \u00b7 La bibliothèque des grands récits sur la carte</h3><p class='mkcap'>Les quarante-sept intellectuels de la bibliothèque des grands récits, placés aux lieux qui les ont vus naître ou travailler : pionnières en violet, pionniers en cyan. Les flèches grises tracent, quand elles sont documentées, le chemin de propagation de leurs idées. Chaque point ouvre la capsule du personnage, avec ses sources. "+(ens?"Tout est dévoilé d'office.":(nc===0?"Aucune figure n'est encore révélée.":"<b>"+nc+" figures sur 47</b> déjà révélées ; les points gris attendent leur activité."))+"</p>"+MAP.svg3()+"</div>";
+ s+="<p class='mkfoot'>\ud83d\udcda Sources : chaque fiche et chaque capsule cite l'ouvrage original, une biographie de référence et l'archive MacTutor (School of Mathematics and Statistics, University of St Andrews). Les cartes sont dessinées à la manière des atlas (projection Mercator, tracés côtiers simplifiés) : les flèches tracent des cheminements intellectuels, pas des itinéraires.</p>";
  el.innerHTML=s;
  MAP.wire();
+ MAP.applyTogs();
 };
 MAP.wire=function(){
  if(MAP.wired)return;
  var el=document.getElementById("mapview");if(!el)return;
  el.addEventListener("click",function(ev){
+  var t=ev.target&&ev.target.closest?ev.target.closest("[data-tog]"):null;
+  if(t){MAP.tog(t.getAttribute("data-tog"));return;}
   var g=ev.target&&ev.target.closest?ev.target.closest("[data-mk]"):null;
-  if(g)MAP.show(g.getAttribute("data-mk"));
+  if(g){MAP.show(g.getAttribute("data-mk"));return;}
+  var c=ev.target&&ev.target.closest?ev.target.closest("[data-cap]"):null;
+  if(c){try{PBLH.show(c.getAttribute("data-cap"));}catch(e){}}
  });
  el.addEventListener("keydown",function(ev){
   if(ev.key!=="Enter"&&ev.key!==" ")return;
+  var t=ev.target&&ev.target.closest?ev.target.closest("[data-tog]"):null;
+  if(t){ev.preventDefault();MAP.tog(t.getAttribute("data-tog"));return;}
   var g=ev.target&&ev.target.closest?ev.target.closest("[data-mk]"):null;
-  if(g){ev.preventDefault();MAP.show(g.getAttribute("data-mk"));}
+  if(g){ev.preventDefault();MAP.show(g.getAttribute("data-mk"));return;}
+  var c=ev.target&&ev.target.closest?ev.target.closest("[data-cap]"):null;
+  if(c){ev.preventDefault();try{PBLH.show(c.getAttribute("data-cap"));}catch(e){}}
  });
  MAP.wired=true;
 };
@@ -4186,6 +4214,142 @@ MAP.hw=function(){
   if(g){ev.preventDefault();try{PBLH.show(g.getAttribute("data-h"));}catch(e){}}
  });
  MAP.hwired=true;
+};
+
+/* v1.37 : bibliothèque des grands récits sur la carte + boutons d'affichage */
+MAPN.CAP=[
+ {k:"theo",g:"F",lon:17.13,lat:39.08,nm:"Théano",lab:"Crotone",ox:13,oy:-2,lx:3,ly:32,an:"middle"},
+ {k:"hyp",g:"F",lon:29.92,lat:31.20,nm:"Hypatie",lab:"Alexandrie",ox:7,oy:24,lx:-51,ly:2,an:"end"},
+ {k:"chatelet",g:"F",lon:2.35,lat:48.85,nm:"du Châtelet",lab:"Paris",ox:15,oy:-5,lx:50,ly:16,an:"start"},
+ {k:"agnesi",g:"F",lon:9.19,lat:45.46,nm:"Agnesi",lab:"Milan",ox:-24,oy:20,lx:-39,ly:27,an:"middle"},
+ {k:"wang",g:"F",lon:118.80,lat:32.06,nm:"Wang Zhenyi",lab:"Jiangning (Nankin)",ox:-20,oy:23,lx:-50,ly:-18,an:"start"},
+ {k:"gcy",g:"F",lon:9.99,lat:51.53,nm:"Chisholm Young",lab:"Göttingen",ox:-15,oy:-16,lx:-45,ly:24,an:"end"},
+ {k:"germain",g:"F",lon:2.35,lat:48.85,nm:"Germain",lab:"Paris",ox:15,oy:-23,lx:-37,ly:-35,an:"start"},
+ {k:"love",g:"F",lon:-0.12,lat:51.51,nm:"Lovelace",lab:"Londres",ox:10,oy:-23,lx:-39,ly:-22,an:"end"},
+ {k:"meb",g:"F",lon:-0.12,lat:51.51,nm:"E. Boole",lab:"Londres",ox:-13,oy:-24,lx:10,ly:-32,an:"start"},
+ {k:"night",g:"F",lon:11.25,lat:43.77,nm:"Nightingale",lab:"Florence",ox:4,oy:-6,lx:38,ly:27,an:"start"},
+ {k:"kova",g:"F",lon:37.62,lat:55.75,nm:"Kovalevskaïa",lab:"Moscou",ox:0,oy:3,lx:29,ly:-8,an:"start"},
+ {k:"noeth",g:"F",lon:11.01,lat:49.60,nm:"Noether",lab:"Erlangen",ox:23,oy:-9,lx:-38,ly:-30,an:"middle"},
+ {k:"bari",g:"F",lon:37.62,lat:55.75,nm:"Bari",lab:"Moscou",ox:16,oy:5,lx:-38,ly:-31,an:"middle"},
+ {k:"cartwright",g:"F",lon:0.12,lat:52.20,nm:"Cartwright",lab:"Cambridge",ox:-5,oy:-22,lx:-37,ly:-32,an:"middle"},
+ {k:"taussky",g:"F",lon:17.25,lat:49.84,nm:"Taussky-Todd",lab:"Olomouc",ox:19,oy:-1,lx:54,ly:-5,an:"start"},
+ {k:"hopper",g:"F",lon:-74.00,lat:40.71,nm:"Hopper",lab:"New York",ox:-10,oy:-16,lx:-40,ly:-36,an:"start"},
+ {k:"ross",g:"F",lon:-118.31,lat:34.18,nm:"Ross",lab:"Burbank (Lockheed)",ox:-19,oy:-8,lx:-28,ly:-15,an:"middle"},
+ {k:"johnson",g:"F",lon:-76.34,lat:37.03,nm:"Johnson",lab:"Hampton (NASA)",ox:-7,oy:0,lx:-53,ly:13,an:"start"},
+ {k:"granville",g:"F",lon:-77.04,lat:38.90,nm:"Granville",lab:"Washington",ox:15,oy:19,lx:-52,ly:16,an:"end"},
+ {k:"rice",g:"F",lon:-117.16,lat:32.72,nm:"Rice",lab:"San Diego",ox:-24,oy:3,lx:-15,ly:26,an:"start"},
+ {k:"robinson",g:"F",lon:-122.27,lat:37.87,nm:"Robinson",lab:"Berkeley",ox:-24,oy:7,lx:24,ly:-33,an:"start"},
+ {k:"hasse",g:"F",lon:13.74,lat:51.05,nm:"Hasse",lab:"Dresde",ox:16,oy:23,lx:46,ly:19,an:"start"},
+ {k:"devi",g:"F",lon:77.59,lat:12.97,nm:"Devi",lab:"Bangalore",ox:-19,oy:22,lx:-39,ly:17,an:"start"},
+ {k:"perl",g:"F",lon:-71.09,lat:42.36,nm:"Perlman",lab:"Cambridge (MIT)",ox:7,oy:-8,lx:36,ly:-25,an:"middle"},
+ {k:"mirz",g:"F",lon:51.39,lat:35.70,nm:"Mirzakhani",lab:"Téhéran",ox:-14,oy:-24,lx:12,ly:-34,an:"middle"},
+ {k:"brahma",g:"H",lon:75.78,lat:23.18,nm:"Brahmagupta",lab:"Ujjain",ox:24,oy:16,lx:7,ly:-26,an:"middle"},
+ {k:"alkh",g:"H",lon:44.36,lat:33.31,nm:"Al-Khwarizmi",lab:"Bagdad",ox:2,oy:-18,lx:42,ly:-25,an:"start"},
+ {k:"khayyam",g:"H",lon:58.80,lat:36.21,nm:"Khayyam",lab:"Nishapur",ox:7,oy:9,lx:45,ly:-22,an:"end"},
+ {k:"bhaskara",g:"H",lon:75.78,lat:23.18,nm:"Bhāskara II",lab:"Ujjain",ox:-20,oy:-23,lx:-45,ly:9,an:"end"},
+ {k:"fib",g:"H",lon:10.40,lat:43.72,nm:"Fibonacci",lab:"Pise",ox:-19,oy:14,lx:-36,ly:36,an:"end"},
+ {k:"qin",g:"H",lon:120.09,lat:30.89,nm:"Qin Jiushao",lab:"Huzhou",ox:-10,oy:-15,lx:-30,ly:-21,an:"middle"},
+ {k:"tart",g:"H",lon:10.21,lat:45.54,nm:"Tartaglia",lab:"Brescia",ox:-10,oy:6,lx:-41,ly:6,an:"middle"},
+ {k:"cardan",g:"H",lon:9.19,lat:45.46,nm:"Cardan",lab:"Milan",ox:24,oy:19,lx:-47,ly:28,an:"start"},
+ {k:"bomb",g:"H",lon:11.34,lat:44.49,nm:"Bombelli",lab:"Bologne",ox:12,oy:24,lx:-15,ly:30,an:"end"},
+ {k:"viete",g:"H",lon:-0.93,lat:46.42,nm:"Viète",lab:"Fontenay-le-Comte",ox:13,oy:1,lx:-13,ly:-29,an:"middle"},
+ {k:"harriot",g:"H",lon:-0.12,lat:51.51,nm:"Harriot",lab:"Londres",ox:12,oy:13,lx:46,ly:27,an:"start"},
+ {k:"seki",g:"H",lon:139.69,lat:35.69,nm:"Seki",lab:"Edo (Tokyo)",ox:1,oy:-22,lx:-27,ly:22,an:"end"},
+ {k:"fuller",g:"H",lon:-77.48,lat:38.80,nm:"Fuller",lab:"Alexandrie (Virginie)",ox:-11,oy:16,lx:52,ly:12,an:"middle"},
+ {k:"banneker",g:"H",lon:-76.70,lat:39.30,nm:"Banneker",lab:"Maryland",ox:3,oy:14,lx:31,ly:1,an:"middle"},
+ {k:"euler",g:"H",lon:7.59,lat:47.56,nm:"Euler",lab:"Bâle",ox:21,oy:20,lx:41,ly:-32,an:"start"},
+ {k:"gauss",g:"H",lon:10.53,lat:52.26,nm:"Gauss",lab:"Brunswick",ox:15,oy:1,lx:53,ly:-1,an:"middle"},
+ {k:"hamil",g:"H",lon:-6.26,lat:53.35,nm:"Hamilton",lab:"Dublin",ox:-21,oy:-8,lx:12,ly:-4,an:"end"},
+ {k:"galois",g:"H",lon:2.35,lat:48.85,nm:"Galois",lab:"Paris",ox:-9,oy:18,lx:-12,ly:22,an:"end"},
+ {k:"cayley",g:"H",lon:-0.12,lat:51.51,nm:"Cayley",lab:"Londres",ox:-23,oy:-3,lx:-16,ly:-2,an:"end"},
+ {k:"turing",g:"H",lon:-0.12,lat:51.51,nm:"Turing",lab:"Londres",ox:-24,oy:28,lx:-26,ly:10,an:"end"},
+ {k:"erdos",g:"H",lon:19.04,lat:47.50,nm:"Erdős",lab:"Budapest",ox:1,oy:-12,lx:29,ly:-30,an:"end"},
+ {k:"guan",g:"H",lon:116.40,lat:39.90,nm:"Guan Meigu",lab:"Pékin",ox:-20,oy:-14,lx:1,ly:-3,an:"end"}
+];
+MAPN.CAPARR=[
+ {k:"brahma",cv:0,pts:[[75.78,23.18,"Ujjain"],[44.36,33.31,"Bagdad"]]},
+ {k:"alkh",cv:0,pts:[[44.36,33.31,"Bagdad"],[-4.03,39.86,"Tolède"]]},
+ {k:"fib",cv:0,pts:[[5.67,36.75,"Béjaïa"],[10.40,43.72,"Pise"]]},
+ {k:"chatelet",cv:0,pts:[[-0.12,51.51,"Londres"],[2.35,48.85,"Paris"]]},
+ {k:"euler",cv:-26,pts:[[7.59,47.56,"Bâle"],[30.31,59.94,"Saint-Pétersbourg"]]},
+ {k:"kova",cv:0,pts:[[37.62,55.75,"Moscou"],[13.40,52.52,"Berlin"],[18.07,59.33,"Stockholm"]]},
+ {k:"noeth",cv:0,pts:[[11.01,49.60,"Erlangen"],[9.99,51.53,"Göttingen"],[-75.31,40.02,"Bryn Mawr"]]},
+ {k:"taussky",cv:22,pts:[[17.25,49.84,"Olomouc"],[16.37,48.21,"Vienne"],[-118.14,34.15,"Los Angeles"]]},
+ {k:"mirz",cv:0,pts:[[51.39,35.70,"Téhéran"],[-71.12,42.37,"Cambridge (Harvard)"],[-122.17,37.43,"Stanford"]]},
+ {k:"robinson",cv:14,pts:[[-117.16,32.72,"San Diego"],[-122.27,37.87,"Berkeley"]]},
+ {k:"ross",cv:12,pts:[[-94.95,35.50,"Park Hill"],[-118.31,34.18,"Burbank"]]}
+];
+MAP.hlockHint=function(hid){var acts=MAP.hacts(hid);if(!acts.length)return "";var tr=MAP.trait();var a=acts[0];for(var i=0;i<acts.length;i++){if(!tr[acts[i]]){a=acts[i];break;}}return "Se dévoile avec : "+MAP.alink(a);};
+MAP.capXY=function(n){return [Math.round((MAP.mx(MAP.gc[2],n.lon)+n.ox)*10)/10,Math.round((MAP.my(MAP.gc[2],n.lat)+n.oy)*10)/10];};
+MAP.capPt=function(n,tr){
+ var open=MAP.hopen(n.k,tr);
+ var xy=MAP.capXY(n);
+ var col=open?(n.g==="F"?"#8e24aa":"#0097a7"):"#aebdcf";
+ var c=HISTO[n.k];
+ var tt=(c&&c.t?c.t:n.nm)+" · "+n.lab;
+ var s;
+ if(open){s="<g class='cappt cap"+n.g+"' data-cap='"+n.k+"' tabindex='0' role='button' aria-label=\""+PBLH.esc(tt)+"\">";}
+ else{s="<g class='cappt cap"+n.g+" lock'>";var ti=MAP.hlockHint(n.k);if(ti)s+="<title>"+PBLH.esc(ti)+"</title>";}
+ s+="<circle cx='"+xy[0]+"' cy='"+xy[1]+"' r='"+(open?5:4)+"' fill='"+col+"' stroke='#ffffff' stroke-width='1.6'></circle>";
+ if(open)s+="<text class='mkclab' x='"+(xy[0]+n.lx)+"' y='"+(xy[1]+n.ly)+"' text-anchor='"+n.an+"'>"+PBLH.esc(n.nm)+"</text>";
+ return s+"</g>";
+};
+MAP.capSeg=function(p1,p2,cv){
+ var c=MAP.gc[2];
+ var x1=MAP.mx(c,p1[0]),y1=MAP.my(c,p1[1]),x2=MAP.mx(c,p2[0]),y2=MAP.my(c,p2[1]);
+ var dx=x2-x1,dy=y2-y1,L=Math.sqrt(dx*dx+dy*dy);
+ if(L<14)return null;
+ var ux=dx/L,uy=dy/L;
+ var ts=Math.min(8,L*0.25),te=Math.min(12,L*0.35);
+ var ax=x1+ux*ts,ay=y1+uy*ts,bx=x2-ux*te,by=y2-uy*te;
+ var mx=(ax+bx)/2,my=(ay+by)/2;
+ var cx=mx-uy*(cv||0),cy=my+ux*(cv||0);
+ var d;
+ if(cv){d="M "+ax.toFixed(1)+","+ay.toFixed(1)+" Q "+cx.toFixed(1)+","+cy.toFixed(1)+" "+bx.toFixed(1)+","+by.toFixed(1);}
+ else{d="M "+ax.toFixed(1)+","+ay.toFixed(1)+" L "+bx.toFixed(1)+","+by.toFixed(1);}
+ return {d:d,ex:bx,ey:by};
+};
+MAP.svg3=function(){
+ var ens=MAP.isEns(),tr=MAP.trait();
+ var s="<svg class='mksvg' viewBox='0 0 1200 718' role='img' aria-label='Bibliothèque des grands récits : lieux des 47 intellectuels, mappemonde Mercator, chemins de propagation'>";
+ s+="<defs><marker id='arrP' viewBox='0 0 10 10' refX='8' refY='5' markerWidth='6.5' markerHeight='6.5' orient='auto'><path d='M0,0 L10,5 L0,10 z' fill='#546e7a'></path></marker></defs>";
+ s+="<rect x='0' y='0' width='1200' height='718' fill='#cfe3f2' rx='10'></rect>";
+ s+=MAP.grat(2);
+ var i;for(i=0;i<MAPN.polys2.length;i++)s+=MAP.poly(MAPN.polys2[i]);
+ s+=MAP.trop(2);
+ s+="<rect x='0.6' y='0.6' width='1198.8' height='716.8' fill='none' stroke='#7b93ad' stroke-width='1.2' rx='10'></rect>";
+ s+="<g class='capp'>";
+ for(i=0;i<MAPN.CAPARR.length;i++){
+  var a=MAPN.CAPARR[i];
+  if(!ens&&!MAP.hopen(a.k,tr))continue;
+  var names=[],j;for(j=0;j<a.pts.length;j++)names.push(a.pts[j][2]);
+  var c2=HISTO[a.k];var tt="Les idées de "+(c2&&c2.t?c2.t:a.k)+" : "+names.join(" → ");
+  for(j=0;j<a.pts.length-1;j++){
+   var sg=MAP.capSeg(a.pts[j],a.pts[j+1],a.cv);
+   if(!sg)continue;
+   s+="<path class='caphop' d='"+sg.d+"' marker-end='url(#arrP)'><title>"+PBLH.esc(tt)+"</title></path>";
+  }
+ }
+ s+="</g>";
+ s+="<g class='capf'>";
+ for(i=0;i<MAPN.CAP.length;i++){if(MAPN.CAP[i].g==="F")s+=MAP.capPt(MAPN.CAP[i],tr);}
+ s+="</g><g class='capm'>";
+ for(i=0;i<MAPN.CAP.length;i++){if(MAPN.CAP[i].g==="H")s+=MAP.capPt(MAPN.CAP[i],tr);}
+ s+="</g>";
+ return s+"</svg>";
+};
+MAP.togs={orig:1,fem:1,hom:1,chem:1};
+MAP.tog=function(t){if(!(t in MAP.togs))return;MAP.togs[t]=MAP.togs[t]?0:1;MAP.applyTogs();};
+MAP.applyTogs=function(){
+ var el=document.getElementById("mapview");if(!el)return;
+ el.classList.toggle("no-orig",!MAP.togs.orig);
+ el.classList.toggle("no-fem",!MAP.togs.fem);
+ el.classList.toggle("no-hom",!MAP.togs.hom);
+ el.classList.toggle("no-chem",!MAP.togs.chem);
+ try{
+  var bs=el.querySelectorAll("[data-tog]");
+  for(var i=0;i<bs.length;i++){var b=bs[i];b.classList.toggle("on",!!MAP.togs[b.getAttribute("data-tog")]);}
+ }catch(e){}
 };
 /* ---- v1.22 : MODULE PBL (enquetes, sagas, missions) ---- */
 var PBL={LS:"mex_pbl_v1",LS2:"mex_pblprop_v1",cur:null,sy:null};

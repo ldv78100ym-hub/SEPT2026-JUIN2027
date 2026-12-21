@@ -1,0 +1,29 @@
+name: Deploy v1.51
+on:
+  push:
+    paths: ['payload51.b64']
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode et verification byte-exact
+        run: |
+          base64 -d payload51.b64 | gzip -d -n > /tmp/app.html
+          test "$(wc -c < /tmp/app.html)" = "1307993"
+          echo "44522e9c4d94e3670ca8e3bdb97fad04  /tmp/app.html" | md5sum -c -
+      - name: Deploiement + nettoyage
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp /tmp/app.html MATHS_EXPERTES_ACTIVITES_ANNEE.html
+          git add MATHS_EXPERTES_ACTIVITES_ANNEE.html
+          git rm -q payload51.b64
+          git rm -q .github/workflows/deploy51b.yml
+          git commit -m "MATHS EXPERTES v1.51 : verrouillage spirale - activites, devoirs et PBL fermes d'office sauf activite 1, deverrouillage au fil des acquis, chaque verrou affiche sa condition"
+          git push

@@ -1970,11 +1970,11 @@ Interpréter : $|\lambda|\gt 1$ explique l'amplification observée, et l'argumen
 })();
 </script>
 <!-- /DROITS_AUTEUR -->
-<footer id="appVerBand" style="display:flex;justify-content:center;gap:.4em;background:#141a2e;color:#eef1fb;font-size:13px;line-height:1.5;padding:.45em 1em;font-family:system-ui,'Segoe UI',Arial,sans-serif;text-align:center;border-top:1px solid #2e3d6b"><span id="daVer">Version 1.64 &middot; mise &agrave; jour du 21/12/2026</span></footer>
+<footer id="appVerBand" style="display:flex;justify-content:center;gap:.4em;background:#141a2e;color:#eef1fb;font-size:13px;line-height:1.5;padding:.45em 1em;font-family:system-ui,'Segoe UI',Arial,sans-serif;text-align:center;border-top:1px solid #2e3d6b"><span id="daVer">Version 1.65 &middot; mise &agrave; jour du 21/12/2026</span></footer>
 <script>
 "use strict";
 /* APP version */
-var APP_VERSION = "1.64";
+var APP_VERSION = "1.65";
 var APP_UPDATED = "21/12/2026";
 /* filtres */
 (function(){
@@ -4588,12 +4588,14 @@ var SGN={
  },
  unlock:function(){SGN.ok=true;var e=document.getElementById("sgedit");if(e)e.classList.remove("locked");var b=document.getElementById("sgsend");if(b)b.disabled=false;var c=document.getElementById("sgchk");if(c)c.disabled=true;SGN.tab("msg");},
  verify:function(){
-  var a;
+  /* v1.65 / E2.35 : apres le fichier de codes classique, essai du couple de codes auteur (entree r="mx" de MEX_ACCES.json) */
+  var a;var mxr=[null,null];
   if(MEXENS){
    a=[sgnNormA((document.getElementById("sga")||{}).value),sgnNorm((document.getElementById("sgc")||{}).value)];
    if(!a[0]||a[1].length<6){SGN.msg("err","Saisissez votre adresse professionnelle et le code enseignant.");return;}
   }else{
-   a=[sgnNorm((document.getElementById("sgc1")||{}).value),sgnNorm((document.getElementById("sgc2")||{}).value)];
+   mxr[0]=(document.getElementById("sgc1")||{}).value;mxr[1]=(document.getElementById("sgc2")||{}).value;
+   a=[sgnNorm(mxr[0]),sgnNorm(mxr[1])];
    if(a[0].length<6||a[1].length<6){SGN.msg("err","Saisissez vos deux codes complets (lettres et chiffres, sans espaces).");return;}
   }
   SGN.who=a;
@@ -4603,8 +4605,28 @@ var SGN={
    if(MEXENS){hit=!!(data&&data.addr&&data.code&&data.addr===SGN.who[0]&&data.code===SGN.who[1]);}
    else{if(data&&data.length){for(var i=0;i<data.length;i++){var p=data[i];if(p&&p.length===2&&p[0]===SGN.who[0]&&p[1]===SGN.who[1]){hit=true;break;}}}}
    if(hit){SGN.unlock();SGN.msg("ok","Identification vérifiée ✓ Rédigez votre message dans l'onglet ✍️ : il sera signé et lu uniquement par son destinataire.");}
-   else{SGN.msg("err","Identification non reconnue : vérifiez la saisie, ou redemandez vos codes à votre professeur.");}
-  }).catch(function(){SGN.msg("err","Identification indisponible : le fichier de codes n'est pas encore publié par votre professeur, ou vous êtes hors ligne. Réessayez plus tard.");});
+   else{SGN.tryMx(mxr,false);}
+  }).catch(function(){SGN.tryMx(mxr,true);});
+ },
+ tryMx:function(mxr,offline){
+  /* v1.65 / E2.35 : codes auteur universels : le couple de codes de l'auteur ouvre aussi cet editeur */
+  var koMsg=offline?"Identification indisponible : le fichier de codes n'est pas encore publié par votre professeur, ou vous êtes hors ligne. Réessayez plus tard.":"Identification non reconnue : vérifiez la saisie, ou redemandez vos codes à votre professeur.";
+  try{
+   if(typeof MEXACC==="undefined"||!MEXACC.ENTS||!MEXACC.ENTS.length){SGN.msg("err",koMsg);return;}
+   var ca=MEXACC.canon(mxr[0]),cb=MEXACC.canon(mxr[1]);
+   if(ca===null||cb===null){SGN.msg("err",koMsg);return;}
+   var mx=[];MEXACC.ENTS.forEach(function(x){if(x&&x.r==="mx")mx.push(x);});
+   if(!mx.length){SGN.msg("err",koMsg);return;}
+   var i=0;
+   (function nxt(){
+    if(i>=mx.length){SGN.msg("err",koMsg);return;}
+    var ent=mx[i];i++;
+    MEXACC.pbkdf2(ent.s,ca+"\u0000"+cb,4096).then(function(g){
+     if(g===ent.h){SGN.who=[ca,cb];SGN.unlock();SGN.msg("ok","Accès auteur validé pour cette session ✓ Rédigez votre message dans l'onglet ✍️.");}
+     else{nxt();}
+    }).catch(function(){SGN.msg("err","Erreur de vérification.");});
+   })();
+  }catch(e){SGN.msg("err",koMsg);}
  },
  send:function(){
   if(!SGN.ok||!SGN.who)return;
@@ -4650,6 +4672,8 @@ var SGN={
   var sd=document.getElementById("sgsend");if(sd)sd.addEventListener("click",SGN.send);
   var ta=document.getElementById("sgtxt");
   if(ta)ta.addEventListener("input",function(){SGN.cnt();SGN.prev();});
+  /* v1.65 / E2.35 : session auteur (codes auteur universels) : edition enseignant, editeur ouvert d'office */
+  if(MEXENS&&typeof MEXACC!=="undefined"&&MEXACC.mxOk&&MEXACC.mxOk()){SGN.who=["Auteur","Auteur"];SGN.unlock();SGN.msg("ok","Session auteur active ✓ Vos envois de cet éditeur sont signés « Auteur ».");}
   m.addEventListener("click",function(ev){if(ev.target===m)SGN.close();});
  },
  close:function(){var m=document.getElementById("sgmodal");if(m)m.classList.remove("open");}
@@ -6809,6 +6833,7 @@ try{TYP.iv=setInterval(TYP.paint,2500);}catch(eIV){}
 /* ---- v1.14 : remise a zero pilotee (fichier MEX_REINIT.json, console CONSOLE_REINIT_MEX du professeur) ---- */
 var REINIT={IV:null,PER:60000};
 /* ---- v1.64 : le double code accepte aussi le couple de codes auteur (entree r="mx" de MEX_ACCES.json, generee par la console PUBLIEUR v2.2 ; rien ne change pour les eleves) ---- */
+/* ---- v1.65 : l'editeur Signaler/Ameliorer accepte aussi le couple de codes auteur : tous les editeurs du document s'ouvrent pour l'auteur ---- */
 /* ---- v1.62 : MEXACCES - acces eleve par double code (MEX_ACCES.json : sels + empreintes PBKDF2 ; aucune donnee nominative sur le depot) ---- *//* ---- v1.62 : MEXACCES - acces eleve par double code (MEX_ACCES.json : sels + empreintes PBKDF2 ; aucune donnee nominative sur le depot) ---- */
 var MEXACC={
  ENTS:null,CK:"mexacc_cache_v1",SK:"mexacc_el_v1",

@@ -1,0 +1,1235 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Éditeur maths → LaTeX — Yann Merdy</title>
+<style>
+:root{
+  --bg:#edf2f8; --card:#ffffff; --ink:#1b2337; --muted:#5b6579;
+  --accent:#129fd8; --accent2:#0d7ec2; --line:#d7deea; --ok:#2fae5c; --err:#c0392b;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:16px/1.55 system-ui,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink)}
+.wrap{max-width:920px;margin:0 auto;padding:0 .9rem}
+/* ---- points d'accroche : onglets sur grand écran, menu vertical sur mobile ---- */
+nav.accroches{position:sticky;top:0;z-index:60;display:flex;flex-direction:row;flex-wrap:wrap;gap:.4rem;padding:.55rem .9rem;background:rgba(237,242,248,.97);border-bottom:1px solid var(--line)}
+nav.accroches .acc{cursor:pointer;font:inherit;font-size:.92rem;color:var(--accent2);background:#fff;border:1px solid var(--line);border-radius:999px;padding:.34em .95em}
+nav.accroches .acc:hover{background:#e0eefb}
+nav.accroches .acc[aria-selected="true"]{background:var(--accent2);color:#fff;border-color:var(--accent2)}
+nav.accroches .acc[aria-selected="true"]:hover{background:var(--accent)}
+@media (max-width:759px){
+  nav.accroches{flex-direction:column;padding:.45rem .6rem}
+  nav.accroches .acc{text-align:left;border-radius:10px;width:100%}
+}
+/* ---- sous-onglets des quatre langages ---- */
+.intro4{margin:.1rem 0 .6rem;font-size:.92rem;color:var(--ink);line-height:1.55}
+.mtabs{display:flex;flex-wrap:wrap;gap:.35rem;margin:.2rem 0 .7rem}
+.mtabs .mtab{cursor:pointer;font:inherit;font-size:.86rem;color:var(--accent2);background:#fff;border:1px solid var(--line);border-radius:999px;padding:.3em .85em}
+.mtabs .mtab:hover{background:#e0eefb}
+.mtabs .mtab[aria-selected="true"]{background:var(--accent2);color:#fff;border-color:var(--accent2)}
+@media (max-width:759px){.mtabs{flex-direction:column}.mtabs .mtab{text-align:left;border-radius:10px;width:100%}}
+header.masthead{background:linear-gradient(180deg,#ffffff,#f4f8fd);border-bottom:1px solid var(--line);padding:1.1rem 0 .9rem}
+header.masthead h1{margin:0;font-size:1.5rem;color:var(--accent2)}
+header.masthead h1 .fl{color:var(--ink)}
+header.masthead p{margin:.3rem 0 0;color:var(--muted);font-size:.95rem;max-width:60rem}
+main{padding:.4rem 0 1rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.95rem 1.1rem;margin:.9rem 0;box-shadow:0 2px 10px rgba(20,40,80,.05)}
+.card h2{margin:.1rem 0 .6rem;font-size:1.08rem;color:var(--accent2)}
+.card h2 .step{display:inline-block;background:var(--accent);color:#fff;border-radius:999px;width:1.5em;height:1.5em;line-height:1.5em;text-align:center;font-size:.85em;margin-right:.4em}
+label{display:block;font-size:.9rem;color:var(--muted);margin-bottom:.25rem}
+textarea{width:100%;max-width:100%;border:1px solid var(--line);border-radius:10px;padding:.6rem .7rem;font:15px/1.5 ui-monospace,Consolas,monospace;background:#fbfdff;color:var(--ink);resize:vertical}
+textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+#inTxt{min-height:5.2em}
+#texOut{min-height:3.2em;background:#f6f9ff}
+.chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:.55rem 0 .2rem}
+.chip{cursor:pointer;border:1px solid var(--line);background:#f2f7fd;color:var(--accent2);border-radius:999px;padding:.22em .75em;font-size:.85rem}
+.chip:hover{background:#e3f0fc;border-color:var(--accent)}
+.opts{display:flex;flex-wrap:wrap;gap:1.1rem;margin-top:.55rem}
+.opts label{display:flex;align-items:center;gap:.4rem;font-size:.92rem;color:var(--ink);margin:0;cursor:pointer}
+input[type=checkbox]{width:1.05em;height:1.05em;accent-color:var(--accent)}
+.rowbtns{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.6rem}
+button.btn{cursor:pointer;font:inherit;font-size:.92rem;color:#fff;background:var(--accent2);border:none;border-radius:999px;padding:.42em 1.05em}
+button.btn:hover{background:var(--accent)}
+button.btn.ghost{background:#eef4fb;color:var(--accent2);border:1px solid var(--line)}
+button.btn.ghost:hover{background:#e0eefb}
+.badge{display:inline-block;font-size:.78rem;border-radius:999px;padding:.15em .7em;margin-left:.5em;vertical-align:middle}
+.badge.auto{background:#e3f6ec;color:#1c7a40}
+.badge.manu{background:#fdeeda;color:#9a6b00}
+#errBox{display:none;background:#fdecea;color:var(--err);border:1px solid #f2c4bd;border-radius:10px;padding:.45rem .7rem;margin-top:.5rem;font-size:.9rem}
+#errBox.show{display:block}
+.hint{font-size:.83rem;color:var(--muted);margin-top:.4rem}
+input[type=text]{width:100%;max-width:100%;border:1px solid var(--line);border-radius:10px;padding:.55rem .7rem;font:14px/1.4 ui-monospace,Consolas,monospace;background:#fbfdff;color:var(--ink)}
+input[type=text]:focus{outline:2px solid var(--accent);outline-offset:1px}
+pre.code{background:#f4f7fb;border:1px solid var(--line);border-radius:10px;padding:.6rem .75rem;font:12.5px/1.5 ui-monospace,Consolas,monospace;overflow-x:auto;max-width:100%;white-space:pre-wrap;word-break:break-all;margin:.35rem 0}
+.codehead{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.codehead b{font-size:.9rem}
+.minibtn{cursor:pointer;font:inherit;font-size:.8rem;color:#fff;background:#5b6579;border:none;border-radius:999px;padding:.3em .9em}
+.minibtn:hover{background:var(--accent2)}
+details.help{margin:.9rem 0}
+details.help summary{cursor:pointer;font-weight:600;color:var(--accent2)}
+details.help table{border-collapse:collapse;width:100%;max-width:100%;margin:.5rem 0;font-size:.92rem}
+details.help .tw{overflow-x:auto}
+details.help th,details.help td{border:1px solid var(--line);padding:.32rem .6rem;text-align:left}
+details.help th{background:#eef4fb}
+code{background:#eef4fb;border-radius:5px;padding:.05em .35em;font-size:.9em}
+/* ---- rendu mathématique ---- */
+.texline{max-width:100%;overflow-x:auto;padding:.45em .2em;text-align:center}
+.mbase{font-family:"Cambria Math","STIX Two Math","Latin Modern Math",Georgia,"Times New Roman",serif;white-space:nowrap;display:inline-block;line-height:1.25}
+.display .mbase{font-size:1.32em}
+.inline .mbase{font-size:1.05em}
+.mi{font-style:italic;padding:0 .015em}
+.mn{font-style:normal}
+.mo{padding:0 .13em;font-style:normal}
+.mrel{padding:0 .32em;font-style:normal}
+.mfn{font-style:normal;padding-right:.1em}
+.merr{color:var(--err);font-style:normal}
+.mfrac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;text-align:center}
+.mfrac>.mnum{display:block;padding:0 .25em .07em;border-bottom:1.4px solid currentColor}
+.mfrac>.mden{display:block;padding:.07em .25em 0}
+.msc{display:inline-block;white-space:nowrap}
+.msc sup{font-size:.6em;vertical-align:.62em;position:relative;line-height:0}
+.msc sub{font-size:.6em;vertical-align:-.18em;position:relative;line-height:0}
+.mrow{display:inline-flex;align-items:center}
+.mc{display:inline-block}
+.mp{line-height:1;font-style:normal}
+.marray{display:inline-table;border-collapse:collapse;margin:.15em 0}
+.marrayrow{display:table-row}
+.marraycell{display:table-cell;padding:.12em .45em;white-space:nowrap}
+.tal-right{text-align:right}.tal-center{text-align:center}.tal-left{text-align:left}
+.msqrt{display:inline-flex;align-items:flex-start;position:relative}
+.msqc{border-top:1.5px solid currentColor;padding:.1em .3em 0 .14em;display:inline-block}
+.msqi{position:absolute;left:-.15em;top:-.45em;font-size:.55em}
+.mbino{display:inline-flex;align-items:center}
+.mstcol{display:inline-flex;flex-direction:column;align-items:center;line-height:1.18;padding:0 .12em}
+.msp{display:inline-block}
+.mgrp{display:inline-block}
+.mbigop{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.05}
+.mbglyph{font-size:1.3em}
+.mbsup,.mbsub{font-size:.55em;line-height:1.1}
+.mbsup:empty,.mbsub:empty{display:none}
+/* ---- mode visionneuse ---- */
+#viewWrap{max-width:860px;margin:0 auto;padding:1.3rem .8rem;text-align:center}
+body.embed #viewWrap{padding:.25rem .2rem}
+#viewMath .texline{padding:.25em 0}
+#viewEdit{display:inline-block;margin-top:.8rem;font-size:.85rem;color:var(--accent2);background:#eef4fb;border:1px solid var(--line);border-radius:999px;padding:.35em 1em;text-decoration:none}
+body.embed #viewEdit{display:none}
+body.embed{background:transparent}
+body.embed .display .mbase{font-size:1.15em}
+#viewErr{color:var(--err);font-size:.95rem;padding:1rem}
+@media print{
+  #daBand{display:none}
+  .rowbtns,.chips,.minibtn,button.btn{display:none}
+}
+@media (max-width:600px){
+  header.masthead h1{font-size:1.2rem}
+  .card{padding:.8rem .85rem}
+}
+</style>
+</head>
+<body>
+
+<header class="masthead" id="masthead">
+  <div class="wrap">
+    <h1>Éditeur maths <span class="fl">→</span> LaTeX</h1>
+    <p>Écrivez vos formules comme au brouillon : elles sont converties en LaTeX ( <code>/</code>, <code>sur</code> ou <code>divisé par</code> deviennent <code>\dfrac</code> ), puis un <strong>lien généré</strong> fait apparaître le rendu, tout seul, dans n'importe quel autre document web.</p>
+  </div>
+</header>
+
+<nav class="accroches" id="accroches" aria-label="Points d'accroche du document">
+  <button type="button" class="acc" data-sec="secSaisie" aria-selected="true">1 · Saisie</button>
+  <button type="button" class="acc" data-sec="secLatex" aria-selected="false">2 · LaTeX</button>
+  <button type="button" class="acc" data-sec="secApercu" aria-selected="false">3 · Aperçu</button>
+  <button type="button" class="acc" data-sec="secPartage" aria-selected="false">4 · Partage</button>
+  <button type="button" class="acc" data-sec="secAide" aria-selected="false">5 · Aide</button>
+</nav>
+
+<main id="modeEditor" class="wrap">
+
+  <section class="card tsection" id="secSaisie">
+    <h2><span class="step">1</span>Saisie</h2>
+    <p class="intro4">Les formules peuvent être proposées en <strong>langage naturel</strong> (« <code>somme de i=1 à n de i^2</code> », « <code>racine de 2 sur 2</code> »), en <strong>langage mathématique</strong> (« <code>3/4</code> », « <code>x^2 - 5x + 1</code> », « <code>sqrt(2)/2</code> »), en <strong>langage LaTeX</strong> (« <code>\dfrac{3}{4}</code> », « <code>\sum_{i=1}^{n} i^2</code> »), ou en <strong>mixant</strong> les langages précédents (une formule par ligne ou séparées par « <code>;</code> »). Choisissez un mode, les exemples s'adaptent.</p>
+    <div class="mtabs" id="mtabs" role="tablist" aria-label="Langage de saisie">
+      <button type="button" class="mtab" data-mode="n" aria-selected="false">Naturel</button>
+      <button type="button" class="mtab" data-mode="m" aria-selected="false">Mathématique</button>
+      <button type="button" class="mtab" data-mode="l" aria-selected="false">LaTeX</button>
+      <button type="button" class="mtab" data-mode="x" aria-selected="true">Mixte (recommandé)</button>
+    </div>
+    <label for="inTxt">Écrivez librement — une formule par ligne (ou séparées par <code>;</code>)</label>
+    <textarea id="inTxt" spellcheck="false" autocomplete="off"></textarea>
+    <div class="chips" id="chips"></div>
+    <div class="opts">
+      <label><input type="checkbox" id="optDisplay" checked> Rendu « display » (grande taille, centrée)</label>
+      <label><input type="checkbox" id="optVertical" checked> Chaînes d'égalités en vertical</label>
+    </div>
+    <div id="errBox" role="alert"></div>
+    <p class="hint" id="inHint"></p>
+  </section>
+
+  <section class="card tsection" id="secLatex">
+    <h2><span class="step">2</span>LaTeX généré <span id="modeBadge" class="badge auto">AUTO — converti depuis la saisie</span></h2>
+    <label for="texOut">Code LaTeX (éditable à la main si besoin)</label>
+    <textarea id="texOut" spellcheck="false" autocomplete="off"></textarea>
+    <div class="rowbtns">
+      <button class="btn" id="btnCopyTex" type="button">Copier le LaTeX</button>
+    </div>
+    <p class="hint">Le code est compatible MathJax / KaTeX / LaTeX classique. <code>/</code> donne toujours <code>\dfrac{...}{...}</code>.</p>
+  </section>
+
+  <section class="card tsection" id="secApercu">
+    <h2><span class="step">3</span>Aperçu du rendu</h2>
+    <div id="preview"></div>
+  </section>
+
+  <section class="card tsection" id="secPartage">
+    <h2><span class="step">4</span>Lien &amp; intégration automatique</h2>
+    <label for="baseUrl">Adresse de publication (GitHub Pages) — le lien ci-dessous s'adapte en direct</label>
+    <input type="text" id="baseUrl" spellcheck="false" autocomplete="off" placeholder="https://ldv78100ym-hub.github.io/SEPT2026-JUIN2027/EDITEUR_MATHS_LATEX.html">
+    <p class="hint">La formule voyage <strong>à l'intérieur du lien</strong> : aucun serveur, aucune base de données, aucune bibliothèque externe à installer. La page qui reçoit le lien n'a rien à faire, le rendu se fait tout seul.</p>
+    <p class="hint">⚖️ <strong>Rappel légal</strong> : toute écriture, même partagée par lien, reste la propriété de son auteur. Les textes de loi qui encadrent les écrits échangés entre personnes (Code de la propriété intellectuelle : L.111-1, L.112-1 et L.112-2, L.121-1, L.122-4, L.123-1, L.335-2 et L.335-3) sont rappelés en bas de page dans le bandeau <strong>DROITS D'AUTEUR</strong>.</p>
+
+    <div class="codehead"><b>① Lien direct (à partager)</b><button class="minibtn" id="btnCopyLink" type="button">Copier</button></div>
+    <pre class="code" id="codeLink"></pre>
+
+    <div class="codehead"><b>② Intégration iframe (collez ce code dans n'importe quelle page web)</b><button class="minibtn" id="btnCopyIframe" type="button">Copier</button></div>
+    <pre class="code" id="codeIframe"></pre>
+
+    <div class="codehead"><b>③ Script automatique — recommandé : s'adapte à la taille, à la couleur du texte hôte et à la hauteur de la formule, zéro manipulation</b><button class="minibtn" id="btnCopyScript" type="button">Copier</button></div>
+    <pre class="code" id="codeScript"></pre>
+
+    <div class="rowbtns">
+      <button class="btn ghost" id="btnTest" type="button">Tester le lien dans un onglet</button>
+    </div>
+  </section>
+
+  <details class="help card tsection" id="secAide">
+    <summary>5 · Aide — syntaxe acceptée &amp; les quatre langages</summary>
+    <h3 style="margin:.6em 0 .3em;font-size:1em">Les quatre langages d'entrée (exemples)</h3>
+    <div class="tw">
+    <table>
+      <tr><th>Langage</th><th>Exemples acceptés</th></tr>
+      <tr><td><strong>Naturel</strong></td><td><code>somme de i=1 à n de i^2</code>, <code>racine de 2 divisé par 2</code>, <code>5 parmi 36</code>, <code>pi r au carre</code>, <code>intégrale de 0 à 1 de x dx</code>, <code>2 puissance 10</code></td></tr>
+      <tr><td><strong>Mathématique</strong></td><td><code>3/4</code>, <code>(x^2-1)/(x+1)</code>, <code>sqrt(2)/2</code>, <code>u_n + u_(n+1)</code>, <code>50%</code>, <code>1 &lt;= 2</code></td></tr>
+      <tr><td><strong>LaTeX</strong></td><td><code>\dfrac{3}{4}</code>, <code>x^{2}-5x+1</code>, <code>\sum_{i=1}^{n} i^2</code>, <code>\int_{0}^{1} x\,dx</code>, <code>\binom{36}{5}</code> (les <code>$$</code>, <code>$</code>, <code>\[ \]</code> superflus sont retirés)</td></tr>
+      <tr><td><strong>Mixte</strong></td><td>une formule par ligne, dans le langage de votre choix, mélangées librement : <code>3/4</code> puis <code>\sqrt{2}/2</code> puis <code>somme de a à b de f(k)</code> — chaque ligne est détectée automatiquement</td></tr>
+    </table>
+    </div>
+    <h3 style="margin:.6em 0 .3em;font-size:1em">Syntaxe détaillée du langage naturel / mathématique</h3>
+    <div class="tw">
+    <table>
+      <tr><th>Vous écrivez</th><th>Vous obtenez</th></tr>
+      <tr><td><code>a / b</code>, <code>a sur b</code>, <code>a divisé par b</code></td><td><code>\dfrac{a}{b}</code></td></tr>
+      <tr><td><code>x^2</code>, <code>x au carré</code>, <code>2 puissance 10</code></td><td><code>x^{2}</code>, <code>2^{10}</code></td></tr>
+      <tr><td><code>racine de 2</code>, <code>sqrt(x+1)</code>, <code>racine cubique de 8</code></td><td><code>\sqrt{2}</code>, <code>\sqrt{...}</code>, <code>\sqrt[3]{8}</code></td></tr>
+      <tr><td><code>pi</code>, <code>alpha</code>, <code>Delta</code>…</td><td><code>\pi</code>, <code>\alpha</code>, <code>\Delta</code></td></tr>
+      <tr><td><code>sin x</code>, <code>ln(x)</code>, <code>arctan</code>…</td><td><code>\sin\left(x\right)</code>…</td></tr>
+      <tr><td><code>5 parmi 36</code></td><td><code>\binom{36}{5}</code></td></tr>
+      <tr><td><code>2*3</code>, <code>2 fois 3</code></td><td><code>2 \times 3</code></td></tr>
+      <tr><td><code>=</code>, <code>&lt;=</code>, <code>&gt;=</code>, <code>!=</code>, <code>environ</code>, <code>egal</code>…</td><td><code>=</code>, <code>\leq</code>, <code>\geq</code>, <code>\neq</code>, <code>\approx</code></td></tr>
+      <tr><td><code>50%</code>, <code>x_n</code>, <code>3,14</code>, <code>1 000</code></td><td><code>50\,\%</code>, <code>x_{n}</code>, <code>3{,}14</code>, <code>1000</code></td></tr>
+      <tr><td><code>somme de i=1 à n de i^2</code>, <code>produit de k=1 à n de k</code></td><td><code>\sum_{i=1}^{n} i^{2}</code>, <code>\prod_{k=1}^{n} k</code></td></tr>
+      <tr><td><code>intégrale de 0 à 1 de x dx</code>, <code>intégrale de x^2 dx</code></td><td><code>\int_{0}^{1} x\,dx</code>, <code>\int x^{2}\,dx</code> (sans bornes)</td></tr>
+    </table>
+    </div>
+    <p class="hint">Priorités usuelles : <code>^</code> puis <code>/</code> puis <code>*</code> puis <code>+ −</code>. Utilisez des parenthèses pour forcer un regroupement. « racine de 2x » prend <code>2x</code> dans la racine ; « sqrt2x » prend seulement 2. Le LaTeX produit reste éditable à la main dans la zone ②. En langage naturel : « <strong>somme</strong> » donne Σ, « <strong>produit</strong> » donne ∏, « <strong>intégrale</strong> » donne ∫ (jamais confondus) ; bornes séparées par « <strong>à</strong> » ou « <strong>jusqu'à</strong> », corps introduit par « de » ; <code>dx</code>, <code>dt</code>, <code>du</code>… sont reconnus comme différentielles.</p>
+    <h3 style="margin:.6em 0 .3em;font-size:1em">Documents associés — maths expertes (Terminale)</h3>
+    <ul style="margin:.2em 0 .4em;padding-left:1.25em">
+      <li><strong>Document élèves</strong> (42 activités en progression spiralée, publié sur GitHub) : <a href="https://ldv78100ym-hub.github.io/SEPT2026-JUIN2027/MATHS_EXPERTES_ACTIVITES_ANNEE.html" target="_blank" rel="noopener">MATHS_EXPERTES_ACTIVITES_ANNEE.html</a> — adresse courte : <a href="https://ldv78100ym-hub.github.io/SEPT2026-JUIN2027/MEX.html" target="_blank" rel="noopener">MEX.html</a>. Ses éditeurs de propositions, de bilans et de devoirs acceptent le LaTeX : fabriquez-le ici, puis collez-le dans l'éditeur de votre choix.</li>
+      <li><strong>Édition enseignant</strong> : elle n'est <em>pas</em> publiée sur le web ; elle circule uniquement par canal chiffré (AES-256-GCM) depuis l'ordinateur privé de l'auteur, qui reste hors d'accès sans son autorisation expresse. Les enseignants qui la détiennent y trouvent le même bouton ✏️ vers cet éditeur.</li>
+    </ul>
+  </details>
+
+</main>
+
+<div id="modeView" hidden>
+  <div id="viewWrap">
+    <div id="viewMath"></div>
+    <div id="viewErr" hidden></div>
+    <a id="viewEdit" href="#">✎ Ouvrir cette formule dans l'éditeur</a>
+  </div>
+</div>
+
+<script>
+"use strict";
+var APP_VERSION = "1.6";
+var APP_UPDATED = "21/12/2026";
+
+/*==CORE==*/
+/* ===================== utilitaires DOM ===================== */
+function E(t,c,txt){var e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e;}
+function makeRad(){try{
+  var NS="http://www.w3.org/2000/svg";
+  var svg=document.createElementNS(NS,"svg");
+  svg.setAttribute("viewBox","0 0 12 14");svg.setAttribute("preserveAspectRatio","none");
+  svg.setAttribute("class","mrad");
+  var p=document.createElementNS(NS,"path");
+  p.setAttribute("d","M0.6 7.2 L3 12.6 L5.6 1 L11.6 1");
+  p.setAttribute("fill","none");p.setAttribute("stroke","currentColor");
+  p.setAttribute("stroke-width","1.3");p.setAttribute("stroke-linecap","round");
+  svg.appendChild(p);return svg;
+}catch(e){return E("span","mo","\u221a");}}
+
+/* ===================== normalisation ===================== */
+function deaccentChar(c){try{return c.normalize("NFD").replace(/[\u0300-\u036f]/g,"");}catch(e){return c;}}
+function deaccent(s){var r="";for(var i=0;i<s.length;i++)r+=deaccentChar(s[i]);return r;}
+function normRaw(s){
+  return s
+    .replace(/\u2212/g,"-").replace(/[\u2012\u2013\u2014]/g,"-")
+    .replace(/[\u00d7\u22c5\u00b7\u2219]/g,"*")
+    .replace(/\u00f7/g,"/")
+    .replace(/\u221a/g," sqrt ")
+    .replace(/\u00b2/g,"^2").replace(/\u00b3/g,"^3")
+    .replace(/<=/g,"\u2264").replace(/>=/g,"\u2265").replace(/!=/g,"\u2260")
+    .replace(/['\u2019]/g," ")
+    .replace(/\s+/g," ").trim();
+}
+
+/* ===================== dictionnaires ===================== */
+var GREEKS={alpha:1,beta:1,gamma:1,delta:1,epsilon:1,zeta:1,eta:1,theta:1,iota:1,kappa:1,lambda:1,mu:1,nu:1,xi:1,rho:1,sigma:1,tau:1,upsilon:1,phi:1,chi:1,psi:1,omega:1,pi:1,omicron:1};
+var GREEKCAPS={Gamma:1,Delta:1,Theta:1,Lambda:1,Xi:1,Pi:1,Sigma:1,Phi:1,Psi:1,Omega:1};
+var FNSET={sin:1,cos:1,tan:1,arcsin:1,arccos:1,arctan:1,asin:1,acos:1,atan:1,sinh:1,cosh:1,tanh:1,ln:1,log:1,exp:1};
+var FNMAP={asin:"arcsin",acos:"arccos",atan:"arctan"};
+var PHRASES={
+  "somme":{k:"sumop",v:"sum"},
+  "produit":{k:"sumop",v:"prod"},
+  "integrale":{k:"sumop",v:"int"},
+  "de":{k:"de"},
+  "racine cubique de":{k:"sqrt",bind:"term",idx:3},
+  "racine cubique":{k:"sqrt",bind:"term",idx:3},
+  "racine carree de":{k:"sqrt",bind:"term",idx:null},
+  "racine carree":{k:"sqrt",bind:"term",idx:null},
+  "racine de":{k:"sqrt",bind:"term",idx:null},
+  "racine":{k:"sqrt",bind:"term",idx:null},
+  "sqrt":{k:"sqrt",bind:"factor",idx:null},
+  "divise par":{k:"div"},
+  "diviser par":{k:"div"},
+  "sur":{k:"div"},
+  "multiplie par":{k:"mulw"},
+  "multiplier par":{k:"mulw"},
+  "multiplie":{k:"mulw"},
+  "fois":{k:"mulw"},
+  "au carre":{k:"pow2"},
+  "au cube":{k:"pow3"},
+  "puissance":{k:"pow"},
+  "parmi":{k:"parmi"},
+  "egal a":{k:"rel",v:"="},
+  "egale a":{k:"rel",v:"="},
+  "egale":{k:"rel",v:"="},
+  "egal":{k:"rel",v:"="},
+  "different de":{k:"rel",v:"\u2260"},
+  "different":{k:"rel",v:"\u2260"},
+  "inferieur ou egal a":{k:"rel",v:"\u2264"},
+  "inferieur ou egal":{k:"rel",v:"\u2264"},
+  "superieur ou egal a":{k:"rel",v:"\u2265"},
+  "superieur ou egal":{k:"rel",v:"\u2265"},
+  "inferieur a":{k:"rel",v:"<"},
+  "inferieur":{k:"rel",v:"<"},
+  "superieur a":{k:"rel",v:">"},
+  "superieur":{k:"rel",v:">"},
+  "environ":{k:"rel",v:"\u2248"},
+  "approximativement":{k:"rel",v:"\u2248"}
+};
+function isL(c){return /[a-zA-Z\u00c0-\u024f\u0152\u0153\u00c6\u00e6]/.test(c);}
+
+/* ===================== tokenizer brouillon ===================== */
+var NUMRE=/\d+(?:[ ]\d{3})+(?!\d)|\d+(?:[.,]\d+)?|\d+/g;
+function tokenizeLine(raw){
+  var s=normRaw(raw);
+  if(!s)return [];
+  var m=deaccent(s).toLowerCase();
+  var toks=[],i=0;
+  function readWords(j){
+    var a=[],k=j;
+    for(var w=0;w<4;w++){
+      if(w>0){while(k<m.length&&m[k]===" ")k++;if(k>=m.length||!isL(m[k]))break;}
+      var st=k;while(k<m.length&&isL(m[k]))k++;
+      if(k===st)break;
+      a.push(m.slice(st,k));
+    }
+    return a;
+  }
+  while(i<s.length){
+    var c=s[i];
+    if(c===" "){i++;continue;}
+    if(/[0-9]/.test(c)){
+      NUMRE.lastIndex=i;
+      var mm=NUMRE.exec(s);
+      var num=mm[0].replace(/ /g,"");
+      toks.push({k:"num",s:num});
+      i=NUMRE.lastIndex;continue;
+    }
+    if(isL(c)){
+      var j0=i;while(j0<s.length&&isL(s[j0]))j0++;
+      var rawWord=s.slice(i,j0);
+      if(rawWord==="\u00e0"||rawWord==="jusqu"){toks.push({k:"upto"});i=j0;continue;}
+      var words=readWords(i),hit=null,consumed=i;
+      for(var n=Math.min(4,words.length);n>=1;n--){
+        var key=words.slice(0,n).join(" ");
+        if(PHRASES[key]){hit=PHRASES[key];
+          consumed=i;
+          for(var q=0;q<n;q++){while(s[consumed]===" ")consumed++;while(consumed<s.length&&isL(s[consumed]))consumed++;}
+          break;}
+      }
+      if(hit){toks.push(hit);i=consumed;continue;}
+      if(rawWord.length===2&&rawWord.charAt(0)==="d"&&"xtuvysrnpwz".indexOf(rawWord.charAt(1))>=0){
+        var after=s.charAt(j0);
+        if(!(/[0-9]/.test(after)||isL(after))){toks.push({k:"diff",v:rawWord.charAt(1)});i=j0;continue;}
+      }
+      var wordRaw=rawWord;
+      var wl=deaccent(wordRaw).toLowerCase();
+      if(GREEKS[wl]){toks.push({k:"greek",v:wl});}
+      else if(GREEKCAPS[wordRaw]){toks.push({k:"greek",v:wordRaw});}
+      else if(FNSET[wl]){toks.push({k:"fn",v:FNMAP[wl]||wl});}
+      else{for(var q2=0;q2<wordRaw.length;q2++)toks.push({k:"var",v:wordRaw[q2]});}
+      i=j0;continue;
+    }
+    if("+-*/^_()[]{}%".indexOf(c)>=0){toks.push({k:"op",v:c});i++;continue;}
+    if("=<>\u2264\u2265\u2260\u2248".indexOf(c)>=0){toks.push({k:"rel",v:c});i++;continue;}
+    throw new Error("caract\u00e8re non reconnu : \u00ab "+c+" \u00bb");
+  }
+  return toks;
+}
+
+/* ===================== analyseur (parser) ===================== */
+function parseLine(toks){
+  var p=0;
+  function peek(){return toks[p];}
+  function isOp(v){var t=peek();return !!(t&&t.k==="op"&&t.v===v);}
+  function eat(v){if(isOp(v)){p++;return true;}return false;}
+  function startsFactor(){
+    var t=peek();if(!t)return false;
+    if(t.k==="num"||t.k==="var"||t.k==="greek"||t.k==="fn"||t.k==="sqrt"||t.k==="sumop"||t.k==="diff")return true;
+    if(t.k==="op"&&(t.v==="("||t.v==="["||t.v==="{"))return true;
+    return false;
+  }
+  function parseChain(){
+    var parts=[parseAdd()],rels=[];
+    while(true){
+      var t=peek();
+      if(t&&t.k==="rel"){rels.push(t.v);p++;parts.push(parseAdd());continue;}
+      break;
+    }
+    if(!rels.length)return parts[0];
+    return {t:"chain",parts:parts,rels:rels};
+  }
+  function parseAdd(){
+    var parts=[parseMul()],ops=[];
+    while(true){
+      var t=peek();
+      if(t&&t.k==="op"&&(t.v==="+"||t.v==="-")){ops.push(t.v);p++;parts.push(parseMul());continue;}
+      break;
+    }
+    if(!ops.length)return parts[0];
+    return {t:"add",parts:parts,ops:ops};
+  }
+  function mulPush(acc,rhs,sep){
+    if(acc.t==="mul"){acc.items.push(rhs);acc.seps.push(sep);return acc;}
+    return {t:"mul",items:[acc,rhs],seps:[sep]};
+  }
+  function implicitSep(a,b){
+    if(a.t==="num"&&b.t==="num")return " \\times ";
+    if(b.t==="num"&&a.t!=="num")return " \\cdot ";
+    return "";
+  }
+  function parseMul(){
+    var acc=parseUnary();
+    while(true){
+      var t=peek();
+      if(!t)break;
+      if(t.k==="op"&&t.v==="/"){p++;acc={t:"div",a:acc,b:parseUnary()};continue;}
+      if(t.k==="div"){p++;acc={t:"div",a:acc,b:parseUnary()};continue;}
+      if(t.k==="mulw"||(t.k==="op"&&t.v==="*")){p++;acc=mulPush(acc,parseUnary()," \\times ");continue;}
+      if(startsFactor()){var rhsX=parseUnary();acc=mulPush(acc,rhsX,implicitSep(acc,rhsX));continue;}
+      break;
+    }
+    return acc;
+  }
+  function parseUnary(){
+    if(eat("-"))return {t:"neg",a:parseUnary()};
+    if(eat("+"))return parseUnary();
+    return parsePow();
+  }
+  function parsePow(){
+    var base=parsePostfix();
+    while(true){
+      var t=peek();if(!t)break;
+      if(t.k==="op"&&t.v==="^"){p++;base={t:"pow",a:base,b:parseUnary()};continue;}
+      if(t.k==="op"&&t.v==="_"){p++;base={t:"sub",a:base,b:parsePostfix()};continue;}
+      if(t.k==="pow2"){p++;base={t:"pow",a:base,b:{t:"num",s:"2"}};continue;}
+      if(t.k==="pow3"){p++;base={t:"pow",a:base,b:{t:"num",s:"3"}};continue;}
+      if(t.k==="pow"){p++;base={t:"pow",a:base,b:parseUnary()};continue;}
+      if(t.k==="op"&&t.v==="%"){p++;base={t:"pct",a:base};continue;}
+      break;
+    }
+    return base;
+  }
+  function parsePostfix(){
+    var a=parsePrimary();
+    while(true){
+      var t=peek();
+      if(t&&t.k==="parmi"){p++;a={t:"binom",top:parsePostfix(),bottom:a};continue;}
+      break;
+    }
+    return a;
+  }
+  function parsePrimary(){
+    var t=peek();
+    if(!t)throw new Error("expression incompl\u00e8te");
+    if(t.k==="num"){p++;return {t:"num",s:t.s};}
+    if(t.k==="var"){p++;return {t:"var",s:t.v};}
+    if(t.k==="greek"){p++;return {t:"greek",s:t.v};}
+    if(t.k==="op"&&t.v==="("){p++;var inner=parseChain();if(!eat(")"))throw new Error("parenth\u00e8se fermante \u00ab ) \u00bb manquante");return {t:"paren",a:inner,kind:"("};}
+    if(t.k==="op"&&t.v==="["){p++;var inner2=parseChain();if(!eat("]"))throw new Error("crochet fermant \u00ab ] \u00bb manquant");return {t:"paren",a:inner2,kind:"["};}
+    if(t.k==="op"&&t.v==="{"){p++;var inner3=parseChain();eat("}");return {t:"paren",a:inner3,kind:"{"};}
+    if(t.k==="fn"){
+      p++;var arg,tt=peek();
+      if(tt&&tt.k==="op"&&tt.v==="("){p++;arg=parseChain();eat(")");}
+      else if(tt&&tt.k==="op"&&tt.v==="["){p++;arg=parseChain();eat("]");}
+      else arg=parseUnary();
+      return {t:"fn",s:t.v,a:arg};
+    }
+    if(t.k==="sqrt"){
+      p++;var idx=null;
+      if(t.idx){idx={t:"num",s:String(t.idx)};}
+      else{var t2=peek();
+        if(t2&&t2.k==="op"&&t2.v==="["){p++;idx=parseChain();if(!eat("]"))throw new Error("crochet fermant \u00ab ] \u00bb manquant");}}
+      var arg2=(t.bind==="factor")?parsePostfix():parseUnary();
+      return {t:"sqrt",a:arg2,idx:idx};
+    }
+    if(t.k==="sumop"){
+      p++;
+      var t3=peek();if(t3&&t3.k==="de")p++;
+      var lower=parseChain(),upper=null;
+      if(peek()&&peek().k==="upto"){
+        p++;
+        while(peek()&&peek().k==="upto")p++;
+        upper=parseChain();
+      }
+      var body=null;
+      if(peek()&&peek().k==="de"){p++;body=parseMul();}
+      if(body===null){body=lower;lower=null;}
+      return {t:t.v,lower:lower,upper:upper,a:body};
+    }
+    if(t.k==="diff"){p++;return {t:"diff",v:t.v};}
+    throw new Error("\u00e9l\u00e9ment inattendu dans la saisie");
+  }
+  var ast=parseChain();
+  if(p<toks.length)throw new Error("fin d'expression inattendue");
+  return ast;
+}
+
+/* ===================== g\u00e9n\u00e9rateur LaTeX ===================== */
+function atomic(n){return n.t==="num"||n.t==="var"||n.t==="greek";}
+function wrapped(n){return atomic(n)||n.t==="paren"||n.t==="sub";}
+function wrapBase(n){return wrapped(n)?gen(n):"\\left("+gen(n)+"\\right)";}
+function relTex(r){
+  if(r==="=")return "=";
+  if(r==="<")return "<";
+  if(r===">")return ">";
+  if(r==="\u2264")return "\\leq";
+  if(r==="\u2265")return "\\geq";
+  if(r==="\u2260")return "\\neq";
+  if(r==="\u2248")return "\\approx";
+  return "=";
+}
+function gen(n,opts){
+  opts=opts||{};
+  var i,s;
+  switch(n.t){
+    case "num":return n.s.replace(/,/g,"{,}");
+    case "var":return n.s;
+    case "greek":return "\\"+n.s+" ";
+    case "paren":
+      if(n.kind==="[")return "\\left["+gen(n.a,opts)+"\\right]";
+      if(n.kind==="{")return "\\left\\{"+gen(n.a,opts)+"\\right\\}";
+      return "\\left("+gen(n.a,opts)+"\\right)";
+    case "neg":s=gen(n.a,opts);return wrapped(n.a)?"-"+s:"-\\left("+s+"\\right)";
+    case "add":
+      s=gen(n.parts[0],opts);
+      for(i=1;i<n.parts.length;i++)s+=n.ops[i-1]+gen(n.parts[i],opts);
+      return s;
+    case "mul":
+      s="";
+      for(i=0;i<n.items.length;i++){
+        s+=gen(n.items[i],opts);
+        if(i<n.seps.length)s+=n.seps[i];
+      }
+      return s;
+    case "div":return "\\dfrac{"+gen(n.a,opts)+"}{"+gen(n.b,opts)+"}";
+    case "pow":return wrapBase(n.a)+"^{"+gen(n.b,opts)+"}";
+    case "sub":return wrapBase(n.a)+"_{"+gen(n.b,opts)+"}";
+    case "fn":return "\\"+n.s+"\\left("+gen(n.a,opts)+"\\right)";
+    case "sqrt":{var sa=(n.a&&n.a.t==="paren")?n.a.a:n.a;return n.idx?"\\sqrt["+gen(n.idx,opts)+"]{"+gen(sa,opts)+"}":"\\sqrt{"+gen(sa,opts)+"}";}
+    case "binom":return "\\binom{"+gen(n.top,opts)+"}{"+gen(n.bottom,opts)+"}";
+    case "pct":return gen(n.a,opts)+"\\,\\%";
+    case "sum":case "prod":case "int":{
+      var op=n.t==="sum"?"\\sum":(n.t==="prod"?"\\prod":"\\int");
+      var s5=op;
+      if(n.lower)s5+="_{"+gen(n.lower,opts)+"}";
+      if(n.upper)s5+="^{"+gen(n.upper,opts)+"}";
+      if(n.a)s5+=" "+gen(n.a,opts);
+      return s5;
+    }
+    case "diff":return "\\,d"+n.v;
+    case "chain":
+      if(opts.vertical&&n.rels.length>=2){
+        var rows=[];
+        for(i=0;i<n.rels.length;i++){
+          rows.push((i===0?gen(n.parts[0],opts):"")+" & "+relTex(n.rels[i])+" & "+gen(n.parts[i+1],opts));
+        }
+        return "\\begin{array}{rcl} "+rows.join(" \\\\ ")+" \\end{array}";
+      }
+      s=gen(n.parts[0],opts);
+      for(i=0;i<n.rels.length;i++)s+=" "+relTex(n.rels[i])+" "+gen(n.parts[i+1],opts);
+      return s;
+  }
+  return "";
+}
+function convertText(text,vertical){
+  var rawLines=String(text).replace(/;/g,"\n").split("\n");
+  var texs=[];
+  for(var i=0;i<rawLines.length;i++){
+    var raw=rawLines[i].trim();
+    if(!raw)continue;
+    var toks=tokenizeLine(raw);
+    if(!toks.length)continue;
+    var ast=parseLine(toks);
+    texs.push(gen(ast,{vertical:!!vertical}).replace(/ {2,}/g," "));
+  }
+  return {tex:texs.join("\n"),lines:texs,err:null};
+}
+/* ===================== pipeline multi-langages ===================== */
+/* Une ligne contenant une commande LaTeX (\dfrac, \sum, \pi…) est du LaTeX ;
+   les autres lignes sont converties depuis le langage naturel/mathématique. */
+function isTexLine(s){return /\\[a-zA-Z]/.test(s);}
+function stripTexLine(s){
+  var t=String(s||"").trim();
+  if(t.indexOf("$$")===0){t=t.slice(2).trim();}
+  if(t.length>2&&t.slice(-2)==="$$"){t=t.slice(0,-2).trim();}
+  if(t.indexOf("\\[")===0){t=t.slice(2).trim();}
+  if(t.length>2&&t.slice(-2)==="\\]"){t=t.slice(0,-2).trim();}
+  if(t.indexOf("\\(")===0){t=t.slice(2).trim();}
+  if(t.length>2&&t.slice(-2)==="\\)"){t=t.slice(0,-2).trim();}
+  if(t.length>1&&t.charAt(0)==="$"&&t.charAt(t.length-1)==="$"){t=t.slice(1,-1).trim();}
+  return t;
+}
+/* mode : "n" naturel, "m" mathématique, "l" LaTeX, "x" mixte (détection auto par formule) */
+function pipeline(text,mode,vertical){
+  mode=mode||"x";
+  var out=[],lines=String(text||"").split("\n");
+  for(var i=0;i<lines.length;i++){
+    var ln=lines[i].trim();
+    if(!ln)continue;
+    if(mode==="l"){out.push(stripTexLine(ln));continue;}
+    /* naturel, mathématique, mixte : « ; » sépare plusieurs formules */
+    var parts=ln.split(";");
+    for(var j=0;j<parts.length;j++){
+      var seg=parts[j].trim();
+      if(!seg)continue;
+      if(mode==="x"&&isTexLine(seg)){out.push(stripTexLine(seg));continue;}
+      var r=convertText(seg,vertical);
+      if(r.tex)out.push(r.tex);
+    }
+  }
+  return {tex:out.join("\n"),lines:out,err:null};
+}
+
+/* ===================== mini-moteur de rendu LaTeX ===================== */
+var GREEKCH={alpha:"\u03b1",beta:"\u03b2",gamma:"\u03b3",delta:"\u03b4",epsilon:"\u03b5",zeta:"\u03b6",eta:"\u03b7",theta:"\u03b8",iota:"\u03b9",kappa:"\u03ba",lambda:"\u03bb",mu:"\u03bc",nu:"\u03bd",xi:"\u03be",rho:"\u03c1",sigma:"\u03c3",tau:"\u03c4",upsilon:"\u03c5",phi:"\u03c6",chi:"\u03c7",psi:"\u03c8",omega:"\u03c9",Gamma:"\u0393",Delta:"\u0394",Theta:"\u0398",Lambda:"\u039b",Xi:"\u039e",Pi:"\u03a0",Sigma:"\u03a3",Phi:"\u03a6",Psi:"\u03a8",Omega:"\u03a9"};
+var FNS2={sin:1,cos:1,tan:1,arcsin:1,arccos:1,arctan:1,sinh:1,cosh:1,tanh:1,ln:1,log:1,exp:1,det:1,min:1,max:1};
+var SYMB2={times:"\u00d7",cdot:"\u22c5",leq:"\u2264",geq:"\u2265",neq:"\u2260",approx:"\u2248",lt:"<",gt:">"};
+var SPACES={",":"0.17em",";":"0.28em",":":"0.17em","!":"0.04em","quad":"1em","qquad":"2em"," ":"0.35em"};
+function texTokenize(s){
+  var out=[],i=0;
+  while(i<s.length){
+    var c=s[i];
+    if(c==="\\"){
+      if(s[i+1]==="\\"){out.push({k:"row"});i+=2;continue;}
+      if(/[a-zA-Z]/.test(s[i+1]||"")){
+        var j=i+1;while(j<s.length&&/[a-zA-Z]/.test(s[j]))j++;
+        out.push({k:"cmd",v:s.slice(i+1,j)});i=j;continue;
+      }
+      out.push({k:"cmd",v:s[i+1]||""});i+=2;continue;
+    }
+    if(c==="%" ){out.push({k:"chr",v:"%"});i++;continue;}
+    if("{}^_&".indexOf(c)>=0){out.push({k:c});i++;continue;}
+    if(/\s/.test(c)){i++;continue;}
+    out.push({k:"chr",v:c});i++;
+  }
+  return out;
+}
+function renderTexInto(parent,s){
+  var T=texTokenize(String(s||""));
+  var i=0;
+  function readGroupInto(target){
+    if(T[i]&&T[i].k==="{"){
+      i++;
+      parseSeq(target,function(x){return x.k==="}"?"}":null;});
+      if(T[i]&&T[i].k==="}")i++;
+    }else if(T[i]){
+      renderToken(T[i],target);
+    }
+  }
+  function nextDelim(){
+    var t=T[i];i++;
+    if(!t)return ".";
+    if(t.k==="chr")return t.v;
+    if(t.k==="cmd")return t.v==="{"?"{":t.v==="}"?"}":t.v==="|"?"|":t.v;
+    return ".";
+  }
+  function renderToken(t,par){
+    if(t.k==="cmd"){
+      i++;
+      var v=t.v;
+      if(v==="dfrac"||v==="frac"||v==="tfrac"){
+        var f=E("span","mfrac"),n1=E("span","mnum"),d1=E("span","mden");
+        f.appendChild(n1);f.appendChild(d1);par.appendChild(f);
+        readGroupInto(n1);readGroupInto(d1);return;
+      }
+      if(v==="binom"){
+        var b=E("span","mbino"),po=E("span","mp","("),pc=E("span","mp",")"),col=E("span","mstcol"),r1=E("span"),r2=E("span");
+        col.appendChild(r1);col.appendChild(r2);
+        b.appendChild(po);b.appendChild(col);b.appendChild(pc);par.appendChild(b);
+        b._mps=[po,pc];b._mc=col;b._mcLead=false;
+        readGroupInto(r1);readGroupInto(r2);return;
+      }
+      if(v==="sqrt"){
+        var idx=null;
+        if(T[i]&&T[i].k==="chr"&&T[i].v==="["){
+          i++;var tmp=E("span");
+          var st=parseSeq(tmp,function(x){return (x.k==="chr"&&x.v==="]")?"]":null;});
+          if(st==="]")i++;
+          idx=tmp;
+        }
+        var sq=E("span","msqrt"),cc=E("span","msqc"),svg=makeRad();
+        if(idx){var ii=E("span","msqi");while(idx.firstChild)ii.appendChild(idx.firstChild);sq.appendChild(ii);}
+        sq.appendChild(svg);sq.appendChild(cc);
+        par.appendChild(sq);sq._c=cc;sq._svg=svg;
+        readGroupInto(cc);return;
+      }
+      if(v==="left"){
+        var open=nextDelim();
+        var row=E("span","mrow"),p1=E("span","mp",open),mc=E("span","mc"),p2=E("span","mp");
+        row.appendChild(p1);row.appendChild(mc);row.appendChild(p2);par.appendChild(row);
+        row._mps=[p1,p2];row._mc=mc;
+        var sk=parseSeq(mc,function(x){return (x.k==="cmd"&&x.v==="right")?"right":null;});
+        if(sk==="right"){i++;p2.textContent=nextDelim();}
+        return;
+      }
+      if(v==="right"){return;}
+      if(v==="begin"){
+        var nameG=E("span");readGroupInto(nameG);
+        var alignG=E("span");readGroupInto(alignG);
+        var align=(alignG.textContent||"rcl").replace(/[^rcl]/g,"")||"rcl";
+        var tbl=E("span","marray");par.appendChild(tbl);
+        var colIdx=0,curRow=E("span","marrayrow");tbl.appendChild(curRow);
+        function newCell(){
+          var cell=E("span","marraycell");
+          var a=align.charAt(Math.min(colIdx,align.length-1));
+          cell.className="marraycell tal-"+(a==="r"?"right":a==="c"?"center":"left");
+          curRow.appendChild(cell);colIdx++;return cell;
+        }
+        var cell=newCell();
+        while(true){
+          var sk2=parseSeq(cell,function(x){
+            if(x.k==="&")return "&";
+            if(x.k==="row")return "row";
+            if(x.k==="cmd"&&x.v==="end")return "end";
+            return null;
+          });
+          if(sk2==="&"){i++;cell=newCell();continue;}
+          if(sk2==="row"){i++;curRow=E("span","marrayrow");tbl.appendChild(curRow);colIdx=0;cell=newCell();continue;}
+          if(sk2==="end"){i++;var g2=E("span");readGroupInto(g2);break;}
+          break;
+        }
+        return;
+      }
+      if(v==="end"){return;}
+      if(v==="sum"||v==="prod"||v==="int"){
+        var g=E("span","mbigop");
+        var sp1=E("span","mbsup"),gl2=E("span","mbglyph",v==="sum"?"\u03a3":(v==="prod"?"\u220f":"\u222b")),sb2=E("span","mbsub");
+        g.appendChild(sp1);g.appendChild(gl2);g.appendChild(sb2);
+        g._supSlot=sp1;g._subSlot=sb2;
+        par.appendChild(g);return;
+      }
+      if(GREEKCH[v]){par.appendChild(E("span","mi",GREEKCH[v]));return;}
+      if(FNS2[v]){par.appendChild(E("span","mfn",v));par.appendChild(E("span","msp"));return;}
+      if(SYMB2[v]){par.appendChild(E("span",("=<>\u2264\u2265\u2260\u2248".indexOf(SYMB2[v])>=0)?"mrel":"mo",SYMB2[v]));return;}
+      if(SPACES[v]!==undefined){var sp=E("span","msp");sp.style.width=SPACES[v];par.appendChild(sp);return;}
+      if(v==="%"){par.appendChild(E("span","mn","%"));return;}
+      if(v==="{"){par.appendChild(E("span","mo","{"));return;}
+      if(v==="}"){par.appendChild(E("span","mo","}"));return;}
+      par.appendChild(E("span","merr","\\"+v));return;
+    }
+    if(t.k==="{"){i++;var g=E("span","mgrp");par.appendChild(g);
+      parseSeq(g,function(x){return x.k==="}"?"}":null;});
+      if(T[i]&&T[i].k==="}")i++;return;}
+    if(t.k==="^"||t.k==="_"){
+      i++;
+      var prev=par.lastChild;
+      if(prev&&prev.className==="mbigop"){
+        var slot=(t.k==="^")?prev._supSlot:prev._subSlot;
+        if(T[i]&&T[i].k==="{"){readGroupInto(slot);}
+        else if(T[i]){renderToken(T[i],slot);}
+        return;
+      }
+      var w=E("span","msc");
+      if(prev){par.removeChild(prev);w.appendChild(prev);}
+      par.appendChild(w);
+      var sc=E(t.k==="^"?"sup":"sub");w.appendChild(sc);
+      if(T[i]&&T[i].k==="{"){readGroupInto(sc);}
+      else if(T[i]){renderToken(T[i],sc);}
+      return;
+    }
+    if(t.k==="&"){i++;par.appendChild(E("span","mo","&"));return;}
+    if(t.k==="row"){i++;par.appendChild(E("span","mo"," "));return;}
+    if(t.k==="}"){i++;return;}
+    /* caractères */
+    var ch=t.v;i++;
+    if(/[a-zA-Z]/.test(ch)){
+      var run=ch;
+      while(T[i]&&T[i].k==="chr"&&/[a-zA-Z]/.test(T[i].v)){run+=T[i].v;i++;}
+      par.appendChild(E("span","mi",run));return;
+    }
+    if(/[0-9.,]/.test(ch)){
+      var run2=ch;
+      while(T[i]&&T[i].k==="chr"&&/[0-9.,]/.test(T[i].v)){run2+=T[i].v;i++;}
+      par.appendChild(E("span","mn",run2));return;
+    }
+    if("=<>\u2264\u2265\u2260\u2248".indexOf(ch)>=0){par.appendChild(E("span","mrel",ch));return;}
+    if(ch==="-"){par.appendChild(E("span","mo","\u2212"));return;}
+    if(ch==="*"){par.appendChild(E("span","mo","\u22c5"));return;}
+    par.appendChild(E("span","mo",ch));return;
+  }
+  function parseSeq(par,isStop){
+    while(i<T.length){
+      var sk=isStop?isStop(T[i]):null;
+      if(sk)return sk;
+      renderToken(T[i],par);
+    }
+    return null;
+  }
+  parseSeq(parent,null);
+}
+function layoutMath(root){
+  var sized=[],sqs=[];
+  (function walk(n){
+    if(n._mps)sized.push(n);
+    if(n._svg)sqs.push(n);
+    var ch=n.children||[];
+    for(var i=0;i<ch.length;i++)walk(ch[i]);
+  })(root);
+  var k,j;
+  for(k=sized.length-1;k>=0;k--){
+    var n=sized[k];
+    var mc=n._mc;
+    var mcFS=16;
+    try{if(typeof getComputedStyle==="function"){mcFS=parseFloat(getComputedStyle(mc).fontSize)||16;}}catch(e){}
+    var h=(mc&&mc.getBoundingClientRect?mc.getBoundingClientRect().height:0)||24;
+    /* Homogénéité : contenu sur une seule ligne -> parenthèses STRICTEMENT à la même
+       taille de police que le texte (règle LaTeX \left(\right)) ;
+       contenu plus haut (fraction, pile, bornes) -> croissance auto-calibrée sur la
+       hauteur visuelle du contenu, interligne déduit. */
+    var p=100;
+    n._mps[0].style.fontSize="100px";
+    p=(n._mps[0].getBoundingClientRect?n._mps[0].getBoundingClientRect().height:100)||100;
+    var fs;
+    if(h<mcFS*1.7){fs=mcFS;}
+    else if(n._mcLead===false){fs=100*h/p;}
+    else{fs=100*Math.max(mcFS*1.7,h-0.28*mcFS)/p;}
+    fs=Math.max(10,Math.min(280,fs));
+    for(j=0;j<n._mps.length;j++)n._mps[j].style.fontSize=fs+"px";
+  }
+  for(k=sqs.length-1;k>=0;k--){
+    var sq=sqs[k];
+    var hh=(sq._c.getBoundingClientRect?sq._c.getBoundingClientRect().height:0)||22;
+    hh+=2;
+    sq._svg.style.height=hh+"px";
+    sq._svg.style.width=(hh*12/14)+"px";
+  }
+}
+function renderTexLines(tex,display){
+  var frag=document.createDocumentFragment?document.createDocumentFragment():E("span");
+  var lines=String(tex||"").split("\n");
+  if(!lines.length||(!lines[0]&&lines.length===1))lines=[""];
+  for(var i=0;i<lines.length;i++){
+    var ln=E("div","texline "+(display?"display":"inline"));
+    var base=E("span","mbase");
+    ln.appendChild(base);
+    renderTexInto(base,lines[i]);
+    layoutMath(base);
+    frag.appendChild(ln);
+  }
+  return frag;
+}
+
+/* ===================== codage d'\u00e9tat en URL ===================== */
+function b64urlEnc(s){
+  var bytes=new TextEncoder().encode(s);
+  var bin="";for(var i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function b64urlDec(s){
+  s=s.replace(/-/g,"+").replace(/_/g,"/");
+  while(s.length%4)s+="=";
+  var bin=atob(s);
+  var bytes=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+function encState(o){return b64urlEnc(JSON.stringify(o));}
+function decState(code){
+  var o=JSON.parse(b64urlDec(code));
+  if(typeof o.t!=="string")throw new Error("format");
+  return o;
+}
+/*==ENDCORE==*/
+
+/* ===================== application ===================== */
+(function(){
+  var $=function(id){return document.getElementById(id);};
+  var inTxt=$("inTxt"),texOut=$("texOut"),preview=$("preview"),errBox=$("errBox");
+  var optDisplay=$("optDisplay"),optVertical=$("optVertical");
+  var baseUrl=$("baseUrl"),codeLink=$("codeLink"),codeIframe=$("codeIframe"),codeScript=$("codeScript");
+  var modeBadge=$("modeBadge"),chipsBox=$("chips");
+  var manual=false,lastGood={tex:"",lines:[]};
+
+  var LS={get:function(k,d){try{var v=localStorage.getItem(k);return v===null?d:v;}catch(e){return d;}},
+          set:function(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
+
+  var inHint=$("inHint");
+  /* ---- les quatre langages de saisie, avec exemples dédiés ---- */
+  var MODES={
+    n:{ph:"Ex : somme de i=1 à n de i^2 ; racine de 2 / 2 ; 5 parmi 36",
+       hint:"Langage naturel : somme/produit/int\u00e9grale \u2026 \u00e0 \u2026 de\u2026, racine de, divis\u00e9 par, sur, fois, au carr\u00e9, puissance, parmi, environ, \u00e9gal\u2026 Une formule par ligne, \u00ab ; \u00bb pour s\u00e9parer.",
+       chips:["somme de i=1 \u00e0 n de i^2","racine de 2 / 2","5 parmi 36","pi r au carre","int\u00e9grale de 0 \u00e0 1 de x dx","2 puissance 10"]},
+    m:{ph:"Ex : (x^2 - 1)/(x + 1) ; 3/4 ; sin(x)/cos(x)",
+       hint:"Langage math\u00e9matique : /, ^, sqrt( ), fonctions, <=, >=, %, indices avec _ . Une formule par ligne, \u00ab ; \u00bb pour s\u00e9parer.",
+       chips:["3/4","(x^2-1)/(x+1)","x^2 - 5x + 1","sqrt(2)/2","sin(x)/cos(x)","u_n + u_(n+1)"]},
+    l:{ph:"Ex : \\dfrac{3}{4} ; \\sum_{i=1}^{n} i^2 ; \\int_{0}^{1} x\\,dx",
+       hint:"Langage LaTeX : le code est transmis tel quel \u00e0 l'aper\u00e7u et au lien ; les $$, $, \\[ \\] superflus sont retir\u00e9s automatiquement.",
+       chips:["\\dfrac{3}{4}","x^{2}-5x+1","\\sum_{i=1}^{n} i^2","\\int_{0}^{1} x\\,dx","\\binom{36}{5}"]},
+    x:{ph:"Ex : 3/4 ; \\dfrac{1}{2} ; somme de i=1 \u00e0 n de i",
+       hint:"Mixte : chaque ligne est d\u00e9tect\u00e9e automatiquement \u2014 une ligne avec une commande LaTeX (\\dfrac, \\sum\u2026) est du LaTeX, les autres sont converties depuis le langage naturel ou math\u00e9matique.",
+       chips:["3/4 ; \\dfrac{1}{2} ; somme de i=1 \u00e0 n de i","x^2 ; racine de 2 ; \\int_{0}^{1} x dx","5 parmi 36 ; \\int x^2 dx ; 50%"]}
+  };
+  var modeState="x";
+  function buildChips(){
+    chipsBox.textContent="";
+    MODES[modeState].chips.forEach(function(ex){
+      var b=E("button");
+      b.type="button";b.className="chip";b.textContent=ex;
+      b.addEventListener("click",function(){
+        inTxt.value=ex;manual=false;refresh(true);
+        inTxt.focus();
+      });
+      chipsBox.appendChild(b);
+    });
+  }
+  function setMode(m){
+    modeState=MODES[m]?m:"x";
+    var mtabs=[].slice.call(document.querySelectorAll("#mtabs .mtab"));
+    mtabs.forEach(function(b){b.setAttribute("aria-selected",(b.getAttribute("data-mode")===modeState)?"true":"false");});
+    inTxt.setAttribute("placeholder",MODES[modeState].ph);
+    inHint.textContent=MODES[modeState].hint;
+    buildChips();
+    LS.set("eml.mode",modeState);
+    manual=false;
+    refresh(false);
+  }
+  var mtabsAll=[].slice.call(document.querySelectorAll("#mtabs .mtab"));
+  mtabsAll.forEach(function(b){b.addEventListener("click",function(){setMode(b.getAttribute("data-mode"));});});
+
+  /* ---- points d'accroche : onglets (grand \u00e9cran) / menu vertical (mobile), m\u00eames boutons ---- */
+  var accBtns=[].slice.call(document.querySelectorAll("nav.accroches .acc"));
+  var tsecs=[].slice.call(document.querySelectorAll(".tsection"));
+  function showSec(id){
+    accBtns.forEach(function(b){b.setAttribute("aria-selected",(b.getAttribute("data-sec")===id)?"true":"false");});
+    tsecs.forEach(function(s){s.hidden=(s.id!==id);if(s.tagName==="DETAILS"&&s.id===id){s.open=true;}});
+    LS.set("eml.tab",id);
+    /* le rendu doit être recalculé une fois la section visible (mesures nulles si masquée) */
+    if(id==="secApercu"){try{renderPreview(currentTex());}catch(e){}}
+    try{window.scrollTo({top:0,behavior:"smooth"});}catch(e){try{window.scrollTo(0,0);}catch(e2){}}
+  }
+  accBtns.forEach(function(b){b.addEventListener("click",function(){showSec(b.getAttribute("data-sec"));});});
+
+  /* Adresse de publication GitHub Pages : les liens générés pointent toujours vers la version publiée. */
+  var autoBase="https://ldv78100ym-hub.github.io/SEPT2026-JUIN2027/EDITEUR_MATHS_LATEX.html";
+
+  function currentTex(){return texOut.value;}
+
+  function renderPreview(tex){
+    preview.textContent="";
+    var frag=renderTexLines(tex,optDisplay.checked);
+    preview.appendChild(frag);
+  }
+
+  function updateCodes(){
+    var base=baseUrl.value.trim().replace(/#.*$/,"");
+    var tex=currentTex().trim();
+    var d=optDisplay.checked?1:0;
+    var link="",ifr="",scr="";
+    if(base&&tex){
+      var code=encState({t:tex,d:d});
+      link=base+"#m="+code;
+      var linkE=link+"&e=1";
+      ifr='<iframe src="'+linkE+'" title="Formule math\u00e9matique" style="border:0;width:100%;max-width:100%;height:90px;overflow:hidden"></iframe>';
+      scr='<!-- Formule int\u00e9gr\u00e9e automatiquement (\u00e9diteur maths \u2192 LaTeX) : s\u2019adapte \u00e0 la taille et \u00e0 la couleur du texte environnant -->\n'+
+          '<script>\n'+
+          '(function(){\n'+
+          '  var L="'+linkE+'";\n'+
+          '  var here=document.currentScript;\n'+
+          '  var host=here?here.parentNode:document.body;\n'+
+          '  var fs=16,co="";\n'+
+          '  try{\n'+
+          '    var cs=host?getComputedStyle(host):null;\n'+
+          '    if(cs){fs=Math.max(9,Math.round(parseFloat(cs.fontSize)||16));co=encodeURIComponent((cs.color||"").replace(/\\s+/g,""));}\n'+
+          '  }catch(e){}\n'+
+          '  var f=document.createElement("iframe");\n'+
+          '  f.setAttribute("title","Formule math\u00e9matique");\n'+
+          '  f.setAttribute("loading","lazy");\n'+
+          '  f.src=L+"&fs="+fs+"&co="+co;\n'+
+          '  f.style.cssText="border:0;width:100%;max-width:100%;height:90px;overflow:hidden;display:block";\n'+
+          '  if(here&&here.parentNode)here.parentNode.insertBefore(f,here);\n'+
+          '  window.addEventListener("message",function(e){\n'+
+          '    if(e.source===f.contentWindow&&e.data&&typeof e.data.mathEmbedHeight==="number"){\n'+
+          '      f.style.height=e.data.mathEmbedHeight+"px";\n'+
+          '    }\n'+
+          '  });\n'+
+          '})();\n'+
+          '<\/script>';
+    }
+    codeLink.textContent=link||"(renseignez l'adresse publi\u00e9e de cette page)";
+    codeIframe.textContent=ifr;
+    codeScript.textContent=scr;
+    $("btnTest").disabled=!link;
+    $("btnTest").style.opacity=link?"1":"0.5";
+  }
+
+  var tmr=null;
+  function refresh(fromText){
+    if(fromText)manual=false;
+    if(!manual){
+      var r;
+      try{r=pipeline(inTxt.value,modeState,optVertical.checked);}
+      catch(e){r={err:(e&&e.message)||"erreur de conversion"};}
+      if(r.err){
+        errBox.textContent="\u26a0 "+r.err;
+        errBox.classList.add("show");
+      }else{
+        errBox.classList.remove("show");
+        lastGood=r;
+        texOut.value=r.tex;
+      }
+    }else{
+      errBox.classList.remove("show");
+    }
+    modeBadge.textContent=manual?"MANUEL \u2014 LaTeX \u00e9dit\u00e9 \u00e0 la main (modifiez la saisie pour revenir en AUTO)":"AUTO \u2014 converti depuis la saisie";
+    modeBadge.className="badge "+(manual?"manu":"auto");
+    renderPreview(currentTex());
+    updateCodes();
+    LS.set("eml.input",inTxt.value);
+    LS.set("eml.disp",optDisplay.checked?"1":"0");
+    LS.set("eml.vert",optVertical.checked?"1":"0");
+  }
+
+  var deb=null;
+  inTxt.addEventListener("input",function(){
+    clearTimeout(deb);deb=setTimeout(function(){refresh(true);},90);
+  });
+  texOut.addEventListener("input",function(){manual=true;refresh(false);});
+  optDisplay.addEventListener("change",function(){refresh(false);});
+  optVertical.addEventListener("change",function(){refresh(true);});
+  baseUrl.addEventListener("input",function(){updateCodes();});
+
+  function copyText(s,btn){
+    if(!s){return;}
+    var done=function(){var old=btn.textContent;btn.textContent="\u2713 Copi\u00e9";setTimeout(function(){btn.textContent=old;},1600);};
+    var fallback=function(){
+      try{
+        var ta=document.createElement("textarea");
+        ta.value=s;ta.style.position="fixed";ta.style.opacity="0";
+        document.body.appendChild(ta);ta.select();
+        var ok=document.execCommand("copy");
+        document.body.removeChild(ta);
+        if(ok){done();return;}
+      }catch(e){}
+      btn.textContent="Copie manuelle : s\u00e9lectionnez le code";
+      setTimeout(function(){btn.textContent="Copier";},2600);
+    };
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(s).then(done,fallback);
+    }else{fallback();}
+  }
+  $("btnCopyTex").addEventListener("click",function(){copyText(currentTex(),this);});
+  $("btnCopyLink").addEventListener("click",function(){copyText(codeLink.textContent,this);});
+  $("btnCopyIframe").addEventListener("click",function(){copyText(codeIframe.textContent,this);});
+  $("btnCopyScript").addEventListener("click",function(){copyText(codeScript.textContent,this);});
+  $("btnTest").addEventListener("click",function(){
+    var l=codeLink.textContent;
+    if(l&&l.indexOf("(renseignez")!==0){window.open(l,"_blank");}
+  });
+
+  /* ---------- valeurs initiales ---------- */
+  inTxt.value=LS.get("eml.input","(x^2 - 1)/(x + 1) = ((x - 1)(x + 1))/(x + 1) = x - 1");
+  baseUrl.value=autoBase;
+  optDisplay.checked=LS.get("eml.disp","1")!=="0";
+  optVertical.checked=LS.get("eml.vert","1")!=="0";
+  setMode(LS.get("eml.mode","x"));
+  showSec(LS.get("eml.tab","secSaisie"));
+})();
+
+/* ===================== visionneuse (mode lien) ===================== */
+(function(){
+  function showEditor(){
+    document.getElementById("modeView").hidden=true;
+    document.getElementById("modeEditor").hidden=false;
+    document.body.classList.remove("embed");
+  }
+  function showView(code){
+    var embed=false,params={};
+    var parts=code.split("&");
+    var data=parts[0];
+    for(var i=1;i<parts.length;i++){
+      if(parts[i]==="e=1"){embed=true;}
+      else if(parts[i].indexOf("fs=")===0){params.fs=parts[i].slice(3);}
+      else if(parts[i].indexOf("co=")===0){params.co=parts[i].slice(3);}
+    }
+    var st=null;
+    try{st=decState(data);}catch(e){st=null;}
+    document.getElementById("modeEditor").hidden=true;
+    document.getElementById("modeView").hidden=false;
+    document.body.classList.toggle("embed",embed);
+    var vm=document.getElementById("viewMath"),ve=document.getElementById("viewErr");
+    if(!st){
+      vm.textContent="";ve.hidden=false;ve.textContent="Lien invalide ou incomplet.";
+      return;
+    }
+    ve.hidden=true;vm.textContent="";
+    try{
+      var frag=renderTexLines(st.t,st.d!==0);
+      vm.appendChild(frag);
+    }catch(e){
+      vm.textContent="";ve.hidden=false;ve.textContent="Formule illisible dans ce lien.";
+    }
+    /* normalisation par rapport au texte hôte : taille de police et couleur */
+    if(params.fs&&isFinite(params.fs)){
+      var fsN=parseFloat(params.fs);
+      if(fsN>=9&&fsN<=64){vm.style.fontSize=fsN+"px";}
+    }
+    if(params.co){
+      try{
+        var co=decodeURIComponent(params.co);
+        if(/^#?[0-9a-zA-Z(),.%\s]{1,42}$/.test(co)){vm.style.color=co;}
+      }catch(e){}
+    }
+    var base="";
+    try{base=location.href.split("#")[0];}catch(e){}
+    var edit=document.getElementById("viewEdit");
+    if(base){edit.href=base+"#edit="+data;}else{edit.style.display="none";}
+    postH();
+    if(window.requestAnimationFrame){requestAnimationFrame(postH);}
+    setTimeout(postH,120);
+  }
+  function postH(){
+    try{
+      if(window.parent&&window.parent!==window){
+        var h=Math.ceil(document.documentElement.getBoundingClientRect().height)+8;
+        window.parent.postMessage({mathEmbedHeight:h},"*");
+      }
+    }catch(e){}
+  }
+  function route(){
+    var h=location.hash||"";
+    if(h.indexOf("#m=")===0){showView(h.slice(3));return;}
+    if(h.indexOf("#edit=")===0){
+      document.getElementById("modeEditor").hidden=false;
+      document.getElementById("modeView").hidden=true;
+      document.body.classList.remove("embed");
+      try{
+        var st=decState(h.slice(6).split("&")[0]);
+        var texOut=document.getElementById("texOut");
+        texOut.value=st.t;
+        texOut.dispatchEvent(new Event("input"));
+      }catch(e){}
+      return;
+    }
+    showEditor();
+  }
+  window.addEventListener("hashchange",route);
+  route();
+  try{
+    if(window.ResizeObserver){
+      new ResizeObserver(function(){postH();}).observe(document.body);
+    }
+  }catch(e){}
+})();
+</script>
+
+<!-- DROITS_AUTEUR v1 : bandeau de droits d'auteur - ne pas supprimer (insertion automatique idempotente) -->
+<style id="daStyle">
+#daBand{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.35em 1.1em;margin:0;padding:.6em 1em;background:#141a2e;color:#eef1fb;font-family:system-ui,"Segoe UI",Arial,sans-serif;font-size:13px;line-height:1.5;text-align:center;border-top:2px solid #2e3d6b;width:100%;max-width:100%;flex:0 0 100%;flex-basis:100%;grid-column:1/-1;align-self:stretch;clear:both}
+#daBand *{box-sizing:border-box}
+#daBand a{color:#a9c4ff;text-decoration:none}
+#daBand a:hover{text-decoration:underline}
+#daBand button{cursor:pointer;font:inherit;font-size:12.5px;color:#fff;background:#33479c;border:1px solid #6b83d9;border-radius:999px;padding:.3em 1em;margin:.15em 0}
+#daBand button:hover{background:#4258b8}
+#daModal{position:fixed;inset:0;z-index:2147483000;background:rgba(10,14,26,.6);display:flex;align-items:center;justify-content:center;padding:1em}
+#daModal[hidden]{display:none}
+#daCard{background:#fbfbf8;color:#181d31;max-width:660px;width:100%;max-height:84vh;overflow:auto;border-radius:12px;padding:1.3em 1.5em;font:14px/1.6 system-ui,"Segoe UI",Arial,sans-serif;box-shadow:0 14px 44px rgba(0,0,0,.4)}
+#daCard h2{margin:0 0 .4em;font-size:1.15em}
+#daCard h3{margin:1em 0 .3em;font-size:1em}
+#daCard p,#daCard li{margin:.35em 0}
+#daCard ul{margin:.3em 0;padding-left:1.25em}
+#daCard .daClose{float:right;cursor:pointer;border:none;background:#e7e9f2;color:#181d31;border-radius:8px;padding:.28em .8em;font:inherit;font-size:.9em;margin:.1em .2em .6em 0}
+#daCard .daClose:hover{background:#d9dcea}
+#daCard .daLoi{font-size:.88em;color:#2c3247}
+#daCard .daLoi li{margin:.45em 0}
+body.embed #daBand{display:none}
+@media print{#daBand{display:none}}
+</style>
+<footer id="daBand">
+ <span><strong>&copy; 2026 Yann Merdy</strong> &mdash; Tous droits r&eacute;serv&eacute;s</span>
+ <span id="daVer">Version 1.6 &middot; mise &agrave; jour du 21/12/2026</span>
+ <span>Utilisation libre &agrave; des fins &eacute;ducatives uniquement &middot; toute commercialisation du code et du contenu, totale ou partielle, est interdite</span>
+ <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a>
+ <button type="button" id="daBtn">&copy; Droits d&#39;auteur &amp; textes de loi</button>
+</footer>
+<div id="daModal" hidden>
+ <div id="daCard" role="dialog" aria-modal="true" aria-label="Droits d&#39;auteur et textes de loi">
+  <button class="daClose" type="button" id="daClose">Fermer</button>
+  <h2>&copy; 2026 Yann Merdy &mdash; Tous droits r&eacute;serv&eacute;s</h2>
+  <p>Contact : <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a></p>
+  <h3>Utilisation autoris&eacute;e</h3>
+  <p>Seule l&#39;utilisation &agrave; des fins strictement &eacute;ducatives, p&eacute;dagogiques ou personnelles est autoris&eacute;e librement et gratuitement, dans le respect des licences de ce type (licence d&#39;usage non commercial avec attribution de l&#39;auteur, du type Creative Commons BY-NC).</p>
+  <h3>Commercialisation interdite</h3>
+  <p>Toute commercialisation, totale ou partielle, du code et du contenu, de quelque mani&egrave;re que ce soit (vente, location, abonnement, mon&eacute;tisation directe ou indirecte, incorporation dans un produit ou un service payant), est strictement interdite sans autorisation &eacute;crite pr&eacute;alable de l&#39;auteur : yann.merdy@gmail.com.</p>
+  <h3>Textes de loi en vigueur (Code de la propri&eacute;t&eacute; intellectuelle fran&ccedil;ais)</h3>
+  <ul class="daLoi">
+   <li><strong>Article L.111-1</strong> : l&#39;auteur d&#39;une &oelig;uvre de l&#39;esprit jouit, du seul fait de sa cr&eacute;ation, d&#39;un droit de propri&eacute;t&eacute; incorporelle exclusive et opposable &agrave; tous.</li>
+   <li><strong>Articles L.112-1 et L.112-2</strong> : les &oelig;uvres de l&#39;esprit sont prot&eacute;g&eacute;es, quel qu&#39;en soit le genre, la forme d&#39;expression, le m&eacute;rite ou la destination ; le code source est prot&eacute;g&eacute; au m&ecirc;me titre.</li>
+   <li><strong>Article L.121-1</strong> : l&#39;auteur jouit perp&eacute;tuellement du droit au respect de son nom, de sa qualit&eacute; et de son &oelig;uvre (droit moral).</li>
+   <li><strong>Article L.122-4</strong> : toute repr&eacute;sentation ou reproduction, int&eacute;grale ou partielle, faite sans le consentement de l&#39;auteur ou de ses ayants droit est illicite ; il en est de m&ecirc;me de la traduction, de l&#39;adaptation ou de la transformation, par un art ou un proc&eacute;d&eacute; quelconques.</li>
+   <li><strong>Article L.123-1</strong> : les droits patrimoniaux durent soixante-dix ans apr&egrave;s le d&eacute;c&egrave;s de l&#39;auteur.</li>
+   <li><strong>Articles L.335-2 et L.335-3</strong> : toute atteinte port&eacute;e aux droits d&#39;auteur constitue un d&eacute;lit de contrefa&ccedil;on, puni de trois ans d&#39;emprisonnement et de 300 000 euros d&#39;amende.</li>
+  </ul>
+ </div>
+</div>
+<script>(function(){
+ "use strict";
+ var b=document.getElementById("daBtn"),m=document.getElementById("daModal"),c=document.getElementById("daClose");
+ var v=document.getElementById("daVer");
+ if(v&&typeof APP_VERSION==="string"&&typeof APP_UPDATED==="string"){v.textContent="Version "+APP_VERSION+" \u00b7 mise \u00e0 jour du "+APP_UPDATED;}
+ if(!b||!m||!c){return;}
+ function open(e){if(e){e.preventDefault();}m.hidden=false;}
+ function close(){m.hidden=true;}
+ b.addEventListener("click",open);
+ c.addEventListener("click",function(e){e.preventDefault();close();});
+ m.addEventListener("click",function(e){if(e.target===m){close();}});
+ document.addEventListener("keydown",function(e){if(e.key==="Escape"){close();}});
+})();
+</script>
+<!-- /DROITS_AUTEUR -->
+</body>
+</html>

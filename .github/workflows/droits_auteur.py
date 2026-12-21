@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 # Derniere verification automatique : 2026-12-18
 """
-Relance 2026-12-20
+Relance 2026-12-21
 Bandeau « Droits d'auteur » v1.1 - ajout idempotent sur tous les fichiers HTML du depot.
 
 - Insere en bas de chaque page (avant </body>, sinon avant </html>, sinon a la fin)

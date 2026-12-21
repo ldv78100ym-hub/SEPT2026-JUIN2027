@@ -1,7 +1,7 @@
 /* Service worker du Hub Maths : coque applicative en cache, contenu toujours réseau d'abord.
    Stratégie : network-first partout ; le cache ne sert qu'en cas de perte de connexion.
    Les API de synchronisation ne sont jamais servies depuis le cache (jamais de liste périmée présentée comme à jour). */
-var CACHE = "hub-maths-v4";
+var CACHE = "hub-maths-v5";
 var SHELL = [
   "./",
   "./index.html",

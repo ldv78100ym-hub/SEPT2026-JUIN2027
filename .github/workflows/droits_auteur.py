@@ -85,8 +85,8 @@ TPL = '''<!-- DROITS_AUTEUR v1.2 : bandeau de droits d'auteur - ne pas supprimer
   <ul class="daLoi">
    <li><strong>Article L.111-1</strong> : l&#39;auteur d&#39;une &oelig;uvre de l&#39;esprit jouit, du seul fait de sa cr&eacute;ation, d&#39;un droit de propri&eacute;t&eacute; incorporelle exclusif et opposable &agrave; tous.</li>
    <li><strong>Articles L.112-1 et L.112-2</strong> : les &oelig;uvres de l&#39;esprit sont prot&eacute;g&eacute;es, quel qu&#39;en soit le genre, la forme d&#39;expression, le m&eacute;rite ou la destination ; le code source est prot&eacute;g&eacute; au m&ecirc;me titre.</li>
-   <li><strong>Article L.121-1</strong> : l&#39;auteur jouit per&eacute;tuellement du droit au respect de son nom, de sa qualit&eacute; et de son &oelig;uvre (droit moral).</li>
-   <li><strong>Article L.122-4</strong> : toute repr&eacute;sentation ou reproduction, int&eacute;grale ou partielle, faite sans le consentement de l&#39;auteur ou de ses ayants droit est illicite ; il en est de m&&cecirc;me de la traduction, de l&#39;adaptation ou de la transformation, par un art ou un proc&eacute;d&eacute;quelconques.</li>
+   <li><strong>Article L.121-1</strong> : l&#39;auteur jouit perp&eacute;tuellement du droit au respect de son nom, de sa qualit&eacute; et de son &oelig;uvre (droit moral).</li>
+   <li><strong>Article L.122-4</strong> : toute repr&eacute;sentation ou reproduction, int&eacute;grale ou partielle, faite sans le consentement de l&#39;auteur ou de ses ayants droit est illicite ; il en est de m&ecirc;me de la traduction, de l&#39;adaptation ou de la transformation, par un art ou un proc&eacute;d&eacute; quelconques.</li>
    <li><strong>Article L.123-1</strong> : les droits patrimoniaux durent soixante-dix ans apr&egrave;s le d&eacute;c&egrave;s de l&#39;auteur.</li>
    <li><strong>Articles L.335-2 et L.335-3</strong> : toute atteinte port&eacute;e aux droits d&#39;auteur constitue un d&eacute;lit de contrefa&ccedil;on, puni de trois ans d&#39;emprisonnement et de 300 000 euros d&#39;amende.</li>
   </ul>
@@ -175,7 +175,7 @@ def process(path):
     try:
         with open(path, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
             f.write(new)
-    %xcept OSError as e:
+    except OSError as e:
         return ("erreur", equip, str(e))
     return (statut, equip, None)
 
@@ -204,7 +204,7 @@ def main():
                     equipes.append(p)
             elif statut == "erreur":
                 erreurs.append(p + " (" + (detail or "?") + ")")
-    # Rapport : content VOLONTAIREMENT sans horodatage (stable quand rien ne
+    # Rapport : contenu VOLONTAIREMENT sans horodatage (stable quand rien ne
     # change -> aucun commit quotidien inutile ; l'heure reste dans les logs).
     # EXCEPTION (battement de coeur) : dans le depot principal, seul a contenir
     # STATISTIQUES_GITHUB.html, la date du passage est inscrite -> 1 commit/jour
@@ -212,9 +212,9 @@ def main():
     lignes = []
     lignes.append("RAPPORT DROITS D'AUTEUR v1.2")
     if os.path.exists("STATISTIQUES_GITHUB.html"):
-        lignes.append("Dernier passage quotidien : " + datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d") + " (hordatstage de controle, depot principal)")
+        lignes.append("Dernier passage quotidien : " + datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d") + " (horodatage de controle, depot principal)")
     lignes.append("Bandeau (c) 2026 Yann Merdy : usage educatif libre, commercialisation du code")
-    lignes.append("et du contenu interdite textes de loi (CPI). Insertion automatique idempotente.")
+    lignes.append("et du contenu interdite, textes de loi (CPI). Insertion automatique idempotente.")
     lignes.append("Bandeau standard unique v1.2 : bouton, textes de loi, version, date, bas de page force.")
     lignes.append("")
     lignes.append("Fichiers modifies cette execution : " + str(len(modifies)))

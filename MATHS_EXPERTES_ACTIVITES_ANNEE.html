@@ -2032,11 +2032,11 @@ Interpréter : $|\lambda|\gt 1$ explique l'amplification observée, et l'argumen
 })();
 </script>
 <!-- /DROITS_AUTEUR -->
-<footer id="appVerBand" style="display:flex;justify-content:center;gap:.4em;background:#141a2e;color:#eef1fb;font-size:13px;line-height:1.5;padding:.45em 1em;font-family:system-ui,'Segoe UI',Arial,sans-serif;text-align:center;border-top:1px solid #2e3d6b"><span id="daVer">Version 1.72 &middot; mise &agrave; jour du 22/12/2026</span></footer>
+<footer id="appVerBand" style="display:flex;justify-content:center;gap:.4em;background:#141a2e;color:#eef1fb;font-size:13px;line-height:1.5;padding:.45em 1em;font-family:system-ui,'Segoe UI',Arial,sans-serif;text-align:center;border-top:1px solid #2e3d6b"><span id="daVer">Version 1.73 &middot; mise &agrave; jour du 22/12/2026</span></footer>
 <script>
 "use strict";
 /* APP version */
-var APP_VERSION = "1.72";
+var APP_VERSION = "1.73";
 var APP_UPDATED = "22/12/2026";
 /* v1.67 : le lecteur de codes lit aussi la base 36 (prefixe 0z) ; compatibilite 0b, 0x et decimal conservée */
 /* filtres */
@@ -4162,6 +4162,9 @@ function gen(n,opts){
       var qa=n.a,qb=n.b,qs=1;
       if(qa&&qa.t==="paren"&&qa.a&&qa.a.t==="neg"){qa=qa.a.a;qs=-qs;}else if(qa&&qa.t==="neg"){qa=qa.a;qs=-qs;}
       if(qb&&qb.t==="paren"&&qb.a&&qb.a.t==="neg"){qb=qb.a.a;qs=-qs;}else if(qb&&qb.t==="neg"){qb=qb.a;qs=-qs;}
+      /* v1.73 : la parenthese qui enroule tout le numerateur ou tout le denominateur est en trop : le trait de fraction delimite deja les deux termes */
+      while(qa&&qa.t==="paren"&&qa.a)qa=qa.a;
+      while(qb&&qb.t==="paren"&&qb.a)qb=qb.a;
       return (qs<0?"-":"")+"\\dfrac{"+gen(qa,opts)+"}{"+gen(qb,opts)+"}";}
     case "pow":return wrapBase(n.a)+"^{"+gen(n.b,opts)+"}";
     case "sub":return wrapBase(n.a)+"_{"+gen(n.b,opts)+"}";
@@ -4221,6 +4224,35 @@ function stripTexLine(s){
   return t;
 }
 /* v1.71 : regle du signe des fractions en LaTeX brut : un seul terme negatif (numerateur ou denominateur) passe devant le quotient, les valeurs du quotient restent positives ; deux negatifs se compensent ; \pm et \mp ne sont jamais reecrits */
+/* v1.73 : dans un \frac, la parenthese (ou \left(...\right)) qui enroule tout le numerateur ou tout le denominateur est en trop : le trait de fraction delimite deja les deux termes */
+function sgStrip(x){
+  var w=String(x||"");
+  w=w.replace(/^\s+/,"").replace(/\s+$/,"");
+  for(var g=0;g<4;g++){
+    var LP=String.fromCharCode(92)+"left(",RP=String.fromCharCode(92)+"right)";
+    if(w.indexOf(LP)===0&&w.length>LP.length+RP.length&&w.slice(w.length-RP.length)===RP){
+      var d=0,k=0,ok=true;
+      while(k<w.length){
+        if(w.substr(k,LP.length)===LP){d++;k+=LP.length;continue;}
+        if(w.substr(k,RP.length)===RP){d--;if(d===0){if(k+RP.length!==w.length){ok=false;break;}}k+=RP.length;continue;}
+        k++;
+      }
+      if(ok&&d===0){w=w.slice(LP.length,w.length-RP.length);continue;}
+    }
+    if(w.charAt(0)==="("&&w.length>2&&w.charAt(w.length-1)===")"){
+      var d2=0,k2=0,ok2=true;
+      while(k2<w.length){
+        var c=w.charAt(k2);
+        if(c==="(")d2++;
+        else if(c===")"){d2--;if(d2===0){if(k2!==w.length-1){ok2=false;break;}}k2++;continue;}
+        k2++;
+      }
+      if(ok2&&d2===0){w=w.slice(1,w.length-1);continue;}
+    }
+    break;
+  }
+  return w;
+}
 function qFracSign(s){
   var t=String(s||""),BS=String.fromCharCode(92),out="",i=0,n=t.length;
   function endBrace(j){var d=0;for(var k=j;k<n;k++){var c=t.charAt(k);if(c==="{")d++;else if(c==="}"){d--;if(d===0)return k;}}return -1;}
@@ -4235,9 +4267,9 @@ function qFracSign(s){
         var f1=a1.charAt(0)==="-",f2=a2.charAt(0)==="-";
         var pm=t.slice(i,g2).indexOf(BS+"pm")>=0||t.slice(i,g2).indexOf(BS+"mp")>=0;
         if((f1||f2)&&!pm){
-          var b1=f1?a1.replace(/^-\s*/,""):a1,b2=f2?a2.replace(/^-\s*/,""):a2;
+          var b1=sgStrip(f1?a1.replace(/^-\s*/,""):a1),b2=sgStrip(f2?a2.replace(/^-\s*/,""):a2);
           out+=((f1!==f2)?"-":"")+BS+"dfrac{"+b1+"}{"+b2+"}";
-        }else{out+=BS+"dfrac{"+a1+"}{"+a2+"}";}
+        }else{out+=BS+"dfrac{"+sgStrip(a1)+"}{"+sgStrip(a2)+"}";}
         i=g2+1;continue;
       }
       out+=BS+"dfrac";continue; /* arguments non analysables : la commande devient \dfrac, les arguments sont recopies tels quels */
@@ -7997,6 +8029,35 @@ function op(nm,s,i,mode){
   return ["<span class='ltxo ltxoi'>∫"+(lo!==null?"<sub class='ltxb'>"+lo+"</sub>":"")+(hi!==null?"<sup class='ltxb'>"+hi+"</sup>":"")+"</span>"+(opd||""),j];
  }
  return ["<span class='ltxo'>"+(hi!==null?"<span class='ltxou'>"+hi+"</span>":"")+"<span class='ltxos'>"+OPS[nm]+"</span>"+(lo!==null?"<span class='ltxod'>"+lo+"</span>":"")+"</span>"+(opd||""),j];}
+/* v1.73/E2.42 : dans un frac, la parenthese (ou \left(...\right)) qui enroule tout le numerateur ou tout le denominateur est en trop : le trait de fraction delimite deja les deux termes */
+function ltStrip(x){
+  var w=String(x||"");
+  w=w.replace(/^\s+/,"").replace(/\s+$/,"");
+  for(var g=0;g<4;g++){
+    var LP=String.fromCharCode(92)+"left(",RP=String.fromCharCode(92)+"right)";
+    if(w.indexOf(LP)===0&&w.length>LP.length+RP.length&&w.slice(w.length-RP.length)===RP){
+      var d=0,k=0,ok=true;
+      while(k<w.length){
+        if(w.substr(k,LP.length)===LP){d++;k+=LP.length;continue;}
+        if(w.substr(k,RP.length)===RP){d--;if(d===0){if(k+RP.length!==w.length){ok=false;break;}}k+=RP.length;continue;}
+        k++;
+      }
+      if(ok&&d===0){w=w.slice(LP.length,w.length-RP.length);continue;}
+    }
+    if(w.charAt(0)==="("&&w.length>2&&w.charAt(w.length-1)===")"){
+      var d2=0,k2=0,ok2=true;
+      while(k2<w.length){
+        var c=w.charAt(k2);
+        if(c==="(")d2++;
+        else if(c===")"){d2--;if(d2===0){if(k2!==w.length-1){ok2=false;break;}}k2++;continue;}
+        k2++;
+      }
+      if(ok2&&d2===0){w=w.slice(1,w.length-1);continue;}
+    }
+    break;
+  }
+  return w;
+}
 function cmd(nm,s,i,bs,mode){
  if(nm==="sqrt"){
   var j=gws(s,i),idx=null;
@@ -8011,7 +8072,7 @@ function cmd(nm,s,i,bs,mode){
  if(nm==="frac"||nm==="dfrac"||nm==="tfrac"){
   var ga=grp(s,gws(s,i));if(!ga)return null;
   var gb=grp(s,gws(s,ga[1]));if(!gb)return null;
-  var A=xf(ga[0],mode),B=xf(gb[0],mode);
+  var A=xf(ltStrip(ga[0]),mode),B=xf(ltStrip(gb[0]),mode);
   if(mode==="h")return ["<span class='ltxf'><span class='ltxfn'>"+A+"</span><span class='ltxfd'>"+B+"</span></span>",gb[1]];
   return ["("+A+")/("+B+")",gb[1]];
  }

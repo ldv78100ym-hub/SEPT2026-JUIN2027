@@ -2032,11 +2032,11 @@ Interpréter : $|\lambda|\gt 1$ explique l'amplification observée, et l'argumen
 })();
 </script>
 <!-- /DROITS_AUTEUR -->
-<footer id="appVerBand" style="display:flex;justify-content:center;gap:.4em;background:#141a2e;color:#eef1fb;font-size:13px;line-height:1.5;padding:.45em 1em;font-family:system-ui,'Segoe UI',Arial,sans-serif;text-align:center;border-top:1px solid #2e3d6b"><span id="daVer">Version 1.71 &middot; mise &agrave; jour du 22/12/2026</span></footer>
+<footer id="appVerBand" style="display:flex;justify-content:center;gap:.4em;background:#141a2e;color:#eef1fb;font-size:13px;line-height:1.5;padding:.45em 1em;font-family:system-ui,'Segoe UI',Arial,sans-serif;text-align:center;border-top:1px solid #2e3d6b"><span id="daVer">Version 1.72 &middot; mise &agrave; jour du 22/12/2026</span></footer>
 <script>
 "use strict";
 /* APP version */
-var APP_VERSION = "1.71";
+var APP_VERSION = "1.72";
 var APP_UPDATED = "22/12/2026";
 /* v1.67 : le lecteur de codes lit aussi la base 36 (prefixe 0z) ; compatibilite 0b, 0x et decimal conservée */
 /* filtres */
@@ -7340,7 +7340,7 @@ var MEXACC={
   if(!m){
    m=document.createElement("div");m.id="accModal";
    var c=document.createElement("div");c.className="accard";
-   c.innerHTML="<h3>Accès élève</h3><p class='achint'>Entrez les <b>deux codes</b> de votre fiche, tels qu'imprimés (0b…, 0x… ou chiffres). Ils ne sont jamais enregistrés : à saisir à chaque session.</p><label>Code 1<input id='accIn1' autocomplete='off' autocapitalize='off' spellcheck='false'></label><label>Code 2<input id='accIn2' autocomplete='off' autocapitalize='off' spellcheck='false'></label><div class='acmsg' id='accMsg'></div><div class='acbtnrow'><button type='button' id='accGo'>Valider</button><button type='button' class='acsec' id='accCancel'>Annuler</button></div>";
+   c.innerHTML="<h3>Accès élève</h3><p class='achint'>Entrez les <b>deux codes</b> de votre fiche, tels qu'imprimés (lettres et chiffres, par exemple AB2C-DE3F, ou 0b…, 0x…, chiffres). Ils ne sont jamais enregistrés : à saisir à chaque session.</p><label>Code 1<input id='accIn1' autocomplete='off' autocapitalize='off' spellcheck='false'></label><label>Code 2<input id='accIn2' autocomplete='off' autocapitalize='off' spellcheck='false'></label><div class='acmsg' id='accMsg'></div><div class='acbtnrow'><button type='button' id='accGo'>Valider</button><button type='button' class='acsec' id='accCancel'>Annuler</button></div>";
    m.appendChild(c);
    m.addEventListener("click",function(ev){if(ev.target===m)MEXACC.closeModal();});
    document.body.appendChild(m);
@@ -7352,27 +7352,53 @@ var MEXACC={
  },
  closeModal:function(){var m=document.getElementById("accModal");if(m)m.style.display="none";},
  check:function(c1,c2){
+  /* v1.72 : la modale accepte aussi le couple de la fiche imprimee (lettres et chiffres), pas seulement les anciens codes numeriques */
   var msg=document.getElementById("accMsg");
   var setm=function(t,c){if(msg){msg.textContent=t;msg.className="acmsg "+(c||"");}};
-  if(!MEXACC.ENTS||!MEXACC.ENTS.length){setm("Système d'accès indisponible.","ko");return;}
+  var ok=function(){
+   try{sessionStorage.setItem(MEXACC.SK,"1");}catch(e){}
+   setm("✅ Accès validé pour cette session.","ok");
+   try{document.body.classList.remove("acc-locked");}catch(e2){}
+   var bnd=document.getElementById("accBand");if(bnd&&bnd.parentNode)bnd.parentNode.removeChild(bnd);
+   setTimeout(function(){MEXACC.closeModal();},900);
+  };
   var a=MEXACC.canon(c1),b=MEXACC.canon(c2);
-  if(a===null||b===null){setm("Codes non reconnus : recopiez chaque code tel qu'imprimé (0b…, 0x… ou chiffres).","ko");return;}
-  var els=[];MEXACC.ENTS.forEach(function(x){if(x&&(x.r==="el"||x.r==="mx"))els.push(x);});
-  if(!els.length){setm("Aucun élève n'est encore enregistré.","ko");return;}
-  var i=0;setm("Vérification…","");
-  (function next(){
-   if(i>=els.length){setm("Double code inconnu. Vérifiez la fiche remise par le professeur.","ko");return;}
-   var s=els[i].s,h=els[i].h;i++;
-   MEXACC.pbkdf2(s,a+"\u0000"+b,4096).then(function(g){
-    if(g===h){
-     try{sessionStorage.setItem(MEXACC.SK,"1");}catch(e){}
-     setm("✅ Accès validé pour cette session.","ok");
-     document.body.classList.remove("acc-locked");
-     var bnd=document.getElementById("accBand");if(bnd&&bnd.parentNode)bnd.parentNode.removeChild(bnd);
-     setTimeout(function(){MEXACC.closeModal();},900);
-    }else{next();}
-   }).catch(function(){setm("Erreur de vérification.","ko");});
-  })();
+  if(a!==null&&b!==null&&MEXACC.ENTS&&MEXACC.ENTS.length){
+   var els=[];MEXACC.ENTS.forEach(function(x){if(x&&(x.r==="el"||x.r==="mx"))els.push(x);});
+   if(els.length){
+    var i=0;setm("Vérification…","");
+    (function next(){
+     if(i>=els.length){MEXACC.checkFiche(c1,c2,setm,ok);return;}
+     var s=els[i].s,h=els[i].h;i++;
+     MEXACC.pbkdf2(s,a+"\u0000"+b,4096).then(function(g){
+      if(g===h){ok();}else{next();}
+     }).catch(function(){setm("Erreur de vérification.","ko");});
+    })();
+    return;
+   }
+  }
+  MEXACC.checkFiche(c1,c2,setm,ok);
+ },
+ checkFiche:function(c1,c2,setm,ok){
+  /* v1.72 : couple de la fiche imprimee (XXXX-XXXX), meme verification que l'editeur 📮 : fichier de codes chiffre, aucune memorisation */
+  var a="",b="";
+  try{a=sgnNorm(c1);b=sgnNorm(c2);}catch(e){}
+  if(!a||a.length<6||!b||b.length<6){setm("Codes non reconnus : recopiez chaque code tel qu'imprimé sur votre fiche (lettres et chiffres, par exemple AB2C-DE3F).","ko");return;}
+  setm("Vérification…","");
+  var fu="";
+  try{fu=SGN.fileURL();}catch(e2){}
+  if(!fu)fu="MEX_SIGN_CODES.json";
+  fetch(fu+"?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(j){
+   if(!j||!j.ct)throw 0;
+   return sgnFileKey().then(function(k){return syncDec(k,j.ct);});
+  }).then(function(data){
+   var hit=false;
+   if(data&&data.length){for(var i=0;i<data.length;i++){var p=data[i];if(p&&p.length===2&&p[0]===a&&p[1]===b){hit=true;break;}}}
+   if(hit){ok();}
+   else{setm("Double code inconnu. Vérifiez la fiche remise par le professeur.","ko");}
+  }).catch(function(){
+   setm("Identification indisponible : le fichier de codes n'est pas encore publié par votre professeur, ou vous êtes hors ligne.","ko");
+  });
  },
  sesOk:function(){try{return sessionStorage.getItem(MEXACC.SK)==="1";}catch(e){return false;}},
  writeOk:function(){if(!MEXACC.ENTS||!MEXACC.ENTS.length)return true;return MEXACC.sesOk();},

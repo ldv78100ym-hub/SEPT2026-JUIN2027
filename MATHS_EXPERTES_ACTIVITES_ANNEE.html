@@ -503,6 +503,11 @@ article.act.gated .genact{display:none}
 .qedit{background:#fffdf5;border:1px solid #e6d9a8;border-radius:10px;padding:10px 12px;margin-top:10px;font-size:.92rem}
 .qedit .qeh{font-size:.78rem;font-weight:700;color:#7a6410;margin-bottom:6px}
 .qedit textarea{width:100%;min-height:90px;box-sizing:border-box;font:inherit;font-size:.92rem;padding:8px 10px;border:1px solid #c9bf86;border-radius:8px;background:#fff}
+/* ---- v1.71 : editeurs de travail riches : LaTeX et texte meles, barre de mise en forme et apercu en direct, comme l'editeur 📮 ---- */
+.qedit .sgtools{margin:6px 0 0}
+.qedit .sghint{margin:6px 0}
+.qedit .qprevwrap{margin:8px 0 0}
+.qedit .sgprev{min-height:48px;max-height:200px}
 .qedit .rbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .qedit .ztog.on{background:#e2f5e9;border-color:#bde3cc;color:#1a7a42}
 .qedit .ztog.off{background:#f1f2f6;border-color:#c9cedd;color:#5b688a}
@@ -2027,11 +2032,11 @@ Interpréter : $|\lambda|\gt 1$ explique l'amplification observée, et l'argumen
 })();
 </script>
 <!-- /DROITS_AUTEUR -->
-<footer id="appVerBand" style="display:flex;justify-content:center;gap:.4em;background:#141a2e;color:#eef1fb;font-size:13px;line-height:1.5;padding:.45em 1em;font-family:system-ui,'Segoe UI',Arial,sans-serif;text-align:center;border-top:1px solid #2e3d6b"><span id="daVer">Version 1.70 &middot; mise &agrave; jour du 22/12/2026</span></footer>
+<footer id="appVerBand" style="display:flex;justify-content:center;gap:.4em;background:#141a2e;color:#eef1fb;font-size:13px;line-height:1.5;padding:.45em 1em;font-family:system-ui,'Segoe UI',Arial,sans-serif;text-align:center;border-top:1px solid #2e3d6b"><span id="daVer">Version 1.71 &middot; mise &agrave; jour du 22/12/2026</span></footer>
 <script>
 "use strict";
 /* APP version */
-var APP_VERSION = "1.70";
+var APP_VERSION = "1.71";
 var APP_UPDATED = "22/12/2026";
 /* v1.67 : le lecteur de codes lit aussi la base 36 (prefixe 0z) ; compatibilite 0b, 0x et decimal conservée */
 /* filtres */
@@ -2203,7 +2208,21 @@ var APP_UPDATED = "22/12/2026";
           if(i<n){out+=t.charAt(i);i++;}
           continue;
         }
-        if(c===BS&&t.substr(i,5)===F){out+=BS+"dfrac";i+=5;continue;}
+        /* v1.71 : regle du signe : \frac traduit en \dfrac dont un seul terme est negatif s'affiche avec le signe - devant et des valeurs positives dans le quotient ; deux negatifs se compensent ; \pm et \mp jamais reecrits */
+        if(c===BS&&t.substr(i,5)===F){
+          i+=5;
+          var p1=out.length;grp();var p2=out.length;grp();var p3=out.length;
+          var q1=out.slice(p1,p2),q2=out.slice(p2,p3);
+          var qn1=q1.length>2&&q1.charAt(0)==="{"&&q1.charAt(1)==="-"&&q1.charAt(q1.length-1)==="}";
+          var qn2=q2.length>2&&q2.charAt(0)==="{"&&q2.charAt(1)==="-"&&q2.charAt(q2.length-1)==="}";
+          var qpm=q1.indexOf(BS+"pm")>=0||q1.indexOf(BS+"mp")>=0||q2.indexOf(BS+"pm")>=0||q2.indexOf(BS+"mp")>=0;
+          if((qn1||qn2)&&!qpm){
+            var r1=qn1?q1.slice(2,q1.length-1).replace(/^\s+/,""):q1.slice(1,q1.length-1);
+            var r2=qn2?q2.slice(2,q2.length-1).replace(/^\s+/,""):q2.slice(1,q2.length-1);
+            out=out.slice(0,p1)+((qn1!==qn2)?"-":"")+BS+"dfrac{"+r1+"}{"+r2+"}";
+          }else{out=out.slice(0,p1)+BS+"dfrac"+q1+q2;}
+          continue;
+        }
         out+=c;i++;
       }
       return out;
@@ -4128,7 +4147,8 @@ function gen(n,opts){
     case "neg":s=gen(n.a,opts);return wrapped(n.a)?"-"+s:"-\\left("+s+"\\right)";
     case "add":
       s=gen(n.parts[0],opts);
-      for(i=1;i<n.parts.length;i++)s+=n.ops[i-1]+gen(n.parts[i],opts);
+      /* v1.71 : apres extraction du signe d'une fraction, un signe - ApRES un operateur - se simplifie en + (jamais de double signe) */
+      for(i=1;i<n.parts.length;i++){var gi=gen(n.parts[i],opts);s+=(n.ops[i-1]==="-"&&gi.charAt(0)==="-")?("+ "+gi.slice(1)):(n.ops[i-1]+gi);}
       return s;
     case "mul":
       s="";
@@ -4137,7 +4157,12 @@ function gen(n,opts){
         if(i<n.seps.length)s+=n.seps[i];
       }
       return s;
-    case "div":return "\\dfrac{"+gen(n.a,opts)+"}{"+gen(n.b,opts)+"}";
+    case "div":{
+      /* v1.71 : regle du signe : un seul terme negatif (numerateur ou denominateur) s'affiche devant la fraction, le quotient garde des valeurs positives ; deux negatifs se compensent */
+      var qa=n.a,qb=n.b,qs=1;
+      if(qa&&qa.t==="paren"&&qa.a&&qa.a.t==="neg"){qa=qa.a.a;qs=-qs;}else if(qa&&qa.t==="neg"){qa=qa.a;qs=-qs;}
+      if(qb&&qb.t==="paren"&&qb.a&&qb.a.t==="neg"){qb=qb.a.a;qs=-qs;}else if(qb&&qb.t==="neg"){qb=qb.a;qs=-qs;}
+      return (qs<0?"-":"")+"\\dfrac{"+gen(qa,opts)+"}{"+gen(qb,opts)+"}";}
     case "pow":return wrapBase(n.a)+"^{"+gen(n.b,opts)+"}";
     case "sub":return wrapBase(n.a)+"_{"+gen(n.b,opts)+"}";
     case "fn":return "\\"+n.s+"\\left("+gen(n.a,opts)+"\\right)";
@@ -4195,6 +4220,32 @@ function stripTexLine(s){
   if(t.length>1&&t.charAt(0)==="$"&&t.charAt(t.length-1)==="$"){t=t.slice(1,-1).trim();}
   return t;
 }
+/* v1.71 : regle du signe des fractions en LaTeX brut : un seul terme negatif (numerateur ou denominateur) passe devant le quotient, les valeurs du quotient restent positives ; deux negatifs se compensent ; \pm et \mp ne sont jamais reecrits */
+function qFracSign(s){
+  var t=String(s||""),BS=String.fromCharCode(92),out="",i=0,n=t.length;
+  function endBrace(j){var d=0;for(var k=j;k<n;k++){var c=t.charAt(k);if(c==="{")d++;else if(c==="}"){d--;if(d===0)return k;}}return -1;}
+  while(i<n){
+    if(t.charAt(i)===BS&&(t.substr(i,6)===BS+"dfrac"||t.substr(i,6)===BS+"tfrac"||t.substr(i,5)===BS+"frac")){
+      var long6=(t.substr(i,6)===BS+"dfrac"||t.substr(i,6)===BS+"tfrac");
+      i+=long6?6:5;
+      var g1=(i<n&&t.charAt(i)==="{")?endBrace(i):-1;
+      var g2=(g1>0&&g1+1<n&&t.charAt(g1+1)==="{")?endBrace(g1+1):-1;
+      if(g1>0&&g2>0){
+        var a1=t.slice(i+1,g1),a2=t.slice(g1+2,g2);
+        var f1=a1.charAt(0)==="-",f2=a2.charAt(0)==="-";
+        var pm=t.slice(i,g2).indexOf(BS+"pm")>=0||t.slice(i,g2).indexOf(BS+"mp")>=0;
+        if((f1||f2)&&!pm){
+          var b1=f1?a1.replace(/^-\s*/,""):a1,b2=f2?a2.replace(/^-\s*/,""):a2;
+          out+=((f1!==f2)?"-":"")+BS+"dfrac{"+b1+"}{"+b2+"}";
+        }else{out+=BS+"dfrac{"+a1+"}{"+a2+"}";}
+        i=g2+1;continue;
+      }
+      out+=BS+"dfrac";continue; /* arguments non analysables : la commande devient \dfrac, les arguments sont recopies tels quels */
+    }
+    out+=t.charAt(i);i++;
+  }
+  return out;
+}
 /* mode : "n" naturel, "m" mathématique, "l" LaTeX, "x" mixte (détection auto par formule) */
 function pipeline(text,mode,vertical){
   mode=mode||"x";
@@ -4202,13 +4253,13 @@ function pipeline(text,mode,vertical){
   for(var i=0;i<lines.length;i++){
     var ln=lines[i].trim();
     if(!ln)continue;
-    if(mode==="l"){out.push(stripTexLine(ln));continue;}
+    if(mode==="l"){out.push(qFracSign(stripTexLine(ln)));continue;}
     /* naturel, mathématique, mixte : « ; » sépare plusieurs formules */
     var parts=ln.split(";");
     for(var j=0;j<parts.length;j++){
       var seg=parts[j].trim();
       if(!seg)continue;
-      if(mode==="x"&&isTexLine(seg)){out.push(stripTexLine(seg));continue;}
+      if(mode==="x"&&isTexLine(seg)){out.push(qFracSign(stripTexLine(seg)));continue;}
       var r=convertText(seg,vertical);
       if(r.tex)out.push(r.tex);
     }
@@ -4545,7 +4596,7 @@ var SGN={
   {t:"🪪 S'identifier",h:MEXENS?"<h4>S'identifier</h4><p>L'envoi est toujours identifié : votre professeur sait qui écrit. Saisissez votre <b>adresse professionnelle</b> et le <b>code enseignant</b> remis avec ce document, puis <b>Vérifier mon identification</b>. En cas d'échec : adresse ou code incomplet, fichier d'identification pas encore publié, ou connexion hors ligne ; réessayez plus tard. Une fois vérifiée, votre identification vaut pour <b>tout le site</b>, tant que la session du navigateur n'est pas fermée : vous ne la ressaisissez qu'une seule fois par session.</p>":"<h4>S'identifier</h4><p>L'envoi est toujours identifié : votre professeur sait qui écrit. Saisissez vos <b>deux codes personnels</b> remis par votre professeur, puis <b>Vérifier mes codes</b>. En cas d'échec : codes incomplets (lettres et chiffres, sans espaces), fichier de codes pas encore publié, ou connexion hors ligne ; réessayez plus tard ou redemandez vos codes. Une fois vérifiés, vos codes valent pour <b>tout le site</b>, tant que la session du navigateur n'est pas fermée : vous ne les ressaisissez qu'une seule fois par session. Ils déverrouillent aussi, sans rien ressaisir, l'enregistrement de vos propositions.</p>"},
   {t:"✍️ Rédiger",h:"<h4>Rédiger le message</h4><p>Choisissez <b>🐞 Dysfonctionnement</b> (quelque chose ne marche pas) ou <b>💡 Amélioration</b> (une idée à proposer). Décrivez précisément : <b>où</b> (activité, question, écran), <b>ce qui se passe</b>, <b>ce que vous attendiez</b>. Jusqu'à 2500 caractères ; le compteur suit la saisie et l'aperçu de droite se met à jour en direct.</p>"},
   {t:"🎨 Mettre en forme",h:"<h4>Mettre en forme</h4><p>Sélectionnez du texte puis cliquez un bouton de la barre : gras, italique, soulignement, plus petit, plus grand, encadré plat, encadré à effet 3D ; les menus <b>Couleur</b> et <b>Aligner</b> s'appliquent pareil. Les marqueurs s'écrivent aussi à la main : <code>[b]...[/b]</code>, <code>[i]...[/i]</code>, <code>[c=r]...[/c]</code>, <code>[f]...[/f]</code>, <code>[j=c]...[/j]</code>.</p><p>La mise en forme s'applique même <b>à l'intérieur d'une formule</b> : sélectionnez un élément de la formule puis cliquez, seul cet élément change.</p>"},
-  {t:"🧮 Formules",h:"<h4>Écrire des formules</h4><p>Encadrez vos formules par deux <code>$</code> : <code>$2/3$</code> donne la fraction, <code>$racine de 2$</code>, <code>$x^2-5x+1$</code>, <code>$somme de i=1 à n de i^2$</code>, <code>$5 parmi 36$</code>, <code>$2 puissance 10$</code>. Aucune connaissance du LaTeX n'est nécessaire ; une commande LaTeX comme <code>\\dfrac{3}{4}</code> est aussi acceptée. Une formule incomprise reste affichée en rouge : corrigez-la ou retirez les <code>$</code>.</p>"},
+  {t:"🧮 Formules",h:"<h4>Écrire des formules</h4><p>Encadrez vos formules par deux <code>$</code> : <code>$2/3$</code> donne la fraction, <code>$racine de 2$</code>, <code>$x^2-5x+1$</code>, <code>$somme de i=1 à n de i^2$</code>, <code>$5 parmi 36$</code>, <code>$2 puissance 10$</code>. Aucune connaissance du LaTeX n'est nécessaire ; une commande LaTeX comme <code>\\dfrac{3}{4}</code> est aussi acceptée. Une formule incomprise reste affichée en rouge : corrigez-la ou retirez les <code>$</code>. Dans une fraction, si un seul des deux termes est négatif, le signe s'affiche devant le quotient : <code>$-3/4$</code>, <code>$3/-4$</code> ou <code>$\\dfrac{-3}{4}$</code> s'affichent $-\\dfrac{3}{4}$ ; deux termes négatifs se compensent : $-3/-4$ donne $\\dfrac{3}{4}$.</p>"},
   {t:"🖼️ Images jointes",h:"<h4>Joindre une image</h4><p>Jusqu'à <b>3 images PNG</b> par message (captures d'écran). Chaque image est réduite (grand côté 1000 pixels au plus) puis envoyée chiffrée, exactement comme le message. N'envoyez jamais l'image d'une personne sans son accord (RGPD) : préférez une capture de l'écran, pas des personnes.</p>"},
   {t:"⚖️ Cadre légal",h:"<h4>Le cadre légal</h4><p>Tout écrit entre personnes est encadré par la loi : liberté d'expression (loi du 29 juillet 1881), diffamation, injure, menaces, harcèlement (code pénal), données personnelles (RGPD), responsabilité des auteurs et des parents (LCEN, code civil). Le bouton volant ⚖️ affiche les sept textes en clair ; ce canal n'est jamais anonyme.</p>"},
   {t:"📤 Envoyer",h:"<h4>Envoyer</h4><p>Le bouton <b>Envoyer (identifié)</b> transmet votre message <b>chiffré</b> (AES-256-GCM) ; l'heure et votre identification accompagnent l'envoi, ainsi que la position de l'appareil si votre navigateur y consent. Seul votre professeur peut lire le message. En cas d'échec : vérifiez la connexion internet et réessayez ; les images déjà jointes sont conservées.</p>"}
@@ -7161,7 +7212,7 @@ PBL.propsHTML=function(key){
  var o=PBL.propLoad();var arr=(o[key]||[]).slice(-12);
  if(!arr.length)return "";
  var h="<div class='pprops'><div class='ppropsh'>\ud83d\udce5 Propositions de l\u2019\u00e9quipe :</div>";
- arr.forEach(function(x){h+="<div class='pprop'><span class='ppropa'>"+PBLH.esc(x.a)+"</span> \u00b7 <span class='ppropd'>"+PBLH.esc(x.d)+"</span><div class='ppropt'>"+LTX.h(PBLH.esc(x.txt))+"</div></div>";});
+ arr.forEach(function(x){h+="<div class='pprop'><span class='ppropa'>"+PBLH.esc(x.a)+"</span> \u00b7 <span class='ppropd'>"+PBLH.esc(x.d)+"</span><div class='ppropt'>"+QRL.trHTML(x.txt)+"</div></div>";}); /* v1.71 : rendu riche, comme l'editeur 📮 */
  return h+"</div>";
 };
 PBL.salonCard=function(p){
@@ -8969,6 +9020,8 @@ DV.render=function(){
 DV.edHTML=function(key,title){
   return "<div class='qedit deved'><div class='qeh'>\ud83d\udcdd "+title+"</div>"+
    "<textarea class='rta' placeholder='R\u00e9digez ici votre proposition de r\u00e9solution \u2014 id\u00e9es, calculs, doutes\u2026'></textarea>"+
+   /* v1.71 : editeur riche, exactement comme l'editeur 📮 : LaTeX et texte meles, barre de mise en forme, apercu en direct */
+   "<div class='sgtools qtools' data-qtools='1'>"+QRL.barHTML()+"</div>"+QRL.hintHTML()+QRL.prevHTML()+
    "<div class='rbtns'><button class='ztog' data-zk='dv|"+key+"' data-nat='1'></button><button class='rhelp' title='Liste des expressions LaTeX utilisables et interprétables'>∑ LaTeX</button><button class='rsv' data-devkey='"+key+"'>\ud83d\udcbe Enregistrer ma proposition</button></div>"+
    "<div class='rlist' data-devlist='"+key+"'></div></div>";
 };
@@ -8982,7 +9035,7 @@ DV.listRender=function(sec){
     if(!a.length){l.innerHTML="<p class='rempty'><em>Aucune proposition enregistr\u00e9e pour l'instant.</em></p>";return;}
     var h="";
     a.slice().reverse().forEach(function(r){
-      h+="<div class='rprop'><div class='rph'>"+(r.a?"<span class='mchip' style='background:"+SYNC.pal[colIdx(r.a)]+"'>"+String(r.a).replace(/&/g,"&amp;").replace(/</g,"&lt;")+"</span>":"")+"\u270f\ufe0f Proposition du "+(r.d||"")+"</div><div class='rbody'>"+LTX.h(String(r.txt).replace(/&/g,"&amp;").replace(/</g,"&lt;")).replace(/\n/g,"<br>")+"</div></div>";
+      h+="<div class='rprop'><div class='rph'>"+(r.a?"<span class='mchip' style='background:"+SYNC.pal[colIdx(r.a)]+"'>"+String(r.a).replace(/&/g,"&amp;").replace(/</g,"&lt;")+"</span>":"")+"\u270f\ufe0f Proposition du "+(r.d||"")+"</div><div class='rbody'>"+QRL.trHTML(r.txt)+"</div></div>"; /* v1.71 : rendu riche, comme l'editeur 📮 */
     });
     l.innerHTML=h;
   });
@@ -9081,6 +9134,7 @@ DV.lockInputs=function(sec){
   sec.querySelectorAll(".vrin").forEach(function(i){i.readOnly=true;});
   sec.querySelectorAll("textarea.rta").forEach(function(tx){tx.readOnly=true;});
   sec.querySelectorAll("button.rsv").forEach(function(b){b.disabled=true;});
+  sec.querySelectorAll(".qtools button,.qtools select").forEach(function(b){b.disabled=true;}); /* v1.71 : barre desactivee quand le devoir est clos */
 };
 DV.prelScan=function(d){
   var btn=d.querySelector(".devgo");
@@ -9252,6 +9306,94 @@ document.addEventListener("change",VR.onChange);
 document.addEventListener("keydown",VR.onKey);
 /* v1.39 : icône ∑ LaTeX des éditeurs -> liste des expressions interprétables */
 document.addEventListener("click",function(ev){var t=ev.target;if(t&&t.classList&&t.classList.contains("rhelp"))LTX.help();});
+/* ---- v1.71 : editeurs de travail riches (propositions, bilans, devoirs) : LaTeX et texte librement meles,
+   barre de mise en forme et apercu en direct, exactement comme l'editeur 📮 (meme marqueurs [b] [i] [c=r] [f] [j=c],
+   formules entre $, meme moteur de rendu SGNEM). Cablage delegue : un seul ecouteur pour tous les editeurs,
+   y compris ceux reconstruits par innerHTML (devoirs). ---- */
+var QRL={
+ barHTML:function(){
+  var TB=[["b","<b>G</b>","Gras"],["i","<i>I</i>","Italique"],["u","<u>U</u>","Soulignement"],["t1","A-","Plus petit"],["t3","A+","Plus grand"],["f","Encadré","Encadrer le texte sélectionné"],["f3","Encadré 3D","Encadrer le texte sélectionné avec un effet 3D"],["m","🧮 Formule","Formule mathématique, sans aucune connaissance du LaTeX"]];
+  var tb=TB.map(function(x){return "<button type='button' class='sgtool' data-qfmt='"+x[0]+"' title='"+x[2]+"'>"+x[1]+"</button>";}).join("");
+  tb+="<select class='sgsel qcolsel'><option value=''>🎨 Couleur</option><option value='c=r'>Rouge</option><option value='c=v'>Vert</option><option value='c=b'>Bleu</option><option value='c=o'>Orange</option><option value='c=m'>Violet</option></select>";
+  tb+="<select class='sgsel qjustsel'><option value=''>Aligner</option><option value='j=g'>À gauche</option><option value='j=c'>Centrer</option><option value='j=d'>À droite</option></select>";
+  return tb;
+ },
+ hintHTML:function(){
+  return "<div class='sghint'>Mélangez librement texte et maths, exactement comme dans l'éditeur 📮 : encadrez vos formules par des <b>$</b>, par exemple <b>$2/3$</b>, <b>$-3/4$</b>, <b>$racine de 2$</b> ; une commande LaTeX comme <b>\\dfrac{3}{4}</b> est aussi acceptée. Sélectionnez du texte puis utilisez les boutons ci-dessus (gras, italique, soulignement, tailles, couleurs, encadrés, 3D, alignement) : l'aperçu se met à jour en direct ; la mise en forme s'applique aussi à l'intérieur d'une formule.</div>";
+ },
+ prevHTML:function(){return "<div class='qprevwrap'><div class='sgprevlab'>👁 Aperçu en direct</div><div class='sgprev qprev'></div></div>";},
+ up:function(t){while(t&&t!==document.body){if(t.classList&&t.classList.contains("qedit"))return t;t=t.parentNode;}return null;},
+ byClass:function(root,cls){
+  if(!root)return null;
+  if(root.classList&&root.classList.contains(cls))return root;
+  var ch=root.children||[];
+  for(var i=0;i<ch.length;i++){var r=QRL.byClass(ch[i],cls);if(r)return r;}
+  return null;
+ },
+ fmt:function(ta,code){
+  if(!ta)return;
+  var v=String(ta.value||"");
+  var s=ta.selectionStart,e=ta.selectionEnd;
+  if(!(s>=0))s=v.length;
+  if(!(e>=0)||e<s)e=s;
+  var op,cl;
+  if(code==="m"){op="$";cl="$";}
+  else{op="["+code+"]";cl="[/"+code.split("=")[0]+"]";}
+  ta.value=v.slice(0,s)+op+v.slice(s,e)+cl+v.slice(e);
+  try{ta.focus();ta.setSelectionRange(s+op.length,e+op.length);}catch(x){}
+  var ed=QRL.up(ta);if(ed)QRL.prev(ed);
+ },
+ prev:function(ed){
+  var p=ed?QRL.byClass(ed,"qprev"):null;if(!p)return;
+  var ta=QRL.byClass(ed,"rta");
+  while(p.firstChild)p.removeChild(p.firstChild);
+  var v=ta?String(ta.value||""):"";
+  var lines=v.split("\n"),n=0,i;
+  for(i=0;i<lines.length;i++){
+   var row=document.createElement("div");row.className="sgprow";
+   SGN.renderLine(lines[i],row);
+   if(row.childNodes.length)n++;
+   p.appendChild(row);
+  }
+  if(!n){var d=document.createElement("div");d.className="sgprevempty";d.textContent="L'aperçu de votre proposition apparaîtra ici au fur et à mesure de votre saisie, mise en forme et formules comprises.";p.appendChild(d);}
+ },
+ trInto:function(box,txt){
+  if(!box)return;
+  String(txt==null?"":txt).split("\n").forEach(function(ln){
+   var row=document.createElement("div");row.className="sgprow";
+   SGN.renderLine(ln,row);
+   box.appendChild(row);
+  });
+ },
+ trHTML:function(txt){var w=document.createElement("div");QRL.trInto(w,txt);return w.innerHTML;}
+};
+document.addEventListener("click",function(ev){
+ var t=ev.target;
+ var b=t&&t.closest?t.closest("[data-qfmt]"):null;
+ if(b){
+  var ed=QRL.up(b);
+  var ta=ed?QRL.byClass(ed,"rta"):null;
+  if(ta)QRL.fmt(ta,b.getAttribute("data-qfmt"));
+ }
+});
+document.addEventListener("change",function(ev){
+ var t=ev.target;
+ if(t&&t.classList&&(t.classList.contains("qcolsel")||t.classList.contains("qjustsel"))){
+  var code=String(t.value||"");
+  t.value="";
+  if(!code)return;
+  var ed=QRL.up(t);
+  var ta=ed?QRL.byClass(ed,"rta"):null;
+  if(ta)QRL.fmt(ta,code);
+ }
+});
+document.addEventListener("input",function(ev){
+ var t=ev.target;
+ if(t&&t.tagName==="TEXTAREA"&&t.classList&&t.classList.contains("rta")){
+  var ed=QRL.up(t);
+  if(ed)QRL.prev(ed);
+ }
+});
 
 /* ---- INJECTION : protocole avant/après + boutons ① et ② ---- */
 (function(){
@@ -9556,7 +9698,7 @@ document.addEventListener("click",function(ev){var t=ev.target;if(t&&t.classList
   var h="";
   a.slice().reverse().forEach(function(r){
    h+="<div class='rprop'><div class='rph'>"+qChip(r)+"</div>"+
-      "<div class='rbody'>"+LTX.h(rEsc(r.txt)).replace(/\n/g,"<br>")+"</div></div>";
+      "<div class='rbody'>"+QRL.trHTML(r.txt)+"</div></div>"; /* v1.71 : rendu riche, comme l'editeur 📮 */
   });
   box.innerHTML=h;
  }
@@ -9577,6 +9719,8 @@ document.addEventListener("click",function(ev){var t=ev.target;if(t&&t.classList
   var zk=rK(inst,qi);var nat=inst==="o"?1:0;
   ed.innerHTML="<div class='qeh'>📝 "+title+" <span class='sbadge' data-inst='"+inst+"' data-zk='"+zk+"' data-nat='"+nat+"'></span></div>"+
    "<textarea class='rta' aria-label='"+title+"' placeholder='Écrivez ici votre proposition de résolution : idées, calculs, doutes… Chaque enregistrement conserve une trace datée et définitive"+(noun?", puis déverrouille la "+noun+" suivante.":".")+"'></textarea>"+
+   /* v1.71 : editeur riche, exactement comme l'editeur 📮 : LaTeX et texte meles, barre de mise en forme, apercu en direct */
+   "<div class='sgtools qtools' data-qtools='1'>"+QRL.barHTML()+"</div>"+QRL.hintHTML()+QRL.prevHTML()+
    "<div class='rbtns'><button class='ztog' data-zk='"+zk+"' data-nat='"+nat+"'></button><button class='rhelp' title='Liste des expressions LaTeX utilisables et interprétables'>∑ LaTeX</button><button class='rsv'>💾 Enregistrer ma proposition</button><button class='rcp'>⧉ Copier mes propositions</button></div>"+
    "<div class='rlist'></div>";
   ed.addEventListener("click",function(ev){

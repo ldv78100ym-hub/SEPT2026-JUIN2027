@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 # Derniere verification automatique : 2026-12-21
 """
-Relance 2026-12-21 (v1.2 : bandeau force en bas de page, jamais en colonne)
+Relance 2026-12-22 (v1.2 : bandeau force en bas de page, jamais en colonne)
 Bandeau « Droits d'auteur » v1.2 - ajout idempotent sur tous les fichiers HTML du depot.
 
 - Insere en bas de chaque page (avant </body>, sinon avant </html>, sinon a la fin)

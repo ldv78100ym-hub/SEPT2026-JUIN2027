@@ -749,6 +749,14 @@ body.acc-locked .gbtn-solo,body.acc-locked .gbtn-dist{display:none}
 #sgmodal.full .sgprevwrap{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
 #sgmodal.full .sgprevlab{flex:0 0 auto}
 #sgmodal.full .sgprev{flex:1 1 auto;min-height:80px;max-height:none}
+/* ---- v1.68 / E2.38 : pieces jointes PNG dans l'editeur ---- */
+.sgattzone{margin:.55em 0 0}
+.sgattcnt{font-size:.82rem;color:#5b688a;margin-left:.6em}
+.sgattlist{display:flex;flex-wrap:wrap;gap:.5em;margin:.45em 0 0}
+.sgattchip{display:inline-flex;align-items:center;gap:.45em;background:#f8fafd;border:1px solid #e3eaf6;border-radius:9px;padding:.25em .5em;font-size:.82rem}
+.sgattchip img{width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid #e3eaf6;display:block}
+.sgattchip button{border:1px solid #d8e2f0;background:#fff;border-radius:6px;cursor:pointer;padding:.05em .45em;font-size:.95em;line-height:1.2}
+.sgattnote{font-size:.78rem;color:#5b688a;margin:.45em 0 0}
 @media print{#sgmodal{display:none!important}}
 .wnbox{max-width:560px;margin:24px auto;background:#fff;border-radius:16px;padding:20px 22px;box-shadow:0 10px 40px rgba(8,16,38,.3)}
 .wnh{font-size:1.05rem;font-weight:800;color:#2643a2;margin-bottom:10px}
@@ -1971,11 +1979,11 @@ Interpréter : $|\lambda|\gt 1$ explique l'amplification observée, et l'argumen
 })();
 </script>
 <!-- /DROITS_AUTEUR -->
-<footer id="appVerBand" style="display:flex;justify-content:center;gap:.4em;background:#141a2e;color:#eef1fb;font-size:13px;line-height:1.5;padding:.45em 1em;font-family:system-ui,'Segoe UI',Arial,sans-serif;text-align:center;border-top:1px solid #2e3d6b"><span id="daVer">Version 1.67 &middot; mise &agrave; jour du 22/12/2026</span></footer>
+<footer id="appVerBand" style="display:flex;justify-content:center;gap:.4em;background:#141a2e;color:#eef1fb;font-size:13px;line-height:1.5;padding:.45em 1em;font-family:system-ui,'Segoe UI',Arial,sans-serif;text-align:center;border-top:1px solid #2e3d6b"><span id="daVer">Version 1.68 &middot; mise &agrave; jour du 22/12/2026</span></footer>
 <script>
 "use strict";
 /* APP version */
-var APP_VERSION = "1.67";
+var APP_VERSION = "1.68";
 var APP_UPDATED = "22/12/2026";
 /* v1.67 : le lecteur de codes lit aussi la base 36 (prefixe 0z) ; compatibilite 0b, 0x et decimal conservée */
 /* filtres */
@@ -4412,6 +4420,7 @@ function decState(code){
 
 return {pipeline:pipeline,renderTexInto:renderTexInto,layoutMath:layoutMath,E:E};
 })();
+/* v1.68 / E2.38 : pieces jointes PNG : selection (3 maxi), reduction (grand cote 1000 px), troncons chiffres {k:"signi",id,i,tot,d} puis message principal imgs=[{id,w,h,kb,nm}] en dernier ; reconstitution par le PUBLIEUR (section 10) et la console de gestion (carte 10) */
 var SGN={
  salon:"SIGN",
  file:MEXENS?"MEX_SIGN_CODES.json":"MEX_SIGN_CODES.json",
@@ -4458,6 +4467,7 @@ var SGN={
    +"<textarea class='sgtxt' id='sgtxt' maxlength='2500' placeholder='Décrivez précisément : où (activité, question, écran), ce qui se passe, ce que vous attendiez.'></textarea>"
    +"<div class='sgprevwrap'><div class='sgprevlab'>👁 Aperçu en direct</div><div class='sgprev' id='sgprev'></div></div>"
    +"<div class='sgcnt' id='sgcnt'>0 / 2500</div>"
+   +"<div class='sgattzone' id='sgattzone'><button class='sgbtn' id='sgatt' type='button'>📎 Joindre une image PNG (capture d'écran)</button><input type='file' id='sgattfile' accept='image/png,.png' multiple style='display:none'><span class='sgattcnt' id='sgattcnt'></span><div class='sgattlist' id='sgattlist'></div><p class='sgattnote'>Jusqu'à 3 images PNG par message. Chaque image est réduite (grand côté 1000 pixels au plus) puis envoyée chiffrée, exactement comme le message. N'envoyez jamais l'image d'une personne sans son accord (RGPD) : préférez une capture de l'écran, pas des personnes.</p></div>"
    +"<button class='sgbtn' id='sgsend' type='button' disabled>Envoyer (identifié)</button><p class='sgsub' style='font-size:.82rem;margin:.4em 0 0'>📌 L'heure et votre identification accompagnent l'envoi ; si votre navigateur y consent, la position de l'appareil l'accompagne aussi. Tout est chiffré avant de partir.</p></div></div>"
    +"<div class='sgpane' id='sgp-loi'><div class='sglawwrap' id='sglawwrap'><nav class='sgtabs'>"+tabs+"</nav><div class='sglawzone'>"+panes+"<div class='sglawcnt' id='sglawcnt'>Texte 1 / "+SGN.LAWS.length+"</div></div></div></div>"
    +"</div></div>"
@@ -4671,6 +4681,107 @@ var SGN={
    }
   }
  },
+ atts:[],
+ attMax:3,
+ attPx:1000,
+ attChunk:12000,
+ attCap:120000,
+ attId:function(){
+  var A="abcdefghjkmnpqrstuvwxyz23456789",r="";
+  var b=new Uint8Array(10);
+  try{crypto.getRandomValues(b);}catch(e){for(var q=0;q<10;q++)b[q]=Math.floor(Math.random()*256);}
+  for(var q2=0;q2<10;q2++)r+=A[b[q2]%A.length];
+  return r;
+ },
+ attPick:function(){
+  if(!SGN.ok){SGN.msg("err","Vérifiez d'abord votre identification dans l'onglet 🪪 : les pièces jointes s'ajoutent après.");SGN.tab("id");return;}
+  var f=document.getElementById("sgattfile");if(f){try{f.value="";}catch(e){}f.click();}
+ },
+ attRender:function(){
+  var z=document.getElementById("sgattlist"),c=document.getElementById("sgattcnt");
+  if(c)c.textContent=SGN.atts.length?SGN.atts.length+" / "+SGN.attMax+" jointe(s)":"";
+  if(!z)return;
+  while(z.firstChild)z.removeChild(z.firstChild);
+  SGN.atts.forEach(function(a){
+   var chip=document.createElement("span");chip.className="sgattchip";
+   var im=document.createElement("img");im.src="data:image/png;base64,"+a.b64;im.alt=a.nm;
+   chip.appendChild(im);
+   var t=document.createElement("span");t.textContent=a.nm+" · "+a.w+"×"+a.h+" · "+a.kb+" Ko";
+   chip.appendChild(t);
+   var b=document.createElement("button");b.type="button";b.title="Retirer cette pièce jointe";b.textContent="✕";
+   b.addEventListener("click",function(){SGN.attDel(a.id);});
+   chip.appendChild(b);
+   z.appendChild(chip);
+  });
+ },
+ attDel:function(id){
+  SGN.atts=SGN.atts.filter(function(a){return a.id!==id;});
+  SGN.attRender();
+ },
+ attAdd:function(files){
+  if(!files||!files.length)return;
+  var list=Array.prototype.slice.call(files);
+  var chain=Promise.resolve();
+  list.forEach(function(f){
+   chain=chain.then(function(){return new Promise(function(res){
+    if(String(f.type||"").indexOf("image/png")!==0&&!/\.png$/i.test(String(f.name||""))){SGN.msg("err","Seules les images PNG sont acceptées ("+(f.name||"fichier ignoré")+").");res(1);return;}
+    if(SGN.atts.length>=SGN.attMax){SGN.msg("err","Trois pièces jointes au maximum par message.");res(1);return;}
+    var rd=new FileReader();
+    rd.onload=function(){SGN.attShrink(String(rd.result),f.name,res);};
+    rd.onerror=function(){SGN.msg("err","Lecture impossible : "+(f.name||"image"));res(1);};
+    rd.readAsDataURL(f);
+   });});
+  });
+  chain.then(function(){SGN.attRender();});
+ },
+ attShrink:function(dataUrl,name,done){
+  var im=new Image();
+  im.onload=function(){
+   var lims=[SGN.attPx,800,640,500,400,300];
+   var k=0;
+   function attempt(){
+    if(k>=lims.length){SGN.msg("err","Image trop lourde même après réduction : choisissez une capture plus simple ("+(name||"image")+").");done(1);return;}
+    var lim=lims[k];k++;
+    var w=im.naturalWidth||im.width,h=im.naturalHeight||im.height;
+    if(!w||!h){done(1);return;}
+    var sc=Math.min(1,lim/Math.max(w,h));
+    var cw=Math.max(1,Math.round(w*sc)),ch=Math.max(1,Math.round(h*sc));
+    var cv=document.createElement("canvas");cv.width=cw;cv.height=ch;
+    var cx=cv.getContext("2d");
+    cx.fillStyle="#fff";cx.fillRect(0,0,cw,ch);
+    cx.drawImage(im,0,0,cw,ch);
+    var u=String(cv.toDataURL("image/png"));
+    var b=u.slice(u.indexOf(",")+1);
+    if(b.length<=SGN.attCap){SGN.atts.push({id:SGN.attId(),nm:String(name||"image.png").slice(0,40),w:cw,h:ch,kb:Math.round(b.length*3/4/1024),b64:b});done(1);return;}
+    attempt();
+   }
+   attempt();
+  };
+  im.onerror=function(){SGN.msg("err","Fichier illisible comme image ("+(name||"image")+").");done(1);};
+  im.src=dataUrl;
+ },
+ postImgs:function(k,atts){
+  return new Promise(function(res,rej){
+   var ai=0;
+   function nx(){
+    if(ai>=atts.length){res(1);return;}
+    var a=atts[ai];ai++;
+    SGN.msg("","Envoi des pièces jointes ("+ai+" sur "+atts.length+")...");
+    var s=String(a.b64||""),CH=SGN.attChunk,parts=[];
+    for(var i=0;i<s.length;i+=CH)parts.push(s.slice(i,i+CH));
+    var ci=0;
+    function nc(){
+     if(ci>=parts.length){nx();return;}
+     var idx=ci;ci++;
+     syncEnc(k,{k:"signi",id:a.id,i:idx,tot:parts.length,d:parts[idx]}).then(function(pk){return syncPost(SGN.salon,pk);}).then(function(r){
+      if(r&&r.ok)nc();else rej(new Error("relais"));
+     }).catch(function(){rej(new Error("relais"));});
+    }
+    nc();
+   }
+   nx();
+  });
+ },
  unlock:function(){SGN.ok=true;var e=document.getElementById("sgedit");if(e)e.classList.remove("locked");var b=document.getElementById("sgsend");if(b)b.disabled=false;var c=document.getElementById("sgchk");if(c)c.disabled=true;SGN.tab("msg");},
  verify:function(){
   /* v1.65 / E2.35 : apres le fichier de codes classique, essai du couple de codes auteur (entree r="mx" de MEX_ACCES.json) */
@@ -4735,19 +4846,23 @@ var SGN={
   if(txt.length<10){SGN.msg("err","Décrivez précisément votre signalement (au moins 10 caractères).");return;}
   var obj={k:"sign",av:APP_VERSION,t:ty,txt:txt,at:Date.now()};
   if(MEXENS)obj.addr=SGN.who[0];
+  var atts=SGN.atts.slice(0);
   var b=document.getElementById("sgsend");if(b)b.disabled=true;
   SGN.msg("","Envoi en cours...");
   /* v1.66 / E2.36 : position consentie par le navigateur, jointe au message chiffre (refus ou indisponible : envoi sans position) */
   SGN.locate().then(function(geo){
    if(geo)obj.geo=geo;
-   return sgnKey(SGN.who[0]+"|"+SGN.who[1]).then(function(k){return syncEnc(k,obj);}).then(function(pk){return syncPost(SGN.salon,pk);});
+   if(atts.length)obj.imgs=atts.map(function(a){return {id:a.id,w:a.w,h:a.h,kb:a.kb,nm:a.nm};});
+   return sgnKey(SGN.who[0]+"|"+SGN.who[1]).then(function(k){
+    return SGN.postImgs(k,atts).then(function(){return syncEnc(k,obj);}).then(function(pk){return syncPost(SGN.salon,pk);});
+   });
   }).then(function(r){
-   if(r&&r.ok){SGN.msg("ok","Envoyé ✓ Votre professeur lira votre message, identifié. Merci de votre aide !");var ta2=document.getElementById("sgtxt");if(ta2)ta2.value="";var c2=document.getElementById("sgcnt");if(c2)c2.textContent="0 / 2500";SGN.prev();}
+   if(r&&r.ok){SGN.msg("ok","Envoyé ✓ Votre professeur lira votre message, identifié. Merci de votre aide !");var ta2=document.getElementById("sgtxt");if(ta2)ta2.value="";SGN.atts=[];SGN.attRender();var c2=document.getElementById("sgcnt");if(c2)c2.textContent="0 / 2500";SGN.prev();}
    else throw 0;
   }).catch(function(){SGN.msg("err","Échec d'envoi : connexion internet nécessaire. Réessayez dans un instant.");}).then(function(){if(SGN.ok){var b2=document.getElementById("sgsend");if(b2)b2.disabled=false;}});
  },
  open:function(){
-  SGN.ok=false;SGN.who=null;
+  SGN.ok=false;SGN.who=null;SGN.atts=[];
   var m=document.getElementById("sgmodal");
   if(!m){m=document.createElement("div");m.id="sgmodal";document.body.appendChild(m);}
   m.classList.remove("full");
@@ -4774,6 +4889,9 @@ var SGN={
   var cl=document.getElementById("sgclose");if(cl)cl.addEventListener("click",SGN.close);
   var ck=document.getElementById("sgchk");if(ck)ck.addEventListener("click",SGN.verify);
   var sd=document.getElementById("sgsend");if(sd)sd.addEventListener("click",SGN.send);
+  var sga=document.getElementById("sgatt");if(sga)sga.addEventListener("click",SGN.attPick);
+  var sgf=document.getElementById("sgattfile");if(sgf)sgf.addEventListener("change",function(ev){SGN.attAdd(ev.target&&ev.target.files);});
+  SGN.attRender();
   var ta=document.getElementById("sgtxt");
   if(ta)ta.addEventListener("input",function(){SGN.cnt();SGN.prev();});
   /* v1.65 / E2.35 : session auteur (codes auteur universels) : edition enseignant, editeur ouvert d'office */

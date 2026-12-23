@@ -1,5 +1,5 @@
 /* QIZZ service worker : network-first sur l'app, jamais de cache pour GitHub */
-var CACHE="qizz-app-v1";
+var CACHE="qizz-app-v2";
 self.addEventListener("install",function(e){e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(["./","./manifest.webmanifest","./icon.svg"]);}).then(function(){return self.skipWaiting();}));});
 self.addEventListener("activate",function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return k!==CACHE?caches.delete(k):null;}));}).then(function(){return self.clients.claim();}));});
 self.addEventListener("fetch",function(e){
@@ -12,3 +12,4 @@ self.addEventListener("fetch",function(e){
   return r;
  }).catch(function(){return caches.match(e.request,{ignoreSearch:true}).then(function(m){return m||caches.match("./");});}));
 });
+

@@ -1,5 +1,5 @@
 /* Service worker Flashcards Maths App — cache-first pour la coquille, network-first pour la synchro */
-var CACHE = "flashcards-app-v1";
+var CACHE = "flashcards-app-v2";
 var SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", function(e){

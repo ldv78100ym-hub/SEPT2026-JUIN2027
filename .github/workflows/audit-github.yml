@@ -1,0 +1,26 @@
+name: Audit GitHub - verification et corrections automatiques
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/audit-github.yml', '.github/workflows/audit_github.py']
+  workflow_dispatch:
+  schedule:
+    # Tous les jours a 05:00 UTC (06:00 Paris en hiver, 07:00 en ete).
+    - cron: '0 5 * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Audit du depot et corrections automatiques (HTML uniquement)
+        run: python3 .github/workflows/audit_github.py
+      - name: Commit et push (rapport + corrections)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && echo "Rien a faire : tout est conforme" || (git commit -m "Audit GitHub : corrections automatiques + rapport AUDIT_GITHUB_RAPPORT.json" && git push)

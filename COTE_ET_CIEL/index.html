@@ -292,7 +292,7 @@ th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.
   </div>
 </div>
 
-<p class="vers">Côte &amp; Ciel · Version <span id="daVer">1.5</span> · Dernière mise à jour : <span id="daUpd">23/12/2026</span> · <button type="button" class="linkbtn" data-mentions>Mentions légales &amp; crédits des données</button></p>
+<p class="vers">Côte &amp; Ciel · Version <span id="daVer">1.6</span> · Dernière mise à jour : <span id="daUpd">23/12/2026</span> · <button type="button" class="linkbtn" data-mentions>Mentions légales &amp; crédits des données</button></p>
 <script>
 (function(){"use strict";var v=document.getElementById("daVer");if(v){v.textContent=APP_VERSION;}var u=document.getElementById("daUpd");if(u){u.textContent=APP_UPDATED;}})();
 </script>
@@ -421,7 +421,7 @@ th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.
 <!-- /DROITS_AUTEUR -->
 <script>
 "use strict";
-var APP_VERSION="1.5", APP_UPDATED="23/12/2026";
+var APP_VERSION="1.6", APP_UPDATED="23/12/2026";
 (function(){
 /* ================= constantes et état ================= */
 var DEMO_KEY="00000000000000000000000000000000";
@@ -671,7 +671,10 @@ function loadTides(){
   var u2=API_MAREE+"/water-levels?site="+portId+"&from="+from+"T00:00&to="+to+"T00:00&step=15&tz=Europe/Paris";
   lsSet("cec_port_v1",portId);
   fetchMaree(u1,15000).then(function(d){extrema=d;renderExtrema();renderToday();}).catch(function(e){
-    $("extList").innerHTML="<p class='err'>Marées indisponibles pour ce port ("+esc(e.message)+"). Sans clé personnelle, seuls les ports ★ répondent (clé de démonstration) ; avec votre clé api-maree.fr, tous les ports sont servis.</p>";
+    var msg=(e.status===503||e.status===429||(e.status||0)>=500)
+      ?"Service api-maree.fr temporairement indisponible ("+esc(e.message)+") : réessayez dans quelques minutes."
+      :"Marées indisponibles pour ce port ("+esc(e.message)+"). Sans clé personnelle, seuls les ports ★ répondent (clé de démonstration) ; avec votre clé api-maree.fr, tous les ports sont servis.";
+    $("extList").innerHTML="<p class='err'>"+msg+"</p>";
   });
   fetchMaree(u2,15000).then(function(d){levels=d;drawTideCurve();}).catch(function(){levels=null;});
   loadSunTimes();
@@ -1247,16 +1250,29 @@ function boot(){
     var key=mareeKey();
     ks.textContent=key?"Test de la clé personnelle en cours…":"Aucune clé personnelle enregistrée : test avec la clé de démonstration…";
     loadSites().then(function(){
-      var testSite=null;
-      (sites||[]).forEach(function(s){if(!s.demo&&!testSite){testSite=s.site_id;}});
-      if(!testSite&&sites&&sites.length){testSite=sites[0].site_id;}
-      if(!testSite){ks.textContent="Aucun site de test disponible.";return;}
-      fetchMaree(API_MAREE+"/tide-extrema?site="+testSite+"&from="+todayStr(0)+"&to="+todayStr(0)+"&tz=Europe/Paris",15000).then(function(d){
-        var n=d&&d.data&&d.data[0]?d.data[0].extrema.length:0;
-        ks.textContent="✔ Clé acceptée : port « "+(d.site_name||testSite)+" » servi ("+n+" extrema aujourd'hui).";
-      }).catch(function(e){
-        ks.textContent="✘ Échec sur le port « "+testSite+" » : "+e.message+(key?"":" (test fait avec la clé de démonstration, échoue normalement sur un port non ★)")+".";
-      });
+      var cand=[];
+      (sites||[]).forEach(function(s){if(!s.demo){cand.push(s.site_id);}});
+      if(!cand.length&&sites&&sites.length){cand.push(sites[0].site_id);}
+      if(!cand.length){ks.textContent="Aucun site de test disponible.";return;}
+      cand=cand.slice(0,3);
+      var i=0,authFail=null,otherFail=null;
+      function next(){
+        if(i>=cand.length){
+          if(authFail){ks.textContent="✘ Clé refusée par api-maree.fr ("+authFail.message+") : vérifiez la clé copiée, la vérification de l'email du compte, ou régénérez la clé depuis la page compte."+(key?"":" (test fait avec la clé de démonstration, qui échoue normalement sur un port non ★)");}
+          else if(otherFail){ks.textContent="✘ Service api-maree.fr temporairement indisponible ("+otherFail.message+") sur "+cand.length+" port(s) testé(s) : réessayez dans quelques minutes. La clé n'a pas été refusée (pas de 401/403).";}
+          else{ks.textContent="✘ Échec indéterminé, réessayez.";}
+          return;
+        }
+        var site=cand[i++];
+        fetchMaree(API_MAREE+"/tide-extrema?site="+site+"&from="+todayStr(0)+"&to="+todayStr(0)+"&tz=Europe/Paris",15000).then(function(d){
+          var n=d&&d.data&&d.data[0]?d.data[0].extrema.length:0;
+          ks.textContent="✔ Clé acceptée : port « "+(d.site_name||site)+" » servi ("+n+" extrema aujourd'hui).";
+        }).catch(function(e){
+          if(e.status===401||e.status===403){authFail=e;}else{otherFail=e;}
+          next();
+        });
+      }
+      next();
     });
   });
   $("btnNow").addEventListener("click",function(){stopSkyAnim();$("timeOff").value="0";drawSky();});

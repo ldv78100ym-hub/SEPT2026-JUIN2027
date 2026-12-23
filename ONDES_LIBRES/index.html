@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#4338ca">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<script>var APP_VERSION="1.1";var APP_UPDATED="23/12/2026";</script>
+<script>var APP_VERSION="1.2";var APP_UPDATED="23/12/2026";</script>
 <style>
 :root{--bg:#eef2f7;--card:#ffffff;--txt:#1e293b;--muted:#64748b;--acc:#4338ca;--accd:#3730a3;--soft:#eef2ff;--line:#e2e8f0;}
 *{box-sizing:border-box;}
@@ -124,7 +124,7 @@ input[type=range]{accent-color:var(--acc);height:4px;cursor:pointer;}
  <div class="logo"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
  <div><h1>Ondes Libres</h1><p class="sub">Musique libre de droits (Internet Archive) et vos fichiers personnels, dans un seul lecteur.</p></div>
  <div class="spacer"></div>
- <span class="pill" id="verPill">v1.1</span>
+ <span class="pill" id="verPill">v1.2</span>
  <button class="hbtn" id="btnUpdate" type="button" title="Vérifier les mises à jour">↻</button>
  <button class="hbtn" id="btnInstall" type="button" hidden>📱 Installer l'application</button>
 </div></header>
@@ -206,7 +206,7 @@ input[type=range]{accent-color:var(--acc);height:4px;cursor:pointer;}
 </style>
 <footer id="daBand">
  <span><strong>&copy; 2026 Yann Merdy</strong> &mdash; Tous droits r&eacute;serv&eacute;s</span>
- <span id="daVer">Version 1.1 &middot; mise &agrave; jour du 23/12/2026</span>
+ <span id="daVer">Version 1.2 &middot; mise &agrave; jour du 23/12/2026</span>
  <span>Utilisation libre &agrave; des fins &eacute;ducatives uniquement &middot; toute commercialisation du code et du contenu, totale ou partielle, est interdite</span>
  <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a>
  <button type="button" id="daBtn">&copy; Droits d&#39;auteur &amp; textes de loi</button>
@@ -318,10 +318,15 @@ async function fetchJson(url){
  throw new Error(lastErr);
 }
 async function searchArchive(query){
- var q=encodeURIComponent("("+query+") AND mediatype:audio");
- var url="https://archive.org/advancedsearch.php?q="+q+"&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator&rows=24&output=json";
+ var q=encodeURIComponent("("+query+") AND mediatype:audio AND NOT access-restricted-item:true");
+ var url="https://archive.org/advancedsearch.php?q="+q+"&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator&fl%5B%5D=access-restricted-item&rows=24&output=json";
  var data=await fetchJson(url);
- return (data.response&&data.response.docs)||[];
+ var docs=(data.response&&data.response.docs)||[];
+ /* Double filtrage côté client : aucun élément à accès restreint affiché */
+ return docs.filter(function(d){
+  var r=d["access-restricted-item"];
+  return r!=="true"&&r!==true;
+ });
 }
 var FORMAT_PRIORITY=["VBR MP3","128Kbps MP3","MP3","64Kbps MP3","56Kbps MP3","Ogg Vorbis","Flac","WAVE"];
 async function fetchArchiveTracks(doc){

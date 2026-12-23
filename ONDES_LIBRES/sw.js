@@ -1,7 +1,7 @@
-/* Ondes Libres v1.1 · service worker
+/* Ondes Libres v1.2 · service worker
    Coquille en network-first (mises à jour automatiques au rechargement),
    repli cache hors connexion. Jamais de cache pour les API et les flux audio. */
-var CACHE = "ondes-libres-v2";
+var CACHE = "ondes-libres-v3";
 var SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", function (e) {

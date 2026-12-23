@@ -292,7 +292,7 @@ th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.
   </div>
 </div>
 
-<p class="vers">Côte &amp; Ciel · Version <span id="daVer">1.6</span> · Dernière mise à jour : <span id="daUpd">23/12/2026</span> · <button type="button" class="linkbtn" data-mentions>Mentions légales &amp; crédits des données</button></p>
+<p class="vers">Côte &amp; Ciel · Version <span id="daVer">1.7</span> · Dernière mise à jour : <span id="daUpd">23/12/2026</span> · <button type="button" class="linkbtn" data-mentions>Mentions légales &amp; crédits des données</button></p>
 <script>
 (function(){"use strict";var v=document.getElementById("daVer");if(v){v.textContent=APP_VERSION;}var u=document.getElementById("daUpd");if(u){u.textContent=APP_UPDATED;}})();
 </script>
@@ -421,7 +421,7 @@ th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.
 <!-- /DROITS_AUTEUR -->
 <script>
 "use strict";
-var APP_VERSION="1.6", APP_UPDATED="23/12/2026";
+var APP_VERSION="1.7", APP_UPDATED="23/12/2026";
 (function(){
 /* ================= constantes et état ================= */
 var DEMO_KEY="00000000000000000000000000000000";
@@ -446,6 +446,15 @@ function fetchJ(url,ms){
     if(t){clearTimeout(t);}
     if(!r.ok){throw new Error("HTTP "+r.status);}
     return r.json();
+  });
+}
+function fetchT(url,ms){
+  var ctl=(typeof AbortController!=="undefined")?new AbortController():null;
+  var t=ctl?setTimeout(function(){ctl.abort();},ms||20000):null;
+  return fetch(url,{cache:"no-store",signal:ctl?ctl.signal:undefined}).then(function(r){
+    if(t){clearTimeout(t);}
+    if(!r.ok){throw new Error("HTTP "+r.status);}
+    return r.text();
   });
 }
 function mareeKey(){return lsGet("cec_key_v1")||"";}
@@ -1185,15 +1194,23 @@ function skyToggle(){
 
 /* ================= synchro auto PWA ================= */
 function checkMaj(){
+  function forcerReload(){
+    if("caches" in window){caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k);});});}
+    if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations){
+      navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){try{r.update();}catch(e){}});});
+    }
+    setTimeout(function(){location.reload();},1200);
+  }
   fetchJ(API_TREE,15000).then(function(d){
     var cur={};
     (d.tree||[]).forEach(function(t){if(t.path.indexOf("COTE_ET_CIEL/")===0){cur[t.path]=t.sha;}});
     var old=lsJSON("cec_sha_v1",null);
     lsSet("cec_sha_v1",JSON.stringify(cur));
-    if(old&&JSON.stringify(old)!==JSON.stringify(cur)){
-      if("caches" in window){caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k);});});}
-      setTimeout(function(){location.reload(true);},800);
-    }
+    if(old&&JSON.stringify(old)!==JSON.stringify(cur)){forcerReload();}
+  }).catch(function(){});
+  fetchT("https://raw.githubusercontent.com/ldv78100ym-hub/SEPT2026-JUIN2027/main/COTE_ET_CIEL/index.html",20000).then(function(txt){
+    var m=/APP_VERSION="([^"]+)"/.exec(txt);
+    if(m&&m[1]!==APP_VERSION){forcerReload();}
   }).catch(function(){});
 }
 
@@ -1230,7 +1247,7 @@ function boot(){
     }
   });
   $("portSel").addEventListener("change",function(){portId=$("portSel").value;updatePortLink();loadTides();renderToday();});
-  $("btnRefresh").addEventListener("click",refreshAll);
+  $("btnRefresh").addEventListener("click",function(){checkMaj();refreshAll();});
   function updKeyState(){
     var ks=$("keyState");
     if(ks){ks.textContent=mareeKey()?"✔ clé personnelle enregistrée localement":"clé de démonstration (ports ★ uniquement)";}
@@ -1294,6 +1311,8 @@ function boot(){
   }
   checkMaj();
   setInterval(checkMaj,10*60*1000);
+  document.addEventListener("visibilitychange",function(){if(!document.hidden){checkMaj();}});
+  window.addEventListener("focus",checkMaj);
   document.querySelectorAll("[data-mentions]").forEach(function(b){
     b.addEventListener("click",function(){
       var live=$("srcLive");

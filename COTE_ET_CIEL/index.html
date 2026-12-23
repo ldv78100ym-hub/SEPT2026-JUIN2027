@@ -68,6 +68,15 @@ input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
 .mbox h3{font-size:1rem;color:#0f2733;margin:.95rem 0 .3rem}
 .mbox a{color:var(--accent-dark)}
 .mbox code{background:#f0f5f9;padding:.05em .35em;border-radius:6px;font-size:.85em}
+/* Animations course Soleil/Lune et carte du ciel */
+.coursewrap{position:relative}
+#courseCv{width:100%;max-width:100%;height:auto;display:block;background:#f6fafd;border:1px solid var(--border);border-radius:14px}
+.flytag{position:absolute;transform:translate(-50%,-135%);background:#fff;border:1px solid var(--border);border-radius:999px;padding:.12rem .6rem;font-size:.8rem;font-weight:700;box-shadow:var(--shadow);pointer-events:none;white-space:nowrap;z-index:5}
+.flytag.sun{color:#b06e00;border-color:#e0a94e}
+.flytag.moon{color:#6b5f3a;border-color:#cfc39a}
+.skywrap{position:relative;max-width:520px;margin:0 auto}
+.skywrap #skyCv{margin:0}
+.flytag.sky{color:#0d7ec2;border-color:var(--accent)}
 /* Météo */
 .nowrow{display:flex;flex-wrap:wrap;gap:1.2rem;align-items:center}
 .nowbig{font-size:2.2rem;font-weight:800;color:#0f2733;line-height:1}
@@ -232,15 +241,32 @@ th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.
         </div>
       </div>
     </div>
+    <div class="card">
+      <h2>Course du Soleil et de la Lune (24 h)</h2>
+      <div class="coursewrap">
+        <canvas id="courseCv" width="720" height="280" aria-label="Course du Soleil et de la Lune sur 24 heures"></canvas>
+        <div class="flytag sun" id="flySun" hidden>☀ <span></span></div>
+        <div class="flytag moon" id="flyMoon" hidden>🌕 <span></span></div>
+      </div>
+      <div class="locrow" style="margin-top:.7rem">
+        <button type="button" class="btn ghost" id="btnCourse">▶ Animer la course</button>
+        <span class="srcnote" id="courseState" style="margin:0"></span>
+      </div>
+      <p class="srcnote">L'animation fait défiler 24 h de la journée en boucle ; chaque étiquette volante suit son astre et affiche l'horaire de l'état à l'instant t. Trajectoires calculées localement en astronomie de position.</p>
+    </div>
   </section>
 
   <section class="tabpane" id="tab-ciel" hidden>
     <div class="card">
       <h2>Carte du ciel</h2>
       <p class="empty" style="text-align:center;margin-bottom:.6rem">Vue du dessus de votre tête : le centre est le zénith, le cercle est l'horizon. Les points foncés sont les étoiles, les astres colorés sont le Soleil, la Lune et les planètes visibles.</p>
-      <canvas id="skyCv" width="520" height="520" aria-label="Carte du ciel"></canvas>
+      <div class="skywrap">
+        <canvas id="skyCv" width="520" height="520" aria-label="Carte du ciel"></canvas>
+        <div class="flytag sky" id="skyFly" hidden></div>
+      </div>
       <div class="skyctl">
         <button type="button" class="btn ghost small" id="btnNow">Maintenant</button>
+        <button type="button" class="btn ghost small" id="btnSkyAnim">▶ Animer le ciel</button>
         <label for="timeOff">Heure :</label>
         <input type="range" id="timeOff" min="-720" max="720" step="5" value="0" />
         <span id="timeLbl">maintenant</span>
@@ -266,7 +292,7 @@ th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.
   </div>
 </div>
 
-<p class="vers">Côte &amp; Ciel · Version <span id="daVer">1.4</span> · Dernière mise à jour : <span id="daUpd">23/12/2026</span> · <button type="button" class="linkbtn" data-mentions>Mentions légales &amp; crédits des données</button></p>
+<p class="vers">Côte &amp; Ciel · Version <span id="daVer">1.5</span> · Dernière mise à jour : <span id="daUpd">23/12/2026</span> · <button type="button" class="linkbtn" data-mentions>Mentions légales &amp; crédits des données</button></p>
 <script>
 (function(){"use strict";var v=document.getElementById("daVer");if(v){v.textContent=APP_VERSION;}var u=document.getElementById("daUpd");if(u){u.textContent=APP_UPDATED;}})();
 </script>
@@ -395,7 +421,7 @@ th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.
 <!-- /DROITS_AUTEUR -->
 <script>
 "use strict";
-var APP_VERSION="1.4", APP_UPDATED="23/12/2026";
+var APP_VERSION="1.5", APP_UPDATED="23/12/2026";
 (function(){
 /* ================= constantes et état ================= */
 var DEMO_KEY="00000000000000000000000000000000";
@@ -406,7 +432,7 @@ var API_MAREE="https://api-maree.fr";
 var API_TREE="https://api.github.com/repos/ldv78100ym-hub/SEPT2026-JUIN2027/git/trees/main?recursive=1";
 var SYNODIC=29.530588853;
 var pos=null, sites=null, weather=null, portId=null, extrema=null, levels=null;
-var skyTimer=null, lastSource=null;
+var skyTimer=null, lastSource=null, lastSunPx=null, courseRAF=null, skyRAF=null;
 
 function $(id){return document.getElementById(id);}
 function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
@@ -470,6 +496,7 @@ function initTabs(){
     for(i=0;i<panes.length;i++){panes[i].hidden=(panes[i].id!=="tab-"+t);}
     lsSet("cec_tab_v1",t);
     if(t==="ciel"){drawSky();}
+    if(t==="soleillune"&&pos){drawCourse(Date.now());}
   }
   for(i=0;i<accs.length;i++){
     (function(b){b.addEventListener("click",function(){show(b.getAttribute("data-t"));});})(accs[i]);
@@ -1001,6 +1028,7 @@ function drawSky(){
   }
   var sun=sunPos(d),ps=put(sun.ra,sun.dec);
   if(ps){
+    lastSunPx={x:ps.x,y:ps.y};
     ctx.fillStyle="#e08a00";
     ctx.beginPath();ctx.arc(ps.x,ps.y,11,0,Math.PI*2);ctx.fill();
     ctx.strokeStyle="#b06e00";ctx.lineWidth=1.5;ctx.stroke();
@@ -1035,86 +1063,46 @@ function drawSky(){
   $("timeLbl").textContent=off===0?"maintenant":((off>0?"+":"")+off+" min");
 }
 
-/* ================= synchro auto PWA ================= */
-function checkMaj(){
-  fetchJ(API_TREE,15000).then(function(d){
-    var cur={};
-    (d.tree||[]).forEach(function(t){if(t.path.indexOf("COTE_ET_CIEL/")===0){cur[t.path]=t.sha;}});
-    var old=lsJSON("cec_sha_v1",null);
-    lsSet("cec_sha_v1",JSON.stringify(cur));
-    if(old&&JSON.stringify(old)!==JSON.stringify(cur)){
-      if("caches" in window){caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k);});});}
-      setTimeout(function(){location.reload(true);},800);
-    }
-  }).catch(function(){});
-}
-
-/* ================= démarrage ================= */
-function refreshAll(){
-  loadSites().then(function(){
-    loadWeather();
-    if(portId){loadTides();}
-    renderToday();
-    drawSky();
-  });
-}
-function boot(){
-  initTabs();
-  var savedPos=lsJSON("cec_pos_v1",null);
-  if(savedPos&&typeof savedPos.lat==="number"){
-    pos=savedPos;
-    $("posLabel").textContent=pos.label+" ("+pos.lat.toFixed(4)+", "+pos.lon.toFixed(4)+")";
+/* ================= animations : course Soleil/Lune et ciel ================= */
+function courseDayStart(){var d=new Date();d.setHours(0,0,0,0);return d.getTime();}
+function drawCourse(ms){
+  var cv=$("courseCv");
+  if(!cv||!cv.getContext){return;}
+  if(!pos){return;}
+  var dpr=window.devicePixelRatio||1;
+  var w=cv.clientWidth||720;
+  if(w<10){return;}
+  cv.width=w*dpr;cv.height=280*dpr;
+  var ctx=cv.getContext("2d");ctx.scale(dpr,dpr);
+  var W=w,H=280,horizon=H*0.74,ml=40,mr=14,mt=12;
+  var t0=courseDayStart(),t1=t0+86400000;
+  function X(t){return ml+(t-t0)/(t1-t0)*(W-ml-mr);}
+  function Y(alt){return horizon-alt/90*(horizon-mt);}
+  var dd=(ms-J2000)/86400000;
+  var sa=altAz(sunPos(dd).ra,sunPos(dd).dec,pos.lat,pos.lon,dd).alt;
+  var sky=ctx.createLinearGradient(0,0,0,horizon);
+  if(sa>-6){sky.addColorStop(0,"#bfe3f7");sky.addColorStop(1,"#e8f4fc");}
+  else{sky.addColorStop(0,"#2c3a55");sky.addColorStop(1,"#6a7a99");}
+  ctx.fillStyle=sky;ctx.fillRect(0,0,W,horizon);
+  ctx.fillStyle="#dfe9d8";ctx.fillRect(0,horizon,W,H-horizon);
+  ctx.strokeStyle="#9db88a";ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(0,horizon);ctx.lineTo(W,horizon);ctx.stroke();
+  ctx.fillStyle="#51636e";ctx.font="10px sans-serif";ctx.textAlign="center";
+  for(var hh=0;hh<=24;hh+=3){
+    var x=X(t0+hh*3600000);
+    ctx.strokeStyle="#cfdde6";ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(x,horizon);ctx.lineTo(x,H-14);ctx.stroke();
+    ctx.fillText(pad2(hh)+"h",x,H-4);
   }
-  loadSites().then(buildPortSelect);
-  refreshAll();
-  if(!pos){geolocate();}
-  $("btnLoc").addEventListener("click",geolocate);
-  $("btnSearch").addEventListener("click",searchPlace);
-  $("placeQ").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();searchPlace();}});
-  $("placeQ").addEventListener("change",function(){
-    var v=$("placeQ").value,opts=$("placeList").querySelectorAll("option");
-    for(var i=0;i<opts.length;i++){
-      if(opts[i].value===v&&opts[i].getAttribute("data-lat")){
-        setPos(parseFloat(opts[i].getAttribute("data-lat")),parseFloat(opts[i].getAttribute("data-lon")),v);
-        break;
-      }
+  function path(raFn,color,dash){
+    ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash(dash?[5,4]:[]);
+    ctx.beginPath();
+    for(var i=0;i<=96;i++){
+      var t=t0+i/96*86400000,d2=(t-J2000)/86400000;
+      var r=raFn(d2),a=altAz(r.ra,r.dec,pos.lat,pos.lon,d2);
+      var px=X(t),py=Y(a.alt);
+      if(i===0){ctx.moveTo(px,py);}else{ctx.lineTo(px,py);}
     }
-  });
-  $("portSel").addEventListener("change",function(){portId=$("portSel").value;updatePortLink();loadTides();renderToday();});
-  $("btnRefresh").addEventListener("click",refreshAll);
-  function updKeyState(){
-    var ks=$("keyState");
-    if(ks){ks.textContent=mareeKey()?"✔ clé personnelle enregistrée localement":"clé de démonstration (ports ★ uniquement)";}
+    ctx.stroke();ctx.setLineDash([]);
   }
-  updKeyState();
-  $("btnKey").addEventListener("click",function(){
-    var v=$("apiKey").value.trim();
-    if(v){lsSet("cec_key_v1",v);}else{try{localStorage.removeItem("cec_key_v1");}catch(e){}}
-    $("apiKey").value="";
-    updKeyState();
-    buildPortSelect();
-    refreshAll();
-  });
-  $("btnH").addEventListener("click",loadH);
-  $("btnKeyTest").addEventListener("click",function(){
-    var ks=$("keyState");
-    var key=mareeKey();
-    ks.textContent=key?"Test de la clé personnelle en cours…":"Aucune clé personnelle enregistrée : test avec la clé de démonstration…";
-    loadSites().then(function(){
-      var testSite=null;
-      (sites||[]).forEach(function(s){if(!s.demo&&!testSite){testSite=s.site_id;}});
-      if(!testSite&&sites&&sites.length){testSite=sites[0].site_id;}
-      if(!testSite){ks.textContent="Aucun site de test disponible.";return;}
-      fetchMaree(API_MAREE+"/tide-extrema?site="+testSite+"&from="+todayStr(0)+"&to="+todayStr(0)+"&tz=Europe/Paris",15000).then(function(d){
-        var n=d&&d.data&&d.data[0]?d.data[0].extrema.length:0;
-        ks.textContent="✔ Clé acceptée : port « "+(d.site_name||testSite)+" » servi ("+n+" extrema aujourd'hui).";
-      }).catch(function(e){
-        ks.textContent="✘ Échec sur le port « "+testSite+" » : "+e.message+(key?"":" (test fait avec la clé de démonstration, échoue normalement sur un port non ★)")+".";
-      });
-    });
-  });
-  $("btnNow").addEventListener("click",function(){$("timeOff").value="0";drawSky();});
-  $("timeOff").addEventListener("input",drawSky);
-  window.addEventListener("resize",function(){drawSky();drawTideCurve();});
-  setInterval(function(){if(parseInt($("timeOff").value||"0",10)===0){drawSky();}},60000);
-  var deferredPrompt=null;
+  path(sunPos,"#e0a94e",false);

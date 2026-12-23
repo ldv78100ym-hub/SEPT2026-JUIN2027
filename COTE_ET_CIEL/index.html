@@ -154,6 +154,7 @@ th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.
         <select id="portSel" style="flex:1 1 240px"></select>
       </div>
       <p class="srcnote" id="portInfo">Chargement de la liste des ports…</p>
+      <p class="srcnote" id="portLink" style="font-weight:600;color:var(--accent-dark)"></p>
       <div class="extlist" id="extList"></div>
       <canvas id="tideCv" width="720" height="260" aria-label="Courbe des hauteurs d'eau"></canvas>
       <div class="legend">
@@ -215,7 +216,7 @@ th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.
 
 </div>
 
-<p class="vers">Côte &amp; Ciel · Version <span id="daVer">1.0</span> · Dernière mise à jour : 23/12/2026</p>
+<p class="vers">Côte &amp; Ciel · Version <span id="daVer">1.1</span> · Dernière mise à jour : 23/12/2026</p>
 <script>
 (function(){"use strict";var v=document.getElementById("daVer");if(v){v.textContent=APP_VERSION;}})();
 </script>
@@ -344,7 +345,7 @@ th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.
 <!-- /DROITS_AUTEUR -->
 <script>
 "use strict";
-var APP_VERSION="1.0", APP_UPDATED="23/12/2026";
+var APP_VERSION="1.1", APP_UPDATED="23/12/2026";
 (function(){
 /* ================= constantes et état ================= */
 var DEMO_KEY="00000000000000000000000000000000";
@@ -407,6 +408,7 @@ function initTabs(){
 function setPos(lat,lon,label){
   pos={lat:lat,lon:lon,label:label};
   lsSet("cec_pos_v1",JSON.stringify(pos));
+  try{localStorage.removeItem("cec_port_v1");}catch(e){}
   $("posLabel").textContent=label+" ("+lat.toFixed(4)+", "+lon.toFixed(4)+")";
   buildPortSelect();
   refreshAll();
@@ -515,27 +517,51 @@ function loadSites(){
     if(c){sites=c.list;}
   });
 }
+function portName(){
+  if(!portId||!sites){return "";}
+  for(var i=0;i<sites.length;i++){if(sites[i].site_id===portId){return sites[i].site_name;}}
+  return "";
+}
+function updatePortLink(){
+  var link=$("portLink");if(!link){return;}
+  if(!pos||!portId||!sites){link.textContent="";return;}
+  for(var i=0;i<sites.length;i++){
+    if(sites[i].site_id===portId){
+      var dk=Math.round(distKm(pos.lat,pos.lon,sites[i].latitude,sites[i].longitude));
+      link.textContent="Marées affichées : port de "+sites[i].site_name+(sites[i].demo?" (★ clé démo)":"")+", à "+dk+" km de votre lieu « "+pos.label+" ».";
+      return;
+    }
+  }
+  link.textContent="";
+}
 function buildPortSelect(){
   var sel=$("portSel");sel.innerHTML="";
   if(!sites){return;}
+  if(!pos){
+    portId=null;extrema=null;levels=null;
+    $("portInfo").textContent="Choisissez d'abord un lieu dans « Où êtes-vous ? » : les marées affichées seront toujours celles du port le plus proche de ce lieu.";
+    updatePortLink();
+    $("extList").innerHTML="<p class='empty'>En attente d'un lieu…</p>";
+    drawTideCurve();
+    renderToday();
+    return;
+  }
   var list=sites.slice();
-  if(pos){list.sort(function(a,b){return distKm(pos.lat,pos.lon,a.latitude,a.longitude)-distKm(pos.lat,pos.lon,b.latitude,b.longitude);});}
-  else{list.sort(function(a,b){return a.site_name.localeCompare(b.site_name,"fr");});}
+  list.sort(function(a,b){return distKm(pos.lat,pos.lon,a.latitude,a.longitude)-distKm(pos.lat,pos.lon,b.latitude,b.longitude);});
   list.forEach(function(s){
     var o=document.createElement("option");
     o.value=s.site_id;
-    var d=pos?" · "+Math.round(distKm(pos.lat,pos.lon,s.latitude,s.longitude))+" km":"";
+    var d=" · "+Math.round(distKm(pos.lat,pos.lon,s.latitude,s.longitude))+" km";
     o.textContent=(s.demo?"★ ":"")+s.site_name+d;
     sel.appendChild(o);
   });
-  var saved=lsGet("cec_port_v1");
   var pick=null;
-  if(pos){
-    for(var i=0;i<list.length;i++){if(list[i].demo){pick=list[i].site_id;break;}}
-  }
+  for(var i=0;i<list.length;i++){if(list[i].demo){pick=list[i].site_id;break;}}
+  var saved=lsGet("cec_port_v1");
   if(saved&&list.some(function(s){return s.site_id===saved;})){pick=saved;}
   if(pick){sel.value=pick;portId=pick;loadTides();}
-  $("portInfo").textContent=list.length+" ports et sites du littoral français. Le port ★ le plus proche de vous est présélectionné.";
+  $("portInfo").textContent=list.length+" ports du littoral français, triés par distance de « "+pos.label+" ». Le port ★ le plus proche est présélectionné.";
+  updatePortLink();
 }
 function loadTides(){
   if(!portId){return;}
@@ -685,7 +711,8 @@ function renderToday(){
   if(nt){
     var s=(nt.type==="PM"?"Pleine mer":"Basse mer")+" à "+hhmm(nt.t);
     $("sumMaree").textContent=s;
-    $("sumMareeS").textContent=Number(nt.height).toFixed(2).replace(".",",")+" m"+(nt.coef?" · coef. "+nt.coef:"");
+    var pn=portName();
+    $("sumMareeS").textContent=(pn?"Port de "+pn+" · ":"")+Number(nt.height).toFixed(2).replace(".",",")+" m"+(nt.coef?" · coef. "+nt.coef:"");
   }else{$("sumMaree").textContent="…";$("sumMareeS").textContent="";}
   var mi=moonInfo(Date.now());
   var idx=Math.floor(((mi.age+SYNODIC/16)%SYNODIC)/(SYNODIC/8))%8;
@@ -905,7 +932,7 @@ function boot(){
       }
     }
   });
-  $("portSel").addEventListener("change",function(){portId=$("portSel").value;loadTides();renderToday();});
+  $("portSel").addEventListener("change",function(){portId=$("portSel").value;updatePortLink();loadTides();renderToday();});
   $("btnRefresh").addEventListener("click",refreshAll);
   $("btnNow").addEventListener("click",function(){$("timeOff").value="0";drawSky();});
   $("timeOff").addEventListener("input",drawSky);

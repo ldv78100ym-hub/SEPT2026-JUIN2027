@@ -1,5 +1,5 @@
 /* Service worker Audit GitHub — cache-first pour la coquille, réseau direct pour les API */
-var CACHE = "audit-github-v1";
+var CACHE = "audit-github-v2";
 var SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", function(e){

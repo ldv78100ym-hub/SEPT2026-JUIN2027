@@ -1751,7 +1751,7 @@ function bkInit(){
 <script>
 
 "use strict";
-var APP_VERSION="3.2",APP_UPDATED="23/12/2026";
+var APP_VERSION="3.3",APP_UPDATED="23/12/2026";
 var daV=document.getElementById("daVer");if(daV){daV.textContent="QIZZ Vers-Élèves "+APP_VERSION+" · mise à jour du "+APP_UPDATED;}
 
 /* ===== Notation locale (port du correcteur du relais) =====
@@ -1858,6 +1858,22 @@ function dedupQ(m){
  if(m.ok===undefined||m.ok<0){m.ch=uch.concat([m.ch.length?m.ch[m.ch.length-1]:""]);m.ok=m.ch.length-1;}
  return m;
 }
+function addAutre(m,r){
+ if(!m||m.kind!=="qcm"||!Array.isArray(m.ch)||!m.ch.length||typeof r!=="function"){return m;}
+ var n=m.ch.length,ch2=m.ch.slice(),ok2=m.ok;
+ if(r()<1/(n+1)){
+  var good=String(m.ch[m.ok]);
+  var cand=(m.pool||[]).filter(function(x){return String(x)!==good;});
+  if(!cand.length){cand=m.ch.filter(function(x,i){return i!==m.ok;});}
+  if(cand.length){ch2[m.ok]=cand[Math.floor(r()*cand.length)];}else{ch2.splice(m.ok,1);}
+  ch2.push("Autre");ok2=ch2.length-1;
+  m.ex=((m.ex||"")+" La bonne réponse n'était pas proposée parmi les choix.").trim();
+ }else{
+  ch2.push("Autre");ok2=m.ok;
+ }
+ m.ch=ch2;m.ok=ok2;
+ return m;
+}
 function materialize(item,r){
  var q=item.q;
  var qi=(item.qi!==undefined)?item.qi:item.ch.qs.indexOf(q);
@@ -1873,10 +1889,10 @@ function materialize(item,r){
   var lvl=hasLvl?rndi(r,1,(q.lvls||3)):0;
   var m=dedupQ(hasLvl?q.gen(r,lvl):q.gen(r));
   m.t=q.t;m.chap=item.ch;m.genFn=q.gen;m.lvl=lvl;m.nid=nid;m.nlab=nlab;
-  return m;
+  return addAutre(m,r);
  }
  var ch=(q.kind==="vf")?(q.ch||["Vrai","Faux"]):(q.ch||null);
- return {t:q.t,kind:q.kind,q:q.q,ch:ch,ok:q.ok,ex:q.ex,chap:item.ch,ans:(q.kind==="open"?(q.ans||null):null),nid:nid,nlab:nlab,pool:(q.kind==="qcm"&&Array.isArray(q.pool))?q.pool:null};
+ return addAutre({t:q.t,kind:q.kind,q:q.q,ch:ch,ok:q.ok,ex:q.ex,chap:item.ch,ans:(q.kind==="open"?(q.ans||null):null),nid:nid,nlab:nlab,pool:(q.kind==="qcm"&&Array.isArray(q.pool))?q.pool:null},r);
 }
 function drawE(n,forced){
  var r=mulberry32((Date.now()^(TIR*2654435761))>>>0);
@@ -2259,7 +2275,7 @@ document.addEventListener("keydown",function(e){
  if(quizEl.style.display==="block"){
   if(answered&&(e.key==="n"||e.key==="N"||e.key==="Enter"||e.key==="ArrowRight")){e.preventDefault();nextBtn.click();}
   if(!answered&&(e.key==="v"||e.key==="V")&&!selfzoneEl.hidden){srevealEl.click();return;}
-  if(!answered&&(e.key==="1"||e.key==="2"||e.key==="3"||e.key==="4")&&choicesEl.children.length>=+e.key){
+  if(!answered&&e.key>="1"&&e.key<="5"&&choicesEl.children.length>=+e.key){
    var b=choicesEl.children[+e.key-1];if(b){b.click();}
   }
  }
@@ -2289,4 +2305,5 @@ if(location.protocol==="https:"&&("serviceWorker" in navigator)){navigator.servi
 </script>
 </body>
 </html>
+
 

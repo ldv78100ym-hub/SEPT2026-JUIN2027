@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#129fd8" />
+<meta name="description" content="Côte & Ciel : horaires de marée, lever et coucher du soleil, pleine lune, météo heure par heure et carte du ciel, selon votre position." />
+<title>Côte &amp; Ciel : marées, soleil, météo, carte du ciel</title>
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="icon" href="./icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="./icon.svg" />
+<style>
+:root{
+  --bg:#eef4f8; --card:#ffffff; --text:#1c2b33; --muted:#51636e;
+  --accent:#129fd8; --accent-dark:#0d7ec2; --ambre:#e08a00; --vert:#2fae5c; --magenta:#c2339a;
+  --border:#cfdde6; --shadow:0 4px 16px rgba(20,60,90,.10); --radius:18px;
+  --fs-title:clamp(1.5rem,1.15rem + 2.4vw,2.1rem);
+  --fs-h2:clamp(1.1rem,1rem + .8vw,1.28rem);
+  --fs-body:clamp(.94rem,.89rem + .4vw,1.02rem);
+  --pad-card:clamp(1rem,.7rem + 1.8vw,1.7rem);
+  --pad-page:clamp(.75rem,.35rem + 2vw,2rem);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;font-size:var(--fs-body);padding:var(--pad-page) var(--pad-page) 0;display:flex;flex-direction:column;min-height:100vh}
+.container{max-width:960px;width:100%;margin:0 auto}
+#daBand{margin:auto calc(-1 * var(--pad-page)) 0}
+.header{text-align:center;margin-bottom:clamp(1.1rem,.8rem + 1.8vw,1.8rem)}
+.badge{display:inline-block;background:#fff;border:1px solid var(--border);color:var(--muted);font-size:.8rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;padding:.35rem 1.1rem;border-radius:999px;margin-bottom:.8rem}
+h1{font-size:var(--fs-title);color:#0f2733;margin-bottom:.35rem;line-height:1.2;overflow-wrap:break-word}
+.subtitle{color:var(--muted);max-width:700px;margin:0 auto;font-size:clamp(.92rem,.86rem + .45vw,1.03rem)}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:var(--pad-card);margin-bottom:1.3rem;border:1px solid #dfe9f0}
+h2{font-size:var(--fs-h2);color:#0f2733;margin-bottom:.55rem}
+.vers{text-align:center;color:var(--muted);font-size:.85rem;margin:0 0 1.2rem}
+.btn{cursor:pointer;font:inherit;font-size:.9rem;font-weight:600;color:#fff;background:var(--accent);border:none;border-radius:999px;padding:.5rem 1.2rem;transition:background .2s}
+.btn:hover{background:var(--accent-dark)}
+.btn.ghost{background:#fff;color:var(--accent-dark);border:1px solid var(--accent)}
+.btn.ghost:hover{background:#e8f5fc}
+.btn.small{font-size:.82rem;padding:.35rem .9rem}
+.btnrow{display:flex;flex-wrap:wrap;gap:.55rem;align-items:center}
+input[type=search],input[type=text],select{font:inherit;font-size:.95rem;padding:.55rem .85rem;border:1px solid var(--border);border-radius:12px;background:#fff;color:var(--text);max-width:100%}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
+#placeQ{flex:1 1 220px}
+#posLabel{font-weight:600;color:var(--accent-dark);overflow-wrap:anywhere}
+.locrow{display:flex;flex-wrap:wrap;gap:.55rem;align-items:center}
+.locrow + .locrow{margin-top:.6rem}
+/* Points d'accroche : onglets (grand écran) / menu vertical (mobile) */
+.accroches{display:flex;flex-wrap:wrap;gap:.45rem;position:sticky;top:.4rem;z-index:60;background:var(--bg);padding:.45rem 0;margin-bottom:1.2rem;border-radius:14px}
+.acc{cursor:pointer;font:inherit;font-size:.92rem;font-weight:600;color:var(--muted);background:#fff;border:1px solid var(--border);border-radius:999px;padding:.45rem 1.05rem;transition:all .15s}
+.acc:hover{border-color:var(--accent)}
+.acc[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (max-width:760px){
+  .accroches{flex-direction:column;align-items:stretch}
+  .acc{width:100%;text-align:left;border-radius:12px;padding:.7rem 1rem}
+}
+.tabpane[hidden]{display:none}
+.sumgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,215px),1fr));gap:.8rem}
+.sum{background:#f6fafd;border:1px solid var(--border);border-radius:14px;padding:.85rem 1rem}
+.sum .k{font-size:.76rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:.3rem}
+.sum .v{font-size:1.06rem;font-weight:700;color:#0f2733;overflow-wrap:anywhere}
+.sum .s{font-size:.85rem;color:var(--muted);margin-top:.2rem;overflow-wrap:anywhere}
+.srcnote{font-size:.8rem;color:var(--muted);margin-top:.9rem}
+.srcnote a{color:var(--accent-dark)}
+/* Météo */
+.nowrow{display:flex;flex-wrap:wrap;gap:1.2rem;align-items:center}
+.nowbig{font-size:2.2rem;font-weight:800;color:#0f2733;line-height:1}
+.nowdesc{font-weight:600}
+.nowsub{color:var(--muted);font-size:.9rem}
+.hourstrip{display:flex;gap:.55rem;overflow-x:auto;padding:.4rem .1rem .8rem}
+.hourcard{flex:0 0 auto;width:86px;background:#f6fafd;border:1px solid var(--border);border-radius:12px;padding:.5rem .4rem;text-align:center}
+.hourcard .h{font-size:.78rem;font-weight:700;color:var(--muted)}
+.hourcard .i{font-size:1.35rem;margin:.15rem 0}
+.hourcard .t{font-weight:700}
+.hourcard .p{font-size:.74rem;color:var(--accent-dark)}
+.hourcard .w{font-size:.74rem;color:var(--muted)}
+.tblwrap{overflow-x:auto;max-width:100%}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{border-bottom:1px solid var(--border);padding:.45rem .6rem;text-align:left;white-space:nowrap}
+th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.04em}
+/* Marées */
+.extlist{display:flex;flex-direction:column;gap:.4rem;margin:.6rem 0}
+.extrow{display:flex;flex-wrap:wrap;gap:.4rem .9rem;align-items:baseline;border:1px solid var(--border);border-radius:12px;padding:.5rem .8rem;background:#f6fafd}
+.extrow .d{font-weight:700;color:var(--accent-dark);font-size:.85rem}
+.extrow .e{font-weight:600}
+.extrow .h{color:var(--muted)}
+.coef{display:inline-block;background:var(--ambre);color:#fff;font-size:.74rem;font-weight:700;border-radius:999px;padding:.1rem .55rem;margin-left:.3rem}
+#tideCv{width:100%;max-width:100%;height:auto;display:block;background:#f6fafd;border:1px solid var(--border);border-radius:14px}
+.legend{display:flex;flex-wrap:wrap;gap:.4rem 1.1rem;font-size:.82rem;color:var(--muted);margin-top:.5rem}
+/* Ciel */
+#skyCv{width:100%;max-width:520px;display:block;margin:0 auto;border-radius:50%;touch-action:none}
+.skyctl{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:center;margin-top:.8rem}
+.skyctl label{font-size:.88rem;color:var(--muted)}
+#timeOff{width:min(100%,240px)}
+#timeLbl{font-weight:700;color:var(--accent-dark);min-width:9ch;text-align:center}
+.empty{color:var(--muted);font-style:italic}
+.err{color:#b3261e;font-size:.88rem;margin-top:.5rem;overflow-wrap:anywhere}
+@media (max-width:480px){ .nowbig{font-size:1.8rem} }
+@media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
+@media print{ #daBand{display:none !important} .accroches{display:none} .tabpane[hidden]{display:block !important} body{padding:0;background:#fff} .card{box-shadow:none;border:1px solid #ccc;break-inside:avoid} }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header class="header">
+    <span class="badge">Marées · Soleil · Météo · Ciel</span>
+    <h1>Côte &amp; Ciel</h1>
+    <p class="subtitle">Horaires de marée, lever et coucher du soleil, pleine lune, météo heure par heure et carte du ciel, en fonction du lieu où vous êtes.</p>
+  </header>
+
+  <section class="card">
+    <h2>Où êtes-vous ?</h2>
+    <div class="locrow">
+      <button type="button" class="btn" id="btnLoc">📍 Me localiser</button>
+      <span id="posLabel">Aucun lieu choisi pour l'instant.</span>
+      <button type="button" class="btn ghost small" id="btnInstall" hidden>📱 Installer l'application</button>
+      <button type="button" class="btn ghost small" id="btnRefresh">↻ Actualiser</button>
+    </div>
+    <div class="locrow">
+      <input type="search" id="placeQ" list="placeList" placeholder="Rechercher un lieu (ville, port)…" autocomplete="off" />
+      <datalist id="placeList"></datalist>
+      <button type="button" class="btn ghost" id="btnSearch">Rechercher</button>
+    </div>
+    <p class="srcnote" id="syncState">Prêt.</p>
+  </section>
+
+  <nav class="accroches" aria-label="Points d'accroche">
+    <button type="button" class="acc" data-t="aujourdhui" aria-selected="true">Aujourd'hui</button>
+    <button type="button" class="acc" data-t="marees" aria-selected="false">Marées</button>
+    <button type="button" class="acc" data-t="meteo" aria-selected="false">Météo heure par heure</button>
+    <button type="button" class="acc" data-t="soleillune" aria-selected="false">Soleil &amp; Lune</button>
+    <button type="button" class="acc" data-t="ciel" aria-selected="false">Carte du ciel</button>
+  </nav>
+
+  <section class="tabpane" id="tab-aujourdhui">
+    <div class="card">
+      <h2>Résumé du jour</h2>
+      <div class="sumgrid">
+        <div class="sum"><div class="k">Lieu</div><div class="v" id="sumPos">…</div><div class="s" id="sumPosS"></div></div>
+        <div class="sum"><div class="k">Météo actuelle</div><div class="v" id="sumMeteo">…</div><div class="s" id="sumMeteoS"></div></div>
+        <div class="sum"><div class="k">Prochaine marée</div><div class="v" id="sumMaree">…</div><div class="s" id="sumMareeS"></div></div>
+        <div class="sum"><div class="k">Soleil</div><div class="v" id="sumSoleil">…</div><div class="s" id="sumSoleilS"></div></div>
+        <div class="sum"><div class="k">Lune</div><div class="v" id="sumLune">…</div><div class="s" id="sumLuneS"></div></div>
+      </div>
+      <p class="srcnote">Données : marées <a href="https://api-maree.fr/">api-maree.fr</a> (composantes harmoniques Ifremer / PREVIMER, recalées sur REFMAR / Shom, licence CC BY 4.0) · météo, lever/coucher du soleil et géocodage <a href="https://open-meteo.com/">Open-Meteo</a> (sans clé) · phases de la Lune et carte du ciel calculées localement en astronomie de position.</p>
+    </div>
+  </section>
+
+  <section class="tabpane" id="tab-marees" hidden>
+    <div class="card">
+      <h2>Horaires de marée</h2>
+      <div class="locrow">
+        <label for="portSel" style="font-weight:600">Port :</label>
+        <select id="portSel" style="flex:1 1 240px"></select>
+      </div>
+      <p class="srcnote" id="portInfo">Chargement de la liste des ports…</p>
+      <div class="extlist" id="extList"></div>
+      <canvas id="tideCv" width="720" height="260" aria-label="Courbe des hauteurs d'eau"></canvas>
+      <div class="legend">
+        <span>▲ pleine mer</span><span>▼ basse mer</span><span>— hauteur d'eau prévue</span><span style="color:#b3261e;font-weight:700">│ maintenant</span>
+      </div>
+      <p class="srcnote">Les ports marqués ★ fonctionnent avec la clé de démonstration ; les autres demandent un compte gratuit sur api-maree.fr. Données fournies sans garantie, à utiliser sous votre responsabilité.</p>
+    </div>
+  </section>
+
+  <section class="tabpane" id="tab-meteo" hidden>
+    <div class="card">
+      <h2>Météo actuelle</h2>
+      <div class="nowrow" id="meteoNow"><p class="empty">Choisissez d'abord un lieu.</p></div>
+    </div>
+    <div class="card">
+      <h2>Prévisions heure par heure (24 h)</h2>
+      <div class="hourstrip" id="hourly"><p class="empty">Choisissez d'abord un lieu.</p></div>
+    </div>
+    <div class="card">
+      <h2>Prévisions par jour (3 jours)</h2>
+      <div class="tblwrap"><table id="dailyTbl"><thead><tr><th>Jour</th><th>Min</th><th>Max</th><th>Précipitations</th><th>Vent max</th><th>Lever soleil</th><th>Coucher soleil</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <section class="tabpane" id="tab-soleillune" hidden>
+    <div class="card">
+      <h2>Lever et coucher du soleil</h2>
+      <div class="tblwrap"><table id="sunTbl"><thead><tr><th>Jour</th><th>Lever</th><th>Coucher</th><th>Durée du jour</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="card">
+      <h2>Phase de la Lune</h2>
+      <div class="nowrow">
+        <div class="nowbig" id="moonEmoji">🌕</div>
+        <div>
+          <div class="nowdesc" id="moonPhase">…</div>
+          <div class="nowsub" id="moonIllum">…</div>
+          <div class="nowsub" id="moonAge">…</div>
+          <div class="nowsub" id="moonFull">…</div>
+          <div class="nowsub" id="moonUp">…</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tabpane" id="tab-ciel" hidden>
+    <div class="card">
+      <h2>Carte du ciel</h2>
+      <p class="empty" style="text-align:center;margin-bottom:.6rem">Vue du dessus de votre tête : le centre est le zénith, le cercle est l'horizon. Les points foncés sont les étoiles, les astres colorés sont le Soleil, la Lune et les planètes visibles.</p>
+      <canvas id="skyCv" width="520" height="520" aria-label="Carte du ciel"></canvas>
+      <div class="skyctl">
+        <button type="button" class="btn ghost small" id="btnNow">Maintenant</button>
+        <label for="timeOff">Heure :</label>
+        <input type="range" id="timeOff" min="-720" max="720" step="5" value="0" />
+        <span id="timeLbl">maintenant</span>
+      </div>
+      <p class="srcnote" style="text-align:center">Carte recalculée toutes les minutes quand l'heure est réglée sur « maintenant ». Faites glisser le curseur pour voir le ciel à une autre heure (± 12 h).</p>
+    </div>
+  </section>
+
+</div>
+
+<p class="vers">Côte &amp; Ciel · Version <span id="daVer">1.0</span> · Dernière mise à jour : 23/12/2026</p>
+<script>
+(function(){"use strict";var v=document.getElementById("daVer");if(v){v.textContent=APP_VERSION;}})();
+</script>
+<!-- DROITS_AUTEUR v1.3 : bandeau de droits d'auteur - ne pas supprimer (insertion automatique idempotente) -->
+<style id="daStyle">
+#daBand{position:static !important;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.35em 1.1em;margin:0;padding:.6em 1em;background:#141a2e;color:#eef1fb;font-family:system-ui,"Segoe UI",Arial,sans-serif;font-size:13px;line-height:1.5;text-align:center;border-top:2px solid #2e3d6b;width:100%;max-width:100%;flex:0 0 100%;flex-basis:100%;grid-column:1/-1;align-self:stretch;clear:both;box-sizing:border-box;max-height:420px;overflow:hidden;transition:max-height .25s ease,padding .25s ease,border-top-width .25s ease;touch-action:none}
+#daBand.daHide{max-height:0;padding-top:0;padding-bottom:0;border-top-width:0}
+#daBand.daDrag{transition:none}
+#daBand *{box-sizing:border-box}
+#daBand a{color:#a9c4ff;text-decoration:none}
+#daBand a:hover{text-decoration:underline}
+#daBand button{cursor:pointer;font:inherit;font-size:12.5px;color:#fff;background:#33479c;border:1px solid #6b83d9;border-radius:999px;padding:.3em 1em;margin:.15em 0}
+#daBand button:hover{background:#4258b8}
+#daTab{position:fixed;right:.8em;bottom:.8em;z-index:2147482000;cursor:grab;font:12.5px/1.2 system-ui,"Segoe UI",Arial,sans-serif;color:#eef1fb;background:#141a2e;border:1px solid #2e3d6b;border-radius:999px;padding:.4em .95em;box-shadow:0 6px 18px rgba(0,0,0,.35);touch-action:none}
+#daTab[hidden]{display:none}
+#daTab.daDrag{cursor:grabbing}
+#daModal{position:fixed;inset:0;z-index:2147483000;background:rgba(10,14,26,.6);display:flex;align-items:center;justify-content:center;padding:1em}
+#daModal[hidden]{display:none}
+#daCard{background:#fbfbf8;color:#181d31;max-width:660px;width:100%;max-height:84vh;overflow:auto;border-radius:12px;padding:1.3em 1.5em;font:14px/1.6 system-ui,"Segoe UI",Arial,sans-serif;box-shadow:0 14px 44px rgba(0,0,0,.4)}
+#daCard h2{margin:0 0 .4em;font-size:1.15em}
+#daCard h3{margin:1em 0 .3em;font-size:1em}
+#daCard p,#daCard li{margin:.35em 0}
+#daCard ul{margin:.3em 0;padding-left:1.25em}
+#daCard .daClose{float:right;cursor:pointer;border:none;background:#e7e9f2;color:#181d31;border-radius:8px;padding:.28em .8em;font:inherit;font-size:.9em;margin:.1em .2em .6em 0}
+#daCard .daClose:hover{background:#d9dcea}
+#daCard .daLoi{font-size:.88em;color:#2c3247}
+#daCard .daLoi li{margin:.45em 0}
+#daCard .daMeta{font-size:.85em;color:#555d78;margin:-.15em 0 .7em}
+@media print{#daBand,#daTab,#daModal{display:none!important}}
+@media (prefers-reduced-motion:reduce){#daBand{transition:none}}
+</style>
+<footer id="daBand">
+ <span><strong>&copy; 2026 Yann Merdy</strong> &mdash; Tous droits r&eacute;serv&eacute;s</span>
+ <span>Utilisation libre &agrave; des fins &eacute;ducatives uniquement &middot; toute commercialisation du code et du contenu, totale ou partielle, est interdite</span>
+ <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a>
+ <button type="button" id="daBtn">&copy; Droits d&#39;auteur &amp; textes de loi</button>
+ <span>Bandeau v1.3 &middot; mise &agrave; jour : 23/12/2026</span>
+</footer>
+<button type="button" id="daTab" hidden>&copy; Droits d&#39;auteur &#9662;</button>
+<div id="daModal" hidden>
+ <div id="daCard" role="dialog" aria-modal="true" aria-label="Droits d&#39;auteur et textes de loi">
+  <button class="daClose" type="button" id="daClose">Fermer</button>
+  <h2>&copy; 2026 Yann Merdy &mdash; Tous droits r&eacute;serv&eacute;s</h2>
+  <p class="daMeta">Version du bandeau : 1.3 &middot; derni&egrave;re mise &agrave; jour : 23/12/2026</p>
+  <p>Contact : <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a></p>
+  <h3>Utilisation autoris&eacute;e</h3>
+  <p>Seule l&#39;utilisation &agrave; des fins strictement &eacute;ducatives, p&eacute;dagogiques ou personnelles est autoris&eacute;e librement et gratuitement, dans le respect des licences de ce type (licence d&#39;usage non commercial avec attribution de l&#39;auteur, du type Creative Commons BY-NC).</p>
+  <h3>Commercialisation interdite</h3>
+  <p>Toute commercialisation, totale ou partielle, du code et du contenu, de quelque mani&egrave;re que ce soit (vente, location, abonnement, mon&eacute;tisation directe ou indirecte, incorporation dans un produit ou un service payant), est strictement interdite sans autorisation &eacute;crite pr&eacute;alable de l&#39;auteur : yann.merdy@gmail.com.</p>
+  <h3>Textes de loi en vigueur (Code de la propri&eacute;t&eacute; intellectuelle fran&ccedil;ais)</h3>
+  <ul class="daLoi">
+   <li><strong>Article L.111-1</strong> : l&#39;auteur d&#39;une &oelig;uvre de l&#39;esprit jouit, du seul fait de sa cr&eacute;ation, d&#39;un droit de propri&eacute;t&eacute; incorporelle exclusif et opposable &agrave; tous.</li>
+   <li><strong>Articles L.112-1 et L.112-2</strong> : les &oelig;uvres de l&#39;esprit sont prot&eacute;g&eacute;es, quel qu&#39;en soit le genre, la forme d&#39;expression, le m&eacute;rite ou la destination ; le code source est prot&eacute;g&eacute; au m&ecirc;me titre.</li>
+   <li><strong>Article L.121-1</strong> : l&#39;auteur jouit perp&eacute;tuellement du droit au respect de son nom, de sa qualit&eacute; et de son &oelig;uvre (droit moral).</li>
+   <li><strong>Article L.122-4</strong> : toute repr&eacute;sentation ou reproduction, int&eacute;grale ou partielle, faite sans le consentement de l&#39;auteur ou de ses ayants droit est illicite ; il en est de m&ecirc;me de la traduction, de l&#39;adaptation ou de la transformation, par un art ou un proc&eacute;d&eacute; quelconques.</li>
+   <li><strong>Article L.123-1</strong> : les droits patrimoniaux durent soixante-dix ans apr&egrave;s le d&eacute;c&egrave;s de l&#39;auteur.</li>
+   <li><strong>Articles L.335-2 et L.335-3</strong> : toute atteinte port&eacute;e aux droits d&#39;auteur constitue un d&eacute;lit de contrefa&ccedil;on, puni de trois ans d&#39;emprisonnement et de 300 000 euros d&#39;amende.</li>
+  </ul>
+ </div>
+</div>
+<script>
+(function(){
+ "use strict";
+ var b=document.getElementById("daBtn"),m=document.getElementById("daModal"),c=document.getElementById("daClose");
+ var f=document.getElementById("daBand"),tab=document.getElementById("daTab");
+ if(!b||!m||!c||!f){return;}
+ if(document.body){
+  try{
+   if(f.parentNode!==document.body||f!==document.body.lastElementChild){document.body.appendChild(f);}
+   if(m.parentNode!==document.body||m!==document.body.lastElementChild){document.body.appendChild(m);}
+   if(tab&&tab.parentNode!==document.body){document.body.appendChild(tab);}
+  }catch(e){}
+ }
+ function open(e){if(e){e.preventDefault();}m.hidden=false;}
+ function close(){m.hidden=true;}
+ b.addEventListener("click",open);
+ c.addEventListener("click",function(e){e.preventDefault();close();});
+ m.addEventListener("click",function(e){if(e.target===m){close();}});
+ document.addEventListener("keydown",function(e){if(e.key==="Escape"){close();}});
+ /* v1.3 : masquer / demasquer le bandeau en le tirant vers le bas */
+ var KEY="daBandHidden_v13",TH=48,hidden=false;
+ try{hidden=(localStorage.getItem(KEY)==="1");}catch(e){}
+ function apply(){
+  if(f.classList){f.classList.toggle("daHide",hidden);}
+  if(tab){tab.hidden=!hidden;}
+ }
+ function setHidden(v){
+  hidden=v;
+  try{localStorage.setItem(KEY,v?"1":"0");}catch(e){}
+  apply();
+ }
+ function drag(el,onPull){
+  if(!el){return;}
+  var sy=0,dy=0,on=false;
+  el.addEventListener("pointerdown",function(e){
+   if(e.target&&e.target.closest&&e.target.closest("button,a")){return;}
+   on=true;sy=e.clientY;dy=0;
+   try{if(el.setPointerCapture){el.setPointerCapture(e.pointerId);}}catch(err){}
+   el.classList.add("daDrag");
+  });
+  el.addEventListener("pointermove",function(e){
+   if(!on){return;}
+   dy=e.clientY-sy;
+   var lim=(el===f)?(f.offsetHeight||200):80;
+   el.style.transform="translateY("+Math.max(0,Math.min(dy,lim))+"px)";
+  });
+  function end(e){
+   if(!on){return;}
+   on=false;
+   var d=(e&&typeof e.clientY==="number")?(e.clientY-sy):dy;
+   el.style.transform="";
+   el.classList.remove("daDrag");
+   if(d>=TH){onPull();}
+  }
+  el.addEventListener("pointerup",end);
+  el.addEventListener("pointercancel",end);
+ }
+ drag(f,function(){setHidden(true);});
+ if(tab){
+  drag(tab,function(){setHidden(false);});
+  tab.addEventListener("click",function(){setHidden(false);});
+ }
+ apply();
+})();
+</script>
+<!-- /DROITS_AUTEUR -->
+<script>
+"use strict";
+var APP_VERSION="1.0", APP_UPDATED="23/12/2026";
+(function(){
+/* ================= constantes et état ================= */
+var DEMO_KEY="00000000000000000000000000000000";
+var API_METEO="https://api.open-meteo.com/v1/forecast";
+var API_GEO="https://geocoding-api.open-meteo.com/v1/search";
+var API_REV="https://api.bigdatacloud.net/data/reverse-geocode-client";
+var API_MAREE="https://api-maree.fr";
+var API_TREE="https://api.github.com/repos/ldv78100ym-hub/SEPT2026-JUIN2027/git/trees/main?recursive=1";
+var SYNODIC=29.530588853;
+var pos=null, sites=null, weather=null, portId=null, extrema=null, levels=null;
+var skyTimer=null;
+
+function $(id){return document.getElementById(id);}
+function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+function lsJSON(k,d){var s=lsGet(k);if(!s){return d;}try{return JSON.parse(s);}catch(e){return d;}}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+function fetchJ(url,ms){
+  var ctl=(typeof AbortController!=="undefined")?new AbortController():null;
+  var t=ctl?setTimeout(function(){ctl.abort();},ms||15000):null;
+  return fetch(url,{cache:"no-store",signal:ctl?ctl.signal:undefined}).then(function(r){
+    if(t){clearTimeout(t);}
+    if(!r.ok){throw new Error("HTTP "+r.status);}
+    return r.json();
+  });
+}
+function pad2(n){return ("0"+n).slice(-2);}
+function hhmm(t){var d=new Date(t);return pad2(d.getHours())+"h"+pad2(d.getMinutes());}
+function dayFR(t){return new Date(t).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});}
+function dayShort(t){return new Date(t).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"});}
+function todayStr(add){
+  var d=new Date();d.setDate(d.getDate()+(add||0));
+  return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate());
+}
+function distKm(a,b,c,d){
+  var R=6371,rad=Math.PI/180;
+  var p1=a*rad,p2=c*rad,dp=(c-a)*rad,dl=(d-b)*rad;
+  var h=Math.sin(dp/2)*Math.sin(dp/2)+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)*Math.sin(dl/2);
+  return 2*R*Math.asin(Math.min(1,Math.sqrt(h)));
+}
+
+/* ================= onglets ================= */
+function initTabs(){
+  var accs=document.querySelectorAll(".acc"),i;
+  var saved=lsGet("cec_tab_v1")||"aujourdhui";
+  function show(t){
+    for(i=0;i<accs.length;i++){accs[i].setAttribute("aria-selected",accs[i].getAttribute("data-t")===t?"true":"false");}
+    var panes=document.querySelectorAll(".tabpane");
+    for(i=0;i<panes.length;i++){panes[i].hidden=(panes[i].id!=="tab-"+t;}
+    lsSet("cec_tab_v1",t);
+    if(t==="ciel"){drawSky();}
+  }
+  for(i=0;i<accs.length;i++){
+    (function(b){b.addEventListener("click",function(){show(b.getAttribute("data-t"));});})(accs[i]);
+  }
+  show(saved);
+}
+
+/* ================= lieu ================= */
+function setPos(lat,lon,label){
+  pos={lat:lat,lon:lon,label:label};
+  lsSet("cec_pos_v1",JSON.stringify(pos));
+  $("posLabel").textContent=label+" ("+lat.toFixed(4)+", "+lon.toFixed(4)+")";
+  buildPortSelect();
+  refreshAll();
+}
+function geolocate(){
+  var st=$("syncState");st.textContent="Géolocalisation en cours…";
+  if(!navigator.geolocation){st.textContent="Géolocalisation non disponible sur ce navigateur.";return;}
+  navigator.geolocation.getCurrentPosition(function(p){
+    var lat=p.coords.latitude,lon=p.coords.longitude;
+    fetchJ(API_REV+"?latitude="+lat+"&longitude="+lon+"&localityLanguage=fr",12000).then(function(d){
+      var name=d.city||d.locality||d.principalSubdivision||"";
+      var label=(name?name+", ":"")+(d.principalSubdivision&&d.principalSubdivision!==name?d.principalSubdivision+", ":"")+(d.countryName||"");
+      setPos(lat,lon,label||("Position "+lat.toFixed(4)+", "+lon.toFixed(4)));
+      $("syncState").textContent="Lieu : "+label;
+    }).catch(function(){
+      setPos(lat,lon,"Position "+lat.toFixed(4)+", "+lon.toFixed(4));
+      $("syncState").textContent="Position GPS utilisée (nom du lieu indisponible).";
+    });
+  },function(err){
+    st.textContent="Géolocalisation refusée ou indisponible ("+err.message+"). Choisissez un lieu manuellement.";
+  },{enableHighAccuracy:true,timeout:15000,maximumAge:300000});
+}
+function searchPlace(){
+  var q=$("placeQ").value.trim();
+  if(!q){return;}
+  var dl=$("placeList");dl.innerHTML="";
+  fetchJ(API_GEO+"?name="+encodeURIComponent(q)+"&count=8&language=fr&format=json",12000).then(function(d){
+    (d.results||[]).forEach(function(r){
+      var o=document.createElement("option");
+      o.value=r.name+(r.admin1?", "+r.admin1:"")+(r.country?", "+r.country:"");
+      o.setAttribute("data-lat",r.latitude);o.setAttribute("data-lon",r.longitude);
+      dl.appendChild(o);
+    });
+    var first=d.results&&d.results[0];
+    if(first){setPos(first.latitude,first.longitude,o0(first));}
+    else{$("syncState").textContent="Aucun lieu trouvé pour « "+q+" ».";}
+    function o0(r){return r.name+(r.admin1?", "+r.admin1:"")+(r.country?", "+r.country:"");}
+  }).catch(function(){ $("syncState").textContent="Recherche indisponible (hors connexion ?)."; });
+}
+
+/* ================= météo Open-Meteo ================= */
+function loadWeather(){
+  if(!pos){return Promise.resolve();}
+  var u=API_METEO+"?latitude="+pos.lat+"&longitude="+pos.lon
+    +"&current=temperature_2m,relative_humidity_2m,apparent_temperature,weathercode,wind_speed_10m,wind_direction_10m,pressure_msl"
+    +"&hourly=temperature_2m,precipitation_probability,precipitation,weathercode,wind_speed_10m,cloudcover"
+    +"&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max,sunrise,sunset,moonrise,moonset,daylight_duration"
+    +"&timezone=auto&forecast_days=3";
+  return fetchJ(u,20000).then(function(d){weather=d;renderMeteo();renderSoleilLune();renderToday();}).catch(function(e){
+    $("syncState").textContent="Météo indisponible : "+e.message;
+  });
+}
+var WMO=[
+ [0,"Ciel clair","☀️"],[1,"Peu nuageux","🌤️"],[2,"Partiellement nuageux","⛅"],[3,"Couvert","☁️"],
+ [45,"Brouillard","🌫️"],[48,"Brouillard givrant","🌫️"],
+ [51,"Bruine faible","🌦️"],[53,"Bruine","🌦️"],[55,"Bruine forte","🌧️"],[56,"Bruine verglaçante","🌧️"],[57,"Bruine verglaçante forte","🌧️"],
+ [61,"Pluie faible","🌧️"],[63,"Pluie modérée","🌧️"],[65,"Pluie forte","🌧️"],[66,"Pluie verglaçante","🌧️"],[67,"Pluie verglaçante forte","🌧️"],
+ [71,"Neige faible","🌨️"],[73,"Neige","🌨️"],[75,"Neige forte","❄️"],[77,"Grains de neige","🌨️"],
+ [80,"Averses faibles","🌦️"],[81,"Averses","🌧️"],[82,"Fortes averses","🌧️"],
+ [85,"Averses de neige","🌨️"],[86,"Fortes averses de neige","❄️"],
+ [95,"Orage","⛈️"],[96,"Orage avec grêle faible","⛈️"],[99,"Orage avec grêle forte","⛈️"]
+];
+function wmo(code){
+  for(var i=0;i<WMO.length;i++){if(WMO[i][0]===code){return {label:WMO[i][1],icon:WMO[i][2]};}}
+  return {label:"Code "+code,icon:"🌡️"};
+}
+function renderMeteo(){
+  if(!weather){return;}
+  var c=weather.current,w=wmo(c.weathercode);
+  $("meteoNow").innerHTML=
+    "<div><div class='nowbig'>"+Math.round(c.temperature_2m)+" °C</div><div class='nowdesc'>"+w.icon+" "+esc(w.label)+"</div>"
+    +"<div class='nowsub'>Ressenti "+Math.round(c.apparent_temperature)+" °C · Humidité "+c.relative_humidity_2m+" % · Vent "+Math.round(c.wind_speed_10m)+" km/h · Pression "+Math.round(c.pressure_msl)+" hPa</div></div>";
+  var h=weather.hourly,now=new Date(),i0=0,best=1e15;
+  for(var i=0;i<h.time.length;i++){
+    var d=Math.abs(new Date(h.time[i])-now);
+    if(d<best){best=d;i0=i;}
+  }
+  var html="";
+  for(i=i0;i<Math.min(i0+24,h.time.length);i++){
+    var wi=wmo(h.weathercode[i]);
+    html+="<div class='hourcard'><div class='h'>"+hhmm(h.time[i])+"</div><div class='i'>"+wi.icon+"</div>"
+      +"<div class='t'>"+Math.round(h.temperature_2m[i])+"°</div>"
+      +"<div class='p'>💧"+(h.precipitation_probability[i]||0)+"%</div>"
+      +"<div class='w'>💨"+Math.round(h.wind_speed_10m[i])+"</div></div>";
+  }
+  $("hourly").innerHTML=html;
+  var tb=$("dailyTbl").querySelector("tbody");tb.innerHTML="";
+  for(i=0;i<weather.daily.time.length;i++){
+    var tr=document.createElement("tr");
+    tr.innerHTML="<td>"+esc(dayShort(weather.daily.time[i]))+"</td><td>"+Math.round(weather.daily.temperature_2m_min[i])+"°</td><td>"
+      +Math.round(weather.daily.temperature_2m_max[i])+"°</td><td>"+(weather.daily.precipitation_sum[i]||0).toFixed(1).replace(".",",")+" mm</td><td>"
+      +Math.round(weather.daily.wind_speed_10m_max[i])+" km/h</td><td>"+hhmm(weather.daily.sunrise[i])+"</td><td>"+hhmm(weather.daily.sunset[i])+"</td>";
+    tb.appendChild(tr);
+  }
+}
+
+/* ================= marées api-maree.fr ================= */
+function loadSites(){
+  if(sites){return Promise.resolve();}
+  var c=lsJSON("cec_sites_v1",null);
+  if(c&&c.when&&Date.now()-c.when<86400000){sites=c.list;return Promise.resolve();}
+  return fetchJ(API_MAREE+"/sites?key="+DEMO_KEY,15000).then(function(d){
+    sites=d.sites||[];
+    lsSet("cec_sites_v1",JSON.stringify({when:Date.now(),list:sites}));
+  }).catch(function(){
+    if(c){sites=c.list;}
+  });
+}
+function buildPortSelect(){
+  var sel=$("portSel");sel.innerHTML="";
+  if(!sites){return;}
+  var list=sites.slice();
+  if(pos){list.sort(function(a,b){return distKm(pos.lat,pos.lon,a.latitude,a.longitude)-distKm(pos.lat,pos.lon,b.latitude,b.longitude);});}
+  else{list.sort(function(a,b){return a.site_name.localeCompare(b.site_name,"fr");});}
+  list.forEach(function(s){
+    var o=document.createElement("option");
+    o.value=s.site_id;
+    var d=pos?" · "+Math.round(distKm(pos.lat,pos.lon,s.latitude,s.longitude))+" km":"";
+    o.textContent=(s.demo?"★ ":"")+s.site_name+d;
+    sel.appendChild(o);
+  });
+  var saved=lsGet("cec_port_v1");
+  var pick=null;
+  if(pos){
+    for(var i=0;i<list.length;i++){if(list[i].demo){pick=list[i].site_id;break;}}
+  }
+  if(saved&&list.some(function(s){return s.site_id===saved;})){pick=saved;}
+  if(pick){sel.value=pick;portId=pick;loadTides();}
+  $("portInfo").textContent=list.length+" ports et sites du littoral français. Le port ★ le plus proche de vous est présélectionné.";
+}
+function loadTides(){
+  if(!portId){return;}
+  var from=todayStr(0),to=todayStr(2);
+  var u1=API_MAREE+"/tide-extrema?site="+portId+"&from="+from+"&to="+to+"&tz=Europe/Paris&key="+DEMO_KEY;
+  var u2=API_MAREE+"/water-levels?site="+portId+"&from="+from+"T00:00&to="+to+"T00:00&step=15&tz=Europe/Paris&key="+DEMO_KEY;
+  lsSet("cec_port_v1",portId);
+  fetchJ(u1,15000).then(function(d){extrema=d;renderExtrema();renderToday();}).catch(function(e){
+    $("extList").innerHTML="<p class='err'>Marées indisponibles pour ce port ("+esc(e.message)+"). Avec la clé de démonstration, seuls les ports ★ sont servis ; créez un compte gratuit sur api-maree.fr pour les autres.</p>";
+  });
+  fetchJ(u2,15000).then(function(d){levels=d;drawTideCurve();}).catch(function(){levels=null;});
+}
+function renderExtrema(){
+  var box=$("extList");box.innerHTML="";
+  if(!extrema||!extrema.data){box.innerHTML="<p class='empty'>Aucune donnée.</p>";return;}
+  extrema.data.forEach(function(day){
+    day.extrema.forEach(function(e){
+      var row=document.createElement("div");row.className="extrow";
+      var pm=e.type==="PM";
+      row.innerHTML="<span class='d'>"+esc(dayShort(day.date))+"</span>"
+        +"<span class='e'>"+(pm?"▲ Pleine mer":"▼ Basse mer")+" "+e.time+"</span>"
+        +"<span class='h'>"+Number(e.height).toFixed(2).replace(".",",")+" m</span>"
+        +(e.coef?"<span class='coef'>coef. "+e.coef+"</span>":"");
+      box.appendChild(row);
+    });
+  });
+}
+function nextTide(){
+  if(!extrema||!extrema.data){return null;}
+  var now=new Date(),best=null;
+  extrema.data.forEach(function(day){
+    day.extrema.forEach(function(e){
+      var t=new Date(day.date+"T"+e.time+":00");
+      if(t>now&&(!best||t<best.t)){best={t:t,type:e.type,height:e.height,coef:e.coef};}
+    });
+  });
+  return best;
+}
+function drawTideCurve(){
+  var cv=$("tideCv");
+  if(!cv.getContext){return;}
+  var dpr=window.devicePixelRatio||1;
+  var w=cv.clientWidth||720;cv.width=w*dpr;cv.height=260*dpr;
+  var ctx=cv.getContext("2d");ctx.scale(dpr,dpr);
+  var H=260,W=w;
+  ctx.clearRect(0,0,W,H);
+  if(!levels||!levels.data||!levels.data.length){
+    ctx.fillStyle="#51636e";ctx.font="14px sans-serif";ctx.textAlign="center";
+    ctx.fillText("Courbe des hauteurs d'eau indisponible.",W/2,H/2);return;
+  }
+  var pts=levels.data.map(function(p){return {t:new Date(p.time),h:p.height};});
+  var t0=pts[0].t,t1=pts[pts.length-1].t;
+  var hmin=Math.min.apply(null,pts.map(function(p){return p.h;}));
+  var hmax=Math.max.apply(null,pts.map(function(p){return p.h;}));
+  hmin-=0.3;hmax+=0.3;
+  var ml=44,mr=10,mt=14,mb=26;
+  function X(t){return ml+(t-t0)/(t1-t0)*(W-ml-mr);}
+  function Y(h){return mt+(hmax-h)/(hmax-hmin)*(H-mt-mb);}
+  ctx.strokeStyle="#cfdde6";ctx.fillStyle="#51636e";ctx.font="11px sans-serif";ctx.lineWidth=1;
+  var step=6*3600000,i;
+  for(var tt=Math.ceil(t0.getTime()/step)*step;tt<=t1.getTime();tt+=step){
+    var x=X(new Date(tt));
+    ctx.beginPath();ctx.moveTo(x,mt);ctx.lineTo(x,H-mb);ctx.stroke();
+    ctx.textAlign="center";ctx.fillText(pad2(new Date(tt).getHours())+"h",x,H-mb+14);
+  }
+  for(var g=Math.ceil(hmin);g<=hmax;g++){
+    ctx.beginPath();ctx.moveTo(ml,Y(g));ctx.lineTo(W-mr,Y(g));ctx.stroke();
+    ctx.textAlign="right";ctx.fillText(g.toFixed(0)+" m",ml-4,Y(g)+4);
+  }
+  ctx.strokeStyle="#129fd8";ctx.lineWidth=2.4;ctx.beginPath();
+  pts.forEach(function(p,i){var x=X(p.t),y=Y(p.h);if(i===0){ctx.moveTo(x,y);}else{ctx.lineTo(x,y);}});
+  ctx.stroke();
+  if(extrema&&extrema.data){
+    extrema.data.forEach(function(day){
+      day.extrema.forEach(function(e){
+        var t=new Date(day.date+"T"+e.time+":00");
+        if(t<t0||t>t1){return;}
+        var x=X(t),y=Y(e.height),pm=e.type==="PM";
+        ctx.fillStyle=pm?"#e08a00":"#0d7ec2";
+        ctx.beginPath();
+        if(pm){ctx.moveTo(x,y-7);ctx.lineTo(x-6,y+4);ctx.lineTo(x+6,y+4);}
+        else{ctx.moveTo(x,y+7);ctx.lineTo(x-6,y-4);ctx.lineTo(x+6,y-4);}
+        ctx.closePath();ctx.fill();
+        ctx.fillStyle="#1c2b33";ctx.font="10px sans-serif";ctx.textAlign="center";
+        ctx.fillText(e.time+" "+Number(e.height).toFixed(1).replace(".",",")+"m",x,pm?y-11:y+18);
+      });
+    });
+  }
+  var now=new Date();
+  if(now>=t0&&now<=t1){
+    ctx.strokeStyle="#b3261e";ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(X(now),mt);ctx.lineTo(X(now),H-mb);ctx.stroke();
+  }
+}
+
+/* ================= soleil & lune ================= */
+function moonInfo(ms){
+  var age=((ms/86400000+2440587.5)-2451550.1)%SYNODIC;if(age<0){age+=SYNODIC;}
+  var illum=(1-Math.cos(2*Math.PI*age/SYNODIC))/2;
+  var names=["Nouvelle lune","Premier croissant","Premier quartier","Lune gibbeuse croissante","Pleine lune","Lune gibbeuse décroissante","Dernier quartier","Dernier croissant"];
+  var idx=Math.floor(((age+SYNODIC/16)%SYNODIC)/(SYNODIC/8))%8;
+  var fullAge=SYNODIC/2;
+  var dFull=((fullAge-age)%SYNODIC+SYNODIC)%SYNODIC;
+  return {age:age,illum:illum,name:names[idx],nextFull:new Date(ms+dFull*86400000)};
+}
+var MOON_ICON=["🌑","🌒","🌓","🌔","🌕","🌖","🌗","🌘"];
+function renderSoleilLune(){
+  var tb=$("sunTbl").querySelector("tbody");
+  if(weather){
+    tb.innerHTML="";
+    for(var i=0;i<weather.daily.time.length;i++){
+      var tr=document.createElement("tr");
+      var dl=weather.daily.daylight_duration[i]/3600;
+      tr.innerHTML="<td>"+esc(dayShort(weather.daily.time[i]))+"</td><td>"+hhmm(weather.daily.sunrise[i])+"</td><td>"+hhmm(weather.daily.sunset[i])+"</td><td>"
+        +Math.floor(dl)+"h"+pad2(Math.round((dl-Math.floor(dl))*60))+"</td>";
+      tb.appendChild(tr);
+    }
+  }else{tb.innerHTML="<tr><td colspan='4' class='empty'>Choisissez d'abord un lieu.</td></tr>";}
+  var mi=moonInfo(Date.now());
+  var idx=Math.floor(((mi.age+SYNODIC/16)%SYNODIC)/(SYNODIC/8))%8;
+  $("moonEmoji").textContent=MOON_ICON[idx];
+  $("moonPhase").textContent=mi.name;
+  $("moonIllum").textContent="Illumination : "+Math.round(mi.illum*100)+" % · Âge : "+mi.age.toFixed(1).replace(".",",")+" jours";
+  $("moonFull").textContent="Prochaine pleine lune : "+dayFR(mi.nextFull)+" à "+hhmm(mi.nextFull);
+  if(weather&&weather.daily.moonrise){
+    $("moonUp").textContent="Lever de la Lune : "+hhmm(weather.daily.moonrise[0])+" · Coucher : "+hhmm(weather.daily.moonset[0]);
+  }else{$("moonUp").textContent="";}
+}
+
+/* ================= résumé ================= */
+function renderToday(){
+  if(pos){
+    $("sumPos").textContent=pos.label;
+    $("sumPosS").textContent=pos.lat.toFixed(4)+", "+pos.lon.toFixed(4);
+  }else{$("sumPos").textContent="Non choisi";$("sumPosS").textContent="";}
+  if(weather){
+    var c=weather.current,w=wmo(c.weathercode);
+    $("sumMeteo").textContent=w.icon+" "+Math.round(c.temperature_2m)+" °C";
+    $("sumMeteoS").textContent=w.label+" · vent "+Math.round(c.wind_speed_10m)+" km/h";
+    $("sumSoleil").textContent="Lever "+hhmm(weather.daily.sunrise[0])+" · coucher "+hhmm(weather.daily.sunset[0]);
+    $("sumSoleilS").textContent="Jour : "+dayShort(weather.daily.time[0]);
+  }else{
+    $("sumMeteo").textContent="…";$("sumMeteoS").textContent="";
+    $("sumSoleil").textContent="…";$("sumSoleilS").textContent="";
+  }
+  var nt=nextTide();
+  if(nt){
+    var s=(nt.type==="PM"?"Pleine mer":"Basse mer")+" à "+hhmm(nt.t);
+    $("sumMaree").textContent=s;
+    $("sumMareeS").textContent=Number(nt.height).toFixed(2).replace(".",",")+" m"+(nt.coef?" · coef. "+nt.coef:"");
+  }else{$("sumMaree").textContent="…";$("sumMareeS").textContent="";}
+  var mi=moonInfo(Date.now());
+  var idx=Math.floor(((mi.age+SYNODIC/16)%SYNODIC)/(SYNODIC/8))%8;
+  $("sumLune").textContent=MOON_ICON[idx]+" "+mi.name;
+  $("sumLuneS").textContent=Math.round(mi.illum*100)+" % illuminée";
+}
+
+/* ================= carte du ciel ================= */
+var J2000=Date.UTC(2000,0,1,12,0,0);
+function rad(x){return x*Math.PI/180;}
+function deg(x){return x*180/Math.PI;}
+function n360(x){x%=360;if(x<0){x+=360;}return x;}
+function gmstDeg(d){return n360(280.46061837+360.98564736629*d);}
+function sunPos(d){
+  var L=n360(280.460+0.9856474*d),g=rad(357.528+0.9856003*d);
+  var lam=rad(L+1.915*Math.sin(g)+0.020*Math.sin(2*g));
+  var eps=rad(23.439-0.0000004*d);
+  var ra=deg(Math.atan2(Math.cos(eps)*Math.sin(lam),Math.cos(lam)));
+  var dec=deg(Math.asin(Math.sin(eps)*Math.sin(lam)));
+  return {ra:n360(ra)/15,dec:dec};
+}
+function moonPos(d){
+  var N=rad(125.1228-0.0529538083*d),inc=rad(5.1454),w=rad(318.0634+0.1643573223*d);
+  var a=60.2666,e=0.054900,M=rad(115.3654+13.0649929509*d),E=M,k;
+  for(k=0;k<8;k++){E=E-(E-e*Math.sin(E)-M)/(1-e*Math.cos(E));}
+  var xv=a*(Math.cos(E)-e),yv=a*Math.sqrt(1-e*e)*Math.sin(E);
+  var v=Math.atan2(yv,xv),r=Math.sqrt(xv*xv+yv*yv),ER=4.26352e-5;
+  var xh=r*(Math.cos(N)*Math.cos(v+w)-Math.sin(N)*Math.sin(v+w)*Math.cos(inc))*ER;
+  var yh=r*(Math.sin(N)*Math.cos(v+w)+Math.cos(N)*Math.sin(v+w)*Math.cos(inc))*ER;
+  var zh=r*(Math.sin(v+w)*Math.sin(inc))*ER;
+  var eps=rad(23.4392911);
+  var lam=Math.atan2(yh,xh),bet=Math.atan2(zh,Math.sqrt(xh*xh+yh*yh));
+  var ra=deg(Math.atan2(Math.sin(lam)*Math.cos(eps)-Math.tan(bet)*Math.sin(eps),Math.cos(lam)));
+  var dec=deg(Math.asin(Math.sin(bet)*Math.cos(eps)+Math.cos(bet)*Math.sin(eps)*Math.sin(lam)));
+  return {ra:n360(ra)/15,dec:dec};
+}
+var PLANETS=[
+ {n:"Mercure",c:"#8a8f98",a:.387098,e:.205635,i:7.004986,L:252.250906,p:77.456119,O:48.330893,da:0,de:.00002,di:-.005947,dL:149472.675238,dp:.159598,dO:-.125391},
+ {n:"Vénus",c:"#e0b13e",a:.723330,e:.006773,i:3.394676,L:181.979801,p:131.563707,O:76.679920,da:0,de:-.000048,di:-.000851,dL:58517.815680,dp:.005833,dO:-.277778},
+ {n:"Mars",c:"#d05a3a",a:1.523688,e:.093405,i:1.849726,L:-4.553320,p:336.060234,O:49.558093,da:0,de:.000091,di:-.008333,dL:19140.299314,dp:.448765,dO:-.294398},
+ {n:"Jupiter",c:"#d8a06a",a:5.20256,e:.048498,i:1.303270,L:34.351484,p:14.331354,O:100.464441,da:.000019,de:.000164,di:-.002067,dL:3034.905239,dp:.210714,dO:.176755},
+ {n:"Saturne",c:"#e3cf8e",a:9.554747,e:.055546,i:2.488878,L:50.077444,p:92.861034,O:113.665524,da:-.000087,de:-.000346,di:-.002065,dL:1222.113984,dp:.811944,dO:-.283479}
+];
+function helio(pl,d){
+  var cy=d/36525;
+  var a=pl.a+pl.da*cy,e=pl.e+pl.de*cy,i=rad(pl.i+pl.di*cy),L=rad(pl.L+pl.dL*cy),p=rad(pl.p+pl.dp*cy),O=rad(pl.O+pl.dO*cy);
+  var w=p-O,M=L-p,E=M,k;
+  for(k=0;k<8;k++){E=E-(E-e*Math.sin(E)-M)/(1-e*Math.cos(E));}
+  var xv=a*(Math.cos(E)-e),yv=a*Math.sqrt(1-e*e)*Math.sin(E);
+  var cw=Math.cos(w),sw=Math.sin(w),cO=Math.cos(O),sO=Math.sin(O),ci=Math.cos(i),si=Math.sin(i);
+  return {
+    x:(cw*cO-sw*sO*ci)*xv+(-sw*cO-cw*sO*ci)*yv,
+    y:(cw*sO+sw*cO*ci)*xv+(-sw*sO+cw*cO*ci)*yv,
+    z:(sw*si)*xv+(cw*si)*yv
+  };
+}
+var EARTH={a:1.000000,e:.016709,i:0,L:100.464435,p:102.937348,O:0,da:-.000001,de:-.000004,di:0,dL:35999.372769,dp:.321831,dO:0};
+function planetPos(pl,d){
+  var h=helio(pl,d),eh=helio(EARTH,d);
+  var x=h.x-eh.x,y=h.y-eh.y,z=h.z-eh.z;
+  var eps=rad(23.4392911);
+  var lam=Math.atan2(y,x),bet=Math.atan2(z,Math.sqrt(x*x+y*y));
+  var ra=deg(Math.atan2(Math.sin(lam)*Math.cos(eps)-Math.tan(bet)*Math.sin(eps),Math.cos(lam)));
+  var dec=deg(Math.asin(Math.sin(bet)*Math.cos(eps)+Math.cos(bet)*Math.sin(eps)*Math.sin(lam)));
+  return {ra:n360(ra)/15,dec:dec};
+}
+function altAz(raH,decD,lat,lon,d){
+  var lst=n360(gmstDeg(d)+lon);
+  var ha=rad(lst-raH*15),phi=rad(lat),dec=rad(decD);
+  var alt=Math.asin(Math.sin(phi)*Math.sin(dec)+Math.cos(phi)*Math.cos(dec)*Math.cos(ha));
+  var az=deg(Math.atan2(Math.sin(ha),Math.cos(ha)*Math.sin(phi)-Math.tan(dec)*Math.cos(phi)))+180;
+  return {alt:deg(alt),az:n360(az)};
+}
+var STARS=[
+ ["Sirius",6.752,-16.72,-1.46],["Canopus",6.399,-52.70,-0.74],["Arcturus",14.261,19.18,-0.05],["Vega",18.615,38.78,0.03],
+ ["Capella",5.278,45.998,0.08],["Rigel",5.242,-8.20,0.13],["Procyon",7.655,5.22,0.34],["Betelgeuse",5.919,7.41,0.45],
+ ["Achernar",1.629,-57.24,0.46],["Hadar",14.064,-60.37,0.61],["Altair",19.846,8.87,0.76],["Aldebaran",4.599,16.51,0.86],
+ ["Antares",16.490,-26.43,0.96],["Spica",13.420,-11.16,0.97],["Pollux",7.755,28.03,1.14],["Fomalhaut",22.961,-29.62,1.16],
+ ["Deneb",20.690,45.28,1.25],["Mimosa",12.794,-59.69,1.25],["Regulus",10.140,11.97,1.35],["Adhara",6.977,-28.97,1.50],
+ ["Castor",7.577,31.89,1.58],["Shaula",17.559,-37.10,1.62],["Bellatrix",5.418,6.35,1.64],["Elnath",5.438,28.61,1.65],
+ ["Alnilam",5.604,-1.20,1.69],["Alnair",22.138,-46.96,1.74],["Alioth",12.900,55.96,1.76],["Dubhe",11.062,61.75,1.79],
+ ["Mirfak",3.406,49.86,1.79],["Wezen",7.140,-26.39,1.83],["Sargas",17.622,-43.00,1.86],["Kaus Australis",18.403,-34.38,1.85],
+ ["Menkalinan",5.992,44.95,1.90],["Atria",16.811,-69.03,1.91],["Alhena",6.628,16.40,1.92],["Peacock",20.429,-56.74,1.94],
+ ["Alkaid",13.792,49.31,1.86],["Mirzam",6.378,-17.96,1.98],["Alphard",9.460,-8.66,1.98],["Polaris",2.530,89.26,2.02],
+ ["Hamal",2.130,23.46,2.06],["Algol",3.137,40.96,2.09],["Denebola",11.818,14.57,2.14],["Alphecca",15.579,26.72,2.20],
+ ["Mizar",13.399,54.93,2.27],["Alioth2",0,0,0]
+];
+function proj(alt,az,cx,cy,R){
+  var r=R*(90-alt)/90,a=rad(az);
+  return {x:cx+r*Math.sin(a),y:cy-r*Math.cos(a)};
+}
+function drawSky(){
+  var cv=$("skyCv");
+  if(!cv||!cv.getContext){return;}
+  if(!pos){return;}
+  var off=parseInt($("timeOff").value||"0",10);
+  var ms=Date.now()+off*60000;
+  var d=(ms-J2000)/86400000;
+  var size=cv.clientWidth||520;
+  if(size<10){return;}
+  var dpr=window.devicePixelRatio||1;
+  cv.width=size*dpr;cv.height=size*dpr;
+  var ctx=cv.getContext("2d");ctx.scale(dpr,dpr);
+  var cx=size/2,cy=size/2,R=size/2-30;
+  var g=ctx.createRadialGradient(cx,cy,8,cx,cy,R);
+  g.addColorStop(0,"#e8f4fc");g.addColorStop(1,"#bcdcf0");
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle="#9cc3de";ctx.lineWidth=1;
+  [30,60].forEach(function(a){
+    ctx.beginPath();ctx.arc(cx,cy,R*(90-a)/90,0,Math.PI*2);ctx.stroke();
+  });
+  ctx.strokeStyle="#7fb3d5";ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI*2);ctx.stroke();
+  ctx.fillStyle="#0f2733";ctx.font="bold 13px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+  [["N",0],["E",90],["S",180],["O",270]].forEach(function(c){
+    var p=proj(0,c[1],cx,cy,R-14);
+    ctx.fillText(c[0],p.x,p.y);
+  });
+  function put(raH,decD){
+    var aa=altAz(raH,decD,pos.lat,pos.lon,d);
+    if(aa.alt<-2){return null;}
+    return proj(aa.alt,aa.az,cx,cy,R);
+  }
+  var i,s;
+  ctx.textAlign="left";
+  for(i=0;i<STARS.length;i++){
+    s=STARS[i];
+    if(s[1]===0&&s[2]===0){continue;}
+    var p=put(s[1],s[2]);
+    if(!p){continue;}
+    var r=Math.max(1.1,3.6-s[3]*1.1);
+    ctx.fillStyle="#22303a";
+    ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fill();
+    if(s[3]<1.0){
+      ctx.fillStyle="#3d4f5c";ctx.font="10px sans-serif";
+      ctx.fillText(s[0],p.x+r+3,p.y);
+    }
+  }
+  var sun=sunPos(d),ps=put(sun.ra,sun.dec);
+  if(ps){
+    ctx.fillStyle="#e08a00";
+    ctx.beginPath();ctx.arc(ps.x,ps.y,11,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle="#b06e00";ctx.lineWidth=1.5;ctx.stroke();
+    ctx.fillStyle="#b06e00";ctx.font="bold 11px sans-serif";ctx.fillText("Soleil",ps.x+14,ps.y);
+  }
+  var moon=moonPos(d),pm=put(moon.ra,moon.dec);
+  if(pm){
+    var mi=moonInfo(ms),ph=((mi.age+SYNODIC/16)%SYNODIC)/(SYNODIC/8);
+    var idx=Math.floor(ph)%8;
+    ctx.fillStyle="#f3ead0";
+    ctx.beginPath();ctx.arc(pm.x,pm.y,10,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle="#b8a86e";ctx.lineWidth=1.5;ctx.stroke();
+    if(idx!==4){
+      ctx.fillStyle="rgba(120,110,80,.55)";
+      var frac=mi.illum;
+      ctx.beginPath();
+      if(idx<4){ctx.arc(pm.x,pm.y,10,-Math.PI/2,Math.PI/2);ctx.arc(pm.x+(idx<2?1:-1)*(2*frac-1)*10,pm.y,10,Math.PI/2,3*Math.PI/2,true);}
+      else{ctx.arc(pm.x,pm.y,10,Math.PI/2,3*Math.PI/2);ctx.arc(pm.x+(idx<6?1:-1)*(2*frac-1)*10,pm.y,10,-Math.PI/2,Math.PI/2,true);}
+      ctx.fill();
+    }
+    ctx.fillStyle="#8a7a4e";ctx.font="bold 11px sans-serif";ctx.fillText("Lune "+MOON_ICON[idx],pm.x+14,pm.y);
+  }
+  for(i=0;i<PLANETS.length;i++){
+    var pl=PLANETS[i],pp=planetPos(pl,d),pt=put(pp.ra,pp.dec);
+    if(!pt){continue;}
+    ctx.fillStyle=pl.c;
+    ctx.beginPath();ctx.arc(pt.x,pt.y,6,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle="#1c2b33";ctx.lineWidth=1;ctx.stroke();
+    ctx.fillStyle="#1c2b33";ctx.font="bold 11px sans-serif";
+    ctx.fillText(pl.n,pt.x+9,pt.y-4);
+  }
+  $("timeLbl").textContent=off===0?"maintenant":((off>0?"+":"")+off+" min");
+}
+
+/* ================= synchro auto PWA ================= */
+function checkMaj(){
+  fetchJ(API_TREE,15000).then(function(d){
+    var cur={};
+    (d.tree||[]).forEach(function(t){if(t.path.indexOf("COTE_ET_CIEL/")===0){cur[t.path]=t.sha;}});
+    var old=lsJSON("cec_sha_v1",null);
+    lsSet("cec_sha_v1",JSON.stringify(cur));
+    if(old&&JSON.stringify(old)!==JSON.stringify(cur)){
+      if("caches" in window){caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k);});});}
+      setTimeout(function(){location.reload(true);},800);
+    }
+  }).catch(function(){});
+}
+
+/* ================= démarrage ================= */
+function refreshAll(){
+  loadSites().then(function(){
+    loadWeather();
+    if(portId){loadTides();}
+    renderToday();
+    drawSky();
+  });
+}
+function boot(){
+  initTabs();
+  var savedPos=lsJSON("cec_pos_v1",null);
+  if(savedPos&&typeof savedPos.lat==="number"){
+    pos=savedPos;
+    $("posLabel").textContent=pos.label+" ("+pos.lat.toFixed(4)+", "+pos.lon.toFixed(4)+")";
+  }
+  loadSites().then(buildPortSelect);
+  refreshAll();
+  if(!pos){geolocate();}
+  $("btnLoc").addEventListener("click",geolocate);
+  $("btnSearch").addEventListener("click",searchPlace);
+  $("placeQ").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();searchPlace();}});
+  $("placeQ").addEventListener("change",function(){
+    var v=$("placeQ").value,opts=$("placeList").querySelectorAll("option");
+    for(var i=0;i<opts.length;i++){
+      if(opts[i].value===v&&opts[i].getAttribute("data-lat")){
+        setPos(parseFloat(opts[i].getAttribute("data-lat")),parseFloat(opts[i].getAttribute("data-lon")),v);
+        break;
+      }
+    }
+  });
+  $("portSel").addEventListener("change",function(){portId=$("portSel").value;loadTides();renderToday();});
+  $("btnRefresh").addEventListener("click",refreshAll);
+  $("btnNow").addEventListener("click",function(){$("timeOff").value="0";drawSky();});
+  $("timeOff").addEventListener("input",drawSky);
+  window.addEventListener("resize",function(){drawSky();drawTideCurve();});
+  setInterval(function(){if(parseInt($("timeOff").value||"0",10)===0){drawSky();}},60000);
+  var deferredPrompt=null;
+  window.addEventListener("beforeinstallprompt",function(e){
+    e.preventDefault();deferredPrompt=e;$("btnInstall").hidden=false;
+  });
+  $("btnInstall").addEventListener("click",function(){
+    if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null;$("btnInstall").hidden=true;}
+  });
+  window.addEventListener("appinstalled",function(){$("btnInstall").hidden=true;$("syncState").textContent="Application installée sur l'appareil.";});
+  if("serviceWorker" in navigator&&location.protocol==="https:"){
+    window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js").catch(function(){});});
+  }
+  checkMaj();
+  setInterval(checkMaj,10*60*1000);
+}
+boot();
+})();
+</script>
+</body>
+</html>

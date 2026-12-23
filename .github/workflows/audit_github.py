@@ -47,7 +47,7 @@ MATH_KEYS = ("mathjax", "katex", "mjx-container")
 VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1">'
 VER_RE = re.compile(r"DROITS_AUTEUR v([0-9]+(?:\.[0-9]+)?)")
 RE_FILE_PROTO = re.compile(r"""(?:href|src)\s*=\s*["']file://""", re.I)
-RE_WIN_PATH = re.compile(r"""(?:href|src)\s*=\s*["'][A-Za-z]:\\\\[^"']*["']""")
+RE_WIN_PATH = re.compile(r"""(?:href|src)\s*=\s*["'][A-Za-z]:\\[^"']*["']""")
 RE_BLOB = re.compile(r"""(?:href|src)\s*=\s*["'][^"']*github\.com/[^"']*/blob/""", re.I)
 RE_DARK_HEX = re.compile(r"""background(?:-color)?\s*:\s*#(?:[0-2][0-9a-fA-F]{5}|000(?:000)?)\b""", re.I)
 RE_DARK_NAMED = re.compile(r"""background(?:-color)?\s*:\s*(?:black|#000)\b""", re.I)

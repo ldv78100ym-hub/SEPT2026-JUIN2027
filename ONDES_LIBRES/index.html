@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#4338ca">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<script>var APP_VERSION="1.0";var APP_UPDATED="23/12/2026";</script>
+<script>var APP_VERSION="1.1";var APP_UPDATED="23/12/2026";</script>
 <style>
 :root{--bg:#eef2f7;--card:#ffffff;--txt:#1e293b;--muted:#64748b;--acc:#4338ca;--accd:#3730a3;--soft:#eef2ff;--line:#e2e8f0;}
 *{box-sizing:border-box;}
@@ -124,7 +124,7 @@ input[type=range]{accent-color:var(--acc);height:4px;cursor:pointer;}
  <div class="logo"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
  <div><h1>Ondes Libres</h1><p class="sub">Musique libre de droits (Internet Archive) et vos fichiers personnels, dans un seul lecteur.</p></div>
  <div class="spacer"></div>
- <span class="pill" id="verPill">v1.0</span>
+ <span class="pill" id="verPill">v1.1</span>
  <button class="hbtn" id="btnUpdate" type="button" title="Vérifier les mises à jour">↻</button>
  <button class="hbtn" id="btnInstall" type="button" hidden>📱 Installer l'application</button>
 </div></header>
@@ -206,7 +206,7 @@ input[type=range]{accent-color:var(--acc);height:4px;cursor:pointer;}
 </style>
 <footer id="daBand">
  <span><strong>&copy; 2026 Yann Merdy</strong> &mdash; Tous droits r&eacute;serv&eacute;s</span>
- <span id="daVer">Version 1.0 &middot; mise &agrave; jour du 23/12/2026</span>
+ <span id="daVer">Version 1.1 &middot; mise &agrave; jour du 23/12/2026</span>
  <span>Utilisation libre &agrave; des fins &eacute;ducatives uniquement &middot; toute commercialisation du code et du contenu, totale ou partielle, est interdite</span>
  <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a>
  <button type="button" id="daBtn">&copy; Droits d&#39;auteur &amp; textes de loi</button>
@@ -327,8 +327,11 @@ var FORMAT_PRIORITY=["VBR MP3","128Kbps MP3","MP3","64Kbps MP3","56Kbps MP3","Og
 async function fetchArchiveTracks(doc){
  var data=await fetchJson("https://archive.org/metadata/"+doc.identifier);
  var meta=data.metadata||{};
+ /* Élément sombre ou à accès restreint : ne pas tenter de contourner, signaler clairement */
+ if(data.is_dark||meta["access-restricted-item"]==="true")throw new Error("restricted");
  var files=(data.files||[]).filter(function(f){
-  return f&&typeof f.name==="string"&&(FORMAT_PRIORITY.indexOf(f.format)>=0||/\.(mp3|ogg|flac|wav|m4a)$/i.test(f.name));
+  return f&&typeof f.name==="string"&&f.private!=="true"&&f.private!==true&&
+   (FORMAT_PRIORITY.indexOf(f.format)>=0||/\.(mp3|ogg|flac|wav|m4a)$/i.test(f.name));
  });
  files.sort(function(a,b){
   var pa=FORMAT_PRIORITY.indexOf(a.format);var pb=FORMAT_PRIORITY.indexOf(b.format);
@@ -406,7 +409,8 @@ async function playArchive(identifier){
   if(!tracks.length)throw new Error("empty");
   playNow(tracks[0],tracks);
  }catch(e){
-  if(e&&e.message==="empty")setSearchError("Cet élément ne contient aucun fichier audio lisible. Essayez un autre résultat.");
+  if(e&&e.message==="restricted")setSearchError("Cet élément est à accès restreint sur l'Internet Archive : la lecture directe n'est pas autorisée. Choisissez un autre résultat.");
+  else if(e&&e.message==="empty")setSearchError("Cet élément ne contient aucun fichier audio lisible. Essayez un autre résultat.");
   else setSearchError("Chargement impossible : "+(e&&e.message?e.message:"erreur réseau")+".");
  }finally{
   S.loadingId=null;
@@ -514,7 +518,7 @@ audio.addEventListener("ended",function(){
 audio.addEventListener("error",function(){
  if(audio.error&&audio.error.code===1)return;
  var t=currentTrack();
- showAudioError("Lecture impossible"+(t?" pour « "+t.title+" »":"")+" : le flux audio est bloqué ou indisponible."+(audio.error?" (code "+audio.error.code+")":""));
+ showAudioError("Lecture impossible"+(t?" pour « "+t.title+" »":"")+" : flux refusé, accès restreint ou format non supporté par le navigateur."+(audio.error?" (code "+audio.error.code+")":"")+" Essayez un autre résultat.");
 });
 function showAudioError(msg){$("audioErrorTxt").textContent=msg;show($("audioError"),true);}
 function hideAudioError(){show($("audioError"),false);}

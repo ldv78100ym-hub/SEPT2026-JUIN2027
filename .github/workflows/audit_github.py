@@ -11,6 +11,7 @@ CORRECTIONS AUTOMATIQUES (idempotentes, sures) :
   3. Bandeau d'ancienne version -> remplace par le standard v1.3 (date du jour).
   4. <meta name="viewport"> manquant -> ajoute.
   5. Page MathJax/KaTeX sans <style id="texFit"> -> ajoute avant </head>.
+  6. Regle footer{...position:fixed...} generique -> footer:not(#daBand){...} (le bandeau daBand reste en flux normal, PC et mobile).
 
 CONTROLES RAPportes SANS MODIFICATION (a traiter manuellement) :
   - liens file:// ou chemins Windows (C:\...) dans href/src
@@ -32,7 +33,7 @@ import json
 import datetime
 
 REPORT = "AUDIT_GITHUB_RAPPORT.json"
-AUDIT_VERSION = "1.0"
+AUDIT_VERSION = "1.1"
 EXCLUDE = {".git", "node_modules", "__pycache__", ".github"}
 MARK = "<!-- DROITS_AUTEUR"
 END = "<!-- /DROITS_AUTEUR -->"
@@ -53,6 +54,7 @@ RE_DARK_HEX = re.compile(r"""background(?:-color)?\s*:\s*#(?:[0-2][0-9a-fA-F]{5}
 RE_DARK_NAMED = re.compile(r"""background(?:-color)?\s*:\s*(?:black|#000)\b""", re.I)
 RE_RGB = re.compile(r"""background(?:-color)?\s*:\s*rgb\(\s*([0-9]+)\s*,\s*([0-9]+)\s*,\s*([0-9]+)\s*\)""", re.I)
 RE_BINOM = re.compile(r"""\bC\s*\(\s*[0-9]+\s*,\s*[0-9]+\s*\)""")
+RE_FOOTER_FIXED = re.compile(r"(?<![\w#.:-])footer\s*\{([^}]*position:\s*fixed[^}]*)\}", re.I)
 
 DABAND = '''<!-- DROITS_AUTEUR v1.3 : bandeau de droits d'auteur - ne pas supprimer (insertion automatique idempotente) -->
 <style id="daStyle">
@@ -252,6 +254,16 @@ def fix_banner(src, corrections, problemes):
     return src
 
 
+def fix_footer(src, corrections):
+    """Un footer fixe generique ne doit jamais capturer le bandeau #daBand."""
+    def repl(m):
+        return "footer:not(#daBand){" + m.group(1) + "}"
+    new, n = RE_FOOTER_FIXED.subn(repl, src)
+    if n:
+        corrections.append("footer{position:fixed} -> footer:not(#daBand){...} x%d (bandeau daBand en flux)" % n)
+    return new
+
+
 def fix_viewport(src, corrections):
     if '<meta name="viewport"' in src.lower():
         return src
@@ -313,6 +325,7 @@ def process(path):
     corrections = []
     problemes = []
     src = fix_banner(src, corrections, problemes)
+    src = fix_footer(src, corrections)
     src = fix_viewport(src, corrections)
     src = fix_texfit(src, corrections)
     controles_rapport(src, path, problemes)

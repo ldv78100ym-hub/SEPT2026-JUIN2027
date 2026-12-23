@@ -94,6 +94,14 @@ th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.
 #timeLbl{font-weight:700;color:var(--accent-dark);min-width:9ch;text-align:center}
 .empty{color:var(--muted);font-style:italic}
 .err{color:#b3261e;font-size:.88rem;margin-top:.5rem;overflow-wrap:anywhere}
+/* Calendrier des coefficients */
+.coefmonth{margin-bottom:.7rem}
+.coefmtitle{font-weight:700;color:var(--accent-dark);font-size:.85rem;text-transform:capitalize;margin-bottom:.25rem}
+.coefgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:.2rem}
+.coefday{background:#f6fafd;border:1px solid var(--border);border-radius:8px;padding:.15rem .35rem;font-size:.72rem;text-align:center;color:var(--muted)}
+.coefday b{color:var(--text)}
+.coefday.c70{background:#fdeeda;border-color:#f0c98a}
+.coefday.c90{background:#f8d7c8;border-color:#e08a00;font-weight:700}
 @media (max-width:480px){ .nowbig{font-size:1.8rem} }
 @media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
 @media print{ #daBand{display:none !important} .accroches{display:none} .tabpane[hidden]{display:block !important} body{padding:0;background:#fff} .card{box-shadow:none;border:1px solid #ccc;break-inside:avoid} }
@@ -120,6 +128,12 @@ th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.
       <input type="search" id="placeQ" list="placeList" placeholder="Rechercher un lieu (ville, port)…" autocomplete="off" />
       <datalist id="placeList"></datalist>
       <button type="button" class="btn ghost" id="btnSearch">Rechercher</button>
+    </div>
+    <div class="locrow">
+      <label for="apiKey" style="font-weight:600">Clé API api-maree.fr :</label>
+      <input type="password" id="apiKey" placeholder="Votre clé personnelle (stockée uniquement dans ce navigateur)" autocomplete="off" style="flex:1 1 240px" />
+      <button type="button" class="btn ghost" id="btnKey">Enregistrer la clé</button>
+      <span class="srcnote" id="keyState" style="margin:0"></span>
     </div>
     <p class="srcnote" id="syncState">Prêt.</p>
   </section>
@@ -160,7 +174,19 @@ th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.
       <div class="legend">
         <span>▲ pleine mer</span><span>▼ basse mer</span><span>— hauteur d'eau prévue</span><span style="color:#b3261e;font-weight:700">│ maintenant</span>
       </div>
-      <p class="srcnote">Les ports marqués ★ fonctionnent avec la clé de démonstration ; les autres demandent un compte gratuit sur api-maree.fr. Données fournies sans garantie, à utiliser sous votre responsabilité.</p>
+      <div class="locrow" style="margin-top:.8rem">
+        <label for="hTarget" style="font-weight:600">Hauteur cible (m) :</label>
+        <input type="text" id="hTarget" inputmode="decimal" placeholder="ex. 4,5" style="width:7ch" />
+        <button type="button" class="btn ghost" id="btnH">Heures d'atteinte</button>
+      </div>
+      <div class="extlist" id="hList"></div>
+      <p class="srcnote">Sans clé personnelle enregistrée, seuls les ports ★ répondent (clé de démonstration) ; avec votre clé, tous les ports du littoral français sont accessibles. Hauteurs arrondies à 0,01 m. Données fournies sans garantie, à utiliser sous votre responsabilité (valeurs non officielles, impropres à la navigation).</p>
+    </div>
+    <div class="card">
+      <h2>Coefficients de marée sur un an</h2>
+      <p class="srcnote" id="coefPort" style="margin-top:0"></p>
+      <div id="coefYear"><p class="empty">En attente d'un lieu…</p></div>
+      <p class="srcnote">Coefficient maximum de chaque jour : ≥ 90 en orange (grandes marées), ≥ 70 en ambre. Source api-maree.fr (constantes Ifremer/PREVIMER recalées REFMAR/Shom, licence CC BY 4.0), valeurs non officielles.</p>
     </div>
   </section>
 
@@ -183,6 +209,7 @@ th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.
     <div class="card">
       <h2>Lever et coucher du soleil</h2>
       <div class="tblwrap"><table id="sunTbl"><thead><tr><th>Jour</th><th>Lever</th><th>Coucher</th><th>Durée du jour</th></tr></thead><tbody></tbody></table></div>
+      <p class="srcnote" id="sunPort"></p>
     </div>
     <div class="card">
       <h2>Phase de la Lune</h2>
@@ -216,7 +243,7 @@ th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.
 
 </div>
 
-<p class="vers">Côte &amp; Ciel · Version <span id="daVer">1.1</span> · Dernière mise à jour : 23/12/2026</p>
+<p class="vers">Côte &amp; Ciel · Version <span id="daVer">1.2</span> · Dernière mise à jour : 23/12/2026</p>
 <script>
 (function(){"use strict";var v=document.getElementById("daVer");if(v){v.textContent=APP_VERSION;}})();
 </script>
@@ -345,7 +372,7 @@ th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.
 <!-- /DROITS_AUTEUR -->
 <script>
 "use strict";
-var APP_VERSION="1.1", APP_UPDATED="23/12/2026";
+var APP_VERSION="1.2", APP_UPDATED="23/12/2026";
 (function(){
 /* ================= constantes et état ================= */
 var DEMO_KEY="00000000000000000000000000000000";
@@ -369,6 +396,20 @@ function fetchJ(url,ms){
   return fetch(url,{cache:"no-store",signal:ctl?ctl.signal:undefined}).then(function(r){
     if(t){clearTimeout(t);}
     if(!r.ok){throw new Error("HTTP "+r.status);}
+    return r.json();
+  });
+}
+function mareeKey(){return lsGet("cec_key_v1")||"";}
+function fetchMaree(url,ms){
+  var key=mareeKey();
+  var hdrs=null;
+  if(key){hdrs={"Authorization":"Bearer "+key};}
+  else{url+=(url.indexOf("?")>=0?"&":"?")+"key="+DEMO_KEY;}
+  var ctl=(typeof AbortController!=="undefined")?new AbortController():null;
+  var t=ctl?setTimeout(function(){ctl.abort();},ms||15000):null;
+  return fetch(url,{cache:"no-store",headers:hdrs||undefined,signal:ctl?ctl.signal:undefined}).then(function(r){
+    if(t){clearTimeout(t);}
+    if(!r.ok){throw new Error((r.status===401||r.status===403)?"clé API invalide (HTTP "+r.status+")":"HTTP "+r.status);}
     return r.json();
   });
 }
@@ -510,7 +551,7 @@ function loadSites(){
   if(sites){return Promise.resolve();}
   var c=lsJSON("cec_sites_v1",null);
   if(c&&c.when&&Date.now()-c.when<86400000){sites=c.list;return Promise.resolve();}
-  return fetchJ(API_MAREE+"/sites?key="+DEMO_KEY,15000).then(function(d){
+  return fetchMaree(API_MAREE+"/sites",15000).then(function(d){
     sites=d.sites||[];
     lsSet("cec_sites_v1",JSON.stringify({when:Date.now(),list:sites}));
   }).catch(function(){
@@ -555,24 +596,99 @@ function buildPortSelect(){
     o.textContent=(s.demo?"★ ":"")+s.site_name+d;
     sel.appendChild(o);
   });
-  var pick=null;
-  for(var i=0;i<list.length;i++){if(list[i].demo){pick=list[i].site_id;break;}}
+  var pick=null,hasKey=!!mareeKey();
+  for(var i=0;i<list.length;i++){if(hasKey||list[i].demo){pick=list[i].site_id;break;}}
   var saved=lsGet("cec_port_v1");
   if(saved&&list.some(function(s){return s.site_id===saved;})){pick=saved;}
   if(pick){sel.value=pick;portId=pick;loadTides();}
-  $("portInfo").textContent=list.length+" ports du littoral français, triés par distance de « "+pos.label+" ». Le port ★ le plus proche est présélectionné.";
+  $("portInfo").textContent=list.length+" ports du littoral français, triés par distance de « "+pos.label+" ». "
+    +(hasKey?"Le port le plus proche est présélectionné (votre clé personnelle sert tous les ports).":"Le port ★ le plus proche est présélectionné (clé de démonstration).");
   updatePortLink();
 }
 function loadTides(){
   if(!portId){return;}
   var from=todayStr(0),to=todayStr(2);
-  var u1=API_MAREE+"/tide-extrema?site="+portId+"&from="+from+"&to="+to+"&tz=Europe/Paris&key="+DEMO_KEY;
-  var u2=API_MAREE+"/water-levels?site="+portId+"&from="+from+"T00:00&to="+to+"T00:00&step=15&tz=Europe/Paris&key="+DEMO_KEY;
+  var u1=API_MAREE+"/tide-extrema?site="+portId+"&from="+from+"&to="+to+"&tz=Europe/Paris";
+  var u2=API_MAREE+"/water-levels?site="+portId+"&from="+from+"T00:00&to="+to+"T00:00&step=15&tz=Europe/Paris";
   lsSet("cec_port_v1",portId);
-  fetchJ(u1,15000).then(function(d){extrema=d;renderExtrema();renderToday();}).catch(function(e){
-    $("extList").innerHTML="<p class='err'>Marées indisponibles pour ce port ("+esc(e.message)+"). Avec la clé de démonstration, seuls les ports ★ sont servis ; créez un compte gratuit sur api-maree.fr pour les autres.</p>";
+  fetchMaree(u1,15000).then(function(d){extrema=d;renderExtrema();renderToday();}).catch(function(e){
+    $("extList").innerHTML="<p class='err'>Marées indisponibles pour ce port ("+esc(e.message)+"). Sans clé personnelle, seuls les ports ★ répondent (clé de démonstration) ; avec votre clé api-maree.fr, tous les ports sont servis.</p>";
   });
-  fetchJ(u2,15000).then(function(d){levels=d;drawTideCurve();}).catch(function(){levels=null;});
+  fetchMaree(u2,15000).then(function(d){levels=d;drawTideCurve();}).catch(function(){levels=null;});
+  loadSunTimes();
+  loadCoefYear();
+}
+function loadSunTimes(){
+  var el=$("sunPort");
+  if(!el){return;}
+  if(!portId){el.textContent="";return;}
+  var from=todayStr(0),to=todayStr(2);
+  fetchMaree(API_MAREE+"/sun-times?site="+portId+"&from="+from+"&to="+to+"&tz=Europe/Paris",15000).then(function(d){
+    if(!d||!d.data){el.textContent="";return;}
+    el.textContent="Au port de "+(d.site_name||portId)+" selon api-maree.fr : "
+      +d.data.map(function(day){return dayShort(day.date)+" "+(day.sunrise||"—")+"–"+(day.sunset||"—");}).join(" · ");
+  }).catch(function(){el.textContent="";});
+}
+function loadH(){
+  var box=$("hList");if(!box){return;}
+  if(!portId){box.innerHTML="<p class='empty'>Choisissez d'abord un lieu.</p>";return;}
+  var raw=($("hTarget").value||"").trim().replace(",",".");
+  var h=parseFloat(raw);
+  if(isNaN(h)){box.innerHTML="<p class='err'>Saisissez une hauteur numérique (ex. 4,5).</p>";return;}
+  box.innerHTML="<p class='empty'>Recherche des horaires où l'eau atteint "+raw+" m…</p>";
+  var from=todayStr(0)+"T00:00",to=todayStr(2)+"T23:59";
+  fetchMaree(API_MAREE+"/height-search?site="+portId+"&from="+from+"&to="+to+"&height="+h+"&tz=Europe/Paris",15000).then(function(d){
+    box.innerHTML="";
+    if(!d||!d.data||!d.data.length){box.innerHTML="<p class='empty'>Aucun horaire trouvé.</p>";return;}
+    d.data.forEach(function(day){
+      day.results.forEach(function(r){
+        var row=document.createElement("div");row.className="extrow";
+        var up=r.dir==="up";
+        row.innerHTML="<span class='d'>"+esc(dayShort(day.date))+"</span>"
+          +"<span class='e'>"+(up?"↗ montante":"↘ descendante")+" "+r.time+"</span>"
+          +"<span class='h'>hauteur "+String(d.target_height).replace(".",",")+" m</span>";
+        box.appendChild(row);
+      });
+    });
+  }).catch(function(e){
+    box.innerHTML="<p class='err'>Recherche indisponible ("+esc(e.message)+").</p>";
+  });
+}
+function loadCoefYear(){
+  var box=$("coefYear");if(!box){return;}
+  var lbl=$("coefPort");
+  if(!portId){box.innerHTML="<p class='empty'>En attente d'un lieu…</p>";if(lbl){lbl.textContent="";}return;}
+  var pn=portName();
+  if(lbl){lbl.textContent="Port de "+pn+" · "+dayShort(todayStr(0))+" → "+dayShort(todayStr(364));}
+  box.innerHTML="<p class='empty'>Chargement du calendrier des coefficients…</p>";
+  var from=todayStr(0),to=todayStr(364);
+  fetchMaree(API_MAREE+"/tide-coefficients?site="+portId+"&from="+from+"&to="+to+"&tz=Europe/Paris",20000).then(function(d){
+    box.innerHTML="";
+    if(!d||!d.data||!d.data.length){box.innerHTML="<p class='empty'>Aucune donnée.</p>";return;}
+    var months={};
+    d.data.forEach(function(day){
+      var m=day.date.slice(0,7);
+      if(!months[m]){months[m]=[];}
+      var mx=day.coefs&&day.coefs.length?Math.max.apply(null,day.coefs):0;
+      months[m].push({day:day.date.slice(8,10),coef:mx});
+    });
+    Object.keys(months).sort().forEach(function(m){
+      var blk=document.createElement("div");blk.className="coefmonth";
+      var title=document.createElement("div");title.className="coefmtitle";
+      title.textContent=new Date(m+"-02T12:00:00").toLocaleDateString("fr-FR",{month:"long",year:"numeric"});
+      var grid=document.createElement("div");grid.className="coefgrid";
+      months[m].forEach(function(c){
+        var cell=document.createElement("div");
+        cell.className="coefday"+(c.coef>=90?" c90":(c.coef>=70?" c70":""));
+        cell.innerHTML="<b>"+c.day+"</b> "+c.coef;
+        grid.appendChild(cell);
+      });
+      blk.appendChild(title);blk.appendChild(grid);
+      box.appendChild(blk);
+    });
+  }).catch(function(e){
+    box.innerHTML="<p class='err'>Calendrier indisponible ("+esc(e.message)+").</p>";
+  });
 }
 function renderExtrema(){
   var box=$("extList");box.innerHTML="";
@@ -934,6 +1050,20 @@ function boot(){
   });
   $("portSel").addEventListener("change",function(){portId=$("portSel").value;updatePortLink();loadTides();renderToday();});
   $("btnRefresh").addEventListener("click",refreshAll);
+  function updKeyState(){
+    var ks=$("keyState");
+    if(ks){ks.textContent=mareeKey()?"✔ clé personnelle enregistrée localement":"clé de démonstration (ports ★ uniquement)";}
+  }
+  updKeyState();
+  $("btnKey").addEventListener("click",function(){
+    var v=$("apiKey").value.trim();
+    if(v){lsSet("cec_key_v1",v);}else{try{localStorage.removeItem("cec_key_v1");}catch(e){}}
+    $("apiKey").value="";
+    updKeyState();
+    buildPortSelect();
+    refreshAll();
+  });
+  $("btnH").addEventListener("click",loadH);
   $("btnNow").addEventListener("click",function(){$("timeOff").value="0";drawSky();});
   $("timeOff").addEventListener("input",drawSky);
   window.addEventListener("resize",function(){drawSky();drawTideCurve();});

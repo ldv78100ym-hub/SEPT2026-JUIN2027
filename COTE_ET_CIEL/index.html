@@ -1106,3 +1106,196 @@ function drawCourse(ms){
     ctx.stroke();ctx.setLineDash([]);
   }
   path(sunPos,"#e0a94e",false);
+  path(moonPos,"#8a7a4e",true);
+  function body(raFn,color){
+    var r=raFn(dd),a=altAz(r.ra,r.dec,pos.lat,pos.lon,dd);
+    if(a.alt<-2){return null;}
+    var x=X(ms),y=Y(a.alt);
+    ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,9,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle="#1c2b33";ctx.lineWidth=1;ctx.stroke();
+    return {x:x,y:y};
+  }
+  var sp=body(sunPos,"#e08a00"),mp=body(moonPos,"#f3ead0");
+  var fs=$("flySun"),fm=$("flyMoon"),lbl=hhmm(ms);
+  if(sp){fs.hidden=false;fs.style.left=(cv.offsetLeft+sp.x)+"px";fs.style.top=(cv.offsetTop+sp.y)+"px";fs.querySelector("span").textContent=lbl;}
+  else{fs.hidden=true;}
+  if(mp){fm.hidden=false;fm.style.left=(cv.offsetLeft+mp.x)+"px";fm.style.top=(cv.offsetTop+mp.y)+"px";fm.querySelector("span").textContent=lbl;}
+  else{fm.hidden=true;}
+  ctx.strokeStyle="#b3261e";ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(X(ms),mt);ctx.lineTo(X(ms),H-14);ctx.stroke();
+}
+var COURSE_DUR=16000,courseT0=0;
+function courseFrame(now){
+  if(!courseRAF){return;}
+  if(!$("tab-soleillune").hidden&&!document.hidden){
+    var ms=courseDayStart()+((now-courseT0)%COURSE_DUR)/COURSE_DUR*86400000;
+    drawCourse(ms);
+    $("courseState").textContent="t = "+hhmm(ms)+" · "+dayShort(ms);
+  }
+  courseRAF=requestAnimationFrame(courseFrame);
+}
+function courseToggle(){
+  var b=$("btnCourse");
+  if(courseRAF){cancelAnimationFrame(courseRAF);courseRAF=null;b.textContent="▶ Animer la course";$("courseState").textContent="Animation en pause.";return;}
+  if(!pos){$("courseState").textContent="Choisissez d'abord un lieu.";return;}
+  courseT0=performance.now();
+  b.textContent="⏸ Pause";
+  courseRAF=requestAnimationFrame(courseFrame);
+}
+var SKY_DUR=24000,skyAnimT0=0;
+function positionSkyFly(){
+  var f=$("skyFly");
+  if(!skyRAF){f.hidden=true;return;}
+  var cv=$("skyCv");
+  var off=parseInt($("timeOff").value||"0",10);
+  var ms=Date.now()+off*60000;
+  f.hidden=false;
+  f.textContent="t = "+hhmm(ms);
+  var p=lastSunPx||{x:cv.clientWidth/2,y:40};
+  f.style.left=(cv.offsetLeft+p.x)+"px";
+  f.style.top=(cv.offsetTop+p.y)+"px";
+}
+function skyFrame(now){
+  if(!skyRAF){return;}
+  if(!$("tab-ciel").hidden&&!document.hidden){
+    var p=((now-skyAnimT0)%SKY_DUR)/SKY_DUR;
+    var off=-720+p*1440;
+    $("timeOff").value=String(Math.round(off/5)*5);
+    drawSky();
+    positionSkyFly();
+  }
+  skyRAF=requestAnimationFrame(skyFrame);
+}
+function stopSkyAnim(){
+  if(skyRAF){cancelAnimationFrame(skyRAF);skyRAF=null;}
+  var b=$("btnSkyAnim");if(b){b.textContent="▶ Animer le ciel";}
+  var f=$("skyFly");if(f){f.hidden=true;}
+}
+function skyToggle(){
+  var b=$("btnSkyAnim");
+  if(skyRAF){stopSkyAnim();return;}
+  if(!pos){$("syncState").textContent="Choisissez d'abord un lieu pour animer le ciel.";return;}
+  skyAnimT0=performance.now();
+  b.textContent="⏸ Pause";
+  skyRAF=requestAnimationFrame(skyFrame);
+}
+
+/* ================= synchro auto PWA ================= */
+function checkMaj(){
+  fetchJ(API_TREE,15000).then(function(d){
+    var cur={};
+    (d.tree||[]).forEach(function(t){if(t.path.indexOf("COTE_ET_CIEL/")===0){cur[t.path]=t.sha;}});
+    var old=lsJSON("cec_sha_v1",null);
+    lsSet("cec_sha_v1",JSON.stringify(cur));
+    if(old&&JSON.stringify(old)!==JSON.stringify(cur)){
+      if("caches" in window){caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k);});});}
+      setTimeout(function(){location.reload(true);},800);
+    }
+  }).catch(function(){});
+}
+
+/* ================= démarrage ================= */
+function refreshAll(){
+  loadSites().then(function(){
+    loadWeather();
+    if(portId){loadTides();}
+    renderToday();
+    drawSky();
+    drawCourse(Date.now());
+  });
+}
+function boot(){
+  initTabs();
+  var savedPos=lsJSON("cec_pos_v1",null);
+  if(savedPos&&typeof savedPos.lat==="number"){
+    pos=savedPos;
+    $("posLabel").textContent=pos.label+" ("+pos.lat.toFixed(4)+", "+pos.lon.toFixed(4)+")";
+  }
+  loadSites().then(buildPortSelect);
+  refreshAll();
+  if(!pos){geolocate();}
+  $("btnLoc").addEventListener("click",geolocate);
+  $("btnSearch").addEventListener("click",searchPlace);
+  $("placeQ").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();searchPlace();}});
+  $("placeQ").addEventListener("change",function(){
+    var v=$("placeQ").value,opts=$("placeList").querySelectorAll("option");
+    for(var i=0;i<opts.length;i++){
+      if(opts[i].value===v&&opts[i].getAttribute("data-lat")){
+        setPos(parseFloat(opts[i].getAttribute("data-lat")),parseFloat(opts[i].getAttribute("data-lon")),v);
+        break;
+      }
+    }
+  });
+  $("portSel").addEventListener("change",function(){portId=$("portSel").value;updatePortLink();loadTides();renderToday();});
+  $("btnRefresh").addEventListener("click",refreshAll);
+  function updKeyState(){
+    var ks=$("keyState");
+    if(ks){ks.textContent=mareeKey()?"✔ clé personnelle enregistrée localement":"clé de démonstration (ports ★ uniquement)";}
+  }
+  updKeyState();
+  $("btnKey").addEventListener("click",function(){
+    var v=$("apiKey").value.trim();
+    if(v){lsSet("cec_key_v1",v);}else{try{localStorage.removeItem("cec_key_v1");}catch(e){}}
+    $("apiKey").value="";
+    updKeyState();
+    buildPortSelect();
+    refreshAll();
+  });
+  $("btnH").addEventListener("click",loadH);
+  $("btnKeyTest").addEventListener("click",function(){
+    var ks=$("keyState");
+    var key=mareeKey();
+    ks.textContent=key?"Test de la clé personnelle en cours…":"Aucune clé personnelle enregistrée : test avec la clé de démonstration…";
+    loadSites().then(function(){
+      var testSite=null;
+      (sites||[]).forEach(function(s){if(!s.demo&&!testSite){testSite=s.site_id;}});
+      if(!testSite&&sites&&sites.length){testSite=sites[0].site_id;}
+      if(!testSite){ks.textContent="Aucun site de test disponible.";return;}
+      fetchMaree(API_MAREE+"/tide-extrema?site="+testSite+"&from="+todayStr(0)+"&to="+todayStr(0)+"&tz=Europe/Paris",15000).then(function(d){
+        var n=d&&d.data&&d.data[0]?d.data[0].extrema.length:0;
+        ks.textContent="✔ Clé acceptée : port « "+(d.site_name||testSite)+" » servi ("+n+" extrema aujourd'hui).";
+      }).catch(function(e){
+        ks.textContent="✘ Échec sur le port « "+testSite+" » : "+e.message+(key?"":" (test fait avec la clé de démonstration, échoue normalement sur un port non ★)")+".";
+      });
+    });
+  });
+  $("btnNow").addEventListener("click",function(){stopSkyAnim();$("timeOff").value="0";drawSky();});
+  $("timeOff").addEventListener("input",function(){stopSkyAnim();drawSky();});
+  $("btnCourse").addEventListener("click",courseToggle);
+  $("btnSkyAnim").addEventListener("click",skyToggle);
+  window.addEventListener("resize",function(){drawSky();drawTideCurve();});
+  setInterval(function(){if(parseInt($("timeOff").value||"0",10)===0){drawSky();}},60000);
+  var deferredPrompt=null;
+  window.addEventListener("beforeinstallprompt",function(e){
+    e.preventDefault();deferredPrompt=e;$("btnInstall").hidden=false;
+  });
+  $("btnInstall").addEventListener("click",function(){
+    if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null;$("btnInstall").hidden=true;}
+  });
+  window.addEventListener("appinstalled",function(){$("btnInstall").hidden=true;$("syncState").textContent="Application installée sur l'appareil.";});
+  if("serviceWorker" in navigator&&location.protocol==="https:"){
+    window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js").catch(function(){});});
+  }
+  checkMaj();
+  setInterval(checkMaj,10*60*1000);
+  document.querySelectorAll("[data-mentions]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var live=$("srcLive");
+      if(lastSource&&(lastSource.attribution||lastSource.status_notice)){
+        live.hidden=false;
+        live.textContent="Dernier appel à l'API api-maree.fr — attribution : « "+(lastSource.attribution||"—")+" » · status_notice : « "+(lastSource.status_notice||"—")+" ».";
+      }else{
+        live.hidden=true;live.textContent="";
+      }
+      $("mentionsModal").hidden=false;
+    });
+  });
+  $("btnMentionsClose").addEventListener("click",function(){$("mentionsModal").hidden=true;});
+  $("mentionsModal").addEventListener("click",function(e){if(e.target===this){this.hidden=true;}});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"){$("mentionsModal").hidden=true;}});
+}
+boot();
+})();
+</script>
+</body>
+</html>

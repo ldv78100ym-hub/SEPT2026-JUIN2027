@@ -38,7 +38,7 @@ header p{color:var(--mut);font-size:.8rem;margin-top:3px}
 #search{flex:1;min-width:160px;background:var(--card);border:1px solid #c4cddd;color:var(--txt);border-radius:10px;
   padding:9px 12px;font-size:.88rem;outline:none}
 #search:focus{border-color:var(--acc)}
-select#fLv,#fMode{border:1px solid #c4cddd;background:var(--card);color:var(--txt);border-radius:10px;
+select#fLv,#fMode,#fSrc{border:1px solid #c4cddd;background:var(--card);color:var(--txt);border-radius:10px;
   padding:9px 10px;font-size:.82rem;cursor:pointer}
 /* layout principal */
 #layout{display:flex;gap:14px;max-width:1050px;margin:6px auto 0;padding:0 14px;align-items:flex-start}
@@ -127,13 +127,18 @@ mjx-container[display="true"]{max-width:100%;overflow-x:auto;overflow-y:hidden;p
 <body>
 <header>
   <h1>🃏 Flashcards <span>Maths</span></h1>
-  <p>Toutes les notions du programme, mises à jour automatiquement</p>
+  <p>Tous les documents des dossiers SEPT2026-JUIN2027 et SEPT2025-JUIN2026 · mise à jour auto</p>
   <button id="syncBtn" title="Synchroniser avec GitHub">↻</button>
   <div id="syncInfo"></div>
 </header>
 
 <div id="barre">
   <input id="search" type="search" placeholder="🔍 Rechercher une carte…" aria-label="Rechercher">
+  <select id="fSrc" title="Filtrer par dossier de provenance">
+    <option value="">Tous les dossiers</option>
+    <option value="SEPT2026-JUIN2027">SEPT2026-JUIN2027</option>
+    <option value="SEPT2025-JUIN2026">SEPT2025-JUIN2026</option>
+  </select>
   <select id="fLv" title="Filtrer par niveau">
     <option value="">Tous niveaux</option>
     <option value="Seconde">Seconde</option>
@@ -199,82 +204,320 @@ mjx-container[display="true"]{max-width:100%;overflow-x:auto;overflow-y:hidden;p
 <script>
 "use strict";
 /* ===== Configuration ===== */
-var REPO = "ldv78100ym-hub/SEPT2026-JUIN2027";
-var FC_PATH = "FLASHCARDS_MATHS_TOUTES_LES_NOTIONS.html";
-var API_SHA = "https://api.github.com/repos/"+REPO+"/contents/"+FC_PATH;
-var RAW_URL = "https://raw.githubusercontent.com/"+REPO+"/main/"+FC_PATH;
-var LS_CH = "fapp_ch_v1";
-var LS_SHA = "fapp_sha_v1";
+var OWNER = "ldv78100ym-hub";
+/* Toutes les cartes sont alimentées par TOUS les documents HTML des deux dossiers (et sous-dossiers) */
+var SOURCES = [
+  { repo: OWNER + "/SEPT2026-JUIN2027", label: "SEPT2026-JUIN2027" },
+  { repo: OWNER + "/SEPT2025-JUIN2026", label: "SEPT2025-JUIN2026" }
+];
+var LEGACY_PATH = "FLASHCARDS_MATHS_TOUTES_LES_NOTIONS.html"; // deck historique (repli si l'arbre GitHub échoue)
+var MAX_FILE = 1200000;            // octets : documents trop gros ignorés
 var LS_PROG = "fapp_prog_v1";
 var LS_LV = "fapp_lv_v1";
 var LS_CHAP = "fapp_chap_v1";
+var LS_SRC = "fapp_src_v1";
 var LS_SEEN = "fapp_seen_v1";
-var APP_VERSION = "1.3";
+var LS_DECK = "fapp_deck_v2_";     // préfixe : cache par document (repo + chemin + sha)
+var APP_VERSION = "1.4";
 var APP_UPDATED = "23/12/2026";
 
 var $ = function(id){ return document.getElementById(id); };
-var CH = [];          // chapitres [{n, lv, ic, c:[[q,a,niveau?],...]}]
-var SEL = [];         // cartes sélectionnées (références)
+var CH = [];          // chapitres [{n, lv, ic, f, c:[[q,a,niveau?,f?],...], src, file, genMap, drop}]
+var SEL = [];         // cartes sélectionnées
 var IDX = 0;
 var activeCh = -1;    // -1 = tous
-var seen = {};        // sha -> true (semis anti-badge)
 var CH_FALLBACK = [{"n":"Calcul algébrique","lv":"Seconde","ic":"🧮","c":[["Carré d'une somme avec 3 termes","$(a+b+c)^2=a^2+b^2+c^2+2ab+2ac+2bc$."],["Priorités opératoires (PEMDAS)","Parenthèses → Exposants → Multiplication/Division → Addition/Soustraction."],["Additionner deux fractions","Mettre au même dénominateur : $\\dfrac{a}{b}+\\dfrac{c}{d}=\\dfrac{ad+bc}{bd}$."],["Multiplier deux fractions","$\\dfrac{a}{b}\\times\\dfrac{c}{d}=\\dfrac{ac}{bd}$ (pas de dénominateur commun nécessaire)."]]},{"n":"Puissances & racines","lv":"Seconde","ic":"🔢","c":[["$a^n$ avec $n$ entier positif","Produit de $n$ facteurs $a$ : $a^n=\\underbrace{a\\times\\cdots\\times a}_{n}$, avec $a^0=1$ (pour $\\ne 0$)."],["$a^{-n}$","Inverse : $a^{-n}=\\dfrac{1}{a^n}$ (avec $a\\neq 0$)."],["Produit de puissances","$a^n\\times a^m=a^{n+m}$. Exemple : $2^3\\times 2^4=2^7$."],["Quotient de puissances","$\\dfrac{a^n}{a^m}=a^{n-m}$ ($\\ne 0$). Exemple : $\\dfrac{5^7}{5^2}=5^5$."]]},{"n":"Second degré","lv":"Première","ic":"🟦","c":[["Forme développée d'un trinôme","$f(x)=ax^2+bx+c$ avec $a\\neq 0$."],["Forme canonique","$f(x)=a\\left(x-\\alpha\\right)^2+\\beta$ avec $\\alpha=-\\dfrac{b}{2a}$, $\\beta=f(\\alpha)$. Le point $(\\alpha,\\beta)$ est le sommet de la parabole."],["Forme factorisée (si racines)","$f(x)=a(x-x_1)(x-x_2)$ ; si $\\Delta=0$ : $f(x)=a(x-x_0)^2$ ; si $\\Delta<0$ : PAS de factorisation dans $\\mathbb{R}$ (on garde la forme canonique).",null,"GIL"],["Discriminant","$\\Delta=b^2-4ac$. $\\Delta>0$ : 2 racines ; $\\Delta=0$ : 1 racine double ; $\\Delta<0$ : pas de racine réelle."]]},{"n":"Fonctions & variations","lv":"Seconde","ic":"📈","c":[["Fonction : vocabulaire de base","$f:x\\mapsto f(x)$ ; ensemble de définition = valeurs autorisées pour $x$ ; image unique pour chaque antécédent."]]},{"n":"Lecture de courbes","lv":"Seconde","ic":"🔍","c":[["Image par lecture graphique","Lire $f(a)$ : partir de $a$ sur l'axe des abscisses, monter verticalement jusqu'à la courbe, lire l'ordonnée du point : c'est l'image $f(a)$."],["Antécédents par lecture graphique","Lire les antécédents de $b$ : tracer la droite horizontale d'équation réduite $y=b$, relever les abscisses de TOUS les points d'intersection avec la courbe : il peut y en avoir 0, 1, plusieurs ou une infinité."],["Image unique, antécédents multiples","Chaque antécédent a UNE seule image, mais une valeur $b$ peut avoir plusieurs antécédents : la courbe peut couper la droite d'équation réduite $y=b$ en plusieurs points."],["Résolution graphique de l'équation $f(x)=k$","Les solutions sont les abscisses des points d'intersection de la courbe avec la droite horizontale d'équation réduite $y=k$."]]},{"n":"Dérivation","lv":"Première","ic":"📉","c":[["Équation de la tangente en $a$","$y=f'(a)(x-a)+f(a)$."],["Dérivées usuelles","$(x^n)'=nx^{n-1}$ ; $(\\sqrt{x})'=\\dfrac{1}{2\\sqrt{x}}$ ; $(\\sin x)'=\\cos x$ ; $(\\cos x)'=-\\sin x$ ; $\\left(\\dfrac{1}{x}\\right)'=-\\dfrac{1}{x^2}$."],["Dérivée d'une constante","$(k)'=0$ et $(k\\cdot u)'=k\\cdot u'$ : une constante multiplicative sort de la dérivation."]]},{"n":"Primitives","lv":["Terminale","Maths Complémentaires"],"ic":"𝐹","c":[["Primitive : définition","$F$ est une primitive de $f$ si $F'=f$. Sur un INTERVALLE, toutes les primitives diffèrent d'une constante : $F+C$.",["Première","Terminale","Maths Complémentaires"]],["Primitives usuelles","$x^n\\to\\dfrac{x^{n+1}}{n+1}$ ($n\\neq-1$) ; $\\dfrac{1}{x}\\to\\ln|x|$ ; $e^x\\to e^x$ ; $\\cos x \\to \\sin x$ ; $\\sin x\\to-\\cos x$."],["Primitive et linéarité","Primitive de $af+bg$ : $aF+bG$ ; primitive de $u'u^n$ : $\\dfrac{u^{n+1}}{n+1}$ ($n\\neq-1$).",["Première","Terminale","Maths Complémentaires"]],["Primitive de $\\dfrac{u'}{u}$","$\\ln|u|+C$ (si $u\\neq 0$)."]]},{"n":"Intégrales","lv":["Terminale","Maths Complémentaires"],"ic":"∫","c":[["Intégrale : définition","$\\displaystyle\\int_a^b f(x)\\,dx$ est l'aire ALGÉBRIQUE entre la courbe de $f$, l'axe des abscisses et les droites d'équation $x=a$ et $x=b$ : POSITIVE là où $f\\ge0$, NÉGATIVE là où $f\\le0$. ⟹ C'est un NOMBRE, pas une fonction : l'intégrale est une notion SÉPARÉE de celle de primitive (FONCTION de dérivée $f$). ⟹ Le calcul par $F(b)-F(a)$ est un THÉORÈME (dit fondamental), pas la définition."],["Lien primitive-intégrale","$\\displaystyle\\int_a^b f(x)\\,dx = F(b)-F(a)$ où $F$ est une primitive de $f$ (théorème fondamental de l'analyse)."],["Linéarité de l'intégrale","$\\displaystyle\\int_a^b (\\lambda f+\\mu g)=\\lambda\\int_a^b f+\\mu\\int_a^b g$."],["Changement de variable ( idée )","Poser $x=\\varphi(t)$ pour transformer l'intégrale : $\\displaystyle\\int f(x)\\,dx=\\int f(\\varphi(t))\\varphi'(t)\\,dt$ en ajustant les bornes.",null,"G"]]},{"n":"Limites","lv":["Terminale","Maths Complémentaires"],"ic":"∞","c":[["Limite d'une fonction en un point / à l'infini","Valeur (ou infini) vers laquelle $f(x)$ se rapproche quand $x$ tend vers $a$ (ou $\\pm\\infty$)."],["Limite d'une somme / d'un produit","Somme, produit, quotient : la limite se calcule directement, SAUF formes indéterminées : $\\infty-\\infty$, $0\\times\\infty$, $\\dfrac{0}{0}$, $\\dfrac{\\infty}{\\infty}$."],["Limites de référence","$\\dfrac{1}{x}\\to+\\infty$ quand $x\\to 0^+$ ; $\\dfrac{1}{x}\\to 0$ quand $x\\to\\pm\\infty$ ; $x^2\\to+\\infty$ en $\\pm\\infty$."],["Formes indéterminées","$\\dfrac{\\infty}{\\infty}$, $\\dfrac{0}{0}$, $\\infty-\\infty$, $0\\times\\infty$ : il faut lever l'indétermination (factoriser, quantité conjuguée, croissance comparée…)"]]},{"n":"Continuité","lv":["Terminale","Maths Complémentaires"],"ic":"🌉","c":[["Continuité en $a$","$f$ est continue en $a$ si $f$ est définie en $a$ et $\\lim\\limits_{x\\to a}f(x)=f(a)$."],["Prolongement par continuité","Si $\\lim\\limits_{x\\to a}f(x)=\\ell$ existe, on peut poser $f(a)=\\ell$ pour rendre $f$ continue."],["Corollaire d'unicité (TVI strictement monotone)","$f$ continue ET strictement monotone sur $[a;b]$ : si $k$ est compris entre $f(a)$ et $f(b)$, l'équation $f(x)=k$ a une solution unique (balayage / dichotomie)."]]},{"n":"Exponentielle","lv":["Terminale","Maths Complémentaires"],"ic":"𝑒","c":[["Fonction exponentielle : définition","$\\exp$ est l'unique solution de $y'=y$ avec $y(0)=1$ ; $e^x>0$ et $e^{x+y}=e^xe^y$."],["Propriétés algébriques de l'exponentielle","$e^{a+b}=e^ae^b$ ; $e^{-a}=\\dfrac{1}{e^a}$ ; $(e^a)^n=e^{na}$ ; $e^{a-b}=\\dfrac{e^a}{e^b}$."],["Fonction $e^{u}$","Dérivée $(e^u)'=u'e^u$ ; croissante si $u$ croissante. Modèle de croissance / décroissance exponentielle."],["Fonction exponentielle de base $a$","$a^x=e^{x\\ln a}$ ($a>0$). $(a^x)'=\\ln(a)\\,a^x$ : croissante si $a>1$, décroissante si $a<1$."]]},{"n":"Logarithme népérien","lv":["Terminale","Maths Complémentaires"],"ic":"𝑙𝑛","c":[["Fonction ln : définition","$\\ln$ est la réciproque de $\\exp$ sur $]0;+\\infty[$ : $\\ln x = y \\iff e^y = x$ ; $\\ln$ définie sur $]0;+\\infty[$."],["Propriétés algébriques de ln","$\\ln(ab)=\\ln a+\\ln b$ ; $\\ln\\dfrac{a}{b}=\\ln a-\\ln b$ ; $\\ln(a^n)=n\\ln a$ ; $\\ln\\sqrt{a}=\\dfrac{1}{2}\\ln a$."],["Démonstration exigible : $\\ln(ab)=\\ln a+\\ln b$","Fixer $a$ : $g(x)=\\ln(ax)-\\ln x$ ; $g'(x)=0$ donc $g$ constante $=g(1)=\\ln a$ : $\\ln(ax)=\\ln a+\\ln x$, puis $x=b$.",null,"G"],["Équations logarithmiques","$\\ln x = k \\iff x=e^k$ (condition $x>0$) ; toujours vérifier le domaine avant de conclure."]]},{"n":"Équations différentielles","lv":["Terminale","Maths Complémentaires"],"ic":"ƒ","c":[["Équation différentielle $y'=ay$","Solutions : $y(x)=Ce^{ax}$. La condition initiale $y(0)=y_0$ fixe $C=y_0$."],["Équation différentielle $y'=ay+b$","Solution générale $y=Ce^{ax}-\\dfrac{b}{a}$ ; solution particulière constante $y=-\\dfrac{b}{a}$ + solution homogène."],["Vérifier qu'une fonction est solution","Pour $y'=ay+b$ : DÉRIVER la fonction proposée, REMPLACER $y$ et $y'$ dans l'équation, constater l'égalité. Ex. : $f(x)=3e^{2x}-1$ pour $y'=2y+2$ : $f'(x)=6e^{2x}$ et $2f(x)+2=6e^{2x}$ : égalité VÉRIFIÉE. Toutes les solutions : $y=C\\,e^{ax}-\\dfrac{b}{a}$ (si $a\\ne 0$)."],["Refroidissement de Newton","La température d'un corps chaud tend vers celle du milieu : $T(t)=T_{air}+(T_0-T_{air})\\,e^{-kt}$ avec $k>0$. C'est la solution de l'équation différentielle $T'=-k\\,(T-T_{air})$ : décroissance exponentielle de l'ÉCART."]]},{"n":"Suites numériques","lv":"Terminale","ic":"🔗","c":[["Suite : terme, rang, terme général","$(u_n)_{n\\in\\mathbb{N}}$ ; $u_n$ dépend de l'entier $n$ (le rang). $u_0$ = terme initial.",["Première","Terminale"]],["Modes de génération (explicite / récurrente)","Explicite : $u_n=f(n)$ directement ; récurrente : $u_{n+1}=f(u_n)$ + $u_0$ (tout n'est pas toujours calculable de façon fermée).",["Première","Terminale"]],["Somme de termes d'une suite arithmétique","$1+2+\\cdots+n=\\dfrac{n(n+1)}{2}$ ; $\\sum\\limits_{k=0}^{n-1}u_k = n\\cdot\\dfrac{u_0+u_{n-1}}{2}$.",["Terminale","Maths Complémentaires"]],["Somme de termes d'une suite géométrique","$1+q+\\cdots+q^{n-1}=\\dfrac{1-q^n}{1-q}$ ($q\\neq1$) ; $\\sum\\limits_{k=0}^{n-1}u_0q^k=u_0\\dfrac{1-q^n}{1-q}$.",["Terminale","Maths Complémentaires"]]]},{"n":"Trigonométrie","lv":"Première","ic":"🔄","c":[["Conversion degrés / radians","$\\pi$ rad $=180°$ ; $x$ rad $=x\\times\\dfrac{180}{\\pi}$° ; angles remarquables : $30°=\\dfrac{\\pi}{6}$, $45°=\\dfrac{\\pi}{4}$, $60°=\\dfrac{\\pi}{3}$."],["Périodicité","$\\cos(x+2\\pi)=\\cos x$, $\\sin(x+2\\pi)=\\sin x$ ; de plus $\\cos(-x)=\\cos x$ (paire), $\\sin(-x)=-\\sin x$ (impaire)."],["Angles associés","$\\cos(\\pi-x)=-\\cos x$ ; $\\sin(\\pi-x)=\\sin x$ ; $\\cos\\left(\\dfrac{\\pi}{2}-x\\right)=\\sin x$ ; $\\sin\\left(\\dfrac{\\pi}{2}-x\\right)=\\cos x$."],["Relation fondamentale","$\\cos^2 x+\\sin^2 x=1$ pour tout $x$ : le point du cercle est à distance 1 de l'origine."]]},{"n":"Nombres complexes","lv":"Terminale","ic":"🌐","c":[["Forme algébrique","$z=a+ib$ avec $a=\\Re(z)$, $b=\\Im(z)$, $i^2=-1$ ; calculs comme en algèbre avec $i^2=-1$.",["Première","Terminale"]],["Égalité de deux complexes","$z=z'\\iff a=a'$ ET $b=b'$ (parties réelles et imaginaires égales). Un complexe = un couple de réels.",["Première","Terminale"]],["Inverse d'un complexe","$\\dfrac{1}{z}=\\dfrac{\\bar z}{|z|^2}$ : multiplier numérateur et dénominateur par le conjugué.",["Première","Terminale"]]]},{"n":"Arithmétique","lv":["Terminale","Maths Expertes"],"ic":"🧩","c":[["Divisibilité dans $\\mathbb{Z}$","$a\\mid b$ si $b=ka$ avec $k\\in\\mathbb{Z}$. Toute division euclidienne : $b=aq+r$, $0\\le r<|a|$."],["Division euclidienne","Existence et unicité du couple (quotient $q$, reste $r$) : $b=aq+r$ avec $a>0$ et $0\\le r < a$. Base des critères de divisibilité."],["Multiples et diviseurs communs","$d$ divise $a$ et $b$ $\\Rightarrow$ $d$ divise $a+b$, $a-b$, et toute combinaison $au+bv$."],["Divisibilité par 2, 3, 4, 5, 9, 10","Par 2 : chiffre des unités pair ; par 3 ou 9 : somme des chiffres divisible par 3 (ou 9) ; par 4 : les 2 derniers chiffres forment un multiple de 4 ; par 5 : unité 0 ou 5 ; par 10 : unité 0."]]},{"n":"Matrices & algèbre linéaire","lv":["Terminale","Maths Expertes"],"ic":"🔲","c":[["Matrice : définition et vocabulaire","Tableau $n\\times p$ de coefficients ; termes $a_{ij}$ (ligne $i$, colonne $j$) ; matrices ligne, colonne, carrée."],["Somme de matrices","Additionner terme à terme (mêmes dimensions) ; $\\lambda A$ : multiplier chaque coefficient."],["Produit et non-commutativité","$AB\\neq BA$ en général ; $AB=0$ n'implique pas $A=0$ ou $B=0$ : produits de matrices « diviseurs de zéro »."],["Matrice identité et puissances","$I_n$ : 1 sur la diagonale, 0 ailleurs ; $AI=IA=A$ ; $A^k=A\\times\\cdots\\times A$ ($k$ fois)."]]},{"n":"Graphes","lv":["Terminale","Maths Expertes"],"ic":"🕸","c":[["Graphe orienté","Arcs $(A\\to B)$ ; chemin = suite d'arcs ; boucle sur un sommet ; demi-degrés intérieur / extérieur."],["Somme des degrés","$\\sum\\text{degrés}=2\\times\\text{nombre d'arêtes}$ (poignées de mains) : le NOMBRE de sommets de degré impair est PAIR (lemme des poignées de mains)."],["Degré et parité (pigeonhole)","Dans un graphe SIMPLE à $n\\ge2$ sommets, deux sommets ont le même degré (pigeonhole : degrés possibles $0..n-1$ mais $0$ et $n-1$ incompatibles ensemble)."],["Connexité","Graphe connexe si deux sommets quelconques sont reliés par une chaîne ; test : à partir d'un sommet on atteint tous les autres (BFS/DFS)."]]},{"n":"Probabilités","lv":"Première","ic":"🎲","c":[["Univers et événement","Univers $\\Omega$ = issues possibles ; événement = sous-ensemble ; $p(E)=\\dfrac{\\text{cas favorables}}{\\text{cas possibles}}$ si équiprobabilité.",["Seconde","Première"]],["Événement contraire","$\\bar E$ : $p(\\bar E)=1-p(E)$. Réflexe utile quand « au moins un… ».",["Seconde","Première"]]]},{"n":"Statistiques & métrologie","lv":"Post-bac","ic":"📊","c":[["Population, caractère, effectif","Individus étudiés ; caractère = variable observée (qualitative ou quantitative) ; effectif = nombre d'individus par valeur.",["Seconde","Première"],"GIL"],["Fréquence","$f_i=\\dfrac{n_i}{N}$ : part de l'effectif ; les fréquences totalisent 1 (100 %).",["Seconde","Première"],"GIL"],["Moyenne ( pondérée )","$\\bar x=\\dfrac{\\sum n_ix_i}{N}=\\sum f_ix_i$ ; sensible aux valeurs aberrantes (outliers).",["Seconde","Première"],"GIL"],["Médiane","Valeur qui coupe la série en deux moitiés ; robuste aux outliers (comparaison moyenne/médiane = indication d'asymétrie).",["Seconde","Première"],"GIL"]]},{"n":"Géométrie & produit scalaire","lv":"Première","ic":"📐","c":[["Somme et colinéarité","$\\vec u+\\vec v$ : composante par composante ; $\\vec u$ et $\\vec v$ colinéaires $\\iff xy'-x'y=0$.",["Seconde","Première"]],["Milieu et distance","Milieu $M\\left(\\dfrac{x_A+x_B}{2};\\dfrac{y_A+y_B}{2}\\right)$ ; $AB=\\sqrt{(x_B-x_A)^2+(y_B-y_A)^2}$.",["Seconde","Première"]],["Produit scalaire et orthogonalité","$\\vec u\\perp\\vec v\\iff \\vec u\\cdot\\vec v=0$."],["Calcul de norme et d'angle","$\\cos\\theta=\\dfrac{\\vec u\\cdot\\vec v}{\\|\\vec u\\|\\|\\vec v\\|}$ ; $\\|\\vec u+\\vec v\\|^2=\\|\\vec u\\|^2+2\\vec u\\cdot\\vec v+\\|\\vec v\\|^2$."]]},{"n":"Pourcentages & évolutions","lv":["Seconde","Première"],"ic":"💹","c":[["Pourcentage d'une quantité","Prendre $t\\%$ de $Q$ : $\\dfrac{t}{100}\\times Q$."],["Coefficient multiplicateur","$CM=1+\\dfrac{t}{100}$ ; $+t\\% \\to \\times\\left(1+\\dfrac{t}{100}\\right)$, $-t\\% \\to \\times\\left(1-\\dfrac{t}{100}\\right)$."],["Taux d'évolution","$t=\\dfrac{V_1-V_0}{V_0}\\times100$ ; variation relative entre deux valeurs."],["Taux global ( évolutions successives )","$CM_{\\text{global}}=CM_1\\times CM_2\\times\\cdots$ ; les taux ne s'additionnent PAS."]]},{"n":"Algorithmique & Python","lv":"Terminale","ic":"💻","c":[["Boucle for / while","for : nombre d'itérations connu ; while : condition d'arrêt (ex. algorithme de seuil : while u < S).",["Seconde","Première","Terminale"]],["Algorithme de seuil","Plus petit $n$ tel que $u_n\\ge S$ : initialiser, boucler avec mise à jour $u\\leftarrow f(u)$, incrémenter $n$, sortir sur dépassement.",["Seconde","Première","Terminale","Maths Complémentaires"]],["Fonctions Python","def f(x): return … : réutiliser, tester, documenter ; entrées → sortie.",["Seconde","Première","Terminale"]],["PRNG déterministe","Générateur pseudo-aléatoire avec graine (seed) : même graine = mêmes valeurs ; permet des sujets individualisés reproductibles."]]},{"n":"Logique & raisonnement","lv":"Terminale","ic":"🧠","c":[["Implication et équivalence","$P\\Rightarrow Q$ : si P alors Q ; $P\\iff Q$ : dans les deux sens ; réciproque ($Q\\Rightarrow P$) $\\neq$ implication.",["Seconde","Terminale"],"GIL"],["Contraposée","$P\\Rightarrow Q$ équivaut à $\\text{non-}Q\\Rightarrow\\text{non-}P$ ; souvent plus facile à prouver.",["Seconde","Terminale"],"GIL"],["Raisonnement par l'absurde","Supposer la négation de la conclusion, en déduire une contradiction (ex. irrationalité de $\\sqrt2$, infinité des nombres premiers).",["Seconde","Terminale"],"GIL"],["Récurrence : pièges classiques","L'initialisation est OBLIGATOIRE ; l'hérédité doit utiliser explicitement $P(n)$ ; préciser pour quels $n$ on conclut."]]},{"n":"Physique & modélisation","lv":"Terminale","ic":"⚙️","c":[["Vitesse moyenne","$v=\\dfrac{d}{\\Delta t}$ : distance divisée par durée du parcours. Convertir les unités : km/h $\\to$ m/s en DIVISANT par 3,6 (et inversement en multipliant).","Première"],["Mouvement rectiligne uniforme","Vitesse CONSTANTE en ligne droite : position $x(t)=x_0+vt$, dérivée $x'(t)=v$, accélération nulle. La position est une fonction AFFINE du temps."],["Accélération","Dérivée de la vitesse par rapport au temps : $a(t)=\\dfrac{dv}{dt}=x''(t)$, en m/s². Accélérer : $a$ dans le sens du mouvement ; FREINER : $a$ opposée au mouvement ; mouvement rectiligne uniforme : $a=0$."],["Travail d'une force","$W=\\vec{F}\\cdot\\vec{AB}=F\\times AB\\times\\cos\\theta$, en joules : le PRODUIT SCALAIRE appliqué à la physique. Travail moteur si $\\theta<90°$, résistant si $\\theta>90°$, nul si la force est perpendiculaire au déplacement."]]}];
 
 /* ===== Progression ===== */
 function loadProg(){ try{ return JSON.parse(localStorage.getItem(LS_PROG)||"{}"); }catch(e){ return {}; } }
 function saveProg(p){ try{ localStorage.setItem(LS_PROG, JSON.stringify(p)); }catch(e){} }
 
-/* ===== Extraction du const CH depuis le HTML distant ===== */
-function extractCH(html){
-  var m = html.match(/const\s+CH\s*=\s*(\[[\s\S]*?\n\]);/);
-  if(!m) return null;
-  try{ return eval(m[1]); }catch(e){ return null; }
+/* ===== Helpers repris du document source (utilisés par les générateurs GEN) ===== */
+function ri(a,b){ return a+Math.floor(Math.random()*(b-a+1)); }
+function sgn(v){ return v>=0 ? '+'+v : ''+v; }
+function co(v){ return v===1 ? '' : v===-1 ? '-' : String(v); }
+function um(v){ return String(v).replace(/-/g,'−'); }
+function gcd2(a,b){a=Math.abs(a);b=Math.abs(b);while(b){var t=a%b;a=b;b=t;}return a;}
+function ftex(n,d){if(d<0){n=-n;d=-d;}var g=gcd2(n,d);n=n/g;d=d/g;if(d===1) return String(n);return "\\dfrac{"+n+"}{"+d+"}";}
+function GRframe(x0,y0,x1,y1){
+  var U=24, ML=34, MR=18, MT=14, MB=28;
+  var W=ML+Math.round((x1-x0)*U)+MR, H=MT+Math.round((y1-y0)*U)+MB;
+  function X(v){ return Math.round((ML+(v-x0)*U)*10)/10; }
+  function Y(v){ return Math.round((MT+(y1-v)*U)*10)/10; }
+  var p=["<svg viewBox='0 0 "+W+" "+H+"' style='width:100%;max-width:24em;background:#fff;border:1px solid #c4cddd;border-radius:8px;display:block;margin:6px auto'>"];
+  var i;
+  for(i=Math.ceil(x0);i<=Math.floor(x1);i++){ p.push("<line x1='"+X(i)+"' y1='"+Y(y1)+"' x2='"+X(i)+"' y2='"+Y(y0)+"' stroke='#e7ecf5' stroke-width='1'/>"); }
+  for(i=Math.ceil(y0);i<=Math.floor(y1);i++){ p.push("<line x1='"+X(x0)+"' y1='"+Y(i)+"' x2='"+X(x1)+"' y2='"+Y(i)+"' stroke='#e7ecf5' stroke-width='1'/>"); }
+  var ay=Y(Math.max(y0,Math.min(0,y1))), ax=X(Math.max(x0,Math.min(0,x1)));
+  p.push("<line x1='"+X(x0)+"' y1='"+ay+"' x2='"+X(x1)+"' y2='"+ay+"' stroke='#5a6478' stroke-width='1.6'/>");
+  p.push("<line x1='"+ax+"' y1='"+Y(y0)+"' x2='"+ax+"' y2='"+Y(y1)+"' stroke='#5a6478' stroke-width='1.6'/>");
+  for(i=Math.ceil(x0);i<=Math.floor(x1);i++){ if(i!==0) p.push("<text x='"+X(i)+"' y='"+(ay+14)+"' font-size='12' fill='#5a6478' text-anchor='middle'>"+i+"</text>"); }
+  for(i=Math.ceil(y0);i<=Math.floor(y1);i++){ if(i!==0) p.push("<text x='"+(ax-6)+"' y='"+(Y(i)+4)+"' font-size='12' fill='#5a6478' text-anchor='end'>"+i+"</text>"); }
+  return {
+    X:X,Y:Y,W:W,H:H,
+    fn:function(f,col,wd){ var s=[],all=[],v;
+      for(v=x0;v<=x1+1e-9;v+=(x1-x0)/80){ var w=f(v);
+        if(w>y0-0.001&&w<y1+0.001){ s.push(X(v)+','+Y(w)); }
+        else { if(s.length>1) all.push(s); s=[]; } }
+      if(s.length>1) all.push(s);
+      for(var k=0;k<all.length;k++) p.push("<polyline points='"+all[k].join(' ')+"' fill='none' stroke='"+(col||'#1d6fd1')+"' stroke-width='"+(wd||2.4)+"'/>");
+    },
+    cline:function(xa,ya,xb,yb,col,wd,dash){ if(ya<y0&&yb<y0) return; if(ya>y1&&yb>y1) return;
+      var ta=0,tb=1;
+      if(ya<y0){ ta=(y0-ya)/(yb-ya); } else if(ya>y1){ ta=(y1-ya)/(yb-ya); }
+      if(yb<y0){ tb=(y0-ya)/(yb-ya); } else if(yb>y1){ tb=(y1-ya)/(yb-ya); }
+      if(ta>=tb) return;
+      var vx1=xa+(xb-xa)*ta, vy1=ya+(yb-ya)*ta, vx2=xa+(xb-xa)*tb, vy2=yb+(yb-ya)*tb;
+      p.push("<line x1='"+X(vx1)+"' y1='"+Y(vy1)+"' x2='"+X(vx2)+"' y2='"+Y(vy2)+"' stroke='"+(col||'#0e8a5f')+"' stroke-width='"+(wd||2.2)+"'"+(dash?" stroke-dasharray='6 4'":"")+"'/>"); },
+    line:function(xa,ya,xb,yb,col,wd,dash){ p.push("<line x1='"+X(xa)+"' y1='"+Y(ya)+"' x2='"+X(xb)+"' y2='"+Y(yb)+"' stroke='"+(col||'#0e8a5f')+"' stroke-width='"+(wd||2.2)+"'"+(dash?" stroke-dasharray='6 4'":"")+"'/>"); },
+    hline:function(k,col){ p.push("<line x1='"+X(x0)+"' y1='"+Y(k)+"' x2='"+X(x1)+"' y2='"+Y(k)+"' stroke='"+(col||'#c0682b')+"' stroke-width='1.8' stroke-dasharray='6 4'/>"); },
+    dot:function(v,w,col,r,hollow){ p.push("<circle cx='"+X(v)+"' cy='"+Y(w)+"' r='"+(r||4.5)+"' fill='"+(hollow?'#fff':(col||'#c0392b'))+"' stroke='"+(col||'#c0392b')+"' stroke-width='2'/>"); },
+    lab:function(v,w,txt,col,dy,dx){ var lx=X(v)+(dx||0), ly=Y(w)+((dy===undefined||dy===null)?-9:dy), est=txt.length*7.5;
+      lx=Math.max(est/2+4,Math.min(W-est/2-4,lx)); ly=Math.max(12,Math.min(H-4,ly));
+      p.push("<text x='"+lx+"' y='"+ly+"' font-size='12.5' fill='"+(col||'#3a455a')+"' text-anchor='middle'>"+txt+"</text>"); },
+    out:function(){ return p.join('')+'</svg>'; }
+  };
+}
+function GRpara(a,r1,r2){ var d=r2-r1; return {a:a,r1:r1,r2:r2,al:(r1+r2)/2,be:-a*d*d/4,d:d,f0:a*r1*r2}; }
+function GRcap(y0,y1,cy){ if(y1-y0>10){ var lo=Math.max(y0,Math.round(cy)-5), hi=Math.min(y1,lo+10); return [lo,hi]; } return [y0,y1]; }
+function GRtri(a,r1,r2){ var P=GRpara(a,r1,r2), f=function(v){ return a*(v-r1)*(v-r2); };
+  var wx0=r1-1, wx1=r2+1, lo=Math.min(0,P.be,P.f0,f(wx0),f(wx1))-1, hi=Math.max(0,P.be,P.f0,f(wx0),f(wx1))+1;
+  var wy=GRcap(Math.floor(lo),Math.ceil(hi),0); var g=GRframe(wx0,wy[0],wx1,wy[1]); g.fn(f); return {g:g,P:P,f:f}; }
+function GRcub(k,r1,r2,r3){ var f=function(v){ return k*(v-r1)*(v-r2)*(v-r3); };
+  var wx0=r1-1, wx1=r3+1, lo=Math.min(0,f(wx0),f(wx1))-1, hi=Math.max(0,f(wx0),f(wx1))+1;
+  var wy=GRcap(Math.floor(lo),Math.ceil(hi),0); var g=GRframe(wx0,wy[0],wx1,wy[1]); g.fn(f); return {g:g,f:f}; }
+
+/* ===== Extraction des decks (const CH + const GEN) depuis un HTML distant ===== */
+/* extraction robuste : on scanne les crochets/accolades en ignorant les chaînes */
+function extractLiteral(html, name){
+  var re = new RegExp("const\\s+" + name + "\\s*=\\s*");
+  var m = re.exec(html);
+  if (!m) return null;
+  var i = m.index + m[0].length;
+  var open = html.charAt(i);
+  if (open !== "[" && open !== "{") return null;
+  var close = (open === "[") ? "]" : "}";
+  var depth = 0, q = null, start = i;
+  for (; i < html.length; i++){
+    var c = html.charAt(i);
+    if (q){
+      if (c === "\\"){ i++; continue; }
+      if (c === q) q = null;
+    } else if (c === "'" || c === '"' || c === String.fromCharCode(96)){ q = c; }
+    else if (c === open) depth++;
+    else if (c === close){ depth--; if (depth === 0) return html.slice(start, i + 1); }
+  }
+  return null;
+}
+function extractDeck(html){
+  var chSrc = extractLiteral(html, "CH");
+  var genSrc = extractLiteral(html, "GEN");
+  var ch = null;
+  if (chSrc){ try { ch = (new Function("return " + chSrc + ";"))(); } catch(e){ ch = null; } }
+  if (!ch || !ch.length) return null;
+  return { ch: ch, genSrc: genSrc };
 }
 
-/* ===== Synchronisation GitHub ===== */
+/* ===== Variables numériques dynamiques : substitution des [[expression]] ===== */
+/* ^ dans une expression = puissance (converti en **), sauf à l'intérieur des chaînes */
+function caretToPow(e){
+  var out = "", q = null, i, c;
+  for (i = 0; i < e.length; i++){
+    c = e.charAt(i);
+    if (q){
+      out += c;
+      if (c === "\\"){ i++; if (i < e.length) out += e.charAt(i); }
+      else if (c === q) q = null;
+    } else if (c === "'" || c === '"'){ q = c; out += c; }
+    else if (c === "^"){ out += "**"; }
+    else out += c;
+  }
+  return out;
+}
+var FN_NAMES = {sgn:1,co:1,um:1,ri:1,gcd2:1,ftex:1,GRframe:1,GRpara:1,GRcap:1,GRtri:1,GRcub:1,
+  Math:1,JSON:1,String:1,Number:1,Boolean:1,Array:1,Object:1,parseInt:1,parseFloat:1,isNaN:1,Date:1};
+var KW = {return:1,var:1,function:1,if:1,else:1,new:1,typeof:1,true:1,false:1,null:1,undefined:1,in:1,of:1,do:1,while:1};
+/* Carte sans générateur GEN : on tire des variables aléatoires pour chaque nom utilisé dans les [[...]] */
+function defaultVals(text){
+  var v = {}, seen = {};
+  var re = /\[\[([^\[\]]+?)\]\]/g, m;
+  while ((m = re.exec(text))){
+    var ids = m[1].match(/[A-Za-z_][A-Za-z0-9_]*/g) || [];
+    for (var j = 0; j < ids.length; j++){
+      var id = ids[j];
+      if (FN_NAMES[id] || KW[id] || seen[id]) continue;
+      seen[id] = 1;
+      v[id] = ri(2, 9);
+    }
+  }
+  return v;
+}
+/* Remplace chaque [[expr]] par sa valeur ; JAMAIS de [[...]] affiché à l'écran */
+function subst(t, v){
+  if (!t) return "";
+  return t.replace(/\[\[([^\[\]]+?)\]\]/g, function(_, e){
+    try {
+      var ks = Object.keys(v || {});
+      var f = new Function(ks.join(","), "return (" + caretToPow(e) + ");");
+      var r = f.apply(null, ks.map(function(k){ return v[k]; }));
+      return (r === undefined || r === null) ? "" : String(r);
+    } catch(err){
+      try { return String(ri(2, 9)); } catch(e2){ return "?"; }
+    }
+  });
+}
+var lastVals = {};   // anti-répétition : jamais deux fois les mêmes valeurs pour une même carte
+function drawVals(genFn, key, text){
+  var vv = null, tries = 0;
+  if (genFn){
+    try {
+      do { vv = genFn(); tries++; } while (vv && JSON.stringify(vv) === lastVals[key] && tries < 15);
+    } catch(e){ vv = null; }
+  }
+  if (vv) lastVals[key] = JSON.stringify(vv);
+  if (!vv && text.indexOf("[[") >= 0) vv = defaultVals(text);
+  return vv;
+}
+
+/* ===== Assemblage multi-sources + dédoublonnage ===== */
+function assemble(){
+  var all = [];
+  for (var s = 0; s < SOURCES.length; s++){
+    var src = SOURCES[s];
+    var prefix = LS_DECK + src.repo + "_";
+    for (var k = 0; k < localStorage.length; k++){
+      var key = localStorage.key(k);
+      if (!key || key.indexOf(prefix) !== 0) continue;
+      var path = key.slice(prefix.length);
+      var entry = null; try { entry = JSON.parse(localStorage.getItem(key)); } catch(e){}
+      if (!entry || !entry.ch || !entry.ch.length) continue;
+      var genMap = {};
+      if (entry.genSrc){ try { genMap = (new Function("return (" + entry.genSrc + ");"))(); } catch(e){ genMap = {}; } }
+      entry.ch.forEach(function(ch){
+        all.push({ n: ch.n, lv: ch.lv, ic: ch.ic, f: ch.f, c: ch.c,
+                   src: src.label, file: path, genMap: genMap, drop: null });
+      });
+    }
+  }
+  return dedupe(all);
+}
+/* En cas de redondance (même question dans les deux dossiers) : on garde la MEILLEURE carte
+   (générateur GEN prioritaire, puis réponse la plus longue) ; à égalité, la source la plus
+   récente (SEPT2026-JUIN2027, listée en premier) est conservée. */
+function dedupe(all){
+  var byQ = {};
+  all.forEach(function(c){
+    for (var i = 0; i < c.c.length; i++){
+      var qk = norm(c.c[i][0]);
+      var hasGen = !!(c.genMap && c.genMap[c.n + "_" + i]);
+      var score = (hasGen ? 1000 : 0) + String(c.c[i][1] || "").length;
+      if (!byQ[qk]) byQ[qk] = { c: c, i: i, score: score };
+      else if (score > byQ[qk].score) byQ[qk] = { c: c, i: i, score: score };
+    }
+  });
+  all.forEach(function(c){
+    for (var i = 0; i < c.c.length; i++){
+      var w = byQ[norm(c.c[i][0])];
+      if (w.c !== c || w.i !== i){ if (!c.drop) c.drop = {}; c.drop[i] = true; }
+    }
+  });
+  return all;
+}
+/* cartes réellement affichables d'un chapitre (hors doublons écartés) */
+function cardsOf(c){
+  var out = [];
+  for (var i = 0; i < c.c.length; i++){ if (!c.drop || !c.drop[i]) out.push({ card: c.c[i], i: i }); }
+  return out;
+}
+
+/* ===== Synchronisation GitHub : arbre des deux dépôts, tous les documents HTML ===== */
 function setSync(txt, cls){ var s=$("syncInfo"); s.textContent=txt||""; s.className=cls||""; }
 function sync(force){
   $("syncBtn").classList.add("spin");
   setSync("Vérification des mises à jour…");
-  fetch(API_SHA, {cache:"no-store"}).then(function(r){
-    if(!r.ok) throw new Error("HTTP "+r.status);
-    return r.json();
-  }).then(function(j){
-    var sha = j.sha;
-    var old = localStorage.getItem(LS_SHA);
-    if(!force && old === sha){ setSync("À jour · "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})); return; }
-    setSync("Téléchargement de la nouvelle version…");
-    return fetch(RAW_URL, {cache:"no-store"}).then(function(r){ return r.text(); }).then(function(html){
-      var data = extractCH(html);
-      if(!data){
-        if(CH.length===0){ CH = CH_FALLBACK; buildMenu(); syncSel(); }
-        setSync("Erreur : données introuvables · jeu de secours embarqué"); return;
-      }
-      localStorage.setItem(LS_CH, JSON.stringify(data));
-      localStorage.setItem(LS_SHA, sha);
-      CH = data;
-      var first = !localStorage.getItem(LS_SEEN);
-      localStorage.setItem(LS_SEEN, "1");
-      setSync(first ? "Première installation terminée" : "✅ Mise à jour reçue", "new");
-      buildMenu(); syncSel();
+  var jobs = SOURCES.map(function(src){
+    return fetch("https://api.github.com/repos/" + src.repo + "/git/trees/main?recursive=1", {cache:"no-store"})
+      .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); })
+      .then(function(tree){
+        var files = (tree.tree || []).filter(function(b){
+          return b.type === "blob" && /\.html?$/i.test(b.path) && (b.size||0) <= MAX_FILE &&
+                 b.path.indexOf(".github/") !== 0 && b.path.indexOf("FLASHCARDS_APP/") !== 0;
+        });
+        return { src: src, files: files };
+      });
+  });
+  Promise.all(jobs).then(function(res){
+    var todo = [], total = 0;
+    res.forEach(function(r){
+      r.files.forEach(function(b){
+        total++;
+        var key = LS_DECK + r.src.repo + "_" + b.path;
+        var cached = null; try { cached = JSON.parse(localStorage.getItem(key)); } catch(e){}
+        if (cached && cached.sha === b.sha) return;   // inchangé : on réutilise le cache
+        todo.push({ src: r.src, path: b.path, sha: b.sha, key: key });
+      });
     });
-  }).catch(function(e){
-    // hors ligne : repli sur la copie locale, sinon jeu de secours embarqué (l'app n'est jamais vide)
-    var local = localStorage.getItem(LS_CH);
-    if(local && CH.length===0){
-      try{ CH = JSON.parse(local); }catch(e2){}
-    }
-    var usedFallback = false;
-    if(CH.length===0){ CH = CH_FALLBACK; usedFallback = true; }
-    buildMenu(); syncSel();
-    if(CH.length===0) setSync("Hors ligne · aucune donnée");
-    else if(usedFallback) setSync("Hors ligne · jeu de secours embarqué");
-    else setSync("Hors ligne · dernière version locale");
-  }).finally(function(){ $("syncBtn").classList.remove("spin"); });
+    setSync("Analyse des documents… " + (total - todo.length) + "/" + total + " déjà en cache");
+    (function step(){
+      if (!todo.length){ finish(false); return; }
+      var batch = todo.splice(0, 6);
+      Promise.all(batch.map(function(f){
+        return fetch("https://raw.githubusercontent.com/" + f.src.repo + "/main/" + encodeURI(f.path), {cache:"no-store"})
+          .then(function(r){ return r.ok ? r.text() : null; })
+          .then(function(html){
+            var deck = html ? extractDeck(html) : null;
+            try { localStorage.setItem(f.key, JSON.stringify({ sha: f.sha, ch: deck ? deck.ch : null, genSrc: deck ? deck.genSrc : null })); } catch(e){}
+          })
+          .catch(function(){ try { localStorage.setItem(f.key, JSON.stringify({ sha: f.sha, ch: null, genSrc: null })); } catch(e){} });
+      })).then(function(){
+        setSync("Analyse des documents… " + (total - todo.length) + "/" + total);
+        step();
+      });
+    })();
+  }).catch(function(){ legacySync(); });
+}
+/* Repli si l'API arbre échoue (rate-limit) : on resynchronise au moins le deck historique */
+function legacySync(){
+  var repo = SOURCES[0].repo;
+  setSync("Vérification du deck principal…");
+  fetch("https://api.github.com/repos/" + repo + "/contents/" + LEGACY_PATH, {cache:"no-store"})
+    .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); })
+    .then(function(j){
+      var key = LS_DECK + repo + "_" + LEGACY_PATH;
+      var cached = null; try { cached = JSON.parse(localStorage.getItem(key)); } catch(e){}
+      if (cached && cached.sha === j.sha){ finish(false); return; }
+      return fetch("https://raw.githubusercontent.com/" + repo + "/main/" + LEGACY_PATH, {cache:"no-store"})
+        .then(function(r){ return r.text(); })
+        .then(function(html){
+          var deck = extractDeck(html);
+          try { localStorage.setItem(key, JSON.stringify({ sha: j.sha, ch: deck ? deck.ch : null, genSrc: deck ? deck.genSrc : null })); } catch(e){}
+          finish(false);
+        });
+    })
+    .catch(function(){ finish(true); });
+}
+function finish(offline){
+  $("syncBtn").classList.remove("spin");
+  var all = null;
+  try { all = assemble(); } catch(e){ all = null; }
+  if (all && all.length){
+    CH = all;
+    var first = !localStorage.getItem(LS_SEEN);
+    try { localStorage.setItem(LS_SEEN, "1"); } catch(e){}
+    var tot = 0; CH.forEach(function(c){ tot += cardsOf(c).length; });
+    setSync((offline ? "Hors ligne · dernière version locale" : (first ? "Première installation terminée" : "✅ Mise à jour reçue"))
+            + " · " + tot + " cartes · " + CH.length + " chapitres", offline ? "" : "new");
+  } else if (!CH.length){
+    CH = CH_FALLBACK;
+    setSync("Hors ligne · jeu de secours embarqué");
+  } else {
+    setSync("Hors ligne · dernière version locale");
+  }
+  buildMenu(); syncSel();
 }
 
 /* ===== Normalisation ===== */
-function norm(s){ return (s||"").toString().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(); }
+function norm(s){ return (s||"").toString().normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/\s+/g," ").trim(); }
 
 /* ===== Menu chapitres ===== */
 function buildMenu(){
@@ -282,17 +525,19 @@ function buildMenu(){
   var prog = loadProg();
   var all = document.createElement("button");
   all.className = "chip" + (activeCh===-1 ? " on" : "");
-  var tot = CH.reduce(function(a,c){ return a+c.c.length; },0);
-  var totOk = CH.reduce(function(a,c){ return a + c.c.filter(function(x){ return prog[norm(c.n)+"|"+norm(x[0])]===1; }).length; },0);
+  var tot = 0, totOk = 0;
+  CH.forEach(function(c){ cardsOf(c).forEach(function(o){ tot++; if(prog[norm(c.n)+"|"+norm(o.card[0])]===1) totOk++; }); });
   all.innerHTML = '<span class="nm">📚 Tous les chapitres</span><small>'+tot+'</small><i style="width:'+(tot?Math.round(totOk/tot*100):0)+'%"></i>';
   all.onclick = function(){ activeCh=-1; try{localStorage.setItem(LS_CHAP,"-1")}catch(e){}; buildMenu(); syncSel(); closeMenu(); };
   box.appendChild(all);
   CH.forEach(function(c, i){
     var b = document.createElement("button");
     b.className = "chip" + (activeCh===i ? " on" : "");
-    var ok = c.c.filter(function(x){ return prog[norm(c.n)+"|"+norm(x[0])]===1; }).length;
-    var pct = c.c.length ? Math.round(ok/c.c.length*100) : 0;
-    b.innerHTML = '<span class="nm">'+(c.ic||"📖")+' '+c.n+'</span><small>'+c.c.length+'</small><i style="width:'+pct+'%"></i>';
+    b.title = (c.src || "") + (c.file ? " · " + c.file : "");
+    var cards = cardsOf(c);
+    var ok = cards.filter(function(o){ return prog[norm(c.n)+"|"+norm(o.card[0])]===1; }).length;
+    var pct = cards.length ? Math.round(ok/cards.length*100) : 0;
+    b.innerHTML = '<span class="nm">'+(c.ic||"📖")+' '+c.n+(c.src?' <span style="opacity:.55;font-size:.9em">'+c.src+'</span>':'')+'</span><small>'+cards.length+'</small><i style="width:'+pct+'%"></i>';
     b.onclick = function(){ activeCh=i; try{localStorage.setItem(LS_CHAP,String(i))}catch(e){}; buildMenu(); syncSel(); closeMenu(); };
     box.appendChild(b);
   });
@@ -303,19 +548,22 @@ function lvOf(c, card){ var v = card[2] || c.lv || ""; return Array.isArray(v) ?
 function syncSel(){
   var q = norm($("search").value);
   var lv = $("fLv").value;
+  var src = $("fSrc").value;
   var mode = $("fMode").value;
   var prog = loadProg();
   SEL = [];
   CH.forEach(function(c, ci){
     if(activeCh!==-1 && ci!==activeCh) return;
-    c.c.forEach(function(card){
+    if(src && c.src !== src) return;
+    cardsOf(c).forEach(function(o){
+      var card = o.card;
       var key = norm(c.n)+"|"+norm(card[0]);
       var st = prog[key]; // 1=ok, 0=todo
       if(lv && lvOf(c,card).indexOf(lv)===-1) return;
-      if(mode==="todo" && st!==0 && st!==undefined) { if(st===1) return; }
+      if(mode==="todo" && st!==0 && st!==undefined){ if(st===1) return; }
       if(mode==="ok" && st!==1) return;
-      if(q){ var hay = norm(c.n+" "+card[0]+" "+card[1]); if(q.split(/\s+/).some(function(w){ return w && hay.indexOf(w)===-1; })) return; }
-      SEL.push({c:c, card:card, key:key, st:st});
+      if(q){ var hay = norm(c.n+" "+card[0]+" "+(card[1]||"")); if(q.split(/\s+/).some(function(w){ return w && hay.indexOf(w)===-1; })) return; }
+      SEL.push({c:c, card:card, key:key, st:st, i:o.i});
     });
   });
   if(mode==="rand"){ for(var i=SEL.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=SEL[i]; SEL[i]=SEL[j]; SEL[j]=t; } }
@@ -323,16 +571,18 @@ function syncSel(){
   render(); updateStats();
 }
 
-/* ===== Rendu carte ===== */
+/* ===== Rendu carte (avec valeurs numériques aléatoires à chaque affichage) ===== */
 function render(){
   var card = $("card");
   card.classList.remove("flip");
   if(!SEL.length){ $("empty").classList.add("on"); $("deck").style.display="none"; $("nav").style.display="none"; document.querySelector(".judge").style.display="none"; return; }
   $("empty").classList.remove("on"); $("deck").style.display="block"; $("nav").style.display="flex"; document.querySelector(".judge").style.display="flex";
   var s = SEL[IDX];
-  $("tag").textContent = s.c.ic + " " + s.c.n + (lvOf(s.c,s.card).length ? " · " + lvOf(s.c,s.card).join("/") : "");
-  $("fq").innerHTML = s.card[0];
-  $("ba").innerHTML = s.card[1];
+  var genFn = (s.c.genMap && s.c.genMap[s.c.n + "_" + s.i]) || null;
+  var vv = drawVals(genFn, s.key, s.card[0] + " " + (s.card[1]||""));
+  $("tag").textContent = s.c.ic + " " + s.c.n + (lvOf(s.c,s.card).length ? " · " + lvOf(s.c,s.card).join("/") : "") + (s.c.src ? " · " + s.c.src : "");
+  $("fq").innerHTML = subst(s.card[0], vv);
+  $("ba").innerHTML = subst(s.card[1] || "", vv);
   $("counter").textContent = (IDX+1)+" / "+SEL.length;
   if(window.MathJax && MathJax.typesetPromise){ MathJax.typesetPromise([$("fq"),$("ba")]).catch(function(){}); }
 }
@@ -352,7 +602,7 @@ function prev(){ if(SEL.length){ IDX=(IDX-1+SEL.length)%SEL.length; render(); } 
 /* ===== Stats ===== */
 function updateStats(){
   var p = loadProg(); var tot=0, ok=0;
-  CH.forEach(function(c){ c.c.forEach(function(x){ tot++; if(p[norm(c.n)+"|"+norm(x[0])]===1) ok++; }); });
+  CH.forEach(function(c){ cardsOf(c).forEach(function(o){ tot++; if(p[norm(c.n)+"|"+norm(o.card[0])]===1) ok++; }); });
   $("stTotal").textContent = tot;
   $("stOk").textContent = ok;
   $("stTodo").textContent = Math.max(0, tot-ok);
@@ -361,15 +611,17 @@ function updateStats(){
   var chips = $("chapters").children;
   CH.forEach(function(c,i){
     var el = chips[i+1]; if(!el) return;
-    var o = c.c.filter(function(x){ return p[norm(c.n)+"|"+norm(x[0])]===1; }).length;
-    var bar = el.querySelector("i"); if(bar) bar.style.width = (c.c.length?Math.round(o/c.c.length*100):0)+"%";
+    var cards = cardsOf(c);
+    var o = cards.filter(function(x){ return p[norm(c.n)+"|"+norm(x.card[0])]===1; }).length;
+    var bar = el.querySelector("i"); if(bar) bar.style.width = (cards.length?Math.round(o/cards.length*100):0)+"%";
   });
 }
 function openStats(){
   var p = loadProg(); var rows = "";
   CH.forEach(function(c){
-    var o = c.c.filter(function(x){ return p[norm(c.n)+"|"+norm(x[0])]===1; }).length;
-    rows += '<div class="row"><span>'+(c.ic||"")+" "+c.n+'</span><b>'+o+" / "+c.c.length+"</b></div>";
+    var cards = cardsOf(c);
+    var o = cards.filter(function(x){ return p[norm(c.n)+"|"+norm(x.card[0])]===1; }).length;
+    rows += '<div class="row"><span>'+(c.ic||"")+" "+c.n+(c.src?' <small style="color:#8a94a8">'+c.src+"</small>":'')+'</span><b>'+o+" / "+cards.length+"</b></div>";
   });
   $("modalRows").innerHTML = rows;
   $("modal").classList.add("on");
@@ -388,6 +640,7 @@ $("btnNo").onclick = function(){ judge(0); };
 $("btnSkip").onclick = function(){ judge(null); };
 $("search").addEventListener("input", syncSel);
 $("fLv").addEventListener("change", function(){ try{localStorage.setItem(LS_LV,this.value)}catch(e){}; syncSel(); });
+$("fSrc").addEventListener("change", function(){ try{localStorage.setItem(LS_SRC,this.value)}catch(e){}; syncSel(); });
 $("fMode").addEventListener("change", syncSel);
 $("syncBtn").onclick = function(){ sync(true); };
 $("btnMenu").onclick = openMenu;
@@ -396,19 +649,20 @@ $("backdrop").onclick = closeMenu;
 $("btnStats").onclick = openStats;
 $("modalClose").onclick = function(){ $("modal").classList.remove("on"); };
 document.addEventListener("keydown", function(e){
-  if(e.key==="ArrowRight"){ next(); }
-  else if(e.key==="ArrowLeft"){ prev(); }
+  if(e.key==="ArrowRight") next();
+  else if(e.key==="ArrowLeft") prev();
   else if(e.key===" " || e.key==="Enter"){ e.preventDefault(); flip(); }
-  else if(e.key==="Escape"){ closeMenu(); $("modal").classList.remove("on"); }
+  else if(e.key==="Escape") closeMenu(), $("modal").classList.remove("on");
 });
 
 /* ===== Init ===== */
 (function init(){
   // restaure préférences
   try{ $("fLv").value = localStorage.getItem(LS_LV)||""; }catch(e){}
+  try{ $("fSrc").value = localStorage.getItem(LS_SRC)||""; }catch(e){}
   try{ var c = localStorage.getItem(LS_CHAP); if(c!==null) activeCh = parseInt(c,10); }catch(e){}
-  var local = localStorage.getItem(LS_CH);
-  if(local){ try{ CH = JSON.parse(local); }catch(e){} }
+  var all = null; try { all = assemble(); } catch(e){}
+  if (all && all.length) CH = all;
   if(!CH.length){ CH = CH_FALLBACK; setSync("Jeu de secours embarqué · tentative de synchro GitHub…"); }
   buildMenu(); syncSel();
   sync(false);

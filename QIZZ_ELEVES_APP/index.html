@@ -1971,7 +1971,7 @@ function bkInit(){
 </script>
 <script>
 "use strict";
-var APP_VERSION="3.10",APP_UPDATED="23/12/2026";
+var APP_VERSION="3.11",APP_UPDATED="23/12/2026";
 var daV=document.getElementById("daVer");if(daV){daV.textContent="QIZZ Vers-Élèves "+APP_VERSION+" · mise à jour du "+APP_UPDATED;}
 /* ===== Notation locale (port du correcteur du relais) =====
    2 = juste ; 1 = juste avec pénalité d'écriture ; 0 = faux. */
@@ -1980,6 +1980,8 @@ function qfCore(v){
  s=s.replace(/<[^>]*>/g,"").replace(/[\s\u00a0]/g,"").replace(/\./g,",");
  s=s.replace(/€/g,"");
  s=s.replace(/[\u2212\u2013\u2014]/g,"-").replace(/×/g,"*").replace(/÷/g,"/");
+ s=s.replace(/-\(-/g,"+(").replace(/--/g,"+").replace(/\+-/g,"-");
+ s=s.replace(/([+\-])\((\d+(?:,\d+)?)\)/g,"$1$2");
  return s;
 }
 function qfSplit(s){
@@ -2018,6 +2020,22 @@ function qfKey(p){
  g=g(Math.abs(n),d);
  return (n/g)+"/"+(d/g);
 }
+function qfAlgEq(a,b){
+ function prep(s){var i=s.lastIndexOf("=");if(i>=0){s=s.substring(i+1);}return s.replace(/,/g,".").replace(/(\d)x/g,"$1*x").replace(/\)x/g,")*x").replace(/x\(/g,"x*(").replace(/\^/g,"**");}
+ var ea=prep(a),eb=prep(b);
+ if(!/^[0-9x+\-*/().^]+$/.test(ea)||!/^[0-9x+\-*/().^]+$/.test(eb)){return false;}
+ if(!/[x]/.test(ea+eb)){return false;}
+ var fa,fb;
+ try{fa=new Function("x","return ("+ea+")");}catch(e){return false;}
+ try{fb=new Function("x","return ("+eb+")");}catch(e){return false;}
+ var xs=[-3,-2,-1,-0.5,0.5,1,2,3],i,va,vb;
+ for(i=0;i<xs.length;i++){
+  try{va=fa(xs[i]);vb=fb(xs[i]);}catch(e){return false;}
+  if(typeof va!=="number"||typeof vb!=="number"||!isFinite(va)||!isFinite(vb)){return false;}
+  if(Math.abs(va-vb)>1e-9*(1+Math.abs(va)+Math.abs(vb))){return false;}
+ }
+ return true;
+}
 function qfCmp(ans,exp){
  if(exp===undefined||exp===null||exp===""){return 0;}
  var ca=qfCore(ans),ce=qfCore(exp);
@@ -2029,11 +2047,12 @@ function qfCmp(ans,exp){
  if(!okAll){
   if(pa.length!==pe.length){return 0;}
   ka=pa.slice().sort();ke=pe.slice().sort();
-  return ka.join("|")===ke.join("|")?2:0;
+  if(ka.join("|")===ke.join("|")){return 2;}
+  return qfAlgEq(ca,ce)?3:0;
  }
  if(ka.length!==ke.length){return 0;}
  ka.sort();ke.sort();
- if(ka.join("|")!==ke.join("|")){return 0;}
+ if(ka.join("|")!==ke.join("|")){return qfAlgEq(ca,ce)?3:0;}
  var pen=/\/\(|\)\/|\/-/.test(ca);
  return pen?1:2;
 }
@@ -2228,14 +2247,15 @@ function showQ(){
  startTimer();
  if(m.kind==="open"){oansEl.focus();}
 }
-function afterAnswer(good,pen,m){
+function afterAnswer(good,pen,m,ns){
  answered=true;stopTimer();
  if(good){pts+=(pen?0.5:1);streak++;if(streak>S.streakBest){S.streakBest=streak;}}
  else{streak=0;}
  fbEl.hidden=false;
  if(m.kind==="self"){fbEl.innerHTML=good?'<span style="color:#1d7d43">✅ Validé ! '+(streak>=3?"Série de "+streak+" ✔":"Bravo.")+'</span>':'<span style="color:#c0392b">❌ À revoir : rejoue cette carte pour la mémoriser.</span>';}
  if(m.kind!=="self"){
- if(good&&pen){fbEl.innerHTML='<span style="color:#b06e00">⚠️ Juste, mais l\'écriture de ta fraction est pénalisée : écris -3/4 plutôt que (-3)/4.</span>';}
+ if(good&&ns){fbEl.innerHTML='<span style="color:#b06e00">⚠️ Juste, mais non simplifié : réduis l\'écriture (ex. 3*(x+1)-8 s\'écrit 3x-5).</span>';}
+ else if(good&&pen){fbEl.innerHTML='<span style="color:#b06e00">⚠️ Juste, mais l\'écriture de ta fraction est pénalisée : écris -3/4 plutôt que (-3)/4.</span>';}
  else if(good){fbEl.innerHTML='<span style="color:#1d7d43">✅ Juste ! '+(streak>=3?"Série de "+streak+" ✔":"Bravo.")+'</span>';}
  else{fbEl.innerHTML='<span style="color:#c0392b">❌ Faux. Regarde la correction :</span>';}
  }
@@ -2272,7 +2292,7 @@ function gradeOpen(){
  if(!val){fbEl.hidden=false;fbEl.innerHTML='<span style="color:#c0392b">Saisis une réponse non vide.</span>';return;}
  var g=qfCmp(val,linFr(m.ans||""));
  if(g===0&&val.length>60){fbEl.hidden=false;fbEl.innerHTML='<span style="color:#c0392b">Réponse trop longue (60 caractères max).</span>';return;}
- afterAnswer(g>0,g===1,m);
+ afterAnswer(g>0,g===1||g===3,m,g===3);
 }
 osendBtn.addEventListener("click",gradeOpen);
 srevealEl.addEventListener("click",function(){

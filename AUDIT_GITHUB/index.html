@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit GitHub — Yann Merdy</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1d6fd1">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{--fond:#e7ebf2;--carte:#ffffff;--texte:#181d31;--doux:#5a6residual}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:#e7ebf2;color:#181d31;font:15px/1.55 system-ui,"Segoe UI",Arial,sans-serif;display:flex;flex-direction:column;min-height:100vh}
+header{position:sticky;top:0;z-index:50;background:#1d6fd1;color:#fff;display:flex;align-items:center;gap:.7em;padding:.65em 1em;box-shadow:0 2px 8px rgba(20,30,60,.25)}
+header h1{font-size:1.15em;margin:0;letter-spacing:.5px;flex:1}
+header .sous{font-size:.72em;opacity:.85;display:block}
+#burger{display:none;background:none;border:none;color:#fff;font-size:1.4em;cursor:pointer;padding:.1em .3em}
+#btnSync{background:#fff;color:#1d6fd1;border:none;border-radius:999px;padding:.4em 1em;font:inherit;font-size:.85em;font-weight:600;cursor:pointer}
+#btnSync:hover{background:#e3edff}
+nav#menu{background:#ffffff;border-bottom:1px solid #d5dcea;display:flex;flex-wrap:wrap;gap:.2em;padding:.45em 1em}
+nav#menu a{color:#1d6fd1;text-decoration:none;padding:.35em .8em;border-radius:8px;font-size:.92em;font-weight:600}
+nav#menu a:hover{background:#e8f0fe}
+main{flex:1;width:100%;max-width:1080px;margin:0 auto;padding:1em 1em 2em}
+section{background:#fff;border:1px solid #d5dcea;border-radius:14px;padding:1em 1.2em;margin:0 0 1em;box-shadow:0 1px 4px rgba(20,30,60,.06)}
+section h2{margin:.1em 0 .7em;font-size:1.05em;color:#1d3f7a}
+#etat{font-size:.85em;color:#44506e;background:#f2f6ff;border-color:#c9d9f7}
+#etat b{color:#1d3f7a}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.7em}
+.kpi{background:#f6f8fc;border:1px solid #dbe4f5;border-radius:12px;padding:.7em .9em;text-align:center}
+.kpi .v{font-size:1.5em;font-weight:700;color:#1d6fd1}
+.kpi .l{font-size:.78em;color:#5a6residual;color:#5a6residual;color:#5a6a8c;margin-top:.15em}
+.kpi.ok .v{color:#1a8a4a}.kpi.warn .v{color:#b06f00}.kpi.bad .v{color:#c03535}
+.badge{display:inline-block;background:#e8f0fe;color:#1d4f9e;border-radius:999px;padding:.25em .8em;font-size:.8em;font-weight:600;margin:.15em .25em .15em 0}
+.badge.fix{background:#e2f6e9;color:#177a42}
+.badge.pb{background:#fdeaea;color:#b02a2a}
+ul.liste{margin:.3em 0;padding-left:1.1em}
+ul.liste li{margin:.3em 0;font-size:.9em}
+table{width:100%;border-collapse:collapse;font-size:.85em}
+th,td{text-align:left;padding:.4em .5em;border-bottom:1px solid #e3e8f2;vertical-align:top}
+th{background:#f2f6ff;color:#1d3f7a;font-size:.85em}
+tr:hover td{background:#f7faff}
+.statut-ok{color:#1a8a4a;font-weight:600}
+.statut-corrige{color:#1d6fd1;font-weight:600}
+.statut-rapport{color:#b06f00;font-weight:600}
+#filtre{width:100%;padding:.5em .7em;border:1px solid #c9d4ea;border-radius:8px;font:inherit;font-size:.9em;margin-bottom:.6em}
+.btn{display:inline-block;background:#1d6fd1;color:#fff;text-decoration:none;border:none;border-radius:999px;padding:.55em 1.3em;font:inherit;font-weight:600;cursor:pointer}
+.btn:hover{background:#1a5fb8}
+.btn.secondaire{background:#e8f0fe;color:#1d4f9e}
+.note{font-size:.85em;color:#5a6a8c}
+code{background:#eef2fa;border-radius:6px;padding:.1em .4em;font-size:.85em}
+@media (max-width:860px){
+ #burger{display:block}
+ nav#menu{display:none;flex-direction:column;position:sticky;top:52px;z-index:49}
+ nav#menu.ouvert{display:flex}
+}
+@media print{#daBand{display:none !important}}
+</style>
+</head>
+<body>
+<header>
+ <button id="burger" aria-label="Menu">☰</button>
+ <h1>AUDIT GITHUB <span class="sous">Dépôt SEPT2026-JUIN2027 · vérifications &amp; corrections automatiques</span></h1>
+ <button id="btnSync" title="Resynchroniser depuis GitHub">↻ Synchroniser</button>
+</header>
+<nav id="menu">
+ <a href="#etat">État</a>
+ <a href="#kpis">Résumé</a>
+ <a href="#corrections">Corrections auto</a>
+ <a href="#problemes">À traiter</a>
+ <a href="#fichiers">Par fichier</a>
+ <a href="#lancer">Lancer un audit</a>
+ <a href="#aide">Aide</a>
+</nav>
+<main>
+ <section id="etat">
+  <b>Source des données :</b> <span id="src">chargement…</span><br>
+  <b>Dernière synchronisation :</b> <span id="sync">—</span> · <b>Dernier audit :</b> <span id="auditDate">—</span> · <b>Fichiers HTML dans le dépôt :</b> <span id="nbHtml">—</span>
+ </section>
+
+ <section id="kpis">
+  <h2>Résumé du dernier audit</h2>
+  <div class="kpis">
+   <div class="kpi"><div class="v" id="kScore">—</div><div class="l">Score de conformité</div></div>
+   <div class="kpi"><div class="v" id="kTotal">—</div><div class="l">Fichiers audités</div></div>
+   <div class="kpi ok"><div class="v" id="kOk">—</div><div class="l">Conformes</div></div>
+   <div class="kpi"><div class="v" id="kFix">—</div><div class="l">Corrigés automatiquement</div></div>
+   <div class="kpi warn"><div class="v" id="kPb">—</div><div class="l">Problèmes ouverts</div></div>
+  </div>
+ </section>
+
+ <section id="corrections">
+  <h2>Corrections automatiques appliquées lors du dernier audit</h2>
+  <div id="listeCorr"><span class="note">Aucune correction ce jour-là, ou rapport non encore disponible.</span></div>
+ </section>
+
+ <section id="problemes">
+  <h2>Problèmes à traiter manuellement</h2>
+  <div id="listePb"><span class="note">Aucun problème ouvert. Tout est conforme.</span></div>
+ </section>
+
+ <section id="fichiers">
+  <h2>Détail par fichier</h2>
+  <input id="filtre" type="search" placeholder="Filtrer par chemin ou par statut (ok / corrige / rapport)…">
+  <div style="overflow-x:auto">
+  <table>
+   <thead><tr><th>Chemin</th><th>Statut</th><th>Corrections</th><th>Problèmes</th></tr></thead>
+   <tbody id="tbodyFichiers"><tr><td colspan="4" class="note">Chargement…</td></tr></tbody>
+  </table>
+  </div>
+ </section>
+
+ <section id="lancer">
+  <h2>Lancer un audit maintenant</h2>
+  <p>L'audit tourne automatiquement chaque nuit (workflow GitHub Actions <code>audit-github.yml</code>). Pour le déclencher tout de suite :</p>
+  <p><a class="btn" target="_blank" rel="noopener" href="https://github.com/ldv78100ym-hub/SEPT2026-JUIN2027/actions/workflows/audit-github.yml">Ouvrir la page Actions du workflow ↗</a></p>
+  <p class="note">Sur la page ouverte, cliquez sur <b>« Run workflow »</b> (bouton à droite), choisissez la branche <code>main</code>, validez. Le rapport <code>AUDIT_GITHUB_RAPPORT.json</code> est régénéré et poussé sur le dépôt en ~1 minute ; cette application se met à jour à la prochaine synchronisation (automatique toutes les 10 min, ou bouton ↻).</p>
+ </section>
+
+ <section id="aide">
+  <h2>Comment ça marche ?</h2>
+  <ul class="liste">
+   <li>Un workflow GitHub Actions (<code>.github/workflows/audit-github.yml</code> + <code>audit_github.py</code>) parcourt <b>tous les fichiers HTML</b> du dépôt chaque nuit (et sur demande).</li>
+   <li>Il <b>corrige automatiquement</b> : bandeau droits d'auteur v1.2 manquant/dupliqué/obsolète, meta viewport manquante, style <code>texFit</code> manquante sur les pages MathJax/KaTeX.</li>
+   <li>Il <b>signale sans toucher</b> : liens <code>file://</code> ou chemins Windows, liens vers le dépôt brut (blob), fonds sombres, <code>APP_VERSION</code>/<code>APP_UPDATED</code> manquants, notation <code>C(n,k)</code>, titre manquant, fichiers &gt; 500 Ko.</li>
+   <li>Il ne modifie <b>jamais</b> les fichiers non-HTML (.json, .txt, .py…) : aucune donnée sensible n'est exposée.</li>
+   <li>Le résultat est publié dans <code>AUDIT_GITHUB_RAPPORT.json</code> à la racine du dépôt, lu ici en direct (GitHub, puis jsDelivr en secours, puis cache local).</li>
+  </ul>
+ </section>
+</main>
+<!-- DROITS_AUTEUR v1.2 : bandeau de droits d'auteur - ne pas supprimer (insertion automatique idempotente) -->
+<style id="daStyle">
+#daBand{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.35em 1.1em;margin:0;padding:.6em 1em;background:#141a2e;color:#eef1fb;font-family:system-ui,"Segoe UI",Arial,sans-serif;font-size:13px;line-height:1.5;text-align:center;border-top:2px solid #2e3d6b;width:100%;max-width:100%;flex:0 0 100%;flex-basis:100%;grid-column:1/-1;align-self:stretch;clear:both;box-sizing:border-box}
+#daBand *{box-sizing:border-box}
+#daBand a{color:#a9c4ff;text-decoration:none}
+#daBand a:hover{text-decoration:underline}
+#daBand button{cursor:pointer;font:inherit;font-size:12.5px;color:#fff;background:#33479c;border:1px solid #6b83d9;border-radius:999px;padding:.3em 1em;margin:.15em 0}
+#daBand button:hover{background:#4258b8}
+#daModal{position:fixed;inset:0;z-index:2147483000;background:rgba(10,14,26,.6);display:flex;align-items:center;justify-content:center;padding:1em}
+#daModal[hidden]{display:none}
+#daCard{background:#fbfbf8;color:#181d31;max-width:660px;width:100%;max-height:84vh;overflow:auto;border-radius:12px;padding:1.3em 1.5em;font:14px/1.6 system-ui,"Segoe UI",Arial,sans-serif;box-shadow:0 14px 44px rgba(0,0,0,.4)}
+#daCard h2{margin:0 0 .4em;font-size:1.15em}
+#daCard h3{margin:1em 0 .3em;font-size:1em}
+#daCard p,#daCard li{margin:.35em 0}
+#daCard ul{margin:.3em 0;padding-left:1.25em}
+#daCard .daClose{float:right;cursor:pointer;border:none;background:#e7e9f2;color:#181d31;border-radius:8px;padding:.28em .8em;font:inherit;font-size:.9em;margin:.1em .2em .6em 0}
+#daCard .daClose:hover{background:#d9dcea}
+#daCard .daLoi{font-size:.88em;color:#2c3247}
+#daCard .daLoi li{margin:.45em 0}
+#daCard .daMeta{font-size:.85em;color:#555d78;margin:-.15em 0 .7em}
+</style>
+<footer id="daBand">
+ <span><strong>&copy; 2026 Yann Merdy</strong> &mdash; Tous droits r&eacute;serv&eacute;s</span>
+ <span>Utilisation libre &agrave; des fins &eacute;ducatives uniquement &middot; toute commercialisation du code et du contenu, totale ou partielle, est interdite</span>
+ <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a>
+ <button type="button" id="daBtn">&copy; Droits d&#39;auteur &amp; textes de loi</button>
+ <span>Bandeau v1.2 &middot; mise &agrave; jour : 23/12/2026</span>
+</footer>
+<div id="daModal" hidden>
+ <div id="daCard" role="dialog" aria-modal="true" aria-label="Droits d&#39;auteur et textes de loi">
+  <button class="daClose" type="button" id="daClose">Fermer</button>
+  <h2>&copy; 2026 Yann Merdy &mdash; Tous droits r&eacute;serv&eacute;s</h2>
+  <p class="daMeta">Version du bandeau : 1.2 &middot; derni&egrave;re mise &agrave; jour : 23/12/2026</p>
+  <p>Contact : <a href="mailto:yann.merdy@gmail.com">yann.merdy@gmail.com</a></p>
+  <h3>Utilisation autoris&eacute;e</h3>
+  <p>Seule l&#39;utilisation &agrave; des fins strictement &eacute;ducatives, p&eacute;dagogiques ou personnelles est autoris&eacute;e librement et gratuitement, dans le respect des licences de ce type (licence d&#39;usage non commercial avec attribution de l&#39;auteur, du type Creative Commons BY-NC).</p>
+  <h3>Commercialisation interdite</h3>
+  <p>Toute commercialisation, totale ou partielle, du code et du contenu, de quelque mani&egrave;re que ce soit (vente, location, abonnement, mon&eacute;tisation directe ou indirecte, incorporation dans un produit ou un service payant), est strictement interdite sans autorisation &eacute;crite pr&eacute;alable de l&#39;auteur : yann.merdy@gmail.com.</p>
+  <h3>Textes de loi en vigueur (Code de la propri&eacute;t&eacute; intellectuelle fran&ccedil;ais)</h3>
+  <ul class="daLoi">
+   <li><strong>Article L.111-1</strong> : l&#39;auteur d&#39;une &oelig;uvre de l&#39;esprit jouit, du seul fait de sa cr&eacute;ation, d&#39;un droit de propri&eacute;t&eacute; incorporelle exclusif et opposable &agrave; tous.</li>
+   <li><strong>Articles L.112-1 et L.112-2</strong> : les &oelig;uvres de l&#39;esprit sont prot&eacute;g&eacute;es, quel qu&#39;en soit le genre, la forme d&#39;expression, le m&eacute;rite ou la destination ; le code source est prot&eacute;g&eacute; au m&ecirc;me titre.</li>
+   <li><strong>Article L.121-1</strong> : l&#39;auteur jouit perp&eacute;tuellement du droit au respect de son nom, de sa qualit&eacute; et de son &oelig;uvre (droit moral).</li>
+   <li><strong>Article L.122-4</strong> : toute repr&eacute;sentation ou reproduction, int&eacute;grale ou partielle, faite sans le consentement de l&#39;auteur ou de ses ayants droit est illicite ; il en est de m&ecirc;me de la traduction, de l&#39;adaptation ou de la transformation, par un art ou un proc&eacute;d&eacute; quelconques.</li>
+   <li><strong>Article L.123-1</strong> : les droits patrimoniaux durent soixante-dix ans apr&egrave;s le d&eacute;c&egrave;s de l&#39;auteur.</li>
+   <li><strong>Articles L.335-2 et L.335-3</strong> : toute atteinte port&eacute;e aux droits d&#39;auteur constitue un d&eacute;lit de contrefa&ccedil;on, puni de trois ans d&#39;emprisonnement et de 300 000 euros d&#39;amende.</li>
+  </ul>
+ </div>
+</div>
+<script>
+(function(){
+ "use strict";
+ var b=document.getElementById("daBtn"),m=document.getElementById("daModal"),c=document.getElementById("daClose");
+ if(!b||!m||!c){return;}
+ var f=document.getElementById("daBand");
+ if(f&&document.body){
+  try{
+   if(f.parentNode!==document.body||f!==document.body.lastElementChild){document.body.appendChild(f);}
+   if(m.parentNode!==document.body||m!==document.body.lastElementChild){document.body.appendChild(m);}
+  }catch(e){}
+ }
+ function open(e){if(e){e.preventDefault();}m.hidden=false;}
+ function close(){m.hidden=true;}
+ b.addEventListener("click",open);
+ c.addEventListener("click",function(e){e.preventDefault();close();});
+ m.addEventListener("click",function(e){if(e.target===m){close();}});
+ document.addEventListener("keydown",function(e){if(e.key==="Escape"){close();}});
+})();
+</script>
+<!-- /DROITS_AUTEUR -->
+<script>
+var APP_VERSION = "1.0";
+var APP_UPDATED = "23/12/2026";
+(function(){
+ "use strict";
+ var RAW = "https://raw.githubusercontent.com/ldv78100ym-hub/SEPT2026-JUIN2027/main/AUDIT_GITHUB_RAPPORT.json";
+ var JSD = "https://cdn.jsdelivr.net/gh/ldv78100ym-hub/SEPT2026-JUIN2027@main/AUDIT_GITHUB_RAPPORT.json";
+ var TREE = "https://api.github.com/repos/ldv78100ym-hub/SEPT2026-JUIN2027/git/trees/main?recursive=1";
+ var CLE = "auditGithubRapportV1";
+ var btnSync = document.getElementById("btnSync");
+ var burger = document.getElementById("burger");
+ var menu = document.getElementById("menu");
+ if(burger){burger.addEventListener("click",function(){menu.classList.toggle("ouvert");});}
+ if(menu){menu.addEventListener("click",function(e){if(e.target.tagName==="A"){menu.classList.remove("ouvert");}});}
+ function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+ function setTxt(id,v){var el=document.getElementById(id);if(el){el.textContent=v;}}
+ function fmtDate(iso){
+  if(!iso){return "—";}
+  var d=new Date(iso);
+  if(isNaN(d)){return iso;}
+  function p(n){return (n<10?"0":"")+n;}
+  return p(d.getDate())+"/"+p(d.getMonth()+1)+"/"+d.getFullYear()+" "+p(d.getHours())+":"+p(d.getMinutes());
+ }
+ function render(r, srcLabel){
+  setTxt("src", srcLabel);
+  setTxt("sync", fmtDate(new Date().toISOString()));
+  if(!r){setTxt("auditDate","—");return;}
+  setTxt("auditDate", fmtDate(r.genere_le) + " (v" + esc(r.audit_version) + ")");
+  var s = r.resume || {};
+  setTxt("kScore", s.score || "—");
+  setTxt("kTotal", s.fichiers_audites!=null ? s.fichiers_audites : "—");
+  setTxt("kOk", s.ok!=null ? s.ok : "—");
+  setTxt("kFix", s.corriges!=null ? s.corriges : "—");
+  setTxt("kPb", s.problemes_ouverts!=null ? s.problemes_ouverts : "—");
+  var lc = document.getElementById("listeCorr");
+  var corr = r.corrections_auto || {};
+  var keys = Object.keys(corr);
+  if(keys.length===0){lc.innerHTML = '<span class="note">Aucune correction automatique ce jour-là.</span>';}
+  else{
+   var h="";
+   keys.forEach(function(k){h += '<span class="badge fix">'+esc(k)+" × "+corr[k]+"</span>";});
+   lc.innerHTML = h;
+  }
+  var lp = document.getElementById("listePb");
+  var rows=[];
+  (r.fichiers||[]).forEach(function(f){
+   (f.problemes||[]).forEach(function(p){rows.push({chemin:f.chemin, pb:p});});
+  });
+  if(rows.length===0){lp.innerHTML = '<span class="note">Aucun problème ouvert. Tout est conforme.</span>';}
+  else{
+   var h2='<ul class="liste">';
+   rows.slice(0,300).forEach(function(x){h2 += "<li><code>"+esc(x.chemin)+"</code> — "+esc(x.pb)+"</li>";});
+   if(rows.length>300){h2 += "<li>… et "+(rows.length-300)+" autre(s).</li>";}
+   lp.innerHTML = h2 + "</ul>";
+  }
+  var tb = document.getElementById("tbodyFichiers");
+  var fichiers = r.fichiers || [];
+  function drawTable(){
+   var q = (document.getElementById("filtre").value||"").toLowerCase();
+   var h3="";
+   var n=0;
+   fichiers.forEach(function(f){
+    var line = (f.chemin+" "+f.statut+" "+(f.corrections||[]).join(" ")+" "+(f.problemes||[]).join(" ")).toLowerCase();
+    if(q && line.indexOf(q)<0){return;}
+    n++;
+    var cls = f.statut==="ok" ? "statut-ok" : (f.statut==="corrige" ? "statut-corrige" : "statut-rapport");
+    h3 += "<tr><td><code>"+esc(f.chemin)+"</code></td><td class='"+cls+"'>"+esc(f.statut)+"</td><td>"+(f.corrections&&f.corrections.length?f.corrections.map(esc).join("; "):"—")+"</td><td>"+(f.problemes&&f.problemes.length?f.problemes.map(esc).join("; "):"—")+"</td></tr>";
+   });
+   tb.innerHTML = n ? h3 : '<tr><td colspan="4" class="note">Aucun fichier ne correspond au filtre.</td></tr>';
+  }
+  drawTable();
+  var filtre = document.getElementById("filtre");
+  if(filtre && !filtre._att){filtre._att=1;filtre.addEventListener("input",drawTable);}
+ }
+ function chargerDepuisReseau(){
+  return fetch(RAW, {cache:"no-store"}).then(function(resp){
+   if(!resp.ok){throw new Error("raw "+resp.status);}
+   return resp.json().then(function(d){return {data:d, label:"GitHub (raw)"};});
+  }).catch(function(){
+   return fetch(JSD, {cache:"no-store"}).then(function(resp){
+    if(!resp.ok){throw new Error("jsdelivr "+resp.status);}
+    return resp.json().then(function(d){return {data:d, label:"jsDelivr (secours)"};});
+   });
+  });
+ }
+ function sync(){
+  setTxt("src","synchronisation en cours…");
+  chargerDepuisReseau().then(function(res){
+   try{localStorage.setItem(CLE, JSON.stringify(res.data));}catch(e){}
+   render(res.data, res.label + " · OK");
+  }).catch(function(){
+   var cache=null;
+   try{cache=JSON.parse(localStorage.getItem(CLE)||"null");}catch(e){}
+   if(cache){render(cache, "cache local (hors ligne)");}
+   else{setTxt("src","indisponible (hors ligne, aucun cache)");render(null,"indisponible");}
+  });
+  fetch(TREE, {cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(t){
+   if(t && t.tree){
+    var n=0;
+    t.tree.forEach(function(e){if(/\.html?$/i.test(e.path)){n++;}});
+    setTxt("nbHtml", n);
+   }
+  }).catch(function(){});
+ }
+ if(btnSync){btnSync.addEventListener("click",sync);}
+ document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){sync();}});
+ setInterval(sync, 600000);
+ sync();
+ if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js").catch(function(){});
+ }
+})();
+</script>
+</body>
+</html>

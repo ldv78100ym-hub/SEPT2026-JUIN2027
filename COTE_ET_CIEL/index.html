@@ -133,6 +133,7 @@ th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.
       <label for="apiKey" style="font-weight:600">Clé API api-maree.fr :</label>
       <input type="password" id="apiKey" placeholder="Votre clé personnelle (stockée uniquement dans ce navigateur)" autocomplete="off" style="flex:1 1 240px" />
       <button type="button" class="btn ghost" id="btnKey">Enregistrer la clé</button>
+      <button type="button" class="btn ghost" id="btnKeyTest">Tester la clé</button>
       <span class="srcnote" id="keyState" style="margin:0"></span>
     </div>
     <p class="srcnote" id="syncState">Prêt.</p>
@@ -243,7 +244,7 @@ th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.
 
 </div>
 
-<p class="vers">Côte &amp; Ciel · Version <span id="daVer">1.2</span> · Dernière mise à jour : 23/12/2026</p>
+<p class="vers">Côte &amp; Ciel · Version <span id="daVer">1.3</span> · Dernière mise à jour : 23/12/2026</p>
 <script>
 (function(){"use strict";var v=document.getElementById("daVer");if(v){v.textContent=APP_VERSION;}})();
 </script>
@@ -372,7 +373,7 @@ th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.
 <!-- /DROITS_AUTEUR -->
 <script>
 "use strict";
-var APP_VERSION="1.2", APP_UPDATED="23/12/2026";
+var APP_VERSION="1.3", APP_UPDATED="23/12/2026";
 (function(){
 /* ================= constantes et état ================= */
 var DEMO_KEY="00000000000000000000000000000000";
@@ -402,16 +403,24 @@ function fetchJ(url,ms){
 function mareeKey(){return lsGet("cec_key_v1")||"";}
 function fetchMaree(url,ms){
   var key=mareeKey();
-  var hdrs=null;
-  if(key){hdrs={"Authorization":"Bearer "+key};}
-  else{url+=(url.indexOf("?")>=0?"&":"?")+"key="+DEMO_KEY;}
   var ctl=(typeof AbortController!=="undefined")?new AbortController():null;
   var t=ctl?setTimeout(function(){ctl.abort();},ms||15000):null;
-  return fetch(url,{cache:"no-store",headers:hdrs||undefined,signal:ctl?ctl.signal:undefined}).then(function(r){
-    if(t){clearTimeout(t);}
-    if(!r.ok){throw new Error((r.status===401||r.status===403)?"clé API invalide (HTTP "+r.status+")":"HTTP "+r.status);}
-    return r.json();
-  });
+  function go(u,h){
+    return fetch(u,{cache:"no-store",headers:h||undefined,signal:ctl?ctl.signal:undefined}).then(function(r){
+      if(t){clearTimeout(t);}
+      if(!r.ok){var e=new Error((r.status===401||r.status===403)?"clé API invalide ou non autorisée (HTTP "+r.status+")":"HTTP "+r.status);e.status=r.status;throw e;}
+      return r.json();
+    });
+  }
+  if(key){
+    return go(url,{"Authorization":"Bearer "+key}).catch(function(e){
+      if(e.status===401||e.status===403||e instanceof TypeError){
+        return go(url+(url.indexOf("?")>=0?"&":"?")+"key="+key,{});
+      }
+      throw e;
+    });
+  }
+  return go(url+(url.indexOf("?")>=0?"&":"?")+"key="+DEMO_KEY,{});
 }
 function pad2(n){return ("0"+n).slice(-2);}
 function hhmm(t){var d=new Date(t);return pad2(d.getHours())+"h"+pad2(d.getMinutes());}
@@ -1064,6 +1073,23 @@ function boot(){
     refreshAll();
   });
   $("btnH").addEventListener("click",loadH);
+  $("btnKeyTest").addEventListener("click",function(){
+    var ks=$("keyState");
+    var key=mareeKey();
+    ks.textContent=key?"Test de la clé personnelle en cours…":"Aucune clé personnelle enregistrée : test avec la clé de démonstration…";
+    loadSites().then(function(){
+      var testSite=null;
+      (sites||[]).forEach(function(s){if(!s.demo&&!testSite){testSite=s.site_id;}});
+      if(!testSite&&sites&&sites.length){testSite=sites[0].site_id;}
+      if(!testSite){ks.textContent="Aucun site de test disponible.";return;}
+      fetchMaree(API_MAREE+"/tide-extrema?site="+testSite+"&from="+todayStr(0)+"&to="+todayStr(0)+"&tz=Europe/Paris",15000).then(function(d){
+        var n=d&&d.data&&d.data[0]?d.data[0].extrema.length:0;
+        ks.textContent="✔ Clé acceptée : port « "+(d.site_name||testSite)+" » servi ("+n+" extrema aujourd'hui).";
+      }).catch(function(e){
+        ks.textContent="✘ Échec sur le port « "+testSite+" » : "+e.message+(key?"":" (test fait avec la clé de démonstration, échoue normalement sur un port non ★)")+".";
+      });
+    });
+  });
   $("btnNow").addEventListener("click",function(){$("timeOff").value="0";drawSky();});
   $("timeOff").addEventListener("input",drawSky);
   window.addEventListener("resize",function(){drawSky();drawTideCurve();});

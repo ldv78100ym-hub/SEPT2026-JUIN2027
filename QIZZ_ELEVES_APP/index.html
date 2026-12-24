@@ -64,12 +64,18 @@ nav.acc button[aria-selected="true"] small{color:#dcefff}
 .qbody .qin{width:100%}
 .qbody pre.code{font-family:Consolas,"Courier New",monospace;font-size:.95rem;font-weight:500;background:#eef3fa;border:1px solid var(--line);border-radius:10px;padding:.7em .9em;text-align:left;overflow-x:auto;max-width:100%}
 .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.6rem;margin:.9rem 0 .2rem}
-.choices button{font:inherit;font-size:1rem;text-align:left;background:#fbfdff;border:2px solid var(--line);border-radius:12px;padding:.7em .85em;cursor:pointer;min-height:52px}
-.choices button:hover{border-color:var(--bleu)}
+.choices button{font:inherit;font-size:1rem;text-align:left;background:#fbfdff;border:2px solid var(--line);border-radius:12px;padding:.7em .85em;cursor:pointer;min-height:52px;touch-action:manipulation}
+.choices button:active,.choices button.qf-touch{background:#fbbf24 !important;color:#111827 !important;border-color:#d97706 !important;opacity:1 !important}
+@media (hover:hover){.choices button:not(:disabled):hover{background:#fbbf24 !important;color:#111827 !important;border-color:#d97706 !important}}
+.choices button:focus-visible{outline:3px solid #d97706;outline-offset:2px}
+.choices button:disabled{cursor:default}
 .choices button .lt{display:inline-block;width:1.6em;font-weight:800;color:var(--bleu)}
-.choices button.sel{border-color:var(--bleu);background:var(--bleu2)}
-.choices button.good{border-color:var(--vert);background:var(--vert2)}
-.choices button.bad{border-color:#c0392b;background:#fdeaea}
+.choices button.sel,.choices button.sel:hover,.choices button.sel:active,.choices button.sel.qf-touch{background:#0ea5e9 !important;color:#fff !important;border-color:#0369a1 !important;opacity:1 !important;box-shadow:0 0 0 3px rgba(14,165,233,.35)}
+.choices button.sel .lt{color:#fff !important}
+.choices button.good,.choices button.good:hover,.choices button.good:active,.choices button.good.qf-touch{border-color:var(--vert) !important;background:var(--vert2) !important;color:#166534 !important;opacity:1 !important}
+.choices button.good .lt{color:#166534 !important}
+.choices button.bad,.choices button.bad:hover,.choices button.bad:active,.choices button.bad.qf-touch{border-color:#c0392b !important;background:#fdeaea !important;color:#991b1b !important;opacity:1 !important}
+.choices button.bad .lt{color:#991b1b !important}
 .choices button.dim{opacity:.55}
 .openhint{text-align:center;color:var(--mut);font-size:.9rem;margin:.7rem 0 .2rem;font-style:italic}
 .vphint{text-align:center;color:#075985;background:#eaf6ff;border:1px solid #b5dcf5;border-radius:10px;padding:.7rem 1rem;margin:.7rem 0 .2rem;font-weight:600}
@@ -183,6 +189,7 @@ body.proj .vpanel{position:fixed;right:1.1rem;top:1.1rem;width:310px;z-index:40;
 .qztable .tsg th,.qztable .tsg td{padding:.25em .45em;font-size:.82rem;white-space:nowrap}
 .choices button.has-table{grid-column:1/-1;text-align:center}
 .choices button.has-table .lt{vertical-align:top;margin-right:.45em}
+.choices button .tsg,.choices button .tsg th,.choices button .tsg td{background:transparent !important;color:inherit !important;border-color:currentColor !important}
 
 @media print{
  .noprint,nav.acc,#daBand{display:none!important}
@@ -2148,7 +2155,7 @@ function bkInit(){
 </script>
 <script>
 "use strict";
-var APP_VERSION="3.14",APP_UPDATED="24/12/2026";
+var APP_VERSION="3.15",APP_UPDATED="24/12/2026";
 var daV=document.getElementById("daVer");if(daV){daV.textContent="QIZZ Vers-Élèves "+APP_VERSION+" · mise à jour du "+APP_UPDATED;}
 /* ===== Notation locale (port du correcteur du relais) =====
    2 = juste ; 1 = juste avec pénalité d'écriture ; 0 = faux. */
@@ -2398,6 +2405,13 @@ function startTimer(){
   barEl.style.width=Math.min(100,elapsed/120*100)+"%";
  },1000);
 }
+function bindChoiceFeedback(btn){
+ btn.addEventListener("pointerdown",function(){if(!answered&&!btn.disabled){btn.classList.add("qf-touch");}});
+ function clearTouch(){btn.classList.remove("qf-touch");}
+ btn.addEventListener("pointerup",clearTouch);
+ btn.addEventListener("pointercancel",clearTouch);
+ btn.addEventListener("pointerleave",clearTouch);
+}
 function showQ(){
  var m=current[qidx];
  qnumEl.textContent="Question "+(qidx+1)+" sur "+current.length;
@@ -2415,7 +2429,7 @@ function showQ(){
   var r=mulberry32((Date.now()^(TIR*97+qidx*31))>>>0);
   var order=(m.kind==="vf")?m.ch.map(function(c,i){return {i:i,t:c};}):shuffled(m.ch.map(function(c,i){return {i:i,t:c};}),r);
   order.forEach(function(o,n){
-   var btn=document.createElement("button");btn.type="button";
+   var btn=document.createElement("button");btn.type="button";bindChoiceFeedback(btn);
    btn.setAttribute("data-good",(o.i===m.ok)?"1":"0");
    btn.innerHTML='<span class="lt">'+String.fromCharCode(65+n)+'</span>'+sealMath(o.t);
    if(String(o.t).indexOf("<table")>=0){btn.classList.add("has-table");}
@@ -2457,6 +2471,8 @@ function afterAnswer(good,pen,m,ns){
 }
 function gradeChoice(btn,m,good){
  if(answered){return;}
+ Array.prototype.forEach.call(choicesEl.children,function(b2){b2.classList.remove("sel");b2.classList.remove("qf-touch");b2.disabled=true;});
+ btn.classList.add("sel");
  Array.prototype.forEach.call(choicesEl.children,function(b2){
   if(b2.getAttribute("data-good")==="1"){b2.classList.add("good");}
   else if(b2===btn){b2.classList.add("bad");}

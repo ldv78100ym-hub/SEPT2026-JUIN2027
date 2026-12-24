@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 # Derniere verification automatique : 2026-12-23
 """
-Relance 2026-12-23 (v1.3 : bandeau masquable/demasquable au "tirer vers le bas")
+Relance 2026-12-24 (v1.3 : bandeau masquable/demasquable au "tirer vers le bas")
 Bandeau « Droits d'auteur » v1.3 - ajout idempotent sur tous les fichiers HTML du depot.
 
 - Insere en bas de chaque page (avant </body>, sinon avant </html>, sinon a la fin)

@@ -17,16 +17,28 @@ header.hd{text-align:center;padding:.6rem 0 1rem}
 header.hd h1{font-size:clamp(1.35rem,3.5vw,2rem);font-weight:800;letter-spacing:.2px}
 header.hd h1 .fl{color:var(--bleu)}
 header.hd p{color:var(--mut);font-size:.95rem;margin-top:.3rem}
-/* Accroches : onglets ≥760px, menu vertical mobile */
-nav.acc{position:sticky;top:0;z-index:40;background:rgba(244,247,251,.94);backdrop-filter:blur(6px);padding:.45rem 0;border-bottom:1px solid var(--line)}
-nav.acc .tabs{display:flex;flex-wrap:wrap;gap:.4rem;justify-content:center;max-width:980px;margin:0 auto;padding:0 1rem}
+/* Accroches : menu des classes replié, liste verticale mobile */
+nav.acc{position:sticky;top:0;z-index:40;background:rgba(244,247,251,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+nav.acc details{position:relative;max-width:980px;margin:0 auto;padding:.45rem 1rem}
+nav.acc summary{list-style:none;display:flex;align-items:center;justify-content:center;gap:.55rem;min-height:44px;padding:.35em .8em;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:.9rem;font-weight:700;cursor:pointer}
+nav.acc summary::-webkit-details-marker{display:none}
+nav.acc summary::marker{content:""}
+nav.acc summary::after{content:"▾";color:var(--bleu);font-size:1.1em}
+nav.acc details[open] summary::after{content:"▴"}
+nav.acc summary:focus-visible{outline:3px solid var(--ambre);outline-offset:2px}
+#levelcurrent{color:var(--bleu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.levelaction{font-size:.78rem;font-weight:500;color:var(--mut);white-space:nowrap}
+nav.acc .tabs{display:flex;flex-wrap:wrap;gap:.4rem;justify-content:center;position:absolute;z-index:50;top:100%;left:1rem;right:1rem;max-height:60vh;overflow-y:auto;padding:.65rem;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(30,41,59,.16)}
+nav.acc details:not([open]) .tabs{display:none}
 nav.acc button{font:inherit;font-size:.86rem;font-weight:600;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:.42em 1em;cursor:pointer;min-height:44px}
 nav.acc button small{display:block;font-weight:500;font-size:.72em;color:var(--mut)}
 nav.acc button[aria-selected="true"]{background:var(--bleu);border-color:var(--bleu);color:#fff}
 nav.acc button[aria-selected="true"] small{color:#dcefff}
 @media (max-width:759px){
- nav.acc .tabs{flex-direction:column;align-items:stretch;padding:0 .8rem}
+ nav.acc details{padding:.45rem .8rem}
+ nav.acc .tabs{left:.8rem;right:.8rem;flex-direction:column;align-items:stretch;padding:.55rem}
  nav.acc button{text-align:left;border-radius:10px}
+ .levelaction{display:none}
 }
 /* Carte réglages */
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1rem 1.1rem;margin:1rem 0;box-shadow:0 2px 10px rgba(30,41,59,.05)}
@@ -233,7 +245,12 @@ body.proj .vpanel{position:fixed;right:1.1rem;top:1.1rem;width:310px;z-index:40;
 <p>Entraîne-toi autant que tu veux, à ton rythme : tirage nouveau à chaque série, correction immédiate, ta progression suit chaque notion.</p>
 <p style="margin:.65rem 0 0"><a class="dossier" href="../DOSSIER_PEDAGOGIQUE.html">📘 Dossier pédagogique complet : élèves, enseignants et revues</a></p>
 </header>
-<nav class="acc" aria-label="Classe"><div class="tabs" id="tabs"></div></nav>
+<nav class="acc" aria-label="Classes">
+<details id="levelmenu">
+<summary id="levelsummary"><span id="levelcurrent">Classe</span><span class="levelaction">Changer de classe</span></summary>
+<div class="tabs" id="tabs" role="tablist" aria-label="Classes"></div>
+</details>
+</nav>
 <section id="setup" class="card">
 <h2>Mon entraînement</h2>
 <p class="tirage" style="margin:0 0 .55rem">Clique sur un chapitre pour l'entraîner en priorité (un ou plusieurs).</p>
@@ -2351,7 +2368,7 @@ function bkInit(){
 </script>
 <script>
 "use strict";
-var APP_VERSION="3.17",APP_UPDATED="24/12/2026";
+var APP_VERSION="3.19",APP_UPDATED="24/12/2026";
 var daV=document.getElementById("daVer");if(daV){daV.textContent="QIZZ Vers-Élèves "+APP_VERSION+" · mise à jour du "+APP_UPDATED;}
 /* ===== Notation locale (port du correcteur du relais) =====
    2 = juste ; 1 = juste avec pénalité d'écriture ; 0 = faux. */
@@ -2548,6 +2565,7 @@ function drawE(n,forced){
 }
 /* ===== Interface ===== */
 var tabsEl=document.getElementById("tabs"),chipsEl=document.getElementById("chips"),nqEl=document.getElementById("nq"),chronoEl=document.getElementById("chrono");
+var levelMenuEl=document.getElementById("levelmenu"),levelCurrentEl=document.getElementById("levelcurrent");
 var setupEl=document.getElementById("setup"),quizEl=document.getElementById("quiz"),finEl=document.getElementById("fin"),progEl=document.getElementById("prog");
 var goBtn=document.getElementById("go"),toprogBtn=document.getElementById("toprog"),toprogBtn2=document.getElementById("toprog2"),tirnEl=document.getElementById("tirn");
 var qnumEl=document.getElementById("qnum"),qbadgeEl=document.getElementById("qbadge"),qchapEl=document.getElementById("qchap"),secsEl=document.getElementById("secs"),barEl=document.getElementById("barfill");
@@ -2560,16 +2578,30 @@ var weakEl=document.getElementById("weak"),strongEl=document.getElementById("str
 var selfzoneEl=document.getElementById("selfzone"),srevealEl=document.getElementById("sreveal"),sjudgeEl=document.getElementById("sjudge"),syesEl=document.getElementById("syes"),snoEl=document.getElementById("sno");
 var TIR=0,items=null,current=null,qidx=0,answered=false,pts=0,streak=0,timer=null,elapsed=0,sess=null;
 function renderTabs(){
- var h="";
+ var h="",current=DATA[state.cls];
+ if(current&&levelCurrentEl){levelCurrentEl.textContent=current.ic+" "+current.label+(current.sub?" · "+current.sub:"");}
  CLASS_IDS.forEach(function(id){
   var d=DATA[id];
   h+='<button type="button" role="tab" data-cls="'+id+'" aria-selected="'+(state.cls===id)+'">'+d.ic+' '+d.label+'<small>'+d.sub+'</small></button>';
  });
  tabsEl.innerHTML=h;
  Array.prototype.forEach.call(tabsEl.querySelectorAll("button"),function(btn){
-  btn.addEventListener("click",function(){state.cls=btn.getAttribute("data-cls");state.fav=[];save();renderTabs();renderChips();});
+  btn.addEventListener("click",function(){
+   state.cls=btn.getAttribute("data-cls");state.fav=[];save();
+   levelMenuEl.open=false;
+   renderTabs();renderChips();
+  });
  });
 }
+document.addEventListener("click",function(e){
+ if(levelMenuEl.open&&!levelMenuEl.contains(e.target)){levelMenuEl.open=false;}
+});
+document.addEventListener("keydown",function(e){
+ if(e.key==="Escape"&&levelMenuEl.open){
+  levelMenuEl.open=false;
+  document.getElementById("levelsummary").focus();
+ }
+});
 function renderChips(){
  var cls=DATA[state.cls];
  var fav=state.fav||[];
@@ -2707,6 +2739,7 @@ nextBtn.addEventListener("click",function(){
  else{showFin();}
 });
 function newSession(forced){
+ levelMenuEl.open=false;
  TIR++;tirnEl.textContent="Série n° "+(S.seriesCount+1);
  var r=mulberry32((Date.now()^(TIR*2654435761))>>>0);
  items=drawE(state.nq,forced);
@@ -2903,6 +2936,8 @@ document.addEventListener("keydown",function(e){
   }
  }
 });
+levelMenuEl.open=false;
+window.addEventListener("pageshow",function(){levelMenuEl.open=false;});
 renderTabs();
 renderChips();
 bkInit();

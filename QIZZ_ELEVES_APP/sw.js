@@ -1,5 +1,5 @@
 /* QIZZ service worker : network-first sur l'app, jamais de cache pour GitHub */
-var CACHE="qizz-eleves-app-v7";
+var CACHE="qizz-eleves-app-v8";
 self.addEventListener("install",function(e){e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(["./","./manifest.webmanifest","./icon.svg","../DOSSIER_PEDAGOGIQUE.html"]);}).then(function(){return self.skipWaiting();}));});
 self.addEventListener("activate",function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return k!==CACHE?caches.delete(k):null;}));}).then(function(){return self.clients.claim();}));});
 self.addEventListener("fetch",function(e){

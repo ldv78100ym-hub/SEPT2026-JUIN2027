@@ -521,10 +521,11 @@ function QZsignData(a,r1,r2,v){
  if(v===3){s[1]=s[1]==="+"?"−":"+";}
  return {x1:x1,x2:x2,s:s};
 }
-function QZsign(a,r1,r2,v){
+function QZsignRows(a,r1,r2,v){
  var d=QZsignData(a,r1,r2,v);
- return QZtable([["x","−∞",sg(d.x1),"",sg(d.x2),"+∞"],["f(x)",d.s[0],"0",d.s[1],"0",d.s[2]]]);
+ return [["x","−∞",sg(d.x1),"",sg(d.x2),"+∞"],["f(x)",d.s[0],"0",d.s[1],"0",d.s[2]]];
 }
+function QZsign(a,r1,r2,v){return QZtable(QZsignRows(a,r1,r2,v));}
 function QZsignText(a,r1,r2,v){
  var d=QZsignData(a,r1,r2,v);
  return d.s[0]+" 0 "+d.s[1]+" 0 "+d.s[2]+" ; zéros "+sg(d.x1)+" et "+sg(d.x2);
@@ -533,10 +534,11 @@ function QZvarData(a,alpha,beta,v){
  v=v||0;var aa=v===1?-a:a,al=v===2?alpha+1:alpha,be=v===3?beta+1:beta,up=aa>0;
  return {alpha:al,beta:be,left:up?"+∞":"−∞",right:up?"+∞":"−∞",a1:up?"↘":"↗",a2:up?"↗":"↘"};
 }
-function QZvar(a,alpha,beta,v){
+function QZvarRows(a,alpha,beta,v){
  var d=QZvarData(a,alpha,beta,v);
- return QZtable([["x","−∞","",sg(d.alpha),"","+∞"],["f(x)",d.left,d.a1,sg(d.beta),d.a2,d.right]]);
+ return [["x","−∞","",sg(d.alpha),"","+∞"],["f(x)",d.left,d.a1,sg(d.beta),d.a2,d.right]];
 }
+function QZvar(a,alpha,beta,v){return QZtable(QZvarRows(a,alpha,beta,v));}
 function QZvarText(a,alpha,beta,v){
  var d=QZvarData(a,alpha,beta,v);
  return d.left+" "+d.a1+" "+sg(d.beta)+" "+d.a2+" "+d.right+" ; x="+sg(d.alpha);
@@ -550,19 +552,21 @@ function QZvaluesData(a,alpha,d,beta,xs,v){
  else if(v===3){vals[vals.length-1]-=2;}
  return vals;
 }
-function QZvaluesRaw(xs,vals){
+function QZvaluesRowsRaw(xs,vals){
  var rx=["x"],rf=["f(x)"],i;
  for(i=0;i<xs.length;i++){rx.push(sg(xs[i]));rf.push(String(vals[i]));}
- return QZtable([rx,rf]);
+ return [rx,rf];
 }
+function QZvaluesRaw(xs,vals){return QZtable(QZvaluesRowsRaw(xs,vals));}
 function QZvaluesTextRaw(xs,vals){
  var out=[],i;for(i=0;i<xs.length;i++){out.push(sg(xs[i])+"→"+vals[i]);}return out.join(" ; ");
 }
-function QZvalues(a,alpha,d,beta,xs,v){
+function QZvaluesRows(a,alpha,d,beta,xs,v){
  var nums=QZvaluesData(a,alpha,d,beta,xs,v),vals=[],i;
  for(i=0;i<nums.length;i++){vals.push(sg(nums[i]));}
- return QZvaluesRaw(xs,vals);
+ return QZvaluesRowsRaw(xs,vals);
 }
+function QZvalues(a,alpha,d,beta,xs,v){return QZtable(QZvaluesRows(a,alpha,d,beta,xs,v));}
 function QZvaluesShort(a,alpha,d,beta,xs,v){
  var nums=QZvaluesData(a,alpha,d,beta,xs,v),out=[],i;
  for(i=0;i<nums.length;i++){out.push(sg(nums[i]));}
@@ -900,12 +904,14 @@ var DATA={
    var alpha=rndi(r,-2,2),d=rndi(r,1,lvl===2?3:2),a=pick(r,lvl===2?[-2,-1,1,2]:[-1,1]),beta=rndi(r,lvl===2?-6:-4,lvl===2?6:4);
    var r1=alpha-d,r2=alpha+d,mode=rndi(r,1,6),xs=[alpha-1,alpha,alpha+1],miss,vals,shown,correct,other,ext,ch,pairs,xlab,i;
    var m={kind:"qcm",ok:0,tabMode:mode,tablePrompt:mode<=3,tableChoices:mode>=4,noAutre:mode>=4,lvlLab:(lvl===2?"nombres variés":"nombres simples")};
+   m.qtable=null;m.choiceTables=null;
    if(mode===1){
     correct=a>0?"x < "+sg(r1)+" ou x > "+sg(r2):sg(r1)+" < x < "+sg(r2);
     other=a>0?sg(r1)+" < x < "+sg(r2):"x < "+sg(r1)+" ou x > "+sg(r2);
     ch=QZchoices(correct,[other,"tous les réels","aucun réel","x = "+sg(r1)+" uniquement"]);
     m.ch=ch;m.phoneCh=ch;
     m.q="Le tableau de signes de f est donné ci-dessous :"+QZsign(a,r1,r2,0)+"D'après le tableau, l'ensemble des x tels que <span class='fm'>f(x) "+(a>0?"> 0":"< 0")+"</span> est :";
+    m.qtable=QZsignRows(a,r1,r2,0);
     m.phoneQ=QZsignText(a,r1,r2,0)+"<br>Ensemble des x tels que f(x) "+(a>0?"> 0":"< 0")+" ?";
     m.ex="Les zéros sont en "+sg(r1)+" et "+sg(r2)+". On lit le signe de f sur chaque intervalle, puis on retient celui demandé.";
    }else if(mode===2){
@@ -915,6 +921,7 @@ var DATA={
     ch=QZchoices(correct,[other,"un "+ext+" de "+sg(alpha)+" en x = "+sg(beta),"un extremum en x = "+sg(alpha+1),"aucun extremum"]);
     m.ch=ch;m.phoneCh=ch;
     m.q="Le tableau de variations de f est donné ci-dessous :"+QZvar(a,alpha,beta,0)+"D'après le tableau, f admet :";
+    m.qtable=QZvarRows(a,alpha,beta,0);
     m.phoneQ=QZvarText(a,alpha,beta,0)+"<br>Nature, valeur et abscisse de l'extremum ?";
     m.ex="Les flèches donnent le sens de variation. Le sommet est en x = "+sg(alpha)+" et sa valeur est "+sg(beta)+" : c'est un "+ext+".";
    }else if(mode===3){
@@ -924,46 +931,48 @@ var DATA={
     ch=QZchoices(correct,[sg(vals[miss]+1),sg(vals[miss]-1),sg(vals[(miss+1)%xs.length]),sg(vals[(miss+2)%xs.length]),sg(vals[miss]+2)]);
     m.ch=ch;m.phoneCh=ch;
     m.q="On donne <span class='fm'>f(x) = "+QZpoly(a,alpha,d,beta)+"</span>. Le tableau de valeurs est incomplet :"+QZvaluesRaw(xs,shown)+"Quelle valeur remplace le point d'interrogation ?";
+    m.qtable=QZvaluesRowsRaw(xs,shown);
     m.phoneQ="f(x) = "+QZpoly(a,alpha,d,beta)+"<br>"+QZvaluesTextRaw(xs,shown)+"<br>Quelle valeur manque ?";
     m.ex="On remplace x par "+sg(xs[miss])+" dans l'expression de f. On obtient f("+sg(xs[miss])+") = "+correct+".";
    }else if(mode===4){
     pairs=[
-     {h:QZsign(a,r1,r2,0),t:QZsignText(a,r1,r2,0)},
-     {h:QZsign(a,r1,r2,1),t:QZsignText(a,r1,r2,1)},
-     {h:QZsign(a,r1,r2,2),t:QZsignText(a,r1,r2,2)},
-     {h:QZsign(a,r1,r2,3),t:QZsignText(a,r1,r2,3)}
+     {h:QZsign(a,r1,r2,0),t:QZsignText(a,r1,r2,0),rows:QZsignRows(a,r1,r2,0)},
+     {h:QZsign(a,r1,r2,1),t:QZsignText(a,r1,r2,1),rows:QZsignRows(a,r1,r2,1)},
+     {h:QZsign(a,r1,r2,2),t:QZsignText(a,r1,r2,2),rows:QZsignRows(a,r1,r2,2)},
+     {h:QZsign(a,r1,r2,3),t:QZsignText(a,r1,r2,3),rows:QZsignRows(a,r1,r2,3)}
     ];
-    pairs=QZpairChoices(pairs);m.ch=[];m.phoneCh=[];
-    for(i=0;i<pairs.length;i++){m.ch.push(pairs[i].h);m.phoneCh.push(pairs[i].t);}
+    pairs=QZpairChoices(pairs);m.ch=[];m.phoneCh=[];m.choiceTables=[];
+    for(i=0;i<pairs.length;i++){m.ch.push(pairs[i].h);m.phoneCh.push(pairs[i].t);m.choiceTables.push(pairs[i].rows);}
     m.q="Quel est le tableau de signes de <span class='fm'>f(x) = "+QZfact(a,r1,r2)+"</span> ?";
     m.phoneQ="f(x) = "+QZfact(a,r1,r2)+"<br>Quelle proposition donne les signes de f ?";
     m.ex="La forme factorisée donne les zéros "+sg(r1)+" et "+sg(r2)+". Le coefficient a = "+sg(a)+" fixe le signe sur chaque intervalle.";
    }else if(mode===5){
     pairs=[
-     {h:QZvar(a,alpha,beta,0),t:QZvarText(a,alpha,beta,0)},
-     {h:QZvar(a,alpha,beta,1),t:QZvarText(a,alpha,beta,1)},
-     {h:QZvar(a,alpha,beta,2),t:QZvarText(a,alpha,beta,2)},
-     {h:QZvar(a,alpha,beta,3),t:QZvarText(a,alpha,beta,3)}
+     {h:QZvar(a,alpha,beta,0),t:QZvarText(a,alpha,beta,0),rows:QZvarRows(a,alpha,beta,0)},
+     {h:QZvar(a,alpha,beta,1),t:QZvarText(a,alpha,beta,1),rows:QZvarRows(a,alpha,beta,1)},
+     {h:QZvar(a,alpha,beta,2),t:QZvarText(a,alpha,beta,2),rows:QZvarRows(a,alpha,beta,2)},
+     {h:QZvar(a,alpha,beta,3),t:QZvarText(a,alpha,beta,3),rows:QZvarRows(a,alpha,beta,3)}
     ];
-    pairs=QZpairChoices(pairs);m.ch=[];m.phoneCh=[];
-    for(i=0;i<pairs.length;i++){m.ch.push(pairs[i].h);m.phoneCh.push(pairs[i].t);}
+    pairs=QZpairChoices(pairs);m.ch=[];m.phoneCh=[];m.choiceTables=[];
+    for(i=0;i<pairs.length;i++){m.ch.push(pairs[i].h);m.phoneCh.push(pairs[i].t);m.choiceTables.push(pairs[i].rows);}
     m.q="Quel est le tableau de variations de <span class='fm'>f(x) = "+QZcanon(a,alpha,beta)+"</span> ?";
     m.phoneQ="f(x) = "+QZcanon(a,alpha,beta)+"<br>Quelle proposition donne les variations de f ?";
     m.ex="La forme canonique donne le sommet ("+sg(alpha)+" ; "+sg(beta)+"). Le signe de a = "+sg(a)+" donne le sens des flèches.";
    }else{
     pairs=[
-     {h:QZvalues(a,alpha,d,beta,xs,0),t:QZvaluesShort(a,alpha,d,beta,xs,0)},
-     {h:QZvalues(a,alpha,d,beta,xs,1),t:QZvaluesShort(a,alpha,d,beta,xs,1)},
-     {h:QZvalues(a,alpha,d,beta,xs,2),t:QZvaluesShort(a,alpha,d,beta,xs,2)},
-     {h:QZvalues(a,alpha,d,beta,xs,3),t:QZvaluesShort(a,alpha,d,beta,xs,3)}
+     {h:QZvalues(a,alpha,d,beta,xs,0),t:QZvaluesShort(a,alpha,d,beta,xs,0),rows:QZvaluesRows(a,alpha,d,beta,xs,0)},
+     {h:QZvalues(a,alpha,d,beta,xs,1),t:QZvaluesShort(a,alpha,d,beta,xs,1),rows:QZvaluesRows(a,alpha,d,beta,xs,1)},
+     {h:QZvalues(a,alpha,d,beta,xs,2),t:QZvaluesShort(a,alpha,d,beta,xs,2),rows:QZvaluesRows(a,alpha,d,beta,xs,2)},
+     {h:QZvalues(a,alpha,d,beta,xs,3),t:QZvaluesShort(a,alpha,d,beta,xs,3),rows:QZvaluesRows(a,alpha,d,beta,xs,3)}
     ];
-    pairs=QZpairChoices(pairs);m.ch=[];m.phoneCh=[];
-    for(i=0;i<pairs.length;i++){m.ch.push(pairs[i].h);m.phoneCh.push(pairs[i].t);}
+    pairs=QZpairChoices(pairs);m.ch=[];m.phoneCh=[];m.choiceTables=[];
+    for(i=0;i<pairs.length;i++){m.ch.push(pairs[i].h);m.phoneCh.push(pairs[i].t);m.choiceTables.push(pairs[i].rows);}
     xlab="";for(i=0;i<xs.length;i++){xlab+=(i?", ":"")+sg(xs[i]);}
     m.q="Quel tableau de valeurs correspond à <span class='fm'>f(x) = "+QZpoly(a,alpha,d,beta)+"</span> pour les abscisses "+xlab+" (dans cet ordre) ?";
     m.phoneQ="f(x) = "+QZpoly(a,alpha,d,beta)+"<br>Abscisses : "+xlab+", dans cet ordre.<br>Quelles sont les valeurs de f(x) dans cet ordre ?";
     m.ex="On calcule chaque image avec l'expression donnée. Les valeurs correctes, dans l'ordre des abscisses, sont "+QZvaluesShort(a,alpha,d,beta,xs,0)+".";
    }
+   m.webQ=m.q;m.webCh=m.ch.slice();
    /* Représentation tirée à part égale sur PC et mobile, sans détecter l'appareil.
       Les six formats restent équiprobables et indépendants de ce second tirage. */
    var textMode=rndi(r,1,2)===1;
@@ -2139,7 +2148,7 @@ function bkInit(){
 </script>
 <script>
 "use strict";
-var APP_VERSION="3.13",APP_UPDATED="24/12/2026";
+var APP_VERSION="3.14",APP_UPDATED="24/12/2026";
 var daV=document.getElementById("daVer");if(daV){daV.textContent="QIZZ Vers-Élèves "+APP_VERSION+" · mise à jour du "+APP_UPDATED;}
 /* ===== Notation locale (port du correcteur du relais) =====
    2 = juste ; 1 = juste avec pénalité d'écriture ; 0 = faux. */

@@ -369,7 +369,7 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape"){close();}})
 <!-- /DROITS_AUTEUR -->
 <script>
 "use strict";
-var APP_VERSION="3.13",APP_UPDATED="24/12/2026";
+var APP_VERSION="3.14",APP_UPDATED="24/12/2026";
 var daV=document.getElementById("daVer");if(daV){daV.textContent="Quiz flash "+APP_VERSION+" · mise à jour du "+APP_UPDATED;}
 /* ===== Outils ===== */
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
@@ -526,10 +526,11 @@ function QZsignData(a,r1,r2,v){
  if(v===3){s[1]=s[1]==="+"?"−":"+";}
  return {x1:x1,x2:x2,s:s};
 }
-function QZsign(a,r1,r2,v){
+function QZsignRows(a,r1,r2,v){
  var d=QZsignData(a,r1,r2,v);
- return QZtable([["x","−∞",sg(d.x1),"",sg(d.x2),"+∞"],["f(x)",d.s[0],"0",d.s[1],"0",d.s[2]]]);
+ return [["x","−∞",sg(d.x1),"",sg(d.x2),"+∞"],["f(x)",d.s[0],"0",d.s[1],"0",d.s[2]]];
 }
+function QZsign(a,r1,r2,v){return QZtable(QZsignRows(a,r1,r2,v));}
 function QZsignText(a,r1,r2,v){
  var d=QZsignData(a,r1,r2,v);
  return d.s[0]+" 0 "+d.s[1]+" 0 "+d.s[2]+" ; zéros "+sg(d.x1)+" et "+sg(d.x2);
@@ -538,10 +539,11 @@ function QZvarData(a,alpha,beta,v){
  v=v||0;var aa=v===1?-a:a,al=v===2?alpha+1:alpha,be=v===3?beta+1:beta,up=aa>0;
  return {alpha:al,beta:be,left:up?"+∞":"−∞",right:up?"+∞":"−∞",a1:up?"↘":"↗",a2:up?"↗":"↘"};
 }
-function QZvar(a,alpha,beta,v){
+function QZvarRows(a,alpha,beta,v){
  var d=QZvarData(a,alpha,beta,v);
- return QZtable([["x","−∞","",sg(d.alpha),"","+∞"],["f(x)",d.left,d.a1,sg(d.beta),d.a2,d.right]]);
+ return [["x","−∞","",sg(d.alpha),"","+∞"],["f(x)",d.left,d.a1,sg(d.beta),d.a2,d.right]];
 }
+function QZvar(a,alpha,beta,v){return QZtable(QZvarRows(a,alpha,beta,v));}
 function QZvarText(a,alpha,beta,v){
  var d=QZvarData(a,alpha,beta,v);
  return d.left+" "+d.a1+" "+sg(d.beta)+" "+d.a2+" "+d.right+" ; x="+sg(d.alpha);
@@ -555,19 +557,21 @@ function QZvaluesData(a,alpha,d,beta,xs,v){
  else if(v===3){vals[vals.length-1]-=2;}
  return vals;
 }
-function QZvaluesRaw(xs,vals){
+function QZvaluesRowsRaw(xs,vals){
  var rx=["x"],rf=["f(x)"],i;
  for(i=0;i<xs.length;i++){rx.push(sg(xs[i]));rf.push(String(vals[i]));}
- return QZtable([rx,rf]);
+ return [rx,rf];
 }
+function QZvaluesRaw(xs,vals){return QZtable(QZvaluesRowsRaw(xs,vals));}
 function QZvaluesTextRaw(xs,vals){
  var out=[],i;for(i=0;i<xs.length;i++){out.push(sg(xs[i])+"→"+vals[i]);}return out.join(" ; ");
 }
-function QZvalues(a,alpha,d,beta,xs,v){
+function QZvaluesRows(a,alpha,d,beta,xs,v){
  var nums=QZvaluesData(a,alpha,d,beta,xs,v),vals=[],i;
  for(i=0;i<nums.length;i++){vals.push(sg(nums[i]));}
- return QZvaluesRaw(xs,vals);
+ return QZvaluesRowsRaw(xs,vals);
 }
+function QZvalues(a,alpha,d,beta,xs,v){return QZtable(QZvaluesRows(a,alpha,d,beta,xs,v));}
 function QZvaluesShort(a,alpha,d,beta,xs,v){
  var nums=QZvaluesData(a,alpha,d,beta,xs,v),out=[],i;
  for(i=0;i<nums.length;i++){out.push(sg(nums[i]));}
@@ -905,12 +909,14 @@ var DATA={
    var alpha=rndi(r,-2,2),d=rndi(r,1,lvl===2?3:2),a=pick(r,lvl===2?[-2,-1,1,2]:[-1,1]),beta=rndi(r,lvl===2?-6:-4,lvl===2?6:4);
    var r1=alpha-d,r2=alpha+d,mode=rndi(r,1,6),xs=[alpha-1,alpha,alpha+1],miss,vals,shown,correct,other,ext,ch,pairs,xlab,i;
    var m={kind:"qcm",ok:0,tabMode:mode,tablePrompt:mode<=3,tableChoices:mode>=4,noAutre:mode>=4,lvlLab:(lvl===2?"nombres variés":"nombres simples")};
+   m.qtable=null;m.choiceTables=null;
    if(mode===1){
     correct=a>0?"x < "+sg(r1)+" ou x > "+sg(r2):sg(r1)+" < x < "+sg(r2);
     other=a>0?sg(r1)+" < x < "+sg(r2):"x < "+sg(r1)+" ou x > "+sg(r2);
     ch=QZchoices(correct,[other,"tous les réels","aucun réel","x = "+sg(r1)+" uniquement"]);
     m.ch=ch;m.phoneCh=ch;
     m.q="Le tableau de signes de f est donné ci-dessous :"+QZsign(a,r1,r2,0)+"D'après le tableau, l'ensemble des x tels que <span class='fm'>f(x) "+(a>0?"> 0":"< 0")+"</span> est :";
+    m.qtable=QZsignRows(a,r1,r2,0);
     m.phoneQ=QZsignText(a,r1,r2,0)+"<br>Ensemble des x tels que f(x) "+(a>0?"> 0":"< 0")+" ?";
     m.ex="Les zéros sont en "+sg(r1)+" et "+sg(r2)+". On lit le signe de f sur chaque intervalle, puis on retient celui demandé.";
    }else if(mode===2){
@@ -920,6 +926,7 @@ var DATA={
     ch=QZchoices(correct,[other,"un "+ext+" de "+sg(alpha)+" en x = "+sg(beta),"un extremum en x = "+sg(alpha+1),"aucun extremum"]);
     m.ch=ch;m.phoneCh=ch;
     m.q="Le tableau de variations de f est donné ci-dessous :"+QZvar(a,alpha,beta,0)+"D'après le tableau, f admet :";
+    m.qtable=QZvarRows(a,alpha,beta,0);
     m.phoneQ=QZvarText(a,alpha,beta,0)+"<br>Nature, valeur et abscisse de l'extremum ?";
     m.ex="Les flèches donnent le sens de variation. Le sommet est en x = "+sg(alpha)+" et sa valeur est "+sg(beta)+" : c'est un "+ext+".";
    }else if(mode===3){
@@ -929,46 +936,48 @@ var DATA={
     ch=QZchoices(correct,[sg(vals[miss]+1),sg(vals[miss]-1),sg(vals[(miss+1)%xs.length]),sg(vals[(miss+2)%xs.length]),sg(vals[miss]+2)]);
     m.ch=ch;m.phoneCh=ch;
     m.q="On donne <span class='fm'>f(x) = "+QZpoly(a,alpha,d,beta)+"</span>. Le tableau de valeurs est incomplet :"+QZvaluesRaw(xs,shown)+"Quelle valeur remplace le point d'interrogation ?";
+    m.qtable=QZvaluesRowsRaw(xs,shown);
     m.phoneQ="f(x) = "+QZpoly(a,alpha,d,beta)+"<br>"+QZvaluesTextRaw(xs,shown)+"<br>Quelle valeur manque ?";
     m.ex="On remplace x par "+sg(xs[miss])+" dans l'expression de f. On obtient f("+sg(xs[miss])+") = "+correct+".";
    }else if(mode===4){
     pairs=[
-     {h:QZsign(a,r1,r2,0),t:QZsignText(a,r1,r2,0)},
-     {h:QZsign(a,r1,r2,1),t:QZsignText(a,r1,r2,1)},
-     {h:QZsign(a,r1,r2,2),t:QZsignText(a,r1,r2,2)},
-     {h:QZsign(a,r1,r2,3),t:QZsignText(a,r1,r2,3)}
+     {h:QZsign(a,r1,r2,0),t:QZsignText(a,r1,r2,0),rows:QZsignRows(a,r1,r2,0)},
+     {h:QZsign(a,r1,r2,1),t:QZsignText(a,r1,r2,1),rows:QZsignRows(a,r1,r2,1)},
+     {h:QZsign(a,r1,r2,2),t:QZsignText(a,r1,r2,2),rows:QZsignRows(a,r1,r2,2)},
+     {h:QZsign(a,r1,r2,3),t:QZsignText(a,r1,r2,3),rows:QZsignRows(a,r1,r2,3)}
     ];
-    pairs=QZpairChoices(pairs);m.ch=[];m.phoneCh=[];
-    for(i=0;i<pairs.length;i++){m.ch.push(pairs[i].h);m.phoneCh.push(pairs[i].t);}
+    pairs=QZpairChoices(pairs);m.ch=[];m.phoneCh=[];m.choiceTables=[];
+    for(i=0;i<pairs.length;i++){m.ch.push(pairs[i].h);m.phoneCh.push(pairs[i].t);m.choiceTables.push(pairs[i].rows);}
     m.q="Quel est le tableau de signes de <span class='fm'>f(x) = "+QZfact(a,r1,r2)+"</span> ?";
     m.phoneQ="f(x) = "+QZfact(a,r1,r2)+"<br>Quelle proposition donne les signes de f ?";
     m.ex="La forme factorisée donne les zéros "+sg(r1)+" et "+sg(r2)+". Le coefficient a = "+sg(a)+" fixe le signe sur chaque intervalle.";
    }else if(mode===5){
     pairs=[
-     {h:QZvar(a,alpha,beta,0),t:QZvarText(a,alpha,beta,0)},
-     {h:QZvar(a,alpha,beta,1),t:QZvarText(a,alpha,beta,1)},
-     {h:QZvar(a,alpha,beta,2),t:QZvarText(a,alpha,beta,2)},
-     {h:QZvar(a,alpha,beta,3),t:QZvarText(a,alpha,beta,3)}
+     {h:QZvar(a,alpha,beta,0),t:QZvarText(a,alpha,beta,0),rows:QZvarRows(a,alpha,beta,0)},
+     {h:QZvar(a,alpha,beta,1),t:QZvarText(a,alpha,beta,1),rows:QZvarRows(a,alpha,beta,1)},
+     {h:QZvar(a,alpha,beta,2),t:QZvarText(a,alpha,beta,2),rows:QZvarRows(a,alpha,beta,2)},
+     {h:QZvar(a,alpha,beta,3),t:QZvarText(a,alpha,beta,3),rows:QZvarRows(a,alpha,beta,3)}
     ];
-    pairs=QZpairChoices(pairs);m.ch=[];m.phoneCh=[];
-    for(i=0;i<pairs.length;i++){m.ch.push(pairs[i].h);m.phoneCh.push(pairs[i].t);}
+    pairs=QZpairChoices(pairs);m.ch=[];m.phoneCh=[];m.choiceTables=[];
+    for(i=0;i<pairs.length;i++){m.ch.push(pairs[i].h);m.phoneCh.push(pairs[i].t);m.choiceTables.push(pairs[i].rows);}
     m.q="Quel est le tableau de variations de <span class='fm'>f(x) = "+QZcanon(a,alpha,beta)+"</span> ?";
     m.phoneQ="f(x) = "+QZcanon(a,alpha,beta)+"<br>Quelle proposition donne les variations de f ?";
     m.ex="La forme canonique donne le sommet ("+sg(alpha)+" ; "+sg(beta)+"). Le signe de a = "+sg(a)+" donne le sens des flèches.";
    }else{
     pairs=[
-     {h:QZvalues(a,alpha,d,beta,xs,0),t:QZvaluesShort(a,alpha,d,beta,xs,0)},
-     {h:QZvalues(a,alpha,d,beta,xs,1),t:QZvaluesShort(a,alpha,d,beta,xs,1)},
-     {h:QZvalues(a,alpha,d,beta,xs,2),t:QZvaluesShort(a,alpha,d,beta,xs,2)},
-     {h:QZvalues(a,alpha,d,beta,xs,3),t:QZvaluesShort(a,alpha,d,beta,xs,3)}
+     {h:QZvalues(a,alpha,d,beta,xs,0),t:QZvaluesShort(a,alpha,d,beta,xs,0),rows:QZvaluesRows(a,alpha,d,beta,xs,0)},
+     {h:QZvalues(a,alpha,d,beta,xs,1),t:QZvaluesShort(a,alpha,d,beta,xs,1),rows:QZvaluesRows(a,alpha,d,beta,xs,1)},
+     {h:QZvalues(a,alpha,d,beta,xs,2),t:QZvaluesShort(a,alpha,d,beta,xs,2),rows:QZvaluesRows(a,alpha,d,beta,xs,2)},
+     {h:QZvalues(a,alpha,d,beta,xs,3),t:QZvaluesShort(a,alpha,d,beta,xs,3),rows:QZvaluesRows(a,alpha,d,beta,xs,3)}
     ];
-    pairs=QZpairChoices(pairs);m.ch=[];m.phoneCh=[];
-    for(i=0;i<pairs.length;i++){m.ch.push(pairs[i].h);m.phoneCh.push(pairs[i].t);}
+    pairs=QZpairChoices(pairs);m.ch=[];m.phoneCh=[];m.choiceTables=[];
+    for(i=0;i<pairs.length;i++){m.ch.push(pairs[i].h);m.phoneCh.push(pairs[i].t);m.choiceTables.push(pairs[i].rows);}
     xlab="";for(i=0;i<xs.length;i++){xlab+=(i?", ":"")+sg(xs[i]);}
     m.q="Quel tableau de valeurs correspond à <span class='fm'>f(x) = "+QZpoly(a,alpha,d,beta)+"</span> pour les abscisses "+xlab+" (dans cet ordre) ?";
     m.phoneQ="f(x) = "+QZpoly(a,alpha,d,beta)+"<br>Abscisses : "+xlab+", dans cet ordre.<br>Quelles sont les valeurs de f(x) dans cet ordre ?";
     m.ex="On calcule chaque image avec l'expression donnée. Les valeurs correctes, dans l'ordre des abscisses, sont "+QZvaluesShort(a,alpha,d,beta,xs,0)+".";
    }
+   m.webQ=m.q;m.webCh=m.ch.slice();
    /* Représentation tirée à part égale sur PC et mobile, sans détecter l'appareil.
       Les six formats restent équiprobables et indépendants de ce second tirage. */
    var textMode=rndi(r,1,2)===1;
@@ -2162,7 +2171,7 @@ var jurlEl=document.getElementById("jurl"),csvinEl=document.getElementById("csvi
 var dashEl=document.getElementById("dash"),dchronoEl=document.getElementById("dchrono"),dstatEl=document.getElementById("dstat"),dbarsEl=document.getElementById("dbars"),dlockBtn=document.getElementById("dlock");
 var dresEl=document.getElementById("dres"),drmeanEl=document.getElementById("drmean"),drqEl=document.getElementById("drq"),drdistEl=document.getElementById("drdist"),drpodEl=document.getElementById("drpod"),dexportBtn=document.getElementById("dexport"),dagainBtn=document.getElementById("dagain");
 var TIR=0,current=null,qidx=0,timer=null,tleft=0,tpause=false,revealed=false,score=0,selected=false;
-var VOTE={code:null,poll:null,ok:false,pers:false,free:false,vp:false,join:false,qrseq:0};
+var VOTE={code:null,poll:null,ok:false,pers:false,free:false,vp:false,join:false,qrseq:0,tables:false,legacyTables:false};
 var SERIES={on:false,poll:null,labels:[],nids:[],export:null,results:null,dur:60};
 var CLASS_IDS=["1sti2d","tsti2d","1sti2d-pcm","tsti2d-pcm"];
 var TYPE_LAB={D:"Définition",R:"Règle · piège",C:"Calcul",P:"Python"};
@@ -2354,7 +2363,7 @@ function showQuestion(){
   var order=(m.kind==="vf")?m.ch.map(function(c,i){return {i:i,t:c};}):shuffled(m.ch.map(function(c,i){return {i:i,t:c};}),r);
   order.forEach(function(o,n){
    var btn=document.createElement("button");btn.type="button";
-   btn.setAttribute("data-good",(o.i===m.ok)?"1":"0");
+   btn.setAttribute("data-good",(o.i===m.ok)?"1":"0");btn.setAttribute("data-idx",String(o.i));
    btn.innerHTML='<span class="lt">'+String.fromCharCode(65+n)+'</span>'+sealMath(o.t);
    if(String(o.t).indexOf("<table")>=0){btn.classList.add("has-table");}
    btn.addEventListener("click",function(){
@@ -2389,7 +2398,7 @@ revealBtn.addEventListener("click",function(){
  if(state.noprops&&(m.kind==="qcm"||m.kind==="vf")&&choicesEl.children.length===0){
   var r2=mulberry32((Date.now()^(TIR*97+qidx*31))>>>0);
   var ord2=(m.kind==="vf")?m.ch.map(function(c,i){return {i:i,t:c};}):shuffled(m.ch.map(function(c,i){return {i:i,t:c};}),r2);
-  ord2.forEach(function(o){var b2=document.createElement("button");b2.type="button";b2.setAttribute("data-good",(o.i===m.ok)?"1":"0");b2.innerHTML=sealMath(o.t);if(String(o.t).indexOf("<table")>=0){b2.classList.add("has-table");}choicesEl.appendChild(b2);});
+  ord2.forEach(function(o){var b2=document.createElement("button");b2.type="button";b2.setAttribute("data-good",(o.i===m.ok)?"1":"0");b2.setAttribute("data-idx",String(o.i));b2.innerHTML=sealMath(o.t);if(String(o.t).indexOf("<table")>=0){b2.classList.add("has-table");}choicesEl.appendChild(b2);});
  }
  if(m.kind==="qcm"||m.kind==="vf"){
   Array.prototype.forEach.call(choicesEl.children,function(b2){
@@ -2464,7 +2473,7 @@ function vSend(action,extra,cb,quiet){
  if(extra){for(var k in extra){req[k]=extra[k];}}
  fetch(u,{method:"POST",headers:{"Content-Type":"text/plain; charset=utf-8"},body:JSON.stringify(req)})
  .then(function(r){return r.json();})
- .then(function(j){if(cb){cb(j);}})
+ .then(function(j){if(cb){cb(j);}if(j&&j.ok&&(action==="qopen"||action==="qseries")&&VOTE.legacyTables){vstatEl.textContent="Relais ancien : version texte imposée sur les téléphones. Mettez à jour le relais pour afficher les tableaux.";}})
  .catch(function(){if(action==="open"){VOTE.ok=false;vcodeEl.textContent="";vqrEl.innerHTML="";if(VOTE.join){startQuiz();}}if(!quiet){vstatEl.textContent="Relais injoignable : le quiz continue sans les votes.";}});
 }
 function vStopPoll(){if(VOTE.poll){clearInterval(VOTE.poll);VOTE.poll=null;}}
@@ -2488,7 +2497,7 @@ function vLoadQr(u){
  });
 }
 function startVoteSession(){
- vStopPoll();VOTE.code=null;VOTE.ok=false;VOTE.pers=false;VOTE.free=false;VOTE.vp=false;
+ vStopPoll();VOTE.code=null;VOTE.ok=false;VOTE.pers=false;VOTE.free=false;VOTE.vp=false;VOTE.tables=false;VOTE.legacyTables=false;
  VOTE.qrseq++;
  vpanelEl.hidden=true;vcodeEl.textContent="";vqrEl.innerHTML="";vbarsEl.innerHTML="";vnumsEl.textContent="";vstatEl.textContent="";
  if(!state.vactive||!(state.vurl||"").trim()){VOTE.join=false;joinovEl.style.display="none";return;}
@@ -2503,7 +2512,7 @@ function startVoteSession(){
    if(VOTE.join){startQuiz();}
    return;
   }
-  VOTE.code=j.code;VOTE.ok=true;
+  VOTE.code=j.code;VOTE.ok=true;VOTE.tables=(j.tables===1);
   vcodeEl.textContent=j.code;jcodeEl.textContent=j.code;
   if(VOTE.join){
    vstatEl.textContent="Les élèves scannent le QR géant affiché au tableau, puis saisissent le code et leur numéro.";
@@ -2563,17 +2572,35 @@ function buildVpool(m){
  }
  return vp.length>=8?vp:null;
 }
+function vTableDraw(m){return !!(m&&m.repr==="tableaux"&&typeof m.tabMode==="number");}
+function vNeedsTables(m){return vTableDraw(m)&&!!(m&&(m.qtable||(m.tableChoices&&Array.isArray(m.choiceTables))));}
+function vRelayQuestion(m){
+ var rich=vTableDraw(m),q=rich?(m.webQ||m.q):(m.phoneQ||m.q),rows=rich?(m.qtable||null):null;
+ if(rows){q=String(q).replace(/<div class="scrollx qztable">[\s\S]*?<\/table><\/div>/g,"");}
+ return {qtext:sealMath(m.phoneQ||m.q).substring(0,900),qhtml:rich?sealMath(q).substring(0,900):"",qtable:rows};
+}
+function vRelayChoices(m,indices){
+ var rich=vTableDraw(m),src=(m&&m.ch)||[],fallback=(rich&&m.tableChoices)?(m.phoneCh||src):src;
+ var tables=(rich&&m.tableChoices&&Array.isArray(m.choiceTables))?[]:null,opts=[],i,idx,value;
+ for(i=0;i<indices.length&&opts.length<8;i++){
+  idx=indices[i];value=fallback[idx]===undefined?src[idx]:fallback[idx];
+  opts.push(sealMath(value===undefined?"":value).substring(0,200));
+  if(tables){tables.push(m.choiceTables[idx]||null);}
+ }
+ return {opts:opts,optTables:tables};
+}
 function vOpenQ(){
  if(!VOTE.ok||!current||!current[qidx]){return;}
  var m=current[qidx];
  var cold=state.noprops&&(m.kind==="qcm"||m.kind==="vf");
- var qt=sealMath(m.phoneQ||m.q);
+ var rq=vRelayQuestion(m),qt=rq.qtext;
+ VOTE.legacyTables=vNeedsTables(m)&&!VOTE.tables;
  var nch=0,labels=[],goodpos=-1,i;
  var pers=(m.kind==="qcm")&&!cold&&vPersOk(m);
  var free=(m.kind==="open")||cold;
  VOTE.pers=false;VOTE.free=false;VOTE.vp=false;
  if(pers){
-  vSend("qopen",{code:VOTE.code,q:qidx+1,pers:1,pool:m.pool.map(sealMath),nch:9,qtext:qt},function(j){
+  vSend("qopen",{code:VOTE.code,q:qidx+1,pers:1,pool:m.pool.map(sealMath),nch:9,qtext:qt,qhtml:rq.qhtml,qtable:rq.qtable},function(j){
    if(!j||!j.ok){VOTE.pers=false;vstatEl.textContent=(j&&j.err)||"Question non diffusée aux téléphones.";vApplyPers();return;}
    VOTE.pers=true;vApplyPers();
    vstatEl.textContent="9 propositions différentes par élève : ils répondent sur leur téléphone.";
@@ -2593,7 +2620,7 @@ function vOpenQ(){
     var vp=buildVpool(m);
     if(vp){
      sent=true;
-     vSend("qopen",{code:VOTE.code,q:qidx+1,free:1,vpool:vp,hint:m.vhint||"Ta réponse"},function(j){
+     vSend("qopen",{code:VOTE.code,q:qidx+1,free:1,vpool:vp,hint:m.vhint||"Ta réponse",qhtml:rq.qhtml,qtable:rq.qtable},function(j){
       if(!j||!j.ok){vstatEl.textContent=(j&&j.err)||"Question non diffusée aux téléphones.";return;}
       VOTE.free=true;VOTE.vp=true;vApplyPers();
       vstatEl.textContent="Valeurs personnelles par téléphone"+(m.lvlLab?" · "+m.lvlLab:"")+" : chaque élève a ses propres nombres, la difficulté est la même pour tous.";
@@ -2605,7 +2632,7 @@ function vOpenQ(){
    }
   }
   if(!sent){
-   vSend("qopen",{code:VOTE.code,q:qidx+1,free:1,qtext:qt,ansexp:ax,hint:hint},function(j){
+   vSend("qopen",{code:VOTE.code,q:qidx+1,free:1,qtext:qt,ansexp:ax,hint:hint,qhtml:rq.qhtml,qtable:rq.qtable},function(j){
     if(!j||!j.ok){vstatEl.textContent=(j&&j.err)||"Question non diffusée aux téléphones.";return;}
     VOTE.free=true;vApplyPers();
     vstatEl.textContent="Réponse libre sur les téléphones : chaque élève saisit sa valeur ou son texte.";
@@ -2616,10 +2643,18 @@ function vOpenQ(){
   }
   return;
  }
- var nch2=choicesEl.children.length;
- for(i=0;i<nch2;i++){labels.push(m.kind==="vf"?m.ch[i]:String.fromCharCode(65+i));}
+ var nch2=choicesEl.children.length,ids=[],structured=typeof m.tabMode==="number",rc=null;
+ for(i=0;i<nch2;i++){
+  var idx=parseInt(choicesEl.children[i].getAttribute("data-idx"),10);if(isNaN(idx)){idx=i;}
+  ids.push(idx);labels.push(m.kind==="vf"?m.ch[i]:String.fromCharCode(65+i));
+ }
  for(i=0;i<nch2;i++){if(choicesEl.children[i].getAttribute("data-good")==="1"){goodpos=i;}}
- vSend("qopen",{code:VOTE.code,q:qidx+1,nch:nch2,labels:labels,goodpos:goodpos,qtext:qt},function(j){
+ var payload={code:VOTE.code,q:qidx+1,nch:nch2,labels:labels,goodpos:goodpos,qtext:qt,qhtml:rq.qhtml,qtable:rq.qtable};
+ if(structured){
+  rc=vRelayChoices(m,ids);payload.labels=rc.opts.map(function(x){return String(x).substring(0,40);});
+  payload.opts=rc.opts;payload.optTables=rc.optTables;
+ }
+ vSend("qopen",payload,function(j){
   if(!j||!j.ok){vstatEl.textContent=(j&&j.err)||"Question non diffusée aux téléphones.";return;}
   vStopPoll();
   VOTE.poll=setInterval(vPoll,2000);
@@ -2717,6 +2752,7 @@ function startSeries(){
  var items=buildSeriesItems();
  if(!items.length){current=saved;vstatEl.textContent="Sélection à auto-évaluer : les questions s'affichent au tableau.";startQuiz();return;}
  vstatEl.textContent="Lancement du quiz sur les téléphones…";
+ VOTE.legacyTables=!VOTE.tables&&current.some(vNeedsTables);
  vSend("qseries",{code:VOTE.code,items:items,dur:state.dur},function(j){
   if(!j||!j.ok){
    vstatEl.textContent=(j&&j.err)||"Mode série indisponible : les questions s'affichent au tableau.";
@@ -2734,27 +2770,28 @@ function buildSeriesItems(){
  for(var i=0;i<current.length;i++){
   var m=current[i];
   var cold=state.noprops&&(m.kind==="qcm"||m.kind==="vf");
-  var qt=sealMath(m.phoneQ||m.q).substring(0,900);
+  var rq=vRelayQuestion(m),qt=rq.qtext;
   if(m.kind==="open"&&m.genFn&&m.tpl){
    var vp=buildVpool(m);
    if(vp){items.push({k:"vp",vp:vp,hint:(m.vhint||"Ta réponse").substring(0,40),lvl:(m.lvlLab||"").substring(0,40)});continue;}
-   items.push({k:"free",qtext:qt,ansexp:linFr(m.ans||"").substring(0,80),hint:(m.vhint||"Ta réponse").substring(0,40),lvl:(m.lvlLab||"").substring(0,40)});
+   items.push({k:"free",qtext:qt,qhtml:rq.qhtml,qtable:rq.qtable,ansexp:linFr(m.ans||"").substring(0,80),hint:(m.vhint||"Ta réponse").substring(0,40),lvl:(m.lvlLab||"").substring(0,40)});
    continue;
   }
   if(m.kind==="open"){
-   items.push({k:"free",qtext:qt,ansexp:linFr(m.ans||"").substring(0,80),hint:"Ta réponse",lvl:(m.lvlLab||"").substring(0,40)});
+   items.push({k:"free",qtext:qt,qhtml:rq.qhtml,qtable:rq.qtable,ansexp:linFr(m.ans||"").substring(0,80),hint:"Ta réponse",lvl:(m.lvlLab||"").substring(0,40)});
    continue;
   }
   if(m.kind==="qcm"&&!cold&&vPersOk(m)){
-   items.push({k:"pers",qtext:qt,pool:m.pool.map(function(x){return sealMath(x).substring(0,200);}),hint:"",lvl:""});
+   items.push({k:"pers",qtext:qt,qhtml:rq.qhtml,qtable:rq.qtable,pool:m.pool.map(function(x){return sealMath(x).substring(0,200);}),hint:"",lvl:""});
    continue;
   }
   if(m.kind==="qcm"||m.kind==="vf"){
-   var opts=((m.tableChoices?(m.phoneCh||m.ch):m.ch)||[]).slice(0,8).map(function(x){return sealMath(x).substring(0,200);});
-   items.push({k:"labels",qtext:qt,opts:opts,goodpos:m.ok,hint:"",lvl:""});
+   var ids=[],j,rc;for(j=0;j<(m.ch||[]).length&&ids.length<8;j++){ids.push(j);}
+   rc=vRelayChoices(m,ids);
+   items.push({k:"labels",qtext:qt,qhtml:rq.qhtml,qtable:rq.qtable,opts:rc.opts,optTables:rc.optTables,goodpos:m.ok,hint:"",lvl:""});
    continue;
   }
-  items.push({k:"free",qtext:qt,ansexp:"",hint:"Ta réponse",lvl:""});
+  items.push({k:"free",qtext:qt,qhtml:rq.qhtml,qtable:rq.qtable,ansexp:"",hint:"Ta réponse",lvl:""});
  }
  return items;
 }

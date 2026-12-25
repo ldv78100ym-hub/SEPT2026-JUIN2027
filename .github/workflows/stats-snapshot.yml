@@ -26,10 +26,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Lecture des compteurs CountAPI et génération de l'instantané
-        run: python3 .github/workflows/stats_snapshot.py ${{ inputs.full && '--full' || '' }}
-      - name: Commit et push
+        id: snap
+        continue-on-error: true
+        run: python3 .github/workflows/stats_snapshot.py ${{ inputs.full && '--full' || '' }} > stats-snapshot-log.txt 2>&1
+      - name: Commit et push (instantané + journal, même en cas d'échec)
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add stats-snapshot.json
+          git add -A
           git diff --cached --quiet && echo "Rien a faire" || (git commit -m "Instantané stats CountAPI du $(date -u +%Y-%m-%dT%H:%M:%SZ)" && git push)
+      - name: Échec si la génération a échoué
+        if: steps.snap.outcome == 'failure'
+        run: |
+          cat stats-snapshot-log.txt
+          exit 1

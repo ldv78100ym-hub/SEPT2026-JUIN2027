@@ -264,6 +264,15 @@ def main():
     full = '--full' in sys.argv
     today = datetime.datetime.now(datetime.timezone.utc).date()
     doc_ids = load_doc_ids()
+    print('%d documents dans le référentiel.' % len(doc_ids))
+    probe = [K('GLOBAL', 'total'), K('D00'), K(doc_ids[0], 'total')]
+    vals, fails = fetch_many(probe)
+    print('Sonde CountAPI : %d/%d lectures réussies.' % (len(vals), len(probe)))
+    for k, e in fails.items():
+        print('    %s -> %s' % (k, e))
+    if not vals:
+        print('CountAPI injoignable depuis GitHub Actions : arrêt immédiat.')
+        sys.exit(1)
     prev = None
     if os.path.exists(OUT) and not full:
         try:

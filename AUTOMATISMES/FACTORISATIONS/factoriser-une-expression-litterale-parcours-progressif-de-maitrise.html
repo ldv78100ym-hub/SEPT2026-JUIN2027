@@ -165,6 +165,9 @@
 .bm-bar span{display:block;height:100%;background:linear-gradient(90deg,#2e63c9,#1a9e5c)}
 .bm-det{font-size:.78rem;color:#5b6b88}
 .bm-note{font-size:.85rem;background:#fffbe8;border:1px solid #e8d48a;border-radius:12px;padding:12px 14px;margin-top:12px}
+.cert-note{margin-top:18px;background:rgba(255,255,255,.95);color:#14532d;border-radius:14px;padding:14px 18px;display:inline-block;text-align:center;max-width:100%}
+.cert-note .cn-title{font-size:1.25rem;font-weight:800;color:#0f5132}
+.cert-note .cn-det{font-size:.82rem;color:#3c4a66;margin-top:6px;line-height:1.5}
 </style>
 <style id="fitMobile">
 @media (max-width:600px){header p{font-size:.95rem}.layout{padding:0 10px}table{font-size:.85rem}th,td{padding:6px 8px}}
@@ -602,13 +605,14 @@
   <div class="medal">🏆</div>
   <h2>Certificat de maîtrise totale</h2>
   <p id="cert-txt">Les 8 paliers sont validés, révisions surprises comprises : facteur commun apparent et caché, groupement, différence de carrés, carrés parfaits, cas composés, méthode générale et clés du raisonnement. La vis sans fin reste disponible pour ancrer durablement chaque notion. La factorisation d'une expression littérale n'a plus aucun secret pour toi.</p>
+  <div id="cert-note"></div>
 </section>
 
 <div class="announce" id="announce"></div>
 <footer>
   
   <br>Factoriser une expression littérale • Niveau Première • Parcours progressif de maîtrise
-  <br>Version 9 • mise à jour le 12/12/2026 à 17:40 (heure de Paris)
+  <br>Version 10 • mise à jour le 25/12/2026 à 12:32 (heure de Paris)
 </footer>
   </main>
 </div>
@@ -1680,6 +1684,9 @@ function persist(){
 }
 function solvedCount(zid){return (sessions[zid]||[]).filter((_,i)=>solved[zid+"-"+i]).length;}
 function zoneComplete(zid){return !!sessions[zid]&&solvedCount(zid)===sessions[zid].length;}
+/* parcours terminé : les 8 paliers sont validés et aucune révision surprise n'est en cours.
+   À l'issue du travail, la note estimée devient la NOTE GLOBALE sur 20 du rapport élève. */
+function parcoursTermine(){return state.validated>=LEVELS.length&&!state.surprise.active;}
 function identityConfirmed(){
   return !!(state.identity&&String(state.identity.nom||"").trim()&&String(state.identity.prenoms||"").trim()&&String(state.identity.classe||"").trim());
 }
@@ -2168,6 +2175,7 @@ function refresh(){
   const cert=document.getElementById("cert");
   if(cert)cert.style.display=(validated===LEVELS.length&&!sur)?"block":"none";
   buildMenu(validated,sur);
+  if(typeof majNoteCert==="function")majNoteCert();
   persist();
 }
 
@@ -2219,7 +2227,7 @@ function buildMenu(validated,sur){
   item("🏆 Certificat de maîtrise",validated===LEVELS.length&&!sur,()=>scrollToEl("cert"));
   grp("🎴 Mémorisation et notation");
   item("🎴 Flashcards",true,()=>openFlash(),' <span class="st">'+(typeof flashBadge==="function"?flashBadge():"prêtes")+'</span>');
-  item("📊 Barème sur 20",true,()=>openBareme(),' <span class="st">'+(typeof noteTxt==="function"?noteTxt():"notation")+'</span>');
+  item(parcoursTermine()?"🎓 Note globale sur 20":"📊 Barème sur 20",true,()=>openBareme(),' <span class="st">'+(typeof noteTxt==="function"?noteTxt():"notation")+'</span>');
 }
 
 function toast(msg){
@@ -2385,7 +2393,7 @@ function bilanPDF(){
   const doneQ=LEVELS.reduce((s,id)=>s+solvedCount(id),0);
   const glob=Math.round(100*doneQ/totalQ);
   line1("Progression globale : "+glob+" %   -   Paliers validés : "+state.validated+"/"+LEVELS.length,11,true,"0.15 0.18 0.45");
-  line1("Note estimée (barème sur 20) : "+(typeof noteTxt==="function"?noteTxt():"--")+"   -   détail : menu 📊 Barème et dernières pages du bilan",10.5,true,"0.1 0.55 0.3");
+  line1((parcoursTermine()?"NOTE GLOBALE (parcours terminé) : ":"Note estimée (barème sur 20) : ")+(typeof noteTxt==="function"?noteTxt():"--")+"   -   détail : menu de notation et dernières pages du bilan",10.5,true,"0.1 0.55 0.3");
   ensure(10);rect(MG,y-5,PW-2*MG,1.2,"0.6 0.65 0.85");y-=14;
 
   const treated=LEVELS.slice(0,Math.max(1,Math.min(LEVELS.length,state.validated+1)));
@@ -2473,12 +2481,12 @@ function bilanPDF(){
       line1("Étalement : répartir le travail sur plusieurs jours rapporte des points (menu Barème).",9.5,false,"0.55 0.55 0.6");
     }
     y-=6;
-    line1("NOTE SUR 20 (BARÈME PROPRE AU DOCUMENT)",12,true,"0.15 0.18 0.45");
+    line1(parcoursTermine()?"NOTE GLOBALE SUR 20 (PARCOURS TERMINÉ)":"NOTE SUR 20 (BARÈME PROPRE AU DOCUMENT)",12,true,"0.15 0.18 0.45");
     const rows=[["A. Maîtrise des paliers",n.A,6],["B. Exercices du parcours",n.B,5],["C. Flashcards (mémorisation, fiabilité anti-hasard)",n.C,4],["D. Régularité de l'investissement",n.D,5]];
     rows.forEach(r=>{line1(r[0]+" : "+String(Math.round(r[1]*10)/10).replace(".",",")+" / "+r[2]+" points",10,false,"0.15 0.15 0.2",8);});
     ensure(14);
     rect(MG,y-16,PW-2*MG,16,"0.23 0.31 0.85");
-    txt("NOTE ESTIMÉE : "+String(Math.round(n.total*10)/10).replace(".",",")+" / 20",MG+8,y-11.5,11,true,"1 1 1");
+    txt((parcoursTermine()?"NOTE GLOBALE : ":"NOTE ESTIMÉE : ")+String(Math.round(n.total*10)/10).replace(".",",")+" / 20",MG+8,y-11.5,11,true,"1 1 1");
     y-=22;
     line1("Ce barème récompense l'investissement régulier et l'acquisition profonde : répartir le",9,false,"0.4 0.4 0.5");
     line1("travail sur plusieurs jours, réussir les exercices, mémoriser les sous-notions par les",9,false,"0.4 0.4 0.5");
@@ -2939,6 +2947,19 @@ function noteSur20(){
 }
 function fmt2(x){return String(Math.round(x*10)/10).replace(".",",");}
 function noteTxt(){return fmt2(noteSur20().total)+" / 20";}
+/* Note globale affichée sur le certificat final, à l'issue du travail sur les
+   factorisations : elle n'apparaît que lorsque les 8 paliers sont validés
+   (parcours terminé, aucune révision surprise en cours). */
+function majNoteCert(){
+  const box=document.getElementById("cert-note");
+  if(!box)return;
+  if(!parcoursTermine()){box.innerHTML="";return;}
+  const n=noteSur20();
+  box.className="cert-note";
+  box.innerHTML='<div class="cn-title">🎓 Note globale du parcours : '+fmt2(n.total)+' / 20</div>'+
+    '<div class="cn-det">Maîtrise des paliers : '+fmt2(n.A)+' / 6 · Exercices du parcours : '+fmt2(n.B)+' / 5 · Flashcards : '+fmt2(n.C)+' / 4 · Régularité : '+fmt2(n.D)+' / 5'+
+    '<br>Détail du barème : menu de notation et dernières pages du bilan PDF.</div>';
+}
 /* ---------- 4. Interface Flashcards ---------- */
 let flDeck=[],flPos=0,flSessOk=0,flSessN=0;
 const FLALL=FLASH.concat(CHK);
@@ -3078,7 +3099,7 @@ function openBareme(){
     ["D. Régularité de l\'investissement",5,n.D,
      "Jours actifs distincts ("+n.days.length+") : "+fmt2(n.d1)+" pts sur 3 (plafond à 7 jours) ; étalement du travail sur au moins deux semaines : "+fmt2(n.d2)+" pts sur 2."]
   ];
-  let html='<div class="bm-total">Note actuelle : <b>'+fmt2(n.total)+' / 20</b></div>';
+  let html='<div class="bm-total">'+(parcoursTermine()?'Note globale (parcours terminé)':'Note actuelle')+' : <b>'+fmt2(n.total)+' / 20</b></div>';
   rows.forEach(r=>{
     const pct=Math.round(100*r[2]/r[1]);
     html+='<div class="bm-row"><div class="bm-name">'+r[0]+' — '+fmt2(r[2])+' / '+r[1]+' pts</div>'+
@@ -3103,6 +3124,7 @@ try{
   reconnect();
 }catch(e){}
 try{buildMenu();}catch(e){}
+try{majNoteCert();}catch(e){}
 </script>
 <script>
 /* Suivi d'usage anonyme et invisible v4 (compteurs publics CountAPI, aucune donnee personnelle, aucune inscription).

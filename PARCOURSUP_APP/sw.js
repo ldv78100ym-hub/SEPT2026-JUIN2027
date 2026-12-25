@@ -1,6 +1,6 @@
-/* Service worker Parcoursup Orientation v1.1 : hors ligne pour les guides 🎓 */
+/* Service worker Parcoursup Orientation v1.2 : hors ligne pour les guides 🎓 */
 'use strict';
-var CACHE = 'parcoursup-app-v2';
+var CACHE = 'parcoursup-app-v3-public';
 var COQUILLE = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 var HORS_LIGNE = ['./DOCS/CALENDRIER_PARCOURSUP.html', './DOCS/REUSSIR_MES_VOEUX.html', './DOCS/LIENS_ORIENTATION.html'];
 

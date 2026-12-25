@@ -252,6 +252,7 @@ body.proj .vpanel{position:fixed;right:1.1rem;top:1.1rem;width:310px;z-index:40;
 .selectorCheck input{width:19px;height:19px;margin:2px 0 0;accent-color:#0ea5e9;flex:none;cursor:pointer}
 .selectorCheck span{flex:1;min-width:0}
 .selectorCheck small{display:block;color:#55607a;margin-top:3px;font-size:12px}
+.selectorGroupTitle{grid-column:1/-1;margin:10px 2px 2px;padding:5px 8px;border-radius:8px;background:#eaf2fb;color:#25314a;font-size:13px;line-height:1.35}
 #chips.selectorGrid{max-height:46vh;overflow:auto;padding:3px}
 #selSummary{font-weight:650;color:#3a455a;margin:10px 0 4px}
 #selError{color:#c0392b;font-weight:650;min-height:1.4em;margin:6px 0}
@@ -934,6 +935,9 @@ var QZFN_MAP={
   "cpge-ana":{families:["affine","quad","cubic","exp","expE","log","ln","trig"],roles:["f","deriv","prim"]}
  }
 };
+
+QZFN_MAP["fprem-g"]=QZFN_MAP.fprem;
+QZFN_MAP["fterm-l"]=QZFN_MAP.stl;
 
 var DATA={
 "1sti2d":{label:"1re STI2D",sub:"tronc commun",ic:"⚙️",chapters:[
@@ -2061,7 +2065,7 @@ function bkPublicPath(rp,path){
  if(BK_RX_BANK.test(path)){return true;}
  return rp.id==="SEPT2026-JUIN2027"&&BK_RX_FC.test(path);
 }
-var BK_LS="qizz_bk1_",BK_TS="qizz_bkts",BK_PROV="qizz_bkprov";
+var BK_LS="qizz_bk1_",BK_TS="qizz_bkts",BK_PROV="qizz_bkprov",BK_FC_VERSION=2;
 var BK={busy:false,banks:[],prov:"both",last:0,msg:""};
 QZF.install(DATA,QZFN_MAP);
 var DATA0=DATA;
@@ -2254,53 +2258,111 @@ function bkGenPick(genSrc,key){
 /* ===== Conversion flashcards -> classes QIZZ ===== */
 function fcSlug(s){ return String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,24)||"c"; }
 function fcLvId(lv){
- var s=String(lv).toLowerCase();
+ var s=String(lv).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
  if(s.indexOf("compl")>=0){return "fcomp";}
  if(s.indexOf("expert")>=0){return "fexp";}
- if(s.indexOf("post")>=0){return "fpost";}
+ if(s.indexOf("post")>=0||s.indexOf("cpge")>=0||s.indexOf("bts")>=0){return "fpost";}
  if(s.indexOf("seconde")>=0){return "fsec";}
- if(s.indexOf("premi")>=0){return "fprem";}
- if(s.indexOf("terminale")>=0||s.indexOf("tale")>=0){return "fterm";}
+ if(s.indexOf("premi")>=0||s.indexOf("1re")>=0||s.indexOf("1ere")>=0){return "fprem";}
+ if(s.indexOf("terminale")>=0||s.indexOf("tale")>=0||s.indexOf("tle")>=0){return "fterm";}
  return "fdiv";
 }
-var FC_CLS={fsec:{label:"Seconde",ic:"\ud83d\udcd8"},fprem:{label:"Premi\u00e8re",ic:"\ud83d\udcd5"},fterm:{label:"Terminale",ic:"\ud83d\udcd7"},fcomp:{label:"Tle Maths compl\u00e9mentaires",ic:"\ud83e\udde0"},fexp:{label:"Tle Maths expertes",ic:"\ud83e\udde9"},fpost:{label:"BTS \u00b7 CPGE",ic:"\ud83c\udf93"},fdiv:{label:"Tous niveaux",ic:"\ud83d\udcd4"}};
+var FC_CLS={
+ fsec:{label:"Seconde",ic:"🎓",group:"Seconde",track:""},
+ "fprem-g":{label:"Première Générale",ic:"🎓",group:"Première",track:"G"},
+ "fprem-i":{label:"Première STI2D",ic:"⚙️",group:"Première",track:"I"},
+ "fprem-l":{label:"Première STL",ic:"🧪",group:"Première",track:"L"},
+ "fterm-g":{label:"Terminale Générale",ic:"🎓",group:"Terminale",track:"G"},
+ "fterm-i":{label:"Terminale STI2D",ic:"⚙️",group:"Terminale",track:"I"},
+ "fterm-l":{label:"Terminale STL",ic:"🧪",group:"Terminale",track:"L"},
+ fcomp:{label:"Tle Maths complémentaires",ic:"🧠",group:"Terminale",track:"G"},
+ fexp:{label:"Tle Maths expertes",ic:"🧩",group:"Terminale",track:"G"},
+ fpost:{label:"BTS · CPGE",ic:"🎓",group:"Post-bac",track:""},
+ fdiv:{label:"Tous niveaux",ic:"📔",group:"Autres niveaux",track:""}
+};
+function fcTrackList(f){
+ var s=String(f||"X").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""),flags={G:false,I:false,L:false};
+ if(s.indexOf("GEN")>=0){flags.G=true;}
+ if(s.indexOf("STI2D")>=0||s.indexOf("PCM")>=0){flags.I=true;}
+ if(s.indexOf("STL")>=0){flags.L=true;}
+ ["G","I","L"].forEach(function(t){if(s.indexOf(t)>=0){flags[t]=true;}});
+ var out=["G","I","L"].filter(function(t){return flags[t];});
+ return out.length?out:["G","I","L"];
+}
+function fcClassId(base,track){ return base+"-"+String(track||"G").toLowerCase(); }
+function bkClassGroup(id,cls){
+ if(cls&&cls.group){return cls.group;}
+ var s=(String(id||"")+" "+String(cls&&cls.label||"")+" "+String(cls&&cls.sub||"")).toLowerCase();
+ if(id==="fsec"||s.indexOf("seconde")>=0){return "Seconde";}
+ if(id==="fpost"||id==="cpge"||s.indexOf("post-bac")>=0||s.indexOf("cpge")>=0||s.indexOf("bts")>=0){return "Post-bac";}
+ if(id.indexOf("fprem")===0||id.indexOf("1sti2d")===0||s.indexOf("premi")>=0||s.indexOf("1re")>=0||s.indexOf("1ère")>=0){return "Première";}
+ if(id.indexOf("fterm")===0||id.indexOf("tsti2d")===0||id==="fcomp"||id==="fexp"||id==="stl"||s.indexOf("terminale")>=0||s.indexOf("tle")>=0){return "Terminale";}
+ return "Autres niveaux";
+}
+function bkClassTrack(id,cls){
+ if(cls&&cls.track){return cls.track;}
+ if(id==="fprem-g"||id==="fterm-g"){return "G";}
+ if(id==="fprem-i"||id==="fterm-i"||id.indexOf("1sti2d")===0||id.indexOf("tsti2d")===0){return "I";}
+ if(id==="fprem-l"||id==="fterm-l"||id==="stl"){return "L";}
+ return "";
+}
+function fcAddCard(classes,cid,chp,card,j,genSrc){
+ var meta=FC_CLS[cid]||{label:"Tous niveaux",ic:"📔",group:"Autres niveaux",track:""};
+ if(!classes[cid]){classes[cid]={label:meta.label,sub:"flashcards",ic:meta.ic,group:meta.group,track:meta.track,chapters:[]};}
+ var cls=classes[cid],ch=null,k;
+ for(k=0;k<cls.chapters.length;k++){if(cls.chapters[k].id===fcSlug(chp.n)){ch=cls.chapters[k];break;}}
+ if(!ch){ch={id:fcSlug(chp.n),name:chp.n,ic:chp.ic||"🗂"};ch.qs=[];cls.chapters.push(ch);}
+ if(!Array.isArray(card)||card.length<2){return;}
+ var q=String(card[0]),a=String(card[1]===undefined||card[1]===null?"":card[1]);
+ var gsrc=bkGenPick(genSrc,chp.n+"_"+j);
+ if(q.indexOf("[[")>=0||a.indexOf("[[")>=0){ch.qs.push({t:"D",kind:"self",ph:1,raw:q,rawa:a,gsrc:gsrc||null});}
+ else{ch.qs.push({t:"D",kind:"self",q:q,ans:a,ex:""});}
+}
 function bkConvertFlash(text,prov){
  var chSrc=bkLit(text,"CH"),genSrc=bkLit(text,"GEN");
  if(!chSrc){return null;}
  var CH=null;
  try{ CH=(new Function("return ("+chSrc+")"))(); }catch(e){ return null; }
  if(!Array.isArray(CH)||!CH.length){return null;}
- var classes={},i,j,k;
+ var classes={},i,j;
  for(i=0;i<CH.length;i++){
   var chp=CH[i];
   if(!chp||!chp.n||!Array.isArray(chp.c)){continue;}
-  var lvs=Array.isArray(chp.lv)?chp.lv:[chp.lv];
-  var seen={},cls;
-  for(k=0;k<lvs.length;k++){
-   var cid=fcLvId(lvs[k]);
-   if(seen[cid]){continue;}
-   seen[cid]=1;
-   cls=classes[cid];
-   if(!cls){ cls={label:(FC_CLS[cid]&&FC_CLS[cid].label)||"Tous niveaux",sub:"flashcards",ic:(FC_CLS[cid]&&FC_CLS[cid].ic)||"\ud83d\udcd4",chapters:[]}; classes[cid]=cls; }
-   var qs=[];
-   for(j=0;j<chp.c.length;j++){
-    var card=chp.c[j];
-    if(!Array.isArray(card)||card.length<2){continue;}
-    var q=String(card[0]),a=String(card[1]);
-    var gsrc=bkGenPick(genSrc,chp.n+"_"+j);
-    if(q.indexOf("[[")>=0||a.indexOf("[[")>=0){ qs.push({t:"D",kind:"self",ph:1,raw:q,rawa:a,gsrc:gsrc||null}); }
-    else{ qs.push({t:"D",kind:"self",q:q,ans:a,ex:""}); }
+  for(j=0;j<chp.c.length;j++){
+   var card=chp.c[j];
+   if(!Array.isArray(card)||card.length<2){continue;}
+   var lv=card[2]||chp.lv||"",lvs=Array.isArray(lv)?lv:[lv];
+   var tracks=fcTrackList(card[3]||chp.f||"X"),gsrc=bkGenPick(genSrc,chp.n+"_"+j),k,t;
+   for(k=0;k<lvs.length;k++){
+    if(!lvs[k]){continue;}
+    var base=fcLvId(lvs[k]);
+    if(base==="fprem"||base==="fterm"){
+     for(t=0;t<tracks.length;t++){fcAddCard(classes,fcClassId(base,tracks[t]),chp,card,j,genSrc);}
+    }else{fcAddCard(classes,base,chp,card,j,genSrc);}
    }
-   cls.chapters.push({id:fcSlug(chp.n),name:chp.n,ic:chp.ic||"\ud83d\uddc2",qs:qs});
   }
  }
  return {classes:classes};
 }
+function bkNormalizeBankClasses(classes){
+ var out={},map={fprem:"fprem-g",fterm:"fterm-g",stl:"fterm-l"};
+ Object.keys(classes||{}).forEach(function(oldId){
+  var cid=map[oldId]||oldId,src=classes[oldId]||{},copy={},k;
+  for(k in src){if(Object.prototype.hasOwnProperty.call(src,k)){copy[k]=src[k];}}
+  var meta=FC_CLS[cid];
+  if(meta&&cid!==oldId){copy.label=meta.label;copy.ic=meta.ic;copy.group=meta.group;copy.track=meta.track;}
+  if(!copy.group){copy.group=bkClassGroup(cid,copy);}
+  if(!copy.track){copy.track=bkClassTrack(cid,copy);}
+  if(out[cid]){out[cid].chapters=(out[cid].chapters||[]).concat(copy.chapters||[]);}
+  else{out[cid]=copy;}
+ });
+ return out;
+}
 function bkEvalBank(src){
  try{ var o=(new Function(src+";\nreturn (typeof QIZZ_BANK!==\"undefined\")?QIZZ_BANK:null;"))();
   if(!o||typeof o!=="object"){return null;}
-  if(o.classes&&typeof o.classes==="object"){return {classes:o.classes};}
-  if(Array.isArray(o.chapters)){return {classes:{bkauto:{label:o.nom||"Banque",sub:"banque",ic:"\ud83d\udcda",chapters:o.chapters}}};}
+  if(o.classes&&typeof o.classes==="object"){return {classes:bkNormalizeBankClasses(o.classes)};}
+  if(Array.isArray(o.chapters)){return {classes:{bkauto:{label:o.nom||"Banque",sub:"banque",ic:"📚",group:"Autres niveaux",track:"",chapters:o.chapters}}};}
   return null; }catch(e){ return null; }
 }
 /* ===== Dcouverte GitHub ===== */
@@ -2339,13 +2401,14 @@ function bkCacheSet(repo,path,val){
 function bkLoadFile(rp,f){
  if(!bkPublicPath(rp,f.path)){return Promise.resolve(0);}
  var cached=bkCacheGet(rp.id,f.path);
- if(cached&&f.sha&&cached.sha===f.sha){ return Promise.resolve(1); }
+ var isFc=BK_RX_FC.test(f.path);
+ if(cached&&f.sha&&cached.sha===f.sha&&(!isFc||cached.fcVersion===BK_FC_VERSION)){ return Promise.resolve(1); }
  return bkFetchTxt2(rp.id,f.path).then(function(src){
   if(!src){return 0;}
   if(BK_RX_FC.test(f.path)){
    var conv=bkConvertFlash(src,rp.id);
    if(!conv||!Object.keys(conv.classes).length){return 0;}
-   bkCacheSet(rp.id,f.path,{sha:f.sha||null,prov:rp.id,k:"fc",cls:conv.classes});
+   bkCacheSet(rp.id,f.path,{sha:f.sha||null,prov:rp.id,k:"fc",fcVersion:BK_FC_VERSION,cls:conv.classes});
   }else{
    if(!bkEvalBank(src)){return 0;}
    bkCacheSet(rp.id,f.path,{sha:f.sha||null,prov:rp.id,k:"js",src:src});
@@ -2364,7 +2427,10 @@ function bkFromCache(){
   v=null;
   try{ v=JSON.parse(localStorage.getItem(key)); }catch(e){}
   if(!v){continue;}
-  if(v.k==="fc"){ banks.push({prov:v.prov,classes:v.cls}); }
+  if(v.k==="fc"){
+   if(v.fcVersion!==BK_FC_VERSION){try{localStorage.removeItem(key);}catch(e){}continue;}
+   banks.push({prov:v.prov,classes:v.cls});
+  }
   else if(v.k==="js"){ var b=bkEvalBank(v.src); if(b){banks.push({prov:v.prov,classes:b.classes});} }
  }
  return banks;
@@ -2380,7 +2446,7 @@ function bkQKey(q){
 }
 function bkMergeClass(nd,cid,cls){
  var t=nd[cid],i,j,ex;
- if(!t||typeof t!=="object"){ t={label:cls.label||cid,sub:cls.sub||"",ic:cls.ic||"\ud83d\udcda",chapters:[]}; nd[cid]=t; }
+ if(!t||typeof t!=="object"){ t={label:cls.label||cid,sub:cls.sub||"",ic:cls.ic||"\ud83d\udcda",group:cls.group||bkClassGroup(cid,cls),track:cls.track||bkClassTrack(cid,cls),chapters:[]}; nd[cid]=t; }
  if(cls.label&&!nd[cid]){nd[cid].label=cls.label;}
  (cls.chapters||[]).forEach(function(c){
   ex=null;
@@ -2488,7 +2554,7 @@ function bkInit(){
 </script>
 <script>
 "use strict";
-var APP_VERSION="3.27",APP_UPDATED="25/12/2026";
+var APP_VERSION="3.28",APP_UPDATED="25/12/2026";
 var daV=document.getElementById("daVer");if(daV){daV.textContent="QIZZ Vers-Élèves "+APP_VERSION+" · mise à jour du "+APP_UPDATED;}
 /* ===== Notation locale (port du correcteur du relais) =====
    2 = juste ; 1 = juste avec pénalité d'écriture ; 0 = faux. */
@@ -3231,11 +3297,55 @@ if(location.protocol==="https:"&&("serviceWorker" in navigator)){navigator.servi
   function esc(value) {
     return String(value === undefined || value === null ? "" : value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
+  function expandLegacyClassId(id) {
+    if (id === "fprem") { return ["fprem-g", "fprem-i", "fprem-l"]; }
+    if (id === "fterm") { return ["fterm-g", "fterm-i", "fterm-l"]; }
+    if (id === "stl") { return ["fterm-l"]; }
+    return [id];
+  }
+  function migrateLegacySelection() {
+    var levels = [], notions = [];
+    (root.state.levels || []).forEach(function (id) {
+      expandLegacyClassId(id).forEach(function (target) { if (levels.indexOf(target) < 0) { levels.push(target); } });
+    });
+    (root.state.notions || []).forEach(function (key) {
+      var parts = String(key).split("::"), targets = expandLegacyClassId(parts[0]);
+      targets.forEach(function (target) {
+        var migrated = target + (parts.length > 1 ? "::" + parts.slice(1).join("::") : "");
+        if (notions.indexOf(migrated) < 0) { notions.push(migrated); }
+      });
+    });
+    root.state.levels = levels;
+    root.state.notions = notions;
+    var current = expandLegacyClassId(root.state.cls);
+    root.state.cls = current[0];
+  }
+  function classGroup(id) {
+    var cls = root.DATA[id] || {};
+    if (typeof root.bkClassGroup === "function") { return root.bkClassGroup(id, cls); }
+    return cls.group || "Autres niveaux";
+  }
+  function classTrackRank(id) {
+    var cls = root.DATA[id] || {}, track = typeof root.bkClassTrack === "function" ? root.bkClassTrack(id, cls) : (cls.track || "");
+    return track === "G" ? 0 : track === "I" ? 1 : track === "L" ? 2 : 3;
+  }
+  function compareClasses(a, b) {
+    var order = { "Seconde": 0, "Première": 1, "Terminale": 2, "Post-bac": 3, "Autres niveaux": 4 };
+    var ga = order[classGroup(a)], gb = order[classGroup(b)];
+    if (ga === undefined) { ga = 4; } if (gb === undefined) { gb = 4; }
+    if (ga !== gb) { return ga - gb; }
+    var ta = classTrackRank(a), tb = classTrackRank(b);
+    if (ta !== tb) { return ta - tb; }
+    var la = (root.DATA[a] && root.DATA[a].label) || a, lb = (root.DATA[b] && root.DATA[b].label) || b;
+    return String(la).localeCompare(String(lb), "fr");
+  }
   function classIds() {
+    migrateLegacySelection();
     var ids = Object.keys(root.DATA).filter(function (id) {
       var cls = root.DATA[id];
       return cls && Array.isArray(cls.chapters) && cls.chapters.length;
     });
+    ids.sort(compareClasses);
     root.CLASS_IDS = ids;
     return ids;
   }
@@ -3297,9 +3407,10 @@ if(location.protocol==="https:"&&("serviceWorker" in navigator)){navigator.servi
     selSummary.textContent = levels + " niveau" + (levels > 1 ? "x" : "") + " · " + notions + " notion" + (notions > 1 ? "s" : "") + " cochée" + (notions > 1 ? "s" : "") + " · " + quiz + " quiz · " + flash + " flashcards";
   }
   function renderTabs() {
-    var h = "";
+    var h = "", lastGroup = "";
     classIds().forEach(function (id) {
-      var cls = root.DATA[id], checked = (root.state.levels || []).indexOf(id) >= 0;
+      var cls = root.DATA[id], checked = (root.state.levels || []).indexOf(id) >= 0, group = classGroup(id);
+      if (group !== lastGroup) { h += '<h3 class="selectorGroupTitle">' + esc(group) + '</h3>'; lastGroup = group; }
       h += '<label class="selectorCheck"><input type="checkbox" data-level="' + esc(id) + '"' + (checked ? " checked" : "") + '><span>' + esc(cls.ic || "") + " " + esc(classLabel(cls)) + "<small>" + cls.chapters.length + " notion" + (cls.chapters.length > 1 ? "s" : "") + "</small></span></label>";
     });
     tabsEl.innerHTML = h || '<p class="tirage">Aucun niveau disponible. Actualisez les banques de questions.</p>';
@@ -3316,9 +3427,14 @@ if(location.protocol==="https:"&&("serviceWorker" in navigator)){navigator.servi
     updateSelectionSummary();
   }
   function pruneNotions() {
-    var valid = {};
+    var valid = {}, selectedLevels = root.state.levels || [];
     availableChapters().forEach(function (entry) { valid[entry.key] = true; });
-    root.state.notions = (root.state.notions || []).filter(function (key) { return valid[key]; });
+    root.state.notions = (root.state.notions || []).filter(function (key) {
+      var clsId = String(key).split("::")[0], cls = root.DATA[clsId];
+      if (selectedLevels.indexOf(clsId) < 0) { return false; }
+      if (!cls || !Array.isArray(cls.chapters)) { return true; }
+      return !!valid[key];
+    });
   }
   function toggle(list, value, checked) {
     var out = list.slice(), index = out.indexOf(value);
@@ -4703,7 +4819,7 @@ if(location.protocol==="https:"&&("serviceWorker" in navigator)){navigator.servi
 
 (function (root) {
   "use strict";
-  root.QERR.configure({ endpoint: "https://script.google.com/macros/s/AKfycbxGF_dFGSV9VIzFesmTxTj5wkKkk-S4xK8ED1_5og6TqL0G9PiV51FMzk0Ez3K0Q9Ly_Q/exec", app: { id: "qizz-eleve", name: "QIZZ élève", version: root.APP_VERSION || "3.27" } });
+  root.QERR.configure({ endpoint: "https://script.google.com/macros/s/AKfycbxGF_dFGSV9VIzFesmTxTj5wkKkk-S4xK8ED1_5og6TqL0G9PiV51FMzk0Ez3K0Q9Ly_Q/exec", app: { id: "qizz-eleve", name: "QIZZ élève", version: root.APP_VERSION || "3.28" } });
   function provider() {
     var m = root.current && root.current[root.qidx];
     if (!m) { return { context: { app: {}, question: { id: "aucune-question", text: "Aucune question active" } }, element: root.document.getElementById("qbody"), summary: "Aucune question active" }; }

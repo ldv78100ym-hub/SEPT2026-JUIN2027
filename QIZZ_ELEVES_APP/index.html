@@ -354,7 +354,7 @@ body.qerr-modal-open{overflow:hidden!important;}
 <h2>📚 Banques de questions</h2>
 <p id="bkstat" class="tirage">Chargement des banques GitHub…</p>
 <div id="bkprov"></div>
-<p class="tirage">Provenance : dépôts GitHub SEPT2025-JUIN2026 et SEPT2026-JUIN2027 (dossiers QIZZ_BANQUES et fichiers FLASHCARDS). Synchronisation automatique à l'ouverture, cache local pour le hors-ligne.</p>
+<p class="tirage">Provenance : uniquement les banques publiques QIZZ_BANQUES et le fichier Flashcards public explicitement vérifié. Synchronisation automatique à l'ouverture, cache local filtré pour le hors-ligne.</p>
 <button type="button" id="bkrefresh" class="minibtn">🔄 Actualiser les banques</button>
 </section>
 <section id="quiz" class="card" style="display:none" aria-live="polite">
@@ -2033,8 +2033,13 @@ var DATA={
    Chaque banque est étiquetée de sa provenance (2025-2026 ou 2026-2027),
    filtrable, mise en cache locale (localStorage) pour le hors-ligne. */
 var QIZZ_REPOS=[{id:"SEPT2025-JUIN2026",lab:"2025-2026"},{id:"SEPT2026-JUIN2027",lab:"2026-2027"}];
-var BK_RX_BANK=/(^|\/)QIZZ_BANQUES\/[^\/]+\.js$/i;
-var BK_RX_FC=/(^|\/)FLASHCARDS[^\/]*\.html$/i;
+var BK_RX_BANK=/^QIZZ_BANQUES\/[^\/]+\.js$/i;
+var BK_RX_FC=/^FLASHCARDS_MATHS_TOUTES_LES_NOTIONS\.html$/i;
+function bkPublicPath(rp,path){
+ if(!rp||typeof path!=="string"){return false;}
+ if(BK_RX_BANK.test(path)){return true;}
+ return rp.id==="SEPT2026-JUIN2027"&&BK_RX_FC.test(path);
+}
 var BK_LS="qizz_bk1_",BK_TS="qizz_bkts",BK_PROV="qizz_bkprov";
 var BK={busy:false,banks:[],prov:"both",last:0,msg:""};
 QZF.install(DATA,QZFN_MAP);
@@ -2311,6 +2316,7 @@ function bkCacheSet(repo,path,val){
  try{ localStorage.setItem(BK_LS+repo+"_"+path,JSON.stringify(val)); }catch(e){}
 }
 function bkLoadFile(rp,f){
+ if(!bkPublicPath(rp,f.path)){return Promise.resolve(0);}
  var cached=bkCacheGet(rp.id,f.path);
  if(cached&&f.sha&&cached.sha===f.sha){ return Promise.resolve(1); }
  return bkFetchTxt2(rp.id,f.path).then(function(src){
@@ -2327,10 +2333,13 @@ function bkLoadFile(rp,f){
  }).catch(function(){ return 0; });
 }
 function bkFromCache(){
- var banks=[],i,key,v;
- for(i=0;i<localStorage.length;i++){
-  key=localStorage.key(i);
-  if(key.indexOf(BK_LS)!==0){continue;}
+ var banks=[],keys=[],i,key,v;
+ for(i=0;i<localStorage.length;i++){ key=localStorage.key(i); if(key&&key.indexOf(BK_LS)===0){keys.push(key);} }
+ for(i=0;i<keys.length;i++){
+  key=keys[i];
+  var rest=key.slice(BK_LS.length),sep=rest.indexOf("_"),repo=sep<0?"":rest.slice(0,sep),path=sep<0?"":rest.slice(sep+1),rp=null,j;
+  for(j=0;j<QIZZ_REPOS.length;j++){if(QIZZ_REPOS[j].id===repo){rp=QIZZ_REPOS[j];}}
+  if(!bkPublicPath(rp,path)){try{localStorage.removeItem(key);}catch(e){}continue;}
   v=null;
   try{ v=JSON.parse(localStorage.getItem(key)); }catch(e){}
   if(!v){continue;}
@@ -2419,6 +2428,7 @@ function bkProvUI(){
  });
 }
 function bkSync(force){
+ bkFromCache();
  var now=Date.now(),ts=0;
  try{ ts=parseInt(localStorage.getItem(BK_TS)||"0",10); }catch(e){}
  if(!force&&ts&&now-ts<600000){ bkStatus(); return; }
@@ -2429,7 +2439,7 @@ function bkSync(force){
    if(!files){return 0;}
    var jobs=[];
    files.forEach(function(f){
-    if(BK_RX_BANK.test(f.path)||BK_RX_FC.test(f.path)){ jobs.push(bkLoadFile(rp,f)); }
+    if(bkPublicPath(rp,f.path)){ jobs.push(bkLoadFile(rp,f)); }
    });
    return Promise.all(jobs).then(function(a){ return a.filter(function(x){return x;}).length; });
   });
@@ -2457,7 +2467,7 @@ function bkInit(){
 </script>
 <script>
 "use strict";
-var APP_VERSION="3.22",APP_UPDATED="25/12/2026";
+var APP_VERSION="3.23",APP_UPDATED="25/12/2026";
 var daV=document.getElementById("daVer");if(daV){daV.textContent="QIZZ Vers-Élèves "+APP_VERSION+" · mise à jour du "+APP_UPDATED;}
 /* ===== Notation locale (port du correcteur du relais) =====
    2 = juste ; 1 = juste avec pénalité d'écriture ; 0 = faux. */
@@ -4618,7 +4628,7 @@ if(location.protocol==="https:"&&("serviceWorker" in navigator)){navigator.servi
 
 (function (root) {
   "use strict";
-  root.QERR.configure({ endpoint: "", app: { id: "qizz-eleve", name: "QIZZ élève", version: root.APP_VERSION || "3.22" } });
+  root.QERR.configure({ endpoint: "", app: { id: "qizz-eleve", name: "QIZZ élève", version: root.APP_VERSION || "3.23" } });
   function provider() {
     var m = root.current && root.current[root.qidx];
     if (!m) { return { context: { app: {}, question: { id: "aucune-question", text: "Aucune question active" } }, element: root.document.getElementById("qbody"), summary: "Aucune question active" }; }

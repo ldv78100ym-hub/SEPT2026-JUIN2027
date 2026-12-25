@@ -159,6 +159,7 @@ body.flash-workmode #main{max-width:none;}
 body.flash-workmode #deck{margin-top:12px;}
 body.flash-workmode #nav{position:static;}
 body.flash-workmode .judge{position:static;}
+.fmulti-group{grid-column:1/-1;margin:8px 2px 2px;padding:5px 8px;border-radius:8px;background:#eaf2fb;color:#25314a;font-size:.8rem;line-height:1.35;}
 #fLv,#lvsel{display:none!important;}
 @media(max-width:640px){
  .fmulti-grid{grid-template-columns:1fr;max-height:38vh;}
@@ -315,7 +316,7 @@ table.tk .fm{white-space:nowrap}
 </div></div>
 
 <footer id="appFoot">
-  <span>© 2026 Yann Merdy · version 1.10 · 25/12/2026</span>
+  <span>© 2026 Yann Merdy · version 1.11 · 25/12/2026</span>
  
 </footer>
 
@@ -356,7 +357,7 @@ var LS_CHAP = "fapp_chap_v1";
 var LS_SRC = "fapp_src_v1";
 var LS_SEEN = "fapp_seen_v1";
 var LS_DECK = "fapp_deck_v2_";     // préfixe : cache par document (repo + chemin + sha)
-var APP_VERSION = "1.10";
+var APP_VERSION = "1.11";
 var APP_UPDATED = "25/12/2026";
 
 var $ = function(id){ return document.getElementById(id); };
@@ -686,6 +687,76 @@ function buildMenu(){
 
 /* ===== Sélection des cartes ===== */
 function lvOf(c, card){ var v = card[2] || c.lv || ""; return Array.isArray(v) ? v : [v]; }
+var FLASH_CLS={
+ "fsec":{label:"Seconde",group:"Seconde",track:""},
+ "fprem-g":{label:"Première Générale",group:"Première",track:"G"},
+ "fprem-i":{label:"Première STI2D",group:"Première",track:"I"},
+ "fprem-l":{label:"Première STL",group:"Première",track:"L"},
+ "fterm-g":{label:"Terminale Générale",group:"Terminale",track:"G"},
+ "fterm-i":{label:"Terminale STI2D",group:"Terminale",track:"I"},
+ "fterm-l":{label:"Terminale STL",group:"Terminale",track:"L"},
+ "fcomp":{label:"Tle Maths complémentaires",group:"Terminale",track:"G"},
+ "fexp":{label:"Tle Maths expertes",group:"Terminale",track:"G"},
+ "fpost":{label:"BTS · CPGE",group:"Post-bac",track:""},
+ "fdiv":{label:"Tous niveaux",group:"Autres niveaux",track:""}
+};
+function flashTracksOf(c,card){
+ var value=card[3]||c.f||"X";
+ if(Array.isArray(value)){value=value.join("");}
+ var s=String(value).toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""),flags={G:false,I:false,L:false};
+ if(s.indexOf("GEN")>=0){flags.G=true;}
+ if(s.indexOf("STI2D")>=0||s.indexOf("PCM")>=0){flags.I=true;}
+ if(s.indexOf("STL")>=0){flags.L=true;}
+ ["G","I","L"].forEach(function(t){if(s.indexOf(t)>=0){flags[t]=true;}});
+ var out=["G","I","L"].filter(function(t){return flags[t];});
+ return out.length?out:["G","I","L"];
+}
+function flashExplicitTrack(level){
+ var s=norm(level);
+ if(s.indexOf("sti2d")>=0||s.indexOf("pcm")>=0){return "I";}
+ if(s.indexOf("stl")>=0){return "L";}
+ if(s.indexOf("general")>=0){return "G";}
+ return "";
+}
+function flashLevelKind(level){
+ var s=norm(level);
+ if(s.indexOf("compl")>=0){return "fcomp";}
+ if(s.indexOf("expert")>=0){return "fexp";}
+ if(s.indexOf("post")>=0||s.indexOf("cpge")>=0||s.indexOf("bts")>=0){return "fpost";}
+ if(s.indexOf("seconde")>=0){return "fsec";}
+ if(s.indexOf("premi")>=0||s.indexOf("1re")>=0||s.indexOf("1ere")>=0){return "fprem";}
+ if(s.indexOf("terminale")>=0||s.indexOf("tale")>=0||s.indexOf("tle")>=0){return "fterm";}
+ return "raw";
+}
+function flashClassKeysForLevel(level,tracks){
+ if(!level){return [];}
+ var kind=flashLevelKind(level);
+ if(kind==="raw"){return ["raw:"+String(level)];}
+ if(kind!=="fprem"&&kind!=="fterm"){return [kind];}
+ var explicit=flashExplicitTrack(level),use=explicit?[explicit]:(tracks&&tracks.length?tracks:["G","I","L"]),out=[];
+ use.forEach(function(track){out.push(kind+"-"+track.toLowerCase());});
+ return out;
+}
+function flashClassKeysOf(c,card){
+ var levels=lvOf(c,card),tracks=flashTracksOf(c,card),out=[],seen={};
+ levels.forEach(function(level){
+  flashClassKeysForLevel(level,tracks).forEach(function(key){if(!seen[key]){seen[key]=true;out.push(key);}});
+ });
+ return out;
+}
+function flashClassInfo(key){
+ if(FLASH_CLS[key]){return FLASH_CLS[key];}
+ if(String(key).indexOf("raw:")===0){return {label:String(key).slice(4),group:"Autres niveaux",track:""};}
+ return {label:String(key),group:"Autres niveaux",track:""};
+}
+function flashCompareClasses(a,b){
+ var order={"Seconde":0,"Première":1,"Terminale":2,"Post-bac":3,"Autres niveaux":4},ia=flashClassInfo(a),ib=flashClassInfo(b);
+ var ga=order[ia.group],gb=order[ib.group];if(ga===undefined){ga=4;}if(gb===undefined){gb=4;}
+ if(ga!==gb){return ga-gb;}
+ var ranks={G:0,I:1,L:2,"":3},ta=ranks[ia.track],tb=ranks[ib.track];if(ta===undefined){ta=3;}if(tb===undefined){tb=3;}
+ if(ta!==tb){return ta-tb;}
+ return ia.label.localeCompare(ib.label,"fr");
+}
 function syncSel(){
   var q = norm($("search").value);
   var lv = $("fLv").value;
@@ -821,12 +892,12 @@ if("serviceWorker" in navigator){
 
 <!-- FLASH_MULTI_START -->
 <script id="flashMultiModule">
-/* Flashcards PWA 1.10 : sélection multiple persistante et mode travail. */
+/* Flashcards PWA 1.11 : sélection multiple persistante et mode travail. */
 (function (root) {
   "use strict";
   var doc = root.document;
   if (!doc || !Array.isArray(root.CH) || typeof root.syncSel !== "function") { return; }
-  if (root.FlashMultiSelection && root.FlashMultiSelection.version === "1.0") { return; }
+  if (root.FlashMultiSelection && root.FlashMultiSelection.version === "2.0") { return; }
   function byId(id) { return doc.getElementById(id); }
   function make(tag, className, label) {
     var node = doc.createElement(tag);
@@ -836,9 +907,10 @@ if("serviceWorker" in navigator){
   }
   function read(key) { try { return root.localStorage.getItem(key); } catch (e) { return null; } }
   function write(key, value) { try { root.localStorage.setItem(key, value); } catch (e) {} }
-  var STORE = "fapp_multi_v1", WORK = "fapp_work_v1";
-  var saved = null;
+  var STORE = "fapp_multi_v2", LEGACY_STORE = "fapp_multi_v1", WORK = "fapp_work_v1";
+  var saved = null, legacySaved = null;
   try { saved = JSON.parse(read(STORE) || "null"); } catch (e) { saved = null; }
+  if (!saved) { try { legacySaved = JSON.parse(read(LEGACY_STORE) || "null"); } catch (e) { legacySaved = null; } }
   var allChapters = true, allLevels = true, chapterKeys = [], levelKeys = [];
   var universeChapters = [], universeLevels = [];
   var baseRender = root.render;
@@ -852,14 +924,31 @@ if("serviceWorker" in navigator){
     return out;
   }
   function save() {
-    write(STORE, JSON.stringify({ v: 1, allChapters: allChapters, allLevels: allLevels, chapterKeys: chapterKeys, levelKeys: levelKeys }));
+    write(STORE, JSON.stringify({ v: 2, allChapters: allChapters, allLevels: allLevels, chapterKeys: chapterKeys, levelKeys: levelKeys }));
+  }
+  function migrateLevelKeys(values) {
+    var out = [];
+    (Array.isArray(values) ? values : []).forEach(function (value) {
+      if (typeof value !== "string" || !value) { return; }
+      var migrated;
+      if (/^(?:fprem|fterm)-[gil]$/.test(value) || /^(?:fsec|fcomp|fexp|fpost|fdiv)$/.test(value) || value.indexOf("raw:") === 0) {
+        migrated = [value];
+      } else if (typeof root.flashClassKeysForLevel === "function") {
+        migrated = root.flashClassKeysForLevel(value, ["G", "I", "L"]);
+      } else {
+        migrated = [value];
+      }
+      migrated.forEach(function (key) { if (out.indexOf(key) < 0) { out.push(key); } });
+    });
+    return out;
   }
   function migrate() {
-    if (saved && saved.v === 1 && Array.isArray(saved.chapterKeys) && Array.isArray(saved.levelKeys)) {
-      allChapters = saved.allChapters !== false;
-      allLevels = saved.allLevels !== false;
-      chapterKeys = saved.chapterKeys.filter(function (x) { return typeof x === "string"; });
-      levelKeys = saved.levelKeys.filter(function (x) { return typeof x === "string"; });
+    var source = saved && saved.v === 2 ? saved : (legacySaved && legacySaved.v === 1 ? legacySaved : null);
+    if (source && Array.isArray(source.chapterKeys) && Array.isArray(source.levelKeys)) {
+      allChapters = source.allChapters !== false;
+      allLevels = source.allLevels !== false;
+      chapterKeys = source.chapterKeys.filter(function (x) { return typeof x === "string"; });
+      levelKeys = migrateLevelKeys(source.levelKeys);
       return;
     }
     var legacy = root.activeCh;
@@ -869,7 +958,7 @@ if("serviceWorker" in navigator){
     var level = byId("fLv") ? byId("fLv").value : "";
     if (!level) { level = read(root.LS_LV) || ""; }
     allLevels = !level;
-    levelKeys = level ? [level] : [];
+    levelKeys = migrateLevelKeys(level ? [level] : []);
   }
   function refresh() {
     universeChapters = root.CH.map(chapterKey);
@@ -877,12 +966,12 @@ if("serviceWorker" in navigator){
     universeLevels = [];
     root.CH.forEach(function (c) {
       root.cardsOf(c).forEach(function (o) {
-        root.lvOf(c, o.card).forEach(function (level) {
-          if (level && !seen[level]) { seen[level] = true; universeLevels.push(level); }
+        root.flashClassKeysOf(c, o.card).forEach(function (key) {
+          if (key && !seen[key]) { seen[key] = true; universeLevels.push(key); }
         });
       });
     });
-    universeLevels.sort();
+    universeLevels.sort(root.flashCompareClasses);
     if (allChapters) { chapterKeys = universeChapters.slice(); }
     if (allLevels) { levelKeys = universeLevels.slice(); }
     save();
@@ -907,21 +996,23 @@ if("serviceWorker" in navigator){
     refresh();
     if (!levelsBox) { return; }
     levelsBox.innerHTML = "";
-    levelsBox.appendChild(make("h2", "", "Niveaux à cocher"));
+    levelsBox.appendChild(make("h2", "", "Classes à cocher"));
     var actions = make("div", "fmulti-actions");
-    actions.appendChild(actionButton("Tous les niveaux", function () { allLevels = true; save(); buildLevels(); root.syncSel(); }));
-    actions.appendChild(actionButton("Aucun niveau", function () { allLevels = false; levelKeys = []; save(); buildLevels(); root.syncSel(); }));
+    actions.appendChild(actionButton("Toutes les classes", function () { allLevels = true; save(); buildLevels(); root.syncSel(); }));
+    actions.appendChild(actionButton("Aucune classe", function () { allLevels = false; levelKeys = []; save(); buildLevels(); root.syncSel(); }));
     levelsBox.appendChild(actions);
-    var grid = make("div", "fmulti-grid");
-    universeLevels.forEach(function (level) {
-      var checked = allLevels || levelKeys.indexOf(level) >= 0;
+    var grid = make("div", "fmulti-grid"), lastGroup = "";
+    universeLevels.forEach(function (key) {
+      var info = root.flashClassInfo(key);
+      if (info.group !== lastGroup) { grid.appendChild(make("h3", "fmulti-group", info.group)); lastGroup = info.group; }
+      var checked = allLevels || levelKeys.indexOf(key) >= 0;
       var label = make("label", "fmulti-check");
       var input = make("input");
-      input.type = "checkbox"; input.checked = checked; input.setAttribute("data-level", level);
-      var span = make("span", "", level);
+      input.type = "checkbox"; input.checked = checked; input.setAttribute("data-level", key);
+      var span = make("span", "", info.label);
       label.appendChild(input); label.appendChild(span); grid.appendChild(label);
       input.addEventListener("change", function () {
-        allLevels = false; levelKeys = toggle(levelKeys, level, input.checked); save();
+        allLevels = false; levelKeys = toggle(levelKeys, key, input.checked); save();
         label.style.borderColor = input.checked ? "#0ea5e9" : "";
         root.syncSel();
       });
@@ -982,7 +1073,7 @@ if("serviceWorker" in navigator){
       if (!chapterSelected(c)) { return; }
       root.cardsOf(c).forEach(function (o) {
         var card = o.card, key = root.norm(c.n) + "|" + root.norm(card[0]), st = prog[key];
-        if (!levelSelected(root.lvOf(c, card))) { return; }
+        if (!levelSelected(root.flashClassKeysOf(c, card))) { return; }
         if (mode === "todo" && st !== 0 && typeof st !== "undefined") { if (st === 1) { return; } }
         if (mode === "ok" && st !== 1) { return; }
         if (q) {
@@ -1042,10 +1133,10 @@ if("serviceWorker" in navigator){
     return { allChapters: allChapters, allLevels: allLevels, chapters: chapterKeys.slice(), levels: levelKeys.slice(), availableChapters: universeChapters.slice(), availableLevels: universeLevels.slice(), cards: root.SEL.length };
   }
   root.FlashMultiSelection = {
-    version: "1.0",
+    version: "2.0",
     snapshot: snapshot,
     refresh: function () { buildLevels(); buildMenu(); root.syncSel(); },
-    setLevels: function (values) { allLevels = false; levelKeys = Array.isArray(values) ? values.slice() : []; save(); buildLevels(); root.syncSel(); },
+    setLevels: function (values) { allLevels = false; levelKeys = migrateLevelKeys(values); save(); buildLevels(); root.syncSel(); },
     setChapters: function (values) { allChapters = false; chapterKeys = Array.isArray(values) ? values.slice() : []; save(); buildMenu(); root.syncSel(); },
     selectAllLevels: function () { allLevels = true; save(); buildLevels(); root.syncSel(); },
     selectAllChapters: function () { allChapters = true; save(); buildMenu(); root.syncSel(); },
@@ -1302,7 +1393,7 @@ body.qzf-modal-open{overflow:hidden!important;}
   <div class="qzf-lab-foot">Module QZF Lab 1.0 · 25/12/2026 · <span id="qzfLabDocVersion"></span></div>
  </section>
 </div>
-<script id="qzfLabConfig">var QZF_LAB_CONFIG={"title":"Quiz fonctions et suites","families":["affine","quad","cubic","inv","sqrt","exp","log","trig","seqA","seqG"],"roles":["f","deriv","prim","seq"],"roots":[2,3],"version":"1.10","updated":"25/12/2026"};</script>
+<script id="qzfLabConfig">var QZF_LAB_CONFIG={"title":"Quiz fonctions et suites","families":["affine","quad","cubic","inv","sqrt","exp","log","trig","seqA","seqG"],"roles":["f","deriv","prim","seq"],"roots":[2,3],"version":"1.11","updated":"25/12/2026"};</script>
 <script id="qzfLabCore">
 /* QZFN 1.0 : générateurs communs de fonctions, tableaux, courbes et racines entières. */
 var QZF=(function(){
@@ -2931,7 +3022,7 @@ var QZF_LAB=(function(root){
 
 (function (root) {
   "use strict";
-  root.QERR.configure({ endpoint: "https://script.google.com/macros/s/AKfycbxGF_dFGSV9VIzFesmTxTj5wkKkk-S4xK8ED1_5og6TqL0G9PiV51FMzk0Ez3K0Q9Ly_Q/exec", app: { id: "flashcards-pwa", name: "Flashcards PWA", version: root.APP_VERSION || "1.10" } });
+  root.QERR.configure({ endpoint: "https://script.google.com/macros/s/AKfycbxGF_dFGSV9VIzFesmTxTj5wkKkk-S4xK8ED1_5og6TqL0G9PiV51FMzk0Ez3K0Q9Ly_Q/exec", app: { id: "flashcards-pwa", name: "Flashcards PWA", version: root.APP_VERSION || "1.11" } });
   root.QERR.mount("qerrFlashSlot", root.QERRAdapters.flashPwa);
   if (root.document.getElementById("qerrQzfSlot")) { root.QERR.mount("qerrQzfSlot", root.QERRAdapters.qzf); }
 }(typeof self !== "undefined" ? self : this));

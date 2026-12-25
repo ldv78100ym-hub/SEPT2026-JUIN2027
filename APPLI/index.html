@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#2fae5c" />
-<title>Hub Maths 2026-2027 - Lanceur universel</title>
+<title>Hub Maths 2026-2027 - Ressources publiques vérifiées</title>
 <link rel="manifest" href="./manifest.webmanifest" />
 <link rel="icon" href="./icon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="./icon.svg" />
@@ -123,9 +123,9 @@ h2{font-size:var(--fs-h2);color:#162016;margin-bottom:.6rem}
 <div class="container">
 
   <header class="header">
-    <span class="badge">Lanceur universel</span>
+    <span class="badge">Ressources publiques vérifiées</span>
     <h1>Hub Maths 2026-2027</h1>
-    <p class="subtitle">Toutes les pages HTML du site, r&eacute;actualis&eacute;es automatiquement. Touchez une ressource pour la lancer ici m&ecirc;me, sans installation.</p>
+    <p class="subtitle">Une liste restrictive de ressources publiques v&eacute;rifi&eacute;es, r&eacute;actualis&eacute;es automatiquement. Les consoles, fiches individuelles et pages non contr&ocirc;l&eacute;es ne sont pas propos&eacute;es.</p>
   </header>
 
   <section class="card">
@@ -186,7 +186,7 @@ h2{font-size:var(--fs-h2);color:#162016;margin-bottom:.6rem}
   <section class="card">
     <h2>Une application sans installation</h2>
     <p>Cette page EST l'application : aucun store, aucun t&eacute;l&eacute;chargement. Sur Android (Chrome), touchez le bouton « Installer l'application » d&egrave;s qu'il appara&icirc;t ci-dessus, ou ouvrez le menu du navigateur puis choisissez « Ajouter &agrave; l'&eacute;cran d'accueil » : elle s'ouvrira ensuite plein &eacute;cran, avec son ic&ocirc;ne, comme une vraie application.</p>
-    <p>La base se r&eacute;actualise en toute autonomie : &agrave; chaque ouverture, puis toutes les dix minutes, l'application rel&egrave;ve seule les pages ajout&eacute;es ou modifi&eacute;es dans le d&eacute;p&ocirc;t (badges « Nouveau » et « Mis &agrave; jour »). Hors connexion, la derni&egrave;re liste connue reste utilisable, et une source miroir prend le relais si l'acc&egrave;s principal est satur&eacute;.</p>
+    <p>La liste publique se r&eacute;actualise &agrave; chaque ouverture puis toutes les dix minutes. Seuls les chemins explicitement v&eacute;rifi&eacute;s sont conserv&eacute;s, y compris dans le repli miroir et hors connexion. Les autres pages pourront etre ajout&eacute;es apres controle de leurs liens et ressources.</p>
   </section>
 
 </div>
@@ -203,13 +203,25 @@ h2{font-size:var(--fs-h2);color:#162016;margin-bottom:.6rem}
 
 <script>
 "use strict";
-var APP_VERSION="1.4", APP_UPDATED="21/12/2026";
+var APP_VERSION="1.5", APP_UPDATED="25/12/2026";
 (function(){
 var API_TREE="https://api.github.com/repos/ldv78100ym-hub/SEPT2026-JUIN2027/git/trees/main?recursive=1";
 var API_COMMITS="https://api.github.com/repos/ldv78100ym-hub/SEPT2026-JUIN2027/commits?per_page=8";
 var API_MIRROR="https://data.jsdelivr.com/v1/packages/gh/ldv78100ym-hub/SEPT2026-JUIN2027@main?structure=flat";
 var SITE="https://ldv78100ym-hub.github.io/SEPT2026-JUIN2027/";
 var LS_FILES="hubAppliFiles_v1", LS_SEEN="hubAppliSeen_v1", LS_COMMITS="hubAppliCommits_v1";
+var PUBLIC_PATHS={
+ "DOSSIER_PEDAGOGIQUE.html":1,
+ "FLASHCARDS_MATHS_TOUTES_LES_NOTIONS.html":1,
+ "FLASHCARDS_APP/index.html":1,
+ "QIZZ_ELEVES_APP/index.html":1,
+ "PARCOURSUP_APP/index.html":1,
+ "PARCOURSUP_APP/DOCS/CALENDRIER_PARCOURSUP.html":1,
+ "PARCOURSUP_APP/DOCS/LIENS_ORIENTATION.html":1,
+ "PARCOURSUP_APP/DOCS/REUSSIR_MES_VOEUX.html":1
+};
+function publicPath(p){var q=typeof p==="string"?p:"";if(q.charAt(0)==="/"){q=q.slice(1);}return Object.prototype.hasOwnProperty.call(PUBLIC_PATHS,q);}
+function publicOnly(list){return (list||[]).filter(function(f){return f&&publicPath(f.p);});}
 
 var CAT_LABELS={
  "":"Accueil et outils du site",
@@ -290,7 +302,7 @@ function statusOf(f){
   if(seen[f.p]!==f.s){return "maj";}
   return "";
 }
-function urlOf(f){return SITE+encodeURI(f.p);}
+function urlOf(f){return publicPath(f.p)?SITE+encodeURI(f.p):"about:blank";}
 function setStatus(t){$("syncState").textContent=t;}
 function saveSeen(){lsSet(LS_SEEN,JSON.stringify(seen));}
 function markSeen(f){if(f.s&&seen){seen[f.p]=f.s;saveSeen();}}
@@ -304,7 +316,7 @@ function sync(){
     return r.json();
   }).then(function(d){
     var list=(d.tree||[]).filter(function(t){
-      return t.type==="blob"&&/\.html?$/i.test(t.path)&&t.path.indexOf("APPLI/")!==0&&t.path.indexOf(".github/")!==0;
+      return t.type==="blob"&&/\.html?$/i.test(t.path)&&publicPath(t.path);
     }).map(function(t){return {p:t.path,s:t.sha,z:t.size||0};});
     applySync(list, d.truncated ? "GitHub (arborescence tronquée)" : "GitHub");
     loadCommits();
@@ -314,7 +326,7 @@ function sync(){
       return r.json();
     }).then(function(d){
       var list=(d.files||[]).filter(function(f){
-        return /\.html?$/i.test(f.name)&&f.name.indexOf("/APPLI/")!==0&&f.name.indexOf("/.github/")!==0;
+        return /\.html?$/i.test(f.name)&&publicPath(f.name);
       }).map(function(f){return {p:f.name.replace(/^\//,""),s:null,z:f.size||0};});
       applySync(list,"source miroir");
     }).catch(function(){offlineList();});
@@ -322,7 +334,8 @@ function sync(){
 }
 
 function applySync(list,source){
-  F=list;
+  F=publicOnly(list);
+  if(seen){Object.keys(seen).forEach(function(p){if(!publicPath(p)){delete seen[p];}});saveSeen();}
   if(firstRun){
     seen={};firstRun=false;
     F.forEach(function(f){if(f.s){seen[f.p]=f.s;}});
@@ -338,8 +351,9 @@ function applySync(list,source){
 function offlineList(){
   var c=lsJSON(LS_FILES,null);
   if(c&&c.files&&c.files.length){
-    F=c.files;
-    setStatus("Hors connexion : liste du "+day(c.when)+" ("+F.length+" pages)");
+    F=publicOnly(c.files);
+    lsSet(LS_FILES,JSON.stringify({when:c.when,source:c.source,files:F}));
+    setStatus("Hors connexion : liste publique du "+day(c.when)+" ("+F.length+" pages)");
   }else{
     setStatus("Hors connexion : aucune donn\u00e9e en m\u00e9moire, r\u00e9essayez avec Internet.");
   }
@@ -383,6 +397,7 @@ function renderCommits(cs,offline){
 function filtered(){
   var nq=norm(q).split(/\s+/).filter(Boolean);
   var out=F.filter(function(f){
+    if(!publicPath(f.p)){return false;}
     if(filter&&catOf(f.p)!==filter){return false;}
     if(nq.length){
       var np=norm(f.p),i;
@@ -508,6 +523,7 @@ function updateToggles(){
 
 /* ---------- Visionneuse ---------- */
 function openViewer(f){
+  if(!f||!publicPath(f.p)){closeViewer();setStatus("Ressource non publique : ouverture bloquee.");return;}
   $("vTitle").textContent=prettyTitle(f.p);
   $("vNew").href=urlOf(f);
   $("vFrame").src=urlOf(f);
@@ -523,7 +539,7 @@ function closeViewer(){
 /* ---------- Événements ---------- */
 function boot(){
   var cachedSeen=lsJSON(LS_SEEN,null);
-  if(cachedSeen===null){firstRun=true;seen={};}else{seen=cachedSeen;}
+  if(cachedSeen===null){firstRun=true;seen={};}else{seen=cachedSeen;Object.keys(seen).forEach(function(p){if(!publicPath(p)){delete seen[p];}});saveSeen();}
 
   $("btnSync").onclick=function(){sync();};
   $("q").addEventListener("input",function(){q=$("q").value;renderGrid();renderNews();});
@@ -557,7 +573,7 @@ function boot(){
     if(!card){return;}
     var f=F.filter(function(x){return x.p===card.getAttribute("data-p");})[0];
     if(!f){return;}
-    if(open){window.open(urlOf(f),"_blank");markSeen(f);return;}
+    if(open){if(!publicPath(f.p)){return;}window.open(urlOf(f),"_blank");markSeen(f);return;}
     openViewer(f);
   });
   $("newsList").addEventListener("click",function(e){
@@ -608,7 +624,7 @@ function boot(){
 boot();
 })();
 </script>
-<p class="vers">Hub Maths (lanceur universel) &middot; Version <span id="daVer">1.4</span> &middot; Derni&egrave;re mise &agrave; jour : 21/12/2026</p>
+<p class="vers">Hub Maths (ressources publiques vérifiées) &middot; Version <span id="daVer">1.5</span> &middot; Derni&egrave;re mise &agrave; jour : 25/12/2026</p>
 <script>
 (function(){"use strict";var v=document.getElementById("daVer");if(v){v.textContent=APP_VERSION;}})();
 </script>

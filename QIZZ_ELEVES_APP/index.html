@@ -107,8 +107,8 @@ nav.acc button[aria-selected="true"] small{color:#dcefff}
 #fin p{color:var(--mut)}
 /* Maths inline */
 .scrollx{overflow-x:auto;max-width:100%}
-.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;font-size:.68em;line-height:1;margin:0 .1em}
-.fr>span{line-height:1}
+.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;font-size:1em;line-height:1.05;margin:.08em .12em}
+.fr>span{line-height:1.05}
 .fr>span:first-child{border-bottom:1.2px solid currentColor;padding:0 .15em}
 .fr>span:last-child{padding:0 .15em}
 .bn{display:inline-flex;align-items:center;vertical-align:-0.5em;margin:0 .08em}
@@ -295,6 +295,9 @@ body.workmode #quiz{border-color:#c4cddd;box-shadow:0 8px 28px rgba(15,35,70,.08
 .qerr-input:focus{outline:3px solid #0ea5e9;outline-offset:1px;border-color:#0369a1;}
 .qerr-privacy{background:#fff7ed;border-left:4px solid #d97706;border-radius:7px;padding:.55rem .7rem;font-size:.86rem;line-height:1.45;color:#7c2d12;}
 .qerr-preview{display:block;max-width:100%;max-height:260px;object-fit:contain;margin:10px auto;background:#fff;border:1px solid #dbe3ee;border-radius:9px;}
+.qerr-review{margin:10px 0;padding:10px 12px;background:#eff6ff;border:1px solid #93c5fd;border-radius:9px;}
+.qerr-confirm-label{display:flex;align-items:flex-start;gap:9px;font-size:.9rem;line-height:1.5;font-weight:700;color:#172033;cursor:pointer;}
+.qerr-confirm{flex:0 0 auto;width:20px;height:20px;margin:2px 0 0;accent-color:#0369a1;}
 .qerr-status{min-height:1.5em;margin:.7rem 0;font-weight:700;line-height:1.45;overflow-wrap:anywhere;}
 .qerr-status[data-kind="error"]{color:#b91c1c;}
 .qerr-status[data-kind="ok"]{color:#15803d;}
@@ -319,6 +322,24 @@ body.qerr-modal-open{overflow:hidden!important;}
 
 </style>
 <!-- QERR_STYLE_END -->
+<style id="tkLatexStyle">
+/* ==== Tableaux de signes / variations : rendu type LaTeX (tkz-tab) ==== */
+table.tk{border-collapse:collapse;border-top:2px solid #3a455a;border-bottom:2px solid #3a455a;margin:10px auto;font-size:.88rem;line-height:1.25;color:#3a455a;max-width:100%}
+table.tk td{padding:4px 7px;text-align:center;white-space:nowrap;color:#3a455a;vertical-align:middle}
+table.tk td:first-child{border-left:none}
+table.tk td.lb{text-align:left;font-weight:600;border-right:2px solid #3a455a;padding:4px 10px 4px 6px;white-space:normal;min-width:7.5em}
+table.tk tr.h td{border-bottom:2px solid #3a455a;font-weight:600}
+table.tk tr:not(.h):not(:last-child) td{border-bottom:1px solid #d7dee8}
+table.tk td.r{border-left:1px solid #3a455a;border-right:1px solid #3a455a}
+/* Dérivation_29 : aucun filet vertical autour des racines et de leurs valeurs. */
+table.tk.ts td.r,table.tk.variations td.r{border-left:none;border-right:none}
+table.tk td.tv{height:54px;min-width:38px;padding:3px 8px}
+table.tk td.tv.top{vertical-align:top}
+table.tk td.tv.bottom{vertical-align:bottom}
+table.tk td svg{vertical-align:middle;max-width:100%}
+table.tk .fm{white-space:nowrap}
+@media(max-width:480px){table.tk{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -2467,7 +2488,7 @@ function bkInit(){
 </script>
 <script>
 "use strict";
-var APP_VERSION="3.23",APP_UPDATED="25/12/2026";
+var APP_VERSION="3.27",APP_UPDATED="25/12/2026";
 var daV=document.getElementById("daVer");if(daV){daV.textContent="QIZZ Vers-Élèves "+APP_VERSION+" · mise à jour du "+APP_UPDATED;}
 /* ===== Notation locale (port du correcteur du relais) =====
    2 = juste ; 1 = juste avec pénalité d'écriture ; 0 = faux. */
@@ -3478,7 +3499,7 @@ if(location.protocol==="https:"&&("serviceWorker" in navigator)){navigator.servi
 
 <!-- QERR_START -->
 <script id="qerrModule">
-/* QERR core 1.0. Pas de donnee personnelle eleve. */
+/* QERR core 1.1. Minimisation et masquage des coordonnees dans tous les champs texte. */
 (function (root, factory) {
   var api = factory();
   if (typeof module === "object" && module.exports) { module.exports = api; }
@@ -3486,7 +3507,7 @@ if(location.protocol==="https:"&&("serviceWorker" in navigator)){navigator.servi
 }(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var VERSION = "1.0";
+  var VERSION = "1.1";
   var MAX_TEXT = 12000;
   var MAX_HTML = 60000;
   var MAX_DEPTH = 7;
@@ -3515,8 +3536,8 @@ if(location.protocol==="https:"&&("serviceWorker" in navigator)){navigator.servi
     return text(value, limit).replace(/[ \t\f\v]+/g, " ").replace(/ *\n */g, " ").replace(/^ | $/g, "");
   }
 
-  function maskPrivateText(value) {
-    return text(value, 5000)
+  function maskPrivateText(value, limit) {
+    return text(value, limit || 5000)
       .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[adresse electronique masquee]")
       .replace(/(?:\+33|0)[1-9](?:[ .-]?\d{2}){4}/g, "[numero masque]");
   }
@@ -3546,10 +3567,10 @@ if(location.protocol==="https:"&&("serviceWorker" in navigator)){navigator.servi
     var visited = seen || [];
     var out, i, keys, key, nodeType;
     if (value === null || typeof value === "undefined") { return null; }
-    if (typeof value === "string") { return text(value); }
+    if (typeof value === "string") { return maskPrivateText(value, MAX_TEXT); }
     if (typeof value === "number") { return isFinite(value) ? value : String(value); }
     if (typeof value === "boolean") { return value; }
-    if (typeof value === "function") { return text(value.toString(), 30000); }
+    if (typeof value === "function") { return maskPrivateText(value.toString(), 30000); }
     if (d >= MAX_DEPTH) { return "[profondeur limitee]"; }
     if (typeof value === "object") {
       nodeType = value.nodeType;
@@ -3587,6 +3608,9 @@ if(location.protocol==="https:"&&("serviceWorker" in navigator)){navigator.servi
     html = html.replace(/<(script|iframe|object|embed|form|input|textarea|select|button)\b[^>]*\/?>/gi, "");
     html = html.replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
     html = html.replace(/\s(?:href|src|xlink:href)\s*=\s*(["'])\s*javascript:[\s\S]*?\1/gi, "");
+    html = html.replace(/<(foreignObject|audio|video|link|meta|base)\b[^>]*>[\s\S]*?<\/\1>/gi, "");
+    html = html.replace(/<(foreignObject|audio|video|link|meta|base)\b[^>]*\/?>/gi, "");
+    html = maskPrivateText(html, MAX_HTML * 2);
     if (html.length > MAX_HTML) { html = html.slice(0, MAX_HTML) + "\n[HTML tronque]"; }
     return html;
   }
@@ -3705,7 +3729,7 @@ if(location.protocol==="https:"&&("serviceWorker" in navigator)){navigator.servi
       page: {
         file: pageName(loc),
         url: safePageUrl(loc),
-        title: compactText(opts.title || (typeof document !== "undefined" ? document.title : ""), 500)
+        title: maskPrivateText(compactText(opts.title || (typeof document !== "undefined" ? document.title : ""), 500), 500)
       },
       question: sanitize(ctx.question || {}, 0, []),
       flashcard: sanitize(ctx.flashcard || {}, 0, []),
@@ -3715,8 +3739,8 @@ if(location.protocol==="https:"&&("serviceWorker" in navigator)){navigator.servi
       expectedCorrection: maskPrivateText(opts.expectedCorrection || ""),
       image: sanitize(opts.image || { kind: "none" }, 0, []),
       technical: {
-        userAgent: text(nav && nav.userAgent ? nav.userAgent : "", 500),
-        language: text(nav && nav.language ? nav.language : "", 100),
+        userAgent: maskPrivateText(text(nav && nav.userAgent ? nav.userAgent : "", 500), 500),
+        language: maskPrivateText(text(nav && nav.language ? nav.language : "", 100), 100),
         screen: opts.screen ? sanitize(opts.screen, 0, []) : null,
         online: nav ? nav.onLine !== false : null,
         qerrVersion: VERSION
@@ -3974,7 +3998,7 @@ if(location.protocol==="https:"&&("serviceWorker" in navigator)){navigator.servi
   };
 }));
 
-/* QERR interface 1.0. Necessite QERRCore. */
+/* QERR interface 1.1. Aperçu, confirmation explicite et envoi unique. */
 (function (root) {
   "use strict";
   var core = root.QERRCore;
@@ -4243,7 +4267,7 @@ if(location.protocol==="https:"&&("serviceWorker" in navigator)){navigator.servi
       return response.text().then(function (body) {
         var data;
         try { data = JSON.parse(body); } catch (e) { data = { ok: response.ok, message: body }; }
-        if (!response.ok || data.ok === false) { throw new Error(data.error || data.message || "Le relais a refuse le signalement"); }
+        if (!response.ok || data.ok !== true) { throw new Error(data.error || data.message || "Le relais a refuse le signalement"); }
         return data;
       });
     }).catch(function (error) {
@@ -4277,7 +4301,7 @@ if(location.protocol==="https:"&&("serviceWorker" in navigator)){navigator.servi
     var close = el("button", "qerr-close", "Fermer");
     close.type = "button";
     head.appendChild(title); head.appendChild(close);
-    var help = el("p", "qerr-help", "Après le clic sur Erreur, décrivez explicitement ce que vous observez : message, affichage, réponse ou résultat inattendu. Ce commentaire est obligatoire. Vous pouvez aussi joindre la correction attendue. Les données de la question sont jointes automatiquement.");
+    var help = el("p", "qerr-help", "Décrivez explicitement ce que vous observez : message, affichage, réponse ou résultat inattendu. Ce commentaire est obligatoire. Vous pouvez aussi joindre la correction attendue. Les données de la question sont jointes automatiquement.");
     var result;
     try { result = providerResult(provider); } catch (e) { result = { context: { app: mergeApp({}) }, summary: "Contexte indisponible" }; }
     var summary = el("div", "qerr-summary", summaryOf(result));
@@ -4291,30 +4315,62 @@ if(location.protocol==="https:"&&("serviceWorker" in navigator)){navigator.servi
     var correction = el("textarea", "qerr-input");
     correction.id = label2.htmlFor; correction.rows = 3; correction.maxLength = 5000;
     correction.setAttribute("placeholder", "Exemple : la racine attendue est 2 et non 3.");
-    var privacy = el("div", "qerr-privacy", "Ne saisissez aucun nom, prénom, identifiant, coordonnée ou autre donnée personnelle d’élève. Le signalement contient la question, ses valeurs, ses tableaux, son générateur et des informations techniques, mais aucun historique de réponses.");
+    var privacy = el("div", "qerr-privacy", "Ne saisissez aucun nom, prénom, identifiant, coordonnée ou autre donnée personnelle. Le signalement contient la question, ses valeurs, ses tableaux, son générateur et des informations techniques, mais aucun historique de réponses. Les adresses électroniques et les numéros de téléphone détectés sont masqués.");
     var preview = el("img", "qerr-preview");
     preview.alt = "Aperçu de la capture jointe au signalement"; preview.hidden = true;
+    var review = el("div", "qerr-review");
+    review.hidden = true;
+    var confirmLabel = el("label", "qerr-confirm-label");
+    var confirm = el("input", "qerr-confirm");
+    confirm.type = "checkbox";
+    var confirmText = el("span", "", "J’ai relu le commentaire, la question et l’aperçu : ils ne contiennent aucune donnée personnelle ni information confidentielle. Je demande l’envoi dans le dépôt GitHub privé dédié.");
+    confirmLabel.appendChild(confirm); confirmLabel.appendChild(confirmText);
+    review.appendChild(confirmLabel);
     var status = el("div", "qerr-status"); status.setAttribute("aria-live", "polite");
     var actions = el("div", "qerr-actions");
-    var send = el("button", "qerr-action", "Envoyer au dossier GitHub des erreurs");
+    var prepare = el("button", "qerr-action secondary", "Préparer l’aperçu");
+    var send = el("button", "qerr-action", "Envoyer dans le GitHub privé");
     var local = el("button", "qerr-action secondary", "Télécharger le dossier local ZIP");
     var cancel = el("button", "qerr-action secondary", "Annuler");
-    send.type = "button"; local.type = "button"; cancel.type = "button";
-    actions.appendChild(send); actions.appendChild(local); actions.appendChild(cancel);
-    var meta = el("div", "qerr-meta", "Le fichier JSON complet accompagne toujours le rapport lisible et la capture SVG. Une capture PNG du contenu visible est ajoutée lorsque le navigateur l’autorise.");
+    prepare.type = "button"; send.type = "button"; local.type = "button"; cancel.type = "button";
+    send.disabled = true;
+    actions.appendChild(prepare); actions.appendChild(send); actions.appendChild(local); actions.appendChild(cancel);
+    var meta = el("div", "qerr-meta", "L’envoi automatique utilise un relais Apps Script et un dépôt GitHub privé dédié. Aucun jeton n’est présent dans cette page. Le fichier JSON complet accompagne le rapport lisible et la capture SVG. Une capture PNG est ajoutée lorsque le navigateur l’autorise. Le ZIP local reste toujours disponible.");
     dialog.appendChild(head); dialog.appendChild(help); dialog.appendChild(summary);
     dialog.appendChild(label1); dialog.appendChild(description);
     dialog.appendChild(label2); dialog.appendChild(correction);
-    dialog.appendChild(privacy); dialog.appendChild(preview); dialog.appendChild(status);
+    dialog.appendChild(privacy); dialog.appendChild(preview); dialog.appendChild(review); dialog.appendChild(status);
     dialog.appendChild(actions); dialog.appendChild(meta);
     overlay.appendChild(dialog); document.body.appendChild(overlay);
     document.body.classList.add("qerr-modal-open");
     activeModal = { overlay: overlay, previousFocus: previousFocus };
-    var cached = null, cacheKey = "", busy = false;
+    var cached = null, cacheKey = "", busy = false, sent = false;
 
+    function endpointReady() {
+      var endpoint = core.compactText(config.endpoint, 1000);
+      return /^https:\/\/script\.google\.com\/macros\/s\//.test(endpoint) && /\/exec$/.test(endpoint);
+    }
     function setStatus(message, kind) {
       status.textContent = message;
       if (kind) { status.setAttribute("data-kind", kind); } else { status.removeAttribute("data-kind"); }
+    }
+    function updateButtons() {
+      prepare.disabled = busy || sent;
+      local.disabled = busy;
+      send.disabled = busy || sent || !cached || !confirm.checked || !endpointReady();
+      if (sent) { send.textContent = "Signalement envoyé"; }
+      else { send.textContent = "Envoyer dans le GitHub privé"; }
+      if (!sent && cached && !endpointReady()) {
+        send.title = "Le relais privé n’est pas encore configuré. Utilisez le ZIP local.";
+      } else if (!sent && cached && !confirm.checked) {
+        send.title = "Cochez la confirmation après relecture de l’aperçu.";
+      } else { send.title = ""; }
+    }
+    function resetReview() {
+      cached = null; cacheKey = ""; sent = false;
+      confirm.checked = false; review.hidden = true; preview.hidden = true;
+      preview.removeAttribute("src");
+      updateButtons();
     }
     function getReport() {
       var key = description.value + "\n" + correction.value;
@@ -4324,25 +4380,41 @@ if(location.protocol==="https:"&&("serviceWorker" in navigator)){navigator.servi
       }
       if (cached && cacheKey === key) { return Promise.resolve(cached); }
       setStatus("Préparation des données, des tableaux et de la capture…", "");
-      cached = null; cacheKey = "";
+      cached = null; cacheKey = ""; confirm.checked = false; review.hidden = true;
+      updateButtons();
       return prepareReport(provider, description.value, correction.value).then(function (report) {
-        cached = report; cacheKey = key;
+        cached = report; cacheKey = key; sent = false;
         preview.src = report.capture.pngDataUrl || report.capture.svgDataUrl;
-        preview.hidden = false;
-        setStatus("Dossier prêt : " + report.payload.id + ". " + (report.capture.dom ? "Capture PNG et SVG incluses." : "Capture SVG structurée incluse."), "ok");
+        preview.hidden = false; review.hidden = false; confirm.checked = false;
+        setStatus("Dossier prêt : " + report.payload.id + ". Relisez le commentaire, la question et l’aperçu, puis cochez la confirmation pour autoriser l’envoi.", "ok");
+        updateButtons();
         return report;
-      }).catch(function (error) { setStatus(error.message || "Préparation impossible", "error"); throw error; });
+      }).catch(function (error) { setStatus(error.message || "Préparation impossible", "error"); updateButtons(); throw error; });
     }
     function run(action) {
-      if (busy) { return; }
-      busy = true; send.disabled = true; local.disabled = true;
+      if (busy || (action === "send" && sent)) { return; }
+      if (action === "send" && (!cached || !confirm.checked)) {
+        setStatus("Préparez l’aperçu, relisez-le puis cochez la confirmation avant l’envoi.", "error");
+        updateButtons(); return;
+      }
+      if (action === "send" && !endpointReady()) {
+        setStatus("Le relais GitHub privé n’est pas encore configuré. Utilisez le téléchargement local ZIP.", "error");
+        updateButtons(); return;
+      }
+      busy = true; updateButtons();
       var prepared;
-      try { prepared = getReport(); } catch (e) { prepared = Promise.reject(e); }
+      try { prepared = action === "send" ? Promise.resolve(cached) : getReport(); }
+      catch (e) { prepared = Promise.reject(e); }
       prepared.then(function (report) {
+        if (action === "prepare") {
+          if (!endpointReady()) { setStatus("Aperçu prêt. L’envoi automatique n’est pas encore configuré : vous pouvez télécharger le ZIP local.", "ok"); }
+          return null;
+        }
         if (action === "local") { downloadReport(report); setStatus("Archive ZIP téléchargée : " + report.payload.id + ". Transmettez-la au concepteur si l’envoi automatique est indisponible.", "ok"); return null; }
-        setStatus("Envoi sécurisé au dossier GitHub dédié…", "");
+        setStatus("Envoi sécurisé au dépôt GitHub privé dédié…", "");
         return sendReport(report).then(function (answer) {
-          var message = "Signalement " + report.payload.id + " enregistré dans GitHub.";
+          sent = true;
+          var message = "Signalement " + report.payload.id + " enregistré dans le dépôt GitHub privé.";
           if (answer && answer.url) { message += " " + answer.url; }
           message += " Vous pouvez aussi télécharger une copie locale.";
           setStatus(message, "ok");
@@ -4351,14 +4423,16 @@ if(location.protocol==="https:"&&("serviceWorker" in navigator)){navigator.servi
         if (error && error.message === "Commentaire obligatoire") { return; }
         setStatus((error && error.message ? error.message : "Envoi impossible") + " Utilisez le téléchargement local ZIP pour ne rien perdre.", "error");
       }).then(function () {
-        busy = false; send.disabled = false; local.disabled = false;
+        busy = false; updateButtons();
       });
     }
+    on(prepare, "click", function () { run("prepare"); });
     on(send, "click", function () { run("send"); });
     on(local, "click", function () { run("local"); });
+    on(confirm, "change", function () { if (!sent) { updateButtons(); } });
     on(cancel, "click", closeModal); on(close, "click", closeModal);
-    on(description, "input", function () { cached = null; cacheKey = ""; });
-    on(correction, "input", function () { cached = null; cacheKey = ""; });
+    on(description, "input", resetReview);
+    on(correction, "input", resetReview);
     on(overlay, "mousedown", function (event) { if (event.target === overlay) { closeModal(); } });
     function keyHandler(event) {
       if (!activeModal || activeModal.overlay !== overlay) { document.removeEventListener("keydown", keyHandler, true); return; }
@@ -4378,6 +4452,7 @@ if(location.protocol==="https:"&&("serviceWorker" in navigator)){navigator.servi
       }
     }
     document.addEventListener("keydown", keyHandler, true);
+    updateButtons();
     description.focus();
   }
 
@@ -4436,7 +4511,7 @@ if(location.protocol==="https:"&&("serviceWorker" in navigator)){navigator.servi
   }
 
   root.QERR = {
-    version: "1.0",
+    version: "1.1",
     configure: configure,
     mount: mount,
     renderSlot: renderSlot,
@@ -4451,7 +4526,7 @@ if(location.protocol==="https:"&&("serviceWorker" in navigator)){navigator.servi
   };
 }(typeof self !== "undefined" ? self : this));
 
-/* Adaptateurs QERR 1.0. Collecte pedagogique explicite, sans donnees eleve. */
+/* Adaptateurs QERR 1.1. Collecte pedagogique explicite, sans donnees eleve. */
 (function (root) {
   "use strict";
   var core = root.QERRCore;
@@ -4628,7 +4703,7 @@ if(location.protocol==="https:"&&("serviceWorker" in navigator)){navigator.servi
 
 (function (root) {
   "use strict";
-  root.QERR.configure({ endpoint: "", app: { id: "qizz-eleve", name: "QIZZ élève", version: root.APP_VERSION || "3.23" } });
+  root.QERR.configure({ endpoint: "https://script.google.com/macros/s/AKfycbxGF_dFGSV9VIzFesmTxTj5wkKkk-S4xK8ED1_5og6TqL0G9PiV51FMzk0Ez3K0Q9Ly_Q/exec", app: { id: "qizz-eleve", name: "QIZZ élève", version: root.APP_VERSION || "3.27" } });
   function provider() {
     var m = root.current && root.current[root.qidx];
     if (!m) { return { context: { app: {}, question: { id: "aucune-question", text: "Aucune question active" } }, element: root.document.getElementById("qbody"), summary: "Aucune question active" }; }
@@ -4642,3 +4717,4 @@ if(location.protocol==="https:"&&("serviceWorker" in navigator)){navigator.servi
 <!-- QERR_END -->
 </body>
 </html>
+

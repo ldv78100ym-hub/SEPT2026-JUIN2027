@@ -42,6 +42,7 @@
 <h1>Relance de l'analyse : usage des fichiers GitHub par les eleves</h1>
 <div class="sub">Outil autonome, 100 % anonyme. Il interroge les compteurs CountAPI en lecture seule (jamais d'incrementation) et reconstruit le meme rapport que l'analyse du 03/12/2026. Aucune donnee personnelle n'est collectee ni envoyee.<br>
 Version du 05/12/2026 : liste complete des fichiers visites avec, pour chacun, le nombre de <b>visiteurs uniques</b> (postes distincts, compteurs v4).<br>
+Version du 25/12/2026 : lecture via un <b>instantané des compteurs généré par GitHub Actions</b> (stats-snapshot.json), qui contourne les blocages navigateur type NordVPN ; repli automatique sur CountAPI direct si l'instantané est absent.<br>
 <a href="https://ldv78100ym-hub.github.io/SEPT2026-JUIN2027/relance-de-l-analyse-usage-des-fichiers-par-les-eleves.html" target="_blank" rel="noopener">🌐 Ouvrir la version en ligne (GitHub Pages)</a> · <a href="https://github.com/ldv78100ym-hub/SEPT2026-JUIN2027/blob/main/relance-de-l-analyse-usage-des-fichiers-par-les-eleves.html" target="_blank" rel="noopener">📂 Voir le source sur GitHub</a></div>
 
 <div class="ctrl">
@@ -50,6 +51,7 @@ Version du 05/12/2026 : liste complete des fichiers visites avec, pour chacun, l
   <button id="goBtn">Relancer l'analyse</button>
 </div>
 <div class="warn" id="warnBox"></div>
+<div class="note" id="snapInfo" style="display:none;margin-bottom:14px"></div>
 <div id="progWrap"><div id="progBarBg"><div id="progBar"></div></div><div id="progTxt"></div></div>
 <div id="report"></div>
 
@@ -59,6 +61,7 @@ Version du 05/12/2026 : liste complete des fichiers visites avec, pour chacun, l
 var NS = "ymc7k2x9";
 var API = "https://countapi.mileshilliard.com/api/v1/get/";
 var STATS_URL = "https://ldv78100ym-hub.github.io/SEPT2026-JUIN2027/STATISTIQUES_GITHUB.html";
+var SNAP_URL = "https://ldv78100ym-hub.github.io/SEPT2026-JUIN2027/stats-snapshot.json";
 
 /* referentiel de secours (embarque au 03/12/2026), utilise si la page live est injoignable */
 var FB_REPOS = ["ALGEBRE_DIVERS", "ARITHMETIQUE", "AUTOMATISMES", "CPGE", "DERIVATION", "DROITES", "ENSEIGNEMENT-SCIENTIFIQUE-", "EPREUVES_TYPE_BAC", "FACTORISATIONS", "FLASHCARDS", "GRAPHES", "HOME", "INDEX", "JEUX-MATH-MATIQUES-", "MATHS_EXPERTES", "MATRICES", "MONOTONIE", "NOMBRES_COMPLEXES", "NOMBRE_DERIVE", "PBL", "PRIMITIVES", "PROBABILITES", "PRODUIT_SCALAIRE", "SECOND_DEGRE", "SEPT2026-JUIN2027", "SUITES_NUMERIQUES", "TABLEAUX-DE-SIGNES", "TRIGONOMETRIE-", "VARIABLES-ALEATOIRES"];
@@ -171,7 +174,18 @@ function K(id,sfx,sfx2){return NS+"_"+id+(sfx?"_"+sfx:"")+(sfx2?"_"+sfx2:"");}
 /* ================= collecteur ================= */
 var RES={};
 var FAIL_TOTAL=0;
+var SNAP=null; /* instantané GitHub Actions : {generated,start,end,errors,values:{cle:valeur}} ; null = CountAPI direct */
+function loadSnapshot(){
+  SNAP=null;
+  return fetch(SNAP_URL,{cache:"no-store"}).then(function(r){
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    return r.json();
+  }).then(function(j){
+    if(j&&j.values&&typeof j.values==="object")SNAP=j;
+  }).catch(function(){SNAP=null;}); /* repli : CountAPI direct */
+}
 function fetchOne(key){
+  if(SNAP){RES[key]=(typeof SNAP.values[key]==="number")?SNAP.values[key]:0;return Promise.resolve(true);}
   if(typeof RES[key]==="number") return Promise.resolve(true); /* deja interroge : pas de seconde requete */
   var url=API+encodeURIComponent(key);
   var attempt=0;
@@ -392,7 +406,8 @@ function run(){
   var end=new Date(document.getElementById("endDate").value+"T12:00:00");
   if(isNaN(start)||isNaN(end)||start>end){warn("Dates invalides.");goBtn.disabled=false;return;}
 
-  fetch(STATS_URL,{cache:"no-store"}).then(function(r){return r.text();}).then(function(src){
+  loadSnapshot().then(function(){
+  return fetch(STATS_URL,{cache:"no-store"});}).then(function(r){return r.text();}).then(function(src){
     if(!loadReferential(src))throw new Error("referentiel introuvable dans la page");
     return {live:true};
   }).catch(function(){
@@ -400,6 +415,16 @@ function run(){
     return {live:false};
   }).then(function(src){
     if(!src.live)warn("Page de stats injoignable : referentiel embarque du 03/12/2026 utilise (610 documents). Si vous avez ajoute des fichiers depuis, ouvrez cet outil depuis un hebergement GitHub Pages pour obtenir le referentiel a jour.");
+    var si=document.getElementById("snapInfo");
+    si.style.display="block";
+    if(SNAP){
+      si.textContent="Source : instantané des compteurs généré par GitHub Actions le "+(SNAP.generated||"date inconnue")+", couvrant la période du "+(SNAP.start||"?")+" au "+(SNAP.end||"?")+". Votre navigateur n'envoie aucune requête CountAPI."+(SNAP.errors?" ("+SNAP.errors+" lecture(s) en échec lors de la génération, anciennes valeurs conservées)":"");
+      if((SNAP.start||"2026-11-30")>document.getElementById("startDate").value)warn("L'instantané ne couvre qu'à partir du "+SNAP.start+" : les jours antérieurs afficheront 0.");
+      var age=Date.now()-new Date(SNAP.generated).getTime();
+      if(isFinite(age)&&age>36*3600*1000)warn("Instantané daté du "+SNAP.generated+" : pour actualiser les chiffres, relancez le workflow « Instantané stats CountAPI » dans l'onglet Actions du dépôt, puis rechargez cette page.");
+    }else{
+      si.textContent="Instantané indisponible : interrogation directe de CountAPI, qui peut être bloquée par NordVPN ou un filtre réseau.";
+    }
     var docList=buildDocList();
     var days=dayList(start,end);
     if(days.length>120){days=days.slice(-120);warn("Fenetre limitee aux 120 derniers jours.");}
@@ -456,7 +481,7 @@ function run(){
       progTxt.textContent="Analyse ...";
       document.getElementById("report").innerHTML=analyze(days,months,docList,null);
       progTxt.innerHTML='<span class="ok">Analyse terminee le '+dkey(new Date()).slice(0,10)+'.</span>';
-      if(FAIL_TOTAL>0)warn(FAIL_TOTAL+" requete(s) CountAPI ont echoue (reseau, limitation de debit ou blocage par le navigateur). Les compteurs correspondants affichent 0. Verifiez que countapi.mileshilliard.com est accessible depuis ce navigateur (testez la page STATISTIQUES_GITHUB.html dans le meme navigateur), puis relancez.");
+      if(FAIL_TOTAL>0&&!SNAP)warn(FAIL_TOTAL+" requete(s) CountAPI ont echoue (reseau, limitation de debit ou blocage par le navigateur). Les compteurs correspondants affichent 0. Verifiez que countapi.mileshilliard.com est accessible depuis ce navigateur (testez la page STATISTIQUES_GITHUB.html dans le meme navigateur), puis relancez.");
       progBar.style.width="100%";
       goBtn.disabled=false;
     });

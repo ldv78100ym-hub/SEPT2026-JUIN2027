@@ -26,6 +26,7 @@ import re
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
@@ -119,7 +120,10 @@ def fetch_many(keys, workers=WORKERS):
         return values, failures
 
     def work(k):
-        v, err = fetch_one(k)
+        try:
+            v, err = fetch_one(k)
+        except Exception as e:  # une clé ne doit jamais faire échouer tout le lot
+            v, err = None, '%s: %s' % (type(e).__name__, e)
         return k, v, err
 
     with ThreadPoolExecutor(max_workers=workers) as ex:

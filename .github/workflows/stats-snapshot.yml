@@ -1,0 +1,35 @@
+name: Instantané stats CountAPI
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stats-snapshot.yml', '.github/workflows/stats_snapshot.py']
+  workflow_dispatch:
+    inputs:
+      full:
+        description: 'Reconstruction complète (relire tout l historique, plus long)'
+        required: false
+        type: boolean
+        default: false
+  schedule:
+    # deux générations par jour (07h00 et 19h00, heure de Paris en hiver)
+    - cron: '7 6,18 * * *'
+
+concurrency:
+  group: stats-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lecture des compteurs CountAPI et génération de l'instantané
+        run: python3 .github/workflows/stats_snapshot.py ${{ inputs.full && '--full' || '' }}
+      - name: Commit et push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stats-snapshot.json
+          git diff --cached --quiet && echo "Rien a faire" || (git commit -m "Instantané stats CountAPI du $(date -u +%Y-%m-%dT%H:%M:%SZ)" && git push)

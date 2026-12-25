@@ -134,6 +134,7 @@ mjx-container[display="true"]{max-width:100%;overflow-x:auto;overflow-y:hidden;p
   <button id="syncBtn" title="Synchroniser avec GitHub">↻</button>
   <div id="syncInfo"></div>
   <a id="dossierLink" href="../DOSSIER_PEDAGOGIQUE.html">📘 Dossier pédagogique complet : élèves, enseignants et revues</a>
+  <p class="note">Sources limitées aux documents publics vérifiés. Les anciennes données locales hors liste sont purgées.</p>
 </header>
 
 <div id="barre">
@@ -209,11 +210,31 @@ mjx-container[display="true"]{max-width:100%;overflow-x:auto;overflow-y:hidden;p
 "use strict";
 /* ===== Configuration ===== */
 var OWNER = "ldv78100ym-hub";
-/* Toutes les cartes sont alimentées par TOUS les documents HTML des deux dossiers (et sous-dossiers) */
+/* Sources publiques explicitment vérifiées. Aucun autre HTML n'est téléchargé. */
 var SOURCES = [
-  { repo: OWNER + "/SEPT2026-JUIN2027", label: "SEPT2026-JUIN2027" },
-  { repo: OWNER + "/SEPT2025-JUIN2026", label: "SEPT2025-JUIN2026" }
+  { repo: OWNER + "/SEPT2026-JUIN2027", label: "SEPT2026-JUIN2027", files: [
+    "FLASHCARDS_MATHS_TOUTES_LES_NOTIONS.html"
+  ] },
+  { repo: OWNER + "/SEPT2025-JUIN2026", label: "SEPT2025-JUIN2026", files: [
+    "FLASHCARDS/DEVELOPPEMENTS_FLASHCARDS.html",
+    "FLASHCARDS/DROITES_FLASHCARDS.html",
+    "FLASHCARDS/FACTORISATIONS_FLASHCARDS.html",
+    "FLASHCARDS/PRODUIT_SCALAIRE_FLASHCARDS.html",
+    "FLASHCARDS/TRIGOMASTER.html"
+  ] }
 ];
+function sourceByRepo(repo){ for(var i=0;i<SOURCES.length;i++){ if(SOURCES[i].repo===repo){ return SOURCES[i]; } } return null; }
+function publicFile(src,path){ return !!src && Array.isArray(src.files) && src.files.indexOf(path)!==-1; }
+function purgePrivateDecks(){
+  var keys=[],i,k;
+  for(i=0;i<localStorage.length;i++){ k=localStorage.key(i); if(k&&k.indexOf(LS_DECK)===0){ keys.push(k); } }
+  keys.forEach(function(key){
+    var rest=key.slice(LS_DECK.length),sep=rest.indexOf("_");
+    if(sep<0){ localStorage.removeItem(key); return; }
+    var repo=rest.slice(0,sep),path=rest.slice(sep+1),src=sourceByRepo(repo);
+    if(!publicFile(src,path)){ localStorage.removeItem(key); }
+  });
+}
 var LEGACY_PATH = "FLASHCARDS_MATHS_TOUTES_LES_NOTIONS.html"; // deck historique (repli si l'arbre GitHub échoue)
 var MAX_FILE = 1200000;            // octets : documents trop gros ignorés
 var LS_PROG = "fapp_prog_v1";
@@ -222,7 +243,7 @@ var LS_CHAP = "fapp_chap_v1";
 var LS_SRC = "fapp_src_v1";
 var LS_SEEN = "fapp_seen_v1";
 var LS_DECK = "fapp_deck_v2_";     // préfixe : cache par document (repo + chemin + sha)
-var APP_VERSION = "1.6";
+var APP_VERSION = "1.6.1";
 var APP_UPDATED = "25/12/2026";
 
 var $ = function(id){ return document.getElementById(id); };
@@ -393,6 +414,7 @@ function assemble(){
       var key = localStorage.key(k);
       if (!key || key.indexOf(prefix) !== 0) continue;
       var path = key.slice(prefix.length);
+      if(!publicFile(src,path)){ continue; }
       var entry = null; try { entry = JSON.parse(localStorage.getItem(key)); } catch(e){}
       if (!entry || !entry.ch || !entry.ch.length) continue;
       var genMap = {};
@@ -434,9 +456,10 @@ function cardsOf(c){
   return out;
 }
 
-/* ===== Synchronisation GitHub : arbre des deux dépôts, tous les documents HTML ===== */
+/* ===== Synchronisation GitHub limitée aux sources publiques vérifiées ===== */
 function setSync(txt, cls){ var s=$("syncInfo"); s.textContent=txt||""; s.className=cls||""; }
 function sync(force){
+  purgePrivateDecks();
   $("syncBtn").classList.add("spin");
   setSync("Vérification des mises à jour…");
   var jobs = SOURCES.map(function(src){
@@ -444,8 +467,7 @@ function sync(force){
       .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); })
       .then(function(tree){
         var files = (tree.tree || []).filter(function(b){
-          return b.type === "blob" && /\.html?$/i.test(b.path) && (b.size||0) <= MAX_FILE &&
-                 b.path.indexOf(".github/") !== 0 && b.path.indexOf("FLASHCARDS_APP/") !== 0;
+          return b.type === "blob" && /\.html?$/i.test(b.path) && (b.size||0) <= MAX_FILE && publicFile(src,b.path);
         });
         return { src: src, files: files };
       });
@@ -483,6 +505,7 @@ function sync(force){
 /* Repli si l'API arbre échoue (rate-limit) : on resynchronise au moins le deck historique */
 function legacySync(){
   var repo = SOURCES[0].repo;
+  if(!publicFile(SOURCES[0],LEGACY_PATH)){ finish(true); return; }
   setSync("Vérification du deck principal…");
   fetch("https://api.github.com/repos/" + repo + "/contents/" + LEGACY_PATH, {cache:"no-store"})
     .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); })
@@ -501,6 +524,7 @@ function legacySync(){
     .catch(function(){ finish(true); });
 }
 function finish(offline){
+  purgePrivateDecks();
   $("syncBtn").classList.remove("spin");
   var all = null;
   try { all = assemble(); } catch(e){ all = null; }
@@ -661,6 +685,7 @@ document.addEventListener("keydown", function(e){
 
 /* ===== Init ===== */
 (function init(){
+  purgePrivateDecks();
   // restaure préférences
   try{ $("fLv").value = localStorage.getItem(LS_LV)||""; }catch(e){}
   try{ $("fSrc").value = localStorage.getItem(LS_SRC)||""; }catch(e){}

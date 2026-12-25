@@ -166,10 +166,11 @@ function monthList(a,b){
   while(t<=e){out.push(mkey(t));t.setMonth(t.getMonth()+1);}
   return out;
 }
-function K(id,sfx){return NS+"_"+id+(sfx?"_"+sfx:"");}
+function K(id,sfx,sfx2){return NS+"_"+id+(sfx?"_"+sfx:"")+(sfx2?"_"+sfx2:"");}
 
 /* ================= collecteur ================= */
 var RES={};
+var FAIL_TOTAL=0;
 function fetchOne(key){
   if(typeof RES[key]==="number") return Promise.resolve(true); /* deja interroge : pas de seconde requete */
   var url=API+encodeURIComponent(key);
@@ -209,7 +210,7 @@ var progBar=document.getElementById("progBar"),progTxt=document.getElementById("
 function phase(label,keys,conc){
   progTxt.textContent=label+" ...";
   return pool(keys,conc||24,function(d,n){progBar.style.width=(d/n*100).toFixed(1)+"%";progTxt.textContent=label+" : "+d+" / "+n;})
-    .then(function(fail){if(fail)progTxt.textContent=label+" : termine ("+fail+" echecs reseau)";return;});
+    .then(function(fail){if(fail){FAIL_TOTAL+=fail;progTxt.textContent=label+" : termine ("+fail+" echecs reseau)";}return;});
 }
 function g(key){var v=RES[key];return (typeof v==="number")?v:0;}
 
@@ -250,12 +251,12 @@ function estMachines(k){return k===0?0:(k>=64?64:Math.ceil(Math.log(1-k/64)/Math
 /* ================= analyse ================= */
 function analyze(days,months,docList,repoIds){
   var R=[];
-  var globalTotal=g(K("GLOBAL"));
+  var globalTotal=g(K("GLOBAL","total"));
   var globalDays=days.map(function(d){return g(K("GLOBAL",d));});
   var sumDocs=0,activeDocs=0,activeHtml=0,activePdf=0;
   var byDoc={},bySujet={},byFil={},byType={html:0,pdf:0},byRepo={};
   docList.forEach(function(doc){
-    var t=g(K(doc.id));
+    var t=g(K(doc.id,"total"));
     byDoc[doc.id]={doc:doc,tot:t,m11:0,days:{}};
     if(t>0){sumDocs+=t;activeDocs++;if(doc.isPdf)activePdf++;else activeHtml++;}
   });
@@ -407,16 +408,16 @@ function run(){
     var mKeys=months;
 
     /* phase 1 : global */
-    var k1=[K("GLOBAL")].concat(mKeys.map(function(m){return K("GLOBAL",m);}));
+    var k1=[K("GLOBAL","total")].concat(mKeys.map(function(m){return K("GLOBAL",m);}));
     k1=k1.concat(days.map(function(d){return K("GLOBAL",d);}));
     return phase("Phase 1 : compteurs globaux",k1).then(function(){
       /* phase 2 : totaux et mois par document */
       var k2=[];
-      docList.forEach(function(doc){k2.push(K(doc.id));mKeys.forEach(function(m){k2.push(K(doc.id,m));});});
+      docList.forEach(function(doc){k2.push(K(doc.id,"total"));mKeys.forEach(function(m){k2.push(K(doc.id,m));});});
       return phase("Phase 2 : totaux par document",k2,24);
     }).then(function(){
       /* phase 3 : jours pour les documents actifs */
-      var act=docList.filter(function(doc){return g(K(doc.id))>0;}).slice(0,300);
+      var act=docList.filter(function(doc){return g(K(doc.id,"total"))>0;}).slice(0,300);
       var k3=[];
       act.forEach(function(doc){dCaps.forEach(function(d){k3.push(K(doc.id,d));});});
       return phase("Phase 3 : jours par document actif ("+act.length+" docs)",k3,24);
@@ -447,7 +448,7 @@ function run(){
       });
     }).then(function(){
       /* phase 6 : visiteurs uniques par fichier (tous les documents actifs, pas seulement les recents) */
-      var actAll=docList.filter(function(doc){return g(K(doc.id))>0;}).slice(0,300);
+      var actAll=docList.filter(function(doc){return g(K(doc.id,"total"))>0;}).slice(0,300);
       var k6=[];
       actAll.forEach(function(doc){for(var n=0;n<64;n++)k6.push(K(doc.id,"D"+pad(n)));});
       return phase("Phase 6 : visiteurs uniques par fichier ("+actAll.length+" docs actifs)",k6,24);
@@ -455,6 +456,7 @@ function run(){
       progTxt.textContent="Analyse ...";
       document.getElementById("report").innerHTML=analyze(days,months,docList,null);
       progTxt.innerHTML='<span class="ok">Analyse terminee le '+dkey(new Date()).slice(0,10)+'.</span>';
+      if(FAIL_TOTAL>0)warn(FAIL_TOTAL+" requete(s) CountAPI ont echoue (reseau, limitation de debit ou blocage par le navigateur). Les compteurs correspondants affichent 0. Verifiez que countapi.mileshilliard.com est accessible depuis ce navigateur (testez la page STATISTIQUES_GITHUB.html dans le meme navigateur), puis relancez.");
       progBar.style.width="100%";
       goBtn.disabled=false;
     });

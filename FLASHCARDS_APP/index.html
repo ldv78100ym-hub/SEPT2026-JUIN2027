@@ -219,6 +219,19 @@ body.qerr-modal-open{overflow:hidden!important;}
 }
 @media print{.qerr-slot,.qerr-modal{display:none!important;}}
 
+/* QERR 1.2 : deux actions, capture utilisateur et modale accessible. */
+.qerr-slot{flex-wrap:wrap;gap:.45rem;}
+.qerr-subslot{display:inline-flex;min-width:0;}
+.qerr-complement-button{border-color:#1d4ed8;color:#1e40af;}
+.qerr-file{display:block;width:100%;box-sizing:border-box;margin:.25rem 0 .35rem;padding:.55rem;border:1px dashed #64748b;border-radius:9px;background:#fff;color:#172033;font:600 .88rem/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;}
+.qerr-file:focus{outline:3px solid #0ea5e9;outline-offset:2px;}
+.qerr-file-status{min-height:1.3em;margin:.2rem 0 .45rem;color:#475569;font-size:.84rem;line-height:1.4;overflow-wrap:anywhere;}
+@media(max-width:640px){
+ .qerr-slot{align-items:stretch;flex-direction:column;}
+ .qerr-subslot,.qerr-subslot .qerr-wrap,.qerr-subslot .qerr-button{width:100%;}
+ .qerr-subslot .qerr-button{white-space:normal;}
+}
+
 </style>
 <!-- QERR_STYLE_END -->
 <style id="tkLatexStyle">
@@ -248,6 +261,139 @@ table.tk .fm{white-space:nowrap}
 @media(prefers-reduced-motion:reduce){#fc-extremum-tip{transition:none}}
 @media(max-width:480px){table.tk{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}}
 </style>
+<style id="qsolStyle">
+/* QSOL 1.0, thème clair et responsive dès 320 px. */
+.qsol{--qsol-ink:#172033;--qsol-mut:#526178;--qsol-line:#cbd5e1;--qsol-blue:#1d4ed8;display:block;max-width:100%;margin:.65rem 0;color:var(--qsol-ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5;text-align:left;overflow-wrap:anywhere;}
+.qsol *{box-sizing:border-box;max-width:100%;}
+.qsol-part{display:block;margin:.55rem 0;padding:.6rem .7rem;background:#fff;border:1px solid var(--qsol-line);border-radius:10px;}
+.qsol-title{display:block;margin:0 0 .4rem;color:#1e3a8a;font-size:1rem;line-height:1.3;font-weight:800;}
+.qsol-list{display:block;list-style:none;margin:0;padding:0;}
+.qsol-list>li{display:flex;align-items:flex-start;gap:0;margin:.22rem 0;padding:.16rem 0;min-width:0;}
+.qsol-name{flex:0 1 auto;min-width:0;font-weight:700;color:#334155;overflow-wrap:anywhere;}
+.qsol-colon{flex:0 0 auto;white-space:pre;font-weight:700;color:#334155;}
+.qsol-value{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;}
+.qsol-steps{display:block;margin:.25rem 0 .55rem;padding-left:1.7rem;}
+.qsol-step{display:list-item;margin:.32rem 0;padding-left:.2rem;overflow-wrap:anywhere;}
+.qsol-liaison{font-weight:700;color:#1e40af;}
+.qsol-final{display:block;margin:.55rem 0 .1rem;padding:.65rem .75rem;border:2px solid #1d4ed8;border-radius:9px;background:#eff6ff;color:#172033;font-weight:700;line-height:1.5;overflow-wrap:anywhere;box-shadow:0 2px 7px rgba(30,64,175,.10);}
+.qsol-final-prefix{font-weight:800;color:#1e3a8a;}
+.qsol-final-text{overflow-wrap:anywhere;}
+.qsol table{max-width:100%;border-collapse:collapse;}
+.qsol .cmpScroll,.qsol .table-scroll{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+.qsol svg{max-width:100%;height:auto;}
+.qsol .MathJax,.qsol mjx-container{max-width:100%;overflow-x:auto;overflow-y:hidden;}
+@media(max-width:759px){
+ .qsol-part{padding:.52rem .55rem;border-radius:8px;}
+ .qsol-list>li{display:block;padding:.28rem 0;border-bottom:1px solid #e2e8f0;}
+ .qsol-list>li:last-child{border-bottom:0;}
+ .qsol-name{display:inline;}
+ .qsol-colon{display:inline;}
+ .qsol-value{display:inline;}
+ .qsol-final{padding:.55rem .6rem;}
+}
+/* Rejouabilité de la flashcard autonome, sans masquer les solutions dans les autres applications. */
+#ba .qsol-step,#ba .qsol-final{opacity:0;transform:translateY(10px);transition:opacity .5s ease,transform .5s ease;}
+#ba .qsol-step.on,#ba .qsol-final.on{opacity:1;transform:none;}
+@media print{.qsol-part,.qsol-final{break-inside:avoid;box-shadow:none;}#ba .qsol-step,#ba .qsol-final{opacity:1;transform:none;}}
+
+</style>
+<script id="qsolModule">
+/* QSOL 1.0 : Données, Outils de résolution et Solution structurée. */
+var QSOL=(function(){
+ "use strict";
+ function esc(s){return String(s===null||s===undefined?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+ function clean(s){return String(s===null||s===undefined?"":s).replace(/^\s+|\s+$/g,"");}
+ function mapStrings(value,fn){
+  if(typeof value==="string"){return fn(value);}
+  if(Array.isArray(value)){return value.map(function(v){return mapStrings(v,fn);});}
+  if(value&&typeof value==="object"){
+   var out={};Object.keys(value).forEach(function(k){out[k]=mapStrings(value[k],fn);});return out;
+  }
+  return value;
+ }
+ function rows(value,nameFallback){
+  var out=[];
+  if(!value){return out;}
+  if(Array.isArray(value)){
+   value.forEach(function(v,i){
+    if(v===null||v===undefined||clean(v)===""){return;}
+    if(typeof v==="object"&&!Array.isArray(v)){out.push({nom:clean(v.nom||v.name||nameFallback+" "+(i+1)),valeur:v.valeur!==undefined?v.valeur:(v.value!==undefined?v.value:v.texte||"")});}
+    else{out.push({nom:nameFallback+" "+(i+1),valeur:v});}
+   });
+  }else if(typeof value==="object"){
+   Object.keys(value).forEach(function(k){out.push({nom:k,valeur:value[k]});});
+  }else{out.push({nom:nameFallback,valeur:value});}
+  return out.filter(function(r){return clean(r.valeur)!=="";});
+ }
+ function sentences(html){
+  var s=clean(html);if(!s){return [];}
+  if(/<\s*(?:table|ul|ol|div|p|h[1-6]|svg)\b/i.test(s)){return [s];}
+  var parts=s.split(/(?<=[.!?])(?:\s+|<\/p>\s*)/).map(clean).filter(Boolean);
+  return parts.length?parts:[s];
+ }
+ function stripFinal(s){
+  return clean(s).replace(/^Finalement\s*,\s*/i,"").replace(/^\\text\{Finalement,\s*\}/i,"");
+ }
+ function normalizeSol(sol){
+  if(!sol||typeof sol!=="object"){return null;}
+  var data=rows(sol.donnees||sol.data,"Donnée");
+  var tools=rows(sol.outils||sol.tools,"Outil");
+  var rawSteps=Array.isArray(sol.etapes)?sol.etapes:(sol.steps||[]);
+  var steps=rawSteps.map(function(v,i){
+   if(v&&typeof v==="object"&&!Array.isArray(v)){return {liaison:clean(v.liaison||v.lien||(i?"Puis,":"")),texte:v.texte!==undefined?v.texte:(v.text||v.valeur||"")};}
+   return {liaison:i?"Puis,":"",texte:v};
+  }).filter(function(v){return clean(v.texte)!=="";});
+  var final=sol.final!==undefined?sol.final:(sol.solution!==undefined?sol.solution:sol.reponse);
+  if(final&&typeof final==="object"){final=final.texte||final.text||final.valeur||"";}
+  return {donnees:data,outils:tools,etapes:steps,final:final};
+ }
+ function legacy(o){
+  var data=rows(o.values,"Valeur").slice(0,12);
+  data.unshift({nom:"Énoncé",valeur:o.question||"Non précisé"});
+  var tools=[];
+  if(o.notion){tools.push({nom:"Notion mobilisée",valeur:o.notion});}
+  if(o.chapter){tools.push({nom:"Référentiel",valeur:"Définitions, propriétés et méthodes du chapitre « "+o.chapter+" »"});}
+  var src=clean(o.explanation||o.answer||"");
+  var maths=src.match(/\$[^$]+\$/g)||[];
+  maths.slice(0,3).forEach(function(m,i){tools.push({nom:"Expression repère "+(i+1),valeur:m});});
+  if(!tools.length){tools.push({nom:"Méthode",valeur:"Appliquer les définitions et propriétés du contexte, puis vérifier le résultat."});}
+  var explanation=clean(o.explanation||"");
+  var answerRaw=clean(o.answer||"");
+  var answer=clean(o.answerHtml!==undefined?o.answerHtml:answerRaw);
+  var answerParts=sentences(answerRaw||answer);
+  var steps=[],final=answer||explanation||"Réponse non fournie";
+  if(explanation&&explanation!==answerRaw&&explanation!==answer){steps=sentences(explanation);}
+  else if(answerParts.length>1){steps=answerParts.slice(0,-1);final=answerParts[answerParts.length-1];}
+  return {donnees:data,outils:tools,etapes:steps.map(function(t,i){return{liaison:i?"Puis,":"",texte:t};}),final:final};
+ }
+ function renderRows(list,cls){
+  return '<ul class="qsol-list '+cls+'">'+list.map(function(r){
+   return '<li><span class="qsol-name">'+esc(r.nom)+'</span><span class="qsol-colon"> : </span><span class="qsol-value">'+String(r.valeur)+'</span></li>';
+  }).join("")+'</ul>';
+ }
+ function render(o){
+  o=o||{};
+  var s=normalizeSol(o.sol)||legacy(o);
+  if(!s.donnees.length){s.donnees=[{nom:"Énoncé",valeur:o.question||"Non précisé"}];}
+  if(!s.outils.length){s.outils=[{nom:"Méthode",valeur:o.notion||o.chapter||"Appliquer les propriétés du chapitre et vérifier le résultat."}];}
+  var final=clean(s.final||o.answerHtml||o.answer||"Réponse non fournie");
+  final=stripFinal(final);
+  var steps=s.etapes||[];
+  var html='<div class="qsol" data-qsol-version="1.0">';
+  html+='<section class="qsol-part qsol-data"><h4 class="qsol-title">Données :</h4>'+renderRows(s.donnees,"qsol-data-list")+'</section>';
+  html+='<section class="qsol-part qsol-tools"><h4 class="qsol-title">Outils de résolution :</h4>'+renderRows(s.outils,"qsol-tool-list")+'</section>';
+  html+='<section class="qsol-part qsol-solution"><h4 class="qsol-title">Solution :</h4>';
+  if(steps.length){html+='<ol class="qsol-steps">'+steps.map(function(st,i){
+   return '<li class="qsol-step" value="'+(i+1)+'">'+(st.liaison?'<span class="qsol-liaison">'+esc(st.liaison)+' </span>':"")+'<span class="qsol-step-text">'+String(st.texte)+'</span></li>';
+  }).join("")+'</ol>';}
+  html+='<div class="qsol-final"><span class="qsol-final-prefix">Finalement, </span><span class="qsol-final-text">'+final+'</span></div></section></div>';
+  return html;
+ }
+ return {version:"1.0",render:render,mapStrings:mapStrings,escape:esc,normalizeSol:normalizeSol};
+}());
+if(typeof module!=="undefined"&&module.exports){module.exports=QSOL;}
+
+</script>
 </head>
 <body>
 <header>
@@ -325,7 +471,7 @@ table.tk .fm{white-space:nowrap}
 </div></div>
 
 <footer id="appFoot">
-  <span>© 2026 Yann Merdy · version 1.11 · 25/12/2026</span>
+  <span>© 2026 Yann Merdy · version 1.13 · 26/12/2026</span>
  
 </footer>
 
@@ -366,8 +512,8 @@ var LS_CHAP = "fapp_chap_v1";
 var LS_SRC = "fapp_src_v1";
 var LS_SEEN = "fapp_seen_v1";
 var LS_DECK = "fapp_deck_v2_";     // préfixe : cache par document (repo + chemin + sha)
-var APP_VERSION = "1.12";
-var APP_UPDATED = "25/12/2026";
+var APP_VERSION = "1.13";
+var APP_UPDATED = "26/12/2026";
 
 var $ = function(id){ return document.getElementById(id); };
 var CH = [];          // chapitres [{n, lv, ic, f, c:[[q,a,niveau?,f?],...], src, file, genMap, drop}]
@@ -801,10 +947,12 @@ function render(){
   var s = SEL[IDX];
   var genFn = (s.c.genMap && s.c.genMap[s.c.n + "_" + s.i]) || null;
   var vv = drawVals(genFn, s.key, s.card[0] + " " + (s.card[1]||""));
-  window.QERR_FLASH_STATE={key:s.key,values:vv,chapter:s.c.n,levels:lvOf(s.c,s.card),cardIndex:s.i,source:s.c.src,sourceFile:s.c.file};
+  window.QERR_FLASH_STATE={key:s.key,values:vv,chapter:s.c.n,levels:lvOf(s.c,s.card),cardIndex:s.i,source:s.c.src,sourceFile:s.c.file,sol:s.card[4]||null};
   $("tag").textContent = s.c.ic + " " + s.c.n + (lvOf(s.c,s.card).length ? " · " + lvOf(s.c,s.card).join("/") : "") + (s.c.src ? " · " + s.c.src : "");
-  $("fq").innerHTML = subst(s.card[0], vv);
-  $("ba").innerHTML = subst(s.card[1] || "", vv);
+  var q=subst(s.card[0],vv),a=subst(s.card[1]||"",vv);
+  var sol=QSOL.mapStrings(s.card[4]||null,function(v){return subst(v,vv);});
+  $("fq").innerHTML = q;
+  $("ba").innerHTML = QSOL.render({question:q,answer:a,chapter:s.c.n,notion:s.c.n,sol:sol,values:vv});
   $("counter").textContent = (IDX+1)+" / "+SEL.length;
   if(window.MathJax && MathJax.typesetPromise){ MathJax.typesetPromise([$("fq"),$("ba")]).catch(function(){}); }
 }
@@ -1402,7 +1550,7 @@ body.qzf-modal-open{overflow:hidden!important;}
   <div class="qzf-lab-foot">Module QZF Lab 1.0 · 25/12/2026 · <span id="qzfLabDocVersion"></span></div>
  </section>
 </div>
-<script id="qzfLabConfig">var QZF_LAB_CONFIG={"title":"Quiz fonctions et suites","families":["affine","quad","cubic","inv","sqrt","exp","log","trig","seqA","seqG"],"roles":["f","deriv","prim","seq"],"roots":[2,3],"version":"1.11","updated":"25/12/2026"};</script>
+<script id="qzfLabConfig">var QZF_LAB_CONFIG={"title":"Quiz fonctions et suites","families":["affine","quad","cubic","inv","sqrt","exp","log","trig","seqA","seqG"],"roles":["f","deriv","prim","seq"],"roots":[2,3],"version":"1.13","updated":"26/12/2026"};</script>
 <script id="qzfLabCore">
 /* QZFN 1.0 : générateurs communs de fonctions, tableaux, courbes et racines entières. */
 var QZF=(function(){
@@ -1796,7 +1944,7 @@ var QZF_LAB=(function(root){
    q=state.questions[state.index];state.locked=true;btns=state.buttons||[];
    for(j=0;j<btns.length;j++){b=btns[j];b.disabled=true;removeClass(b,"qzf-hover");removeClass(b,"qzf-touch");if(j===i){addClass(b,"qzf-selected");}}
    good=i===q.ok;if(good){state.score+=1;addClass(btns[i],"good");}else{addClass(btns[i],"bad");if(btns[q.ok]){addClass(btns[q.ok],"good");}}
-   feedback.innerHTML=q.ex||"";feedback.hidden=false;next.hidden=false;next.textContent=state.index===state.questions.length-1?"Voir le résultat":"Question suivante";
+   feedback.innerHTML=QSOL.render({question:q.q,answer:QSOL.escape(q.ch&&q.ch[q.ok]||""),explanation:q.ex||"",chapter:config.title||"",notion:q.lvlLab||"",sol:q.sol||null,values:q.qzfDebug||null});feedback.hidden=false;next.hidden=false;next.textContent=state.index===state.questions.length-1?"Voir le résultat":"Question suivante";
    status.textContent="Question "+(state.index+1)+" / "+state.questions.length+" · score "+state.score;
    if(root.__qzfFeedback){root.__qzfFeedback.refresh();}
   }
@@ -1827,7 +1975,7 @@ var QZF_LAB=(function(root){
 
 <!-- QERR_START -->
 <script id="qerrModule">
-/* QERR core 1.1. Minimisation et masquage des coordonnees dans tous les champs texte. */
+/* QERR core 1.2. Minimisation et masquage des coordonnees dans tous les champs texte. */
 (function (root, factory) {
   var api = factory();
   if (typeof module === "object" && module.exports) { module.exports = api; }
@@ -1835,7 +1983,7 @@ var QZF_LAB=(function(root){
 }(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var VERSION = "1.1";
+  var VERSION = "1.2";
   var MAX_TEXT = 12000;
   var MAX_HTML = 60000;
   var MAX_DEPTH = 7;
@@ -2326,7 +2474,7 @@ var QZF_LAB=(function(root){
   };
 }));
 
-/* QERR interface 1.1. Aperçu, confirmation explicite et envoi unique. */
+/* QERR interface 1.2. Aperçu, confirmation explicite et envoi unique. */
 (function (root) {
   "use strict";
   var core = root.QERRCore;
@@ -2483,7 +2631,50 @@ var QZF_LAB=(function(root){
     return files;
   }
 
-  function prepareReport(provider, description, expectedCorrection) {
+
+  function normalizeUserImage(file) {
+    if (!file) { return Promise.resolve(null); }
+    if (!/^image\/(?:png|jpeg|webp|gif)$/i.test(file.type || "")) {
+      return Promise.reject(new Error("Format image refusé. Utilisez PNG, JPEG, WebP ou GIF."));
+    }
+    if (file.size > 12000000) {
+      return Promise.reject(new Error("Image trop volumineuse : 12 Mo maximum avant conversion."));
+    }
+    return new Promise(function (resolve, reject) {
+      if (!root.FileReader || !root.Image) { reject(new Error("Conversion d’image indisponible dans ce navigateur.")); return; }
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error("Lecture de l’image impossible.")); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = function () { reject(new Error("Image illisible ou corrompue.")); };
+        img.onload = function () {
+          try {
+            var sizes = [1600, 1280, 1024, 800, 640], last = null;
+            for (var i = 0; i < sizes.length; i += 1) {
+              var max = sizes[i];
+              var scale = Math.min(1, max / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
+              var w = Math.max(1, Math.round((img.naturalWidth || img.width) * scale));
+              var h = Math.max(1, Math.round((img.naturalHeight || img.height) * scale));
+              var canvas = document.createElement("canvas"); canvas.width = w; canvas.height = h;
+              var ctx = canvas.getContext("2d");
+              if (!ctx) { throw new Error("Canvas indisponible"); }
+              ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+              last = canvas.toDataURL("image/png");
+              if (last.length <= 8600000) {
+                resolve({ dataUrl: last, width: w, height: h, name: core.text(file.name, 300), sourceType: file.type, sourceSize: file.size });
+                return;
+              }
+            }
+            reject(new Error("L’image reste trop volumineuse après conversion. Choisissez une capture plus petite."));
+          } catch (e) { reject(new Error("Conversion PNG impossible : " + (e.message || e))); }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function prepareReport(provider, description, expectedCorrection, userImage) {
     var result = providerResult(provider);
     var payload = core.buildPayload(result.context, {
       description: description,
@@ -2500,9 +2691,15 @@ var QZF_LAB=(function(root){
       capture.pngDataUrl = png.dataUrl; capture.width = png.width; capture.height = png.height; capture.dom = true;
       return capture;
     }).catch(function () { return capture; }).then(function (cap) {
+      if (userImage && userImage.dataUrl) {
+        cap.pngDataUrl = userImage.dataUrl;
+        cap.width = userImage.width; cap.height = userImage.height;
+        cap.dom = true; cap.user = true;
+      }
       payload.image = {
         kind: cap.dom ? "png+svg" : "svg",
         domCapture: cap.dom,
+        source: cap.user ? "image_fournie_par_l_utilisateur" : "capture_automatique",
         width: cap.width,
         height: cap.height,
         files: cap.dom ? ["capture.png", "capture.svg"] : ["capture.svg"]
@@ -2613,7 +2810,8 @@ var QZF_LAB=(function(root){
     if (m.previousFocus && m.previousFocus.focus) { m.previousFocus.focus(); }
   }
 
-  function openModal(provider, opener) {
+  function openModal(provider, opener, mode) {
+    var complement = mode === "complement";
     if (activeModal) { closeModal(); }
     var previousFocus = opener || document.activeElement;
     var overlay = el("div", "qerr-modal");
@@ -2624,25 +2822,25 @@ var QZF_LAB=(function(root){
     dialog.setAttribute("aria-labelledby", "qerr-title-" + (++sequence));
     var titleId = dialog.getAttribute("aria-labelledby");
     var head = el("div", "qerr-head");
-    var title = el("h2", "", "Signaler une erreur au concepteur");
+    var title = el("h2", "", complement ? "Demande de complément d’information" : "Signaler une erreur au concepteur");
     title.id = titleId;
     var close = el("button", "qerr-close", "Fermer");
     close.type = "button";
     head.appendChild(title); head.appendChild(close);
-    var help = el("p", "qerr-help", "Décrivez explicitement ce que vous observez : message, affichage, réponse ou résultat inattendu. Ce commentaire est obligatoire. Vous pouvez aussi joindre la correction attendue. Les données de la question sont jointes automatiquement.");
+    var help = el("p", "qerr-help", complement ? "Expliquez la notion, l’étape ou l’exemple qui vous manque. Votre demande sera enregistrée avec les signalements dans la section privée, sans identifiant élève. Les données de la question sont jointes automatiquement." : "Décrivez explicitement ce que vous observez : message, affichage, réponse ou résultat inattendu. Ce commentaire est obligatoire. Vous pouvez aussi joindre la correction attendue et une copie écran. Les données de la question sont jointes automatiquement.");
     var result;
     try { result = providerResult(provider); } catch (e) { result = { context: { app: mergeApp({}) }, summary: "Contexte indisponible" }; }
     var summary = el("div", "qerr-summary", summaryOf(result));
-    var label1 = el("label", "qerr-label", "Commentaire obligatoire : que observez-vous ?");
+    var label1 = el("label", "qerr-label", complement ? "Besoin obligatoire : quel complément souhaitez-vous ?" : "Commentaire obligatoire : que observez-vous ?");
     label1.htmlFor = "qerr-description-" + sequence;
     var description = el("textarea", "qerr-input");
-    description.id = label1.htmlFor; description.rows = 4; description.maxLength = 5000;
-    description.setAttribute("placeholder", "Exemple : j’observe que la correction affiche 3 alors que le calcul donne 2.");
-    var label2 = el("label", "qerr-label", "Correction attendue, facultative");
+    description.id = label1.htmlFor; description.rows = 4; description.maxLength = 4800;
+    description.setAttribute("placeholder", complement ? "Exemple : pouvez-vous ajouter une étape intermédiaire et un exemple résolu sur cette notion ?" : "Exemple : j’observe que la correction affiche 3 alors que le calcul donne 2.");
+    var label2 = el("label", "qerr-label", complement ? "Précision ou exemple souhaité, facultatif" : "Correction attendue, facultative");
     label2.htmlFor = "qerr-correction-" + sequence;
     var correction = el("textarea", "qerr-input");
     correction.id = label2.htmlFor; correction.rows = 3; correction.maxLength = 5000;
-    correction.setAttribute("placeholder", "Exemple : la racine attendue est 2 et non 3.");
+    correction.setAttribute("placeholder", complement ? "Exemple : un exemple avec des valeurs simples et une vérification." : "Exemple : la racine attendue est 2 et non 3.");
     var privacy = el("div", "qerr-privacy", "Ne saisissez aucun nom, prénom, identifiant, coordonnée ou autre donnée personnelle. Le signalement contient la question, ses valeurs, ses tableaux, son générateur et des informations techniques, mais aucun historique de réponses. Les adresses électroniques et les numéros de téléphone détectés sont masqués.");
     var preview = el("img", "qerr-preview");
     preview.alt = "Aperçu de la capture jointe au signalement"; preview.hidden = true;
@@ -2651,28 +2849,35 @@ var QZF_LAB=(function(root){
     var confirmLabel = el("label", "qerr-confirm-label");
     var confirm = el("input", "qerr-confirm");
     confirm.type = "checkbox";
-    var confirmText = el("span", "", "J’ai relu le commentaire, la question et l’aperçu : ils ne contiennent aucune donnée personnelle ni information confidentielle. Je demande l’envoi dans le dépôt GitHub privé dédié.");
+    var confirmText = el("span", "", complement ? "J’ai relu ma demande, la question et l’aperçu : ils ne contiennent aucune donnée personnelle ni information confidentielle. Je demande l’envoi dans la section privée dédiée." : "J’ai relu le commentaire, la question et l’aperçu : ils ne contiennent aucune donnée personnelle ni information confidentielle. Je demande l’envoi dans le dépôt GitHub privé dédié.");
     confirmLabel.appendChild(confirm); confirmLabel.appendChild(confirmText);
     review.appendChild(confirmLabel);
     var status = el("div", "qerr-status"); status.setAttribute("aria-live", "polite");
     var actions = el("div", "qerr-actions");
     var prepare = el("button", "qerr-action secondary", "Préparer l’aperçu");
-    var send = el("button", "qerr-action", "Envoyer dans le GitHub privé");
+    var send = el("button", "qerr-action", complement ? "Envoyer la demande dans le GitHub privé" : "Envoyer dans le GitHub privé");
     var local = el("button", "qerr-action secondary", "Télécharger le dossier local ZIP");
     var cancel = el("button", "qerr-action secondary", "Annuler");
     prepare.type = "button"; send.type = "button"; local.type = "button"; cancel.type = "button";
     send.disabled = true;
     actions.appendChild(prepare); actions.appendChild(send); actions.appendChild(local); actions.appendChild(cancel);
-    var meta = el("div", "qerr-meta", "L’envoi automatique utilise un relais Apps Script et un dépôt GitHub privé dédié. Aucun jeton n’est présent dans cette page. Le fichier JSON complet accompagne le rapport lisible et la capture SVG. Une capture PNG est ajoutée lorsque le navigateur l’autorise. Le ZIP local reste toujours disponible.");
+    var meta = el("div", "qerr-meta", complement ? "La demande rejoint le dépôt GitHub privé des erreurs avec le préfixe [COMPLEMENT], afin d’être traitée avec elles. Aucun jeton n’est présent dans cette page. Le ZIP local reste disponible." : "L’envoi automatique utilise un relais Apps Script et un dépôt GitHub privé dédié. Aucun jeton n’est présent dans cette page. La capture fournie est convertie en PNG dans le navigateur. Le ZIP local reste toujours disponible.");
     dialog.appendChild(head); dialog.appendChild(help); dialog.appendChild(summary);
     dialog.appendChild(label1); dialog.appendChild(description);
     dialog.appendChild(label2); dialog.appendChild(correction);
+    var fileLabel = el("label", "qerr-label", complement ? "Capture d’écran facultative" : "Copie écran facultative (PNG, JPEG, WebP ou GIF)");
+    fileLabel.htmlFor = "qerr-image-" + sequence;
+    var fileInput = el("input", "qerr-file");
+    fileInput.id = fileLabel.htmlFor; fileInput.type = "file";
+    fileInput.accept = "image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif";
+    var fileStatus = el("div", "qerr-file-status"); fileStatus.setAttribute("aria-live", "polite");
+    dialog.appendChild(fileLabel); dialog.appendChild(fileInput); dialog.appendChild(fileStatus);
     dialog.appendChild(privacy); dialog.appendChild(preview); dialog.appendChild(review); dialog.appendChild(status);
     dialog.appendChild(actions); dialog.appendChild(meta);
     overlay.appendChild(dialog); document.body.appendChild(overlay);
     document.body.classList.add("qerr-modal-open");
     activeModal = { overlay: overlay, previousFocus: previousFocus };
-    var cached = null, cacheKey = "", busy = false, sent = false;
+    var cached = null, cacheKey = "", busy = false, sent = false, userImage = null, imageBusy = false;
 
     function endpointReady() {
       var endpoint = core.compactText(config.endpoint, 1000);
@@ -2683,11 +2888,11 @@ var QZF_LAB=(function(root){
       if (kind) { status.setAttribute("data-kind", kind); } else { status.removeAttribute("data-kind"); }
     }
     function updateButtons() {
-      prepare.disabled = busy || sent;
-      local.disabled = busy;
-      send.disabled = busy || sent || !cached || !confirm.checked || !endpointReady();
-      if (sent) { send.textContent = "Signalement envoyé"; }
-      else { send.textContent = "Envoyer dans le GitHub privé"; }
+      prepare.disabled = busy || sent || imageBusy;
+      local.disabled = busy || imageBusy;
+      send.disabled = busy || sent || imageBusy || !cached || !confirm.checked || !endpointReady();
+      if (sent) { send.textContent = complement ? "Demande envoyée" : "Signalement envoyé"; }
+      else { send.textContent = complement ? "Envoyer la demande dans le GitHub privé" : "Envoyer dans le GitHub privé"; }
       if (!sent && cached && !endpointReady()) {
         send.title = "Le relais privé n’est pas encore configuré. Utilisez le ZIP local.";
       } else if (!sent && cached && !confirm.checked) {
@@ -2697,24 +2902,26 @@ var QZF_LAB=(function(root){
     function resetReview() {
       cached = null; cacheKey = ""; sent = false;
       confirm.checked = false; review.hidden = true; preview.hidden = true;
-      preview.removeAttribute("src");
+      if (userImage) { preview.src = userImage.dataUrl; preview.hidden = false; }
+      else { preview.removeAttribute("src"); preview.hidden = true; }
       updateButtons();
     }
     function getReport() {
-      var key = description.value + "\n" + correction.value;
-      if (!core.compactText(description.value, 5000)) {
-        setStatus("Décrivez explicitement ce que vous observez avant de continuer.", "error"); description.focus();
+      var key = description.value + "\n" + correction.value + "\n" + (userImage ? userImage.dataUrl : "");
+      if (imageBusy) { return Promise.reject(new Error("Conversion de l’image en cours")); }
+      if (!core.compactText(description.value, 4800)) {
+        setStatus(complement ? "Décrivez le complément souhaité avant de continuer." : "Décrivez explicitement ce que vous observez avant de continuer.", "error"); description.focus();
         return Promise.reject(new Error("Commentaire obligatoire"));
       }
       if (cached && cacheKey === key) { return Promise.resolve(cached); }
       setStatus("Préparation des données, des tableaux et de la capture…", "");
       cached = null; cacheKey = ""; confirm.checked = false; review.hidden = true;
       updateButtons();
-      return prepareReport(provider, description.value, correction.value).then(function (report) {
+      return prepareReport(provider, (complement ? "[COMPLEMENT] " : "") + description.value, correction.value, userImage).then(function (report) {
         cached = report; cacheKey = key; sent = false;
         preview.src = report.capture.pngDataUrl || report.capture.svgDataUrl;
         preview.hidden = false; review.hidden = false; confirm.checked = false;
-        setStatus("Dossier prêt : " + report.payload.id + ". Relisez le commentaire, la question et l’aperçu, puis cochez la confirmation pour autoriser l’envoi.", "ok");
+        setStatus((complement ? "Demande prête : " : "Dossier prêt : ") + report.payload.id + ". Relisez le commentaire, la question et l’aperçu, puis cochez la confirmation pour autoriser l’envoi.", "ok");
         updateButtons();
         return report;
       }).catch(function (error) { setStatus(error.message || "Préparation impossible", "error"); updateButtons(); throw error; });
@@ -2742,7 +2949,7 @@ var QZF_LAB=(function(root){
         setStatus("Envoi sécurisé au dépôt GitHub privé dédié…", "");
         return sendReport(report).then(function (answer) {
           sent = true;
-          var message = "Signalement " + report.payload.id + " enregistré dans le dépôt GitHub privé.";
+          var message = (complement ? "Demande " : "Signalement ") + report.payload.id + " enregistré dans le dépôt GitHub privé.";
           if (answer && answer.url) { message += " " + answer.url; }
           message += " Vous pouvez aussi télécharger une copie locale.";
           setStatus(message, "ok");
@@ -2761,6 +2968,20 @@ var QZF_LAB=(function(root){
     on(cancel, "click", closeModal); on(close, "click", closeModal);
     on(description, "input", resetReview);
     on(correction, "input", resetReview);
+    on(fileInput, "change", function () {
+      var file = fileInput.files && fileInput.files[0];
+      userImage = null; imageBusy = !!file; resetReview();
+      if (!file) { fileStatus.textContent = ""; imageBusy = false; updateButtons(); return; }
+      fileStatus.textContent = "Conversion de " + file.name + " en PNG…"; updateButtons();
+      normalizeUserImage(file).then(function (image) {
+        userImage = image; imageBusy = false;
+        fileStatus.textContent = "Image jointe : " + image.name + ", convertie en PNG (" + image.width + " × " + image.height + ").";
+        resetReview(); setStatus("Image prête. Préparez l’aperçu pour vérifier le dossier complet.", "ok");
+      }).catch(function (error) {
+        userImage = null; imageBusy = false; fileInput.value = "";
+        fileStatus.textContent = ""; resetReview(); setStatus(error.message || "Image refusée", "error");
+      });
+    });
     on(overlay, "mousedown", function (event) { if (event.target === overlay) { closeModal(); } });
     function keyHandler(event) {
       if (!activeModal || activeModal.overlay !== overlay) { document.removeEventListener("keydown", keyHandler, true); return; }
@@ -2784,16 +3005,17 @@ var QZF_LAB=(function(root){
     description.focus();
   }
 
-  function mount(slot, provider) {
+  function mountOne(slot, provider, mode) {
     var node = typeof slot === "string" ? byId(slot) : slot;
     if (!node) { throw new Error("Emplacement QERR introuvable"); }
     if (node.getAttribute("data-qerr-mounted") === "1") { node._qerrProvider = provider; return node._qerrButton; }
     node.innerHTML = "";
     node.classList.add("qerr-slot");
     var wrap = el("span", "qerr-wrap");
-    var button = el("button", "qerr-button", "Erreur");
+    var complement = mode === "complement";
+    var button = el("button", "qerr-button" + (complement ? " qerr-complement-button" : ""), complement ? "Demande de complément d’information" : "Erreur");
     var tipId = "qerr-tip-" + (++sequence);
-    var tip = el("span", "qerr-tip", "Informe le concepteur que cette question ou cette flashcard est défectueuse. Sur écran tactile, touchez une seconde fois pour ouvrir le signalement.");
+    var tip = el("span", "qerr-tip", complement ? "Demande une explication, une étape ou un exemple supplémentaire. Sur écran tactile, touchez une seconde fois pour ouvrir la modale." : "Informe le concepteur que cette question ou cette flashcard est défectueuse. Sur écran tactile, touchez une seconde fois pour ouvrir le signalement.");
     button.type = "button"; button.id = tipId + "-button";
     button.setAttribute("aria-haspopup", "dialog"); button.setAttribute("aria-describedby", tipId);
     tip.id = tipId; tip.setAttribute("role", "tooltip");
@@ -2819,9 +3041,27 @@ var QZF_LAB=(function(root){
       }
       touchArmed = false; wrap.classList.remove("qerr-touch");
       var currentProvider = node._qerrProvider || provider;
-      openModal(currentProvider, button);
+      openModal(currentProvider, button, mode);
     });
     return button;
+  }
+
+  function mount(slot, provider) {
+    var node = typeof slot === "string" ? byId(slot) : slot;
+    if (!node) { throw new Error("Emplacement QERR introuvable"); }
+    if (node.getAttribute("data-qerr-mounted") === "1") {
+      node._qerrProvider = provider;
+      (node._qerrSlots || []).forEach(function (sub) { sub._qerrProvider = provider; });
+      return node._qerrButton;
+    }
+    node.innerHTML = ""; node.classList.add("qerr-slot");
+    var errorSlot = el("span", "qerr-subslot"), complementSlot = el("span", "qerr-subslot");
+    node.appendChild(errorSlot); node.appendChild(complementSlot);
+    var errorButton = mountOne(errorSlot, provider, "error");
+    mountOne(complementSlot, provider, "complement");
+    node._qerrSlots = [errorSlot, complementSlot];
+    node.setAttribute("data-qerr-mounted", "1"); node._qerrProvider = provider; node._qerrButton = errorButton;
+    return errorButton;
   }
 
   function renderSlot(slot, provider) {
@@ -2839,7 +3079,7 @@ var QZF_LAB=(function(root){
   }
 
   root.QERR = {
-    version: "1.1",
+    version: "1.2",
     configure: configure,
     mount: mount,
     renderSlot: renderSlot,
@@ -2854,7 +3094,8 @@ var QZF_LAB=(function(root){
   };
 }(typeof self !== "undefined" ? self : this));
 
-/* Adaptateurs QERR 1.1. Collecte pedagogique explicite, sans donnees eleve. */
+
+/* Adaptateurs QERR 1.2. Collecte pedagogique explicite, sans donnees eleve. */
 (function (root) {
   "use strict";
   var core = root.QERRCore;
@@ -3031,7 +3272,7 @@ var QZF_LAB=(function(root){
 
 (function (root) {
   "use strict";
-  root.QERR.configure({ endpoint: "https://script.google.com/macros/s/AKfycbxGF_dFGSV9VIzFesmTxTj5wkKkk-S4xK8ED1_5og6TqL0G9PiV51FMzk0Ez3K0Q9Ly_Q/exec", app: { id: "flashcards-pwa", name: "Flashcards PWA", version: root.APP_VERSION || "1.12" } });
+  root.QERR.configure({ endpoint: "https://script.google.com/macros/s/AKfycbxGF_dFGSV9VIzFesmTxTj5wkKkk-S4xK8ED1_5og6TqL0G9PiV51FMzk0Ez3K0Q9Ly_Q/exec", app: { id: "flashcards-pwa", name: "Flashcards PWA", version: root.APP_VERSION || "1.13" } });
   root.QERR.mount("qerrFlashSlot", root.QERRAdapters.flashPwa);
   if (root.document.getElementById("qerrQzfSlot")) { root.QERR.mount("qerrQzfSlot", root.QERRAdapters.qzf); }
 }(typeof self !== "undefined" ? self : this));

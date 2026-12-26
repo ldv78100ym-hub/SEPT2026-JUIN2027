@@ -186,7 +186,203 @@ function renderQcm(id,qs){
 }
 function ri(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
 function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
-</script></head>
+</script><style id="qsolStyle">
+/* QSOL 1.0, thème clair et responsive dès 320 px. */
+.qsol{--qsol-ink:#172033;--qsol-mut:#526178;--qsol-line:#cbd5e1;--qsol-blue:#1d4ed8;display:block;max-width:100%;margin:.65rem 0;color:var(--qsol-ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5;text-align:left;overflow-wrap:anywhere;}
+.qsol *{box-sizing:border-box;max-width:100%;}
+.qsol-part{display:block;margin:.55rem 0;padding:.6rem .7rem;background:#fff;border:1px solid var(--qsol-line);border-radius:10px;}
+.qsol-title{display:block;margin:0 0 .4rem;color:#1e3a8a;font-size:1rem;line-height:1.3;font-weight:800;}
+.qsol-list{display:block;list-style:none;margin:0;padding:0;}
+.qsol-list>li{display:flex;align-items:flex-start;gap:0;margin:.22rem 0;padding:.16rem 0;min-width:0;}
+.qsol-name{flex:0 1 auto;min-width:0;font-weight:700;color:#334155;overflow-wrap:anywhere;}
+.qsol-colon{flex:0 0 auto;white-space:pre;font-weight:700;color:#334155;}
+.qsol-value{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;}
+.qsol-steps{display:block;margin:.25rem 0 .55rem;padding-left:1.7rem;}
+.qsol-step{display:list-item;margin:.32rem 0;padding-left:.2rem;overflow-wrap:anywhere;}
+.qsol-liaison{font-weight:700;color:#1e40af;}
+.qsol-final{display:block;margin:.55rem 0 .1rem;padding:.65rem .75rem;border:2px solid #1d4ed8;border-radius:9px;background:#eff6ff;color:#172033;font-weight:700;line-height:1.5;overflow-wrap:anywhere;box-shadow:0 2px 7px rgba(30,64,175,.10);}
+.qsol-final-prefix{font-weight:800;color:#1e3a8a;}
+.qsol-final-text{overflow-wrap:anywhere;}
+.qsol table{max-width:100%;border-collapse:collapse;}
+.qsol .cmpScroll,.qsol .table-scroll{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+.qsol svg{max-width:100%;height:auto;}
+.qsol .MathJax,.qsol mjx-container{max-width:100%;overflow-x:auto;overflow-y:hidden;}
+@media(max-width:759px){
+ .qsol-part{padding:.52rem .55rem;border-radius:8px;}
+ .qsol-list>li{display:block;padding:.28rem 0;border-bottom:1px solid #e2e8f0;}
+ .qsol-list>li:last-child{border-bottom:0;}
+ .qsol-name{display:inline;}
+ .qsol-colon{display:inline;}
+ .qsol-value{display:inline;}
+ .qsol-final{padding:.55rem .6rem;}
+}
+/* Rejouabilité de la flashcard autonome, sans masquer les solutions dans les autres applications. */
+#ba .qsol-step,#ba .qsol-final{opacity:0;transform:translateY(10px);transition:opacity .5s ease,transform .5s ease;}
+#ba .qsol-step.on,#ba .qsol-final.on{opacity:1;transform:none;}
+@media print{.qsol-part,.qsol-final{break-inside:avoid;box-shadow:none;}#ba .qsol-step,#ba .qsol-final{opacity:1;transform:none;}}
+
+</style>
+<script id="qsolModule">
+/* QSOL 1.0 : Données, Outils de résolution et Solution structurée. */
+var QSOL=(function(){
+ "use strict";
+ function esc(s){return String(s===null||s===undefined?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+ function clean(s){return String(s===null||s===undefined?"":s).replace(/^\s+|\s+$/g,"");}
+ function mapStrings(value,fn){
+  if(typeof value==="string"){return fn(value);}
+  if(Array.isArray(value)){return value.map(function(v){return mapStrings(v,fn);});}
+  if(value&&typeof value==="object"){
+   var out={};Object.keys(value).forEach(function(k){out[k]=mapStrings(value[k],fn);});return out;
+  }
+  return value;
+ }
+ function rows(value,nameFallback){
+  var out=[];
+  if(!value){return out;}
+  if(Array.isArray(value)){
+   value.forEach(function(v,i){
+    if(v===null||v===undefined||clean(v)===""){return;}
+    if(typeof v==="object"&&!Array.isArray(v)){out.push({nom:clean(v.nom||v.name||nameFallback+" "+(i+1)),valeur:v.valeur!==undefined?v.valeur:(v.value!==undefined?v.value:v.texte||"")});}
+    else{out.push({nom:nameFallback+" "+(i+1),valeur:v});}
+   });
+  }else if(typeof value==="object"){
+   Object.keys(value).forEach(function(k){out.push({nom:k,valeur:value[k]});});
+  }else{out.push({nom:nameFallback,valeur:value});}
+  return out.filter(function(r){return clean(r.valeur)!=="";});
+ }
+ function sentences(html){
+  var s=clean(html);if(!s){return [];}
+  if(/<\s*(?:table|ul|ol|div|p|h[1-6]|svg)\b/i.test(s)){return [s];}
+  var parts=s.split(/(?<=[.!?])(?:\s+|<\/p>\s*)/).map(clean).filter(Boolean);
+  return parts.length?parts:[s];
+ }
+ function stripFinal(s){
+  return clean(s).replace(/^Finalement\s*,\s*/i,"").replace(/^\\text\{Finalement,\s*\}/i,"");
+ }
+ function normalizeSol(sol){
+  if(!sol||typeof sol!=="object"){return null;}
+  var data=rows(sol.donnees||sol.data,"Donnée");
+  var tools=rows(sol.outils||sol.tools,"Outil");
+  var rawSteps=Array.isArray(sol.etapes)?sol.etapes:(sol.steps||[]);
+  var steps=rawSteps.map(function(v,i){
+   if(v&&typeof v==="object"&&!Array.isArray(v)){return {liaison:clean(v.liaison||v.lien||(i?"Puis,":"")),texte:v.texte!==undefined?v.texte:(v.text||v.valeur||"")};}
+   return {liaison:i?"Puis,":"",texte:v};
+  }).filter(function(v){return clean(v.texte)!=="";});
+  var final=sol.final!==undefined?sol.final:(sol.solution!==undefined?sol.solution:sol.reponse);
+  if(final&&typeof final==="object"){final=final.texte||final.text||final.valeur||"";}
+  return {donnees:data,outils:tools,etapes:steps,final:final};
+ }
+ function legacy(o){
+  var data=rows(o.values,"Valeur").slice(0,12);
+  data.unshift({nom:"Énoncé",valeur:o.question||"Non précisé"});
+  var tools=[];
+  if(o.notion){tools.push({nom:"Notion mobilisée",valeur:o.notion});}
+  if(o.chapter){tools.push({nom:"Référentiel",valeur:"Définitions, propriétés et méthodes du chapitre « "+o.chapter+" »"});}
+  var src=clean(o.explanation||o.answer||"");
+  var maths=src.match(/\$[^$]+\$/g)||[];
+  maths.slice(0,3).forEach(function(m,i){tools.push({nom:"Expression repère "+(i+1),valeur:m});});
+  if(!tools.length){tools.push({nom:"Méthode",valeur:"Appliquer les définitions et propriétés du contexte, puis vérifier le résultat."});}
+  var explanation=clean(o.explanation||"");
+  var answerRaw=clean(o.answer||"");
+  var answer=clean(o.answerHtml!==undefined?o.answerHtml:answerRaw);
+  var answerParts=sentences(answerRaw||answer);
+  var steps=[],final=answer||explanation||"Réponse non fournie";
+  if(explanation&&explanation!==answerRaw&&explanation!==answer){steps=sentences(explanation);}
+  else if(answerParts.length>1){steps=answerParts.slice(0,-1);final=answerParts[answerParts.length-1];}
+  return {donnees:data,outils:tools,etapes:steps.map(function(t,i){return{liaison:i?"Puis,":"",texte:t};}),final:final};
+ }
+ function renderRows(list,cls){
+  return '<ul class="qsol-list '+cls+'">'+list.map(function(r){
+   return '<li><span class="qsol-name">'+esc(r.nom)+'</span><span class="qsol-colon"> : </span><span class="qsol-value">'+String(r.valeur)+'</span></li>';
+  }).join("")+'</ul>';
+ }
+ function render(o){
+  o=o||{};
+  var s=normalizeSol(o.sol)||legacy(o);
+  if(!s.donnees.length){s.donnees=[{nom:"Énoncé",valeur:o.question||"Non précisé"}];}
+  if(!s.outils.length){s.outils=[{nom:"Méthode",valeur:o.notion||o.chapter||"Appliquer les propriétés du chapitre et vérifier le résultat."}];}
+  var final=clean(s.final||o.answerHtml||o.answer||"Réponse non fournie");
+  final=stripFinal(final);
+  var steps=s.etapes||[];
+  var html='<div class="qsol" data-qsol-version="1.0">';
+  html+='<section class="qsol-part qsol-data"><h4 class="qsol-title">Données :</h4>'+renderRows(s.donnees,"qsol-data-list")+'</section>';
+  html+='<section class="qsol-part qsol-tools"><h4 class="qsol-title">Outils de résolution :</h4>'+renderRows(s.outils,"qsol-tool-list")+'</section>';
+  html+='<section class="qsol-part qsol-solution"><h4 class="qsol-title">Solution :</h4>';
+  if(steps.length){html+='<ol class="qsol-steps">'+steps.map(function(st,i){
+   return '<li class="qsol-step" value="'+(i+1)+'">'+(st.liaison?'<span class="qsol-liaison">'+esc(st.liaison)+' </span>':"")+'<span class="qsol-step-text">'+String(st.texte)+'</span></li>';
+  }).join("")+'</ol>';}
+  html+='<div class="qsol-final"><span class="qsol-final-prefix">Finalement, </span><span class="qsol-final-text">'+final+'</span></div></section></div>';
+  return html;
+ }
+ return {version:"1.0",render:render,mapStrings:mapStrings,escape:esc,normalizeSol:normalizeSol};
+}());
+if(typeof module!=="undefined"&&module.exports){module.exports=QSOL;}
+
+</script>
+
+<!-- QERR_STYLE_START -->
+<style id="qerrStyle">
+.qerr-slot{display:flex;justify-content:center;align-items:center;margin:.55rem 0;position:relative;z-index:25;}
+.qerr-wrap{position:relative;display:inline-flex;align-items:center;justify-content:center;}
+.qerr-button{appearance:none;border:2px solid #dc2626;border-radius:999px;background:#fff;color:#b91c1c;padding:.42rem .9rem;font:700 .88rem/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer;min-height:40px;box-shadow:0 2px 8px rgba(15,23,42,.12);touch-action:manipulation;}
+.qerr-button:hover,.qerr-button:focus-visible,.qerr-wrap.qerr-touch .qerr-button{background:#fbbf24!important;color:#111827!important;border-color:#d97706!important;outline:3px solid #0ea5e9;outline-offset:2px;}
+.qerr-tip{position:absolute;left:50%;bottom:calc(100% + 9px);transform:translateX(-50%);width:max-content;max-width:min(350px,86vw);white-space:normal;background:#172033;color:#fff;border:1px solid #475569;border-radius:9px;padding:.55rem .7rem;font:600 .82rem/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:center;box-shadow:0 5px 18px rgba(15,23,42,.28);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .12s ease;z-index:2147483410;}
+.qerr-tip::after{content:"";position:absolute;top:100%;left:50%;margin-left:-6px;border:6px solid transparent;border-top-color:#172033;}
+.qerr-wrap:hover .qerr-tip,.qerr-wrap:focus-within .qerr-tip,.qerr-wrap.qerr-touch .qerr-tip{opacity:1;visibility:visible;}
+.qerr-modal{position:fixed;inset:0;z-index:2147483400;display:grid;place-items:center;padding:16px;background:rgba(15,23,42,.55);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#172033;}
+.qerr-modal[hidden],.qerr-modal [hidden]{display:none!important;}
+.qerr-dialog{width:min(760px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#f8fafc;border:1px solid #c4cddd;border-radius:15px;padding:18px;box-shadow:0 20px 60px rgba(15,23,42,.35);}
+.qerr-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px;}
+.qerr-head h2{margin:0;font-size:1.3rem;line-height:1.25;}
+.qerr-close{border:1px solid #94a3b8;border-radius:8px;background:#fff;color:#172033;padding:7px 10px;font:700 .88rem system-ui;cursor:pointer;}
+.qerr-help{line-height:1.5;margin:.4rem 0 .8rem;color:#334155;}
+.qerr-summary{background:#fff;border:1px solid #dbe3ee;border-radius:10px;padding:10px 12px;margin:10px 0;line-height:1.45;overflow-wrap:anywhere;}
+.qerr-label{display:block;font-weight:700;margin:.75rem 0 .3rem;}
+.qerr-input{display:block;width:100%;box-sizing:border-box;border:1px solid #94a3b8;border-radius:9px;background:#fff;color:#172033;padding:.65rem .7rem;font:500 .94rem/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;resize:vertical;}
+.qerr-input:focus{outline:3px solid #0ea5e9;outline-offset:1px;border-color:#0369a1;}
+.qerr-privacy{background:#fff7ed;border-left:4px solid #d97706;border-radius:7px;padding:.55rem .7rem;font-size:.86rem;line-height:1.45;color:#7c2d12;}
+.qerr-preview{display:block;max-width:100%;max-height:260px;object-fit:contain;margin:10px auto;background:#fff;border:1px solid #dbe3ee;border-radius:9px;}
+.qerr-review{margin:10px 0;padding:10px 12px;background:#eff6ff;border:1px solid #93c5fd;border-radius:9px;}
+.qerr-confirm-label{display:flex;align-items:flex-start;gap:9px;font-size:.9rem;line-height:1.5;font-weight:700;color:#172033;cursor:pointer;}
+.qerr-confirm{flex:0 0 auto;width:20px;height:20px;margin:2px 0 0;accent-color:#0369a1;}
+.qerr-status{min-height:1.5em;margin:.7rem 0;font-weight:700;line-height:1.45;overflow-wrap:anywhere;}
+.qerr-status[data-kind="error"]{color:#b91c1c;}
+.qerr-status[data-kind="ok"]{color:#15803d;}
+.qerr-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px;}
+.qerr-action{appearance:none;border:1px solid #0369a1;border-radius:9px;background:#0ea5e9;color:#fff;padding:.6rem .85rem;font:700 .9rem system-ui;cursor:pointer;min-height:42px;}
+.qerr-action.secondary{background:#fff;color:#24324a;border-color:#94a3b8;}
+.qerr-action:hover,.qerr-action:focus-visible{background:#fbbf24!important;color:#111827!important;border-color:#d97706!important;}
+.qerr-action:disabled{opacity:.55;cursor:wait;}
+.qerr-meta{font-size:.8rem;color:#64748b;line-height:1.45;margin-top:10px;overflow-wrap:anywhere;}
+body.qerr-modal-open{overflow:hidden!important;}
+@media(max-width:640px){
+ .qerr-modal{padding:8px;}
+ .qerr-dialog{max-height:calc(100vh - 16px);padding:13px;border-radius:11px;}
+ .qerr-head{flex-direction:column;}
+ .qerr-close{align-self:flex-end;}
+ .qerr-actions{flex-direction:column;align-items:stretch;}
+ .qerr-action{width:100%;}
+ .qerr-tip{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);max-width:92vw;z-index:2147483410;}
+ .qerr-tip::after{display:none;}
+}
+@media print{.qerr-slot,.qerr-modal{display:none!important;}}
+
+/* QERR 1.2 : deux actions, capture utilisateur et modale accessible. */
+.qerr-slot{flex-wrap:wrap;gap:.45rem;}
+.qerr-subslot{display:inline-flex;min-width:0;}
+.qerr-complement-button{border-color:#1d4ed8;color:#1e40af;}
+.qerr-file{display:block;width:100%;box-sizing:border-box;margin:.25rem 0 .35rem;padding:.55rem;border:1px dashed #64748b;border-radius:9px;background:#fff;color:#172033;font:600 .88rem/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;}
+.qerr-file:focus{outline:3px solid #0ea5e9;outline-offset:2px;}
+.qerr-file-status{min-height:1.3em;margin:.2rem 0 .45rem;color:#475569;font-size:.84rem;line-height:1.4;overflow-wrap:anywhere;}
+@media(max-width:640px){
+ .qerr-slot{align-items:stretch;flex-direction:column;}
+ .qerr-subslot,.qerr-subslot .qerr-wrap,.qerr-subslot .qerr-button{width:100%;}
+ .qerr-subslot .qerr-button{white-space:normal;}
+}
+
+</style>
+<!-- QERR_STYLE_END -->
+</head>
 <body>
 
 <script>
@@ -1544,6 +1740,7 @@ body.qzf-modal-open{overflow:hidden!important;}
      <button type="button" id="qzfLabNext" class="qzf-lab-action" hidden>Question suivante</button>
      <button type="button" id="qzfLabNew" class="qzf-lab-action secondary">Nouvelles valeurs</button>
     </div>
+<div id="qerrQzfSlot"></div>
    </div>
   </div>
   <div id="qzfLabHelpPanel" class="qzf-lab-help" hidden>
@@ -1955,7 +2152,7 @@ var QZF_LAB=(function(root){
    q=state.questions[state.index];state.locked=true;btns=state.buttons||[];
    for(j=0;j<btns.length;j++){b=btns[j];b.disabled=true;removeClass(b,"qzf-hover");removeClass(b,"qzf-touch");if(j===i){addClass(b,"qzf-selected");}}
    good=i===q.ok;if(good){state.score+=1;addClass(btns[i],"good");}else{addClass(btns[i],"bad");if(btns[q.ok]){addClass(btns[q.ok],"good");}}
-   feedback.innerHTML=q.ex||"";feedback.hidden=false;next.hidden=false;next.textContent=state.index===state.questions.length-1?"Voir le résultat":"Question suivante";
+   feedback.innerHTML=QSOL.render({question:q.q,answer:QSOL.escape(q.ch&&q.ch[q.ok]||""),explanation:q.ex||"",chapter:config.title||"",notion:q.lvlLab||"",sol:q.sol||null,values:q.qzfDebug||null});feedback.hidden=false;next.hidden=false;next.textContent=state.index===state.questions.length-1?"Voir le résultat":"Question suivante";
    status.textContent="Question "+(state.index+1)+" / "+state.questions.length+" · score "+state.score;
    if(root.__qzfFeedback){root.__qzfFeedback.refresh();}
   }
@@ -1983,5 +2180,1312 @@ var QZF_LAB=(function(root){
 
 </script>
 <!-- QZF_LAB_END -->
+
+<!-- QERR_START -->
+<script id="qerrModule">
+/* QERR core 1.2. Minimisation et masquage des coordonnees dans tous les champs texte. */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === "object" && module.exports) { module.exports = api; }
+  root.QERRCore = api;
+}(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  var VERSION = "1.2";
+  var MAX_TEXT = 12000;
+  var MAX_HTML = 60000;
+  var MAX_DEPTH = 7;
+
+  function isArray(value) {
+    return Object.prototype.toString.call(value) === "[object Array]";
+  }
+
+  function text(value, limit) {
+    var max = limit || MAX_TEXT;
+    var out;
+    if (value === null || typeof value === "undefined") { return ""; }
+    if (typeof value === "number") {
+      return isFinite(value) ? String(value) : String(value);
+    }
+    if (typeof value === "boolean") { return value ? "true" : "false"; }
+    if (typeof value !== "string") {
+      try { out = String(value); } catch (e) { return ""; }
+    } else { out = value; }
+    out = out.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
+    if (out.length > max) { out = out.slice(0, max) + "\n[texte tronque]"; }
+    return out;
+  }
+
+  function compactText(value, limit) {
+    return text(value, limit).replace(/[ \t\f\v]+/g, " ").replace(/ *\n */g, " ").replace(/^ | $/g, "");
+  }
+
+  function maskPrivateText(value, limit) {
+    return text(value, limit || 5000)
+      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[adresse electronique masquee]")
+      .replace(/(?:\+33|0)[1-9](?:[ .-]?\d{2}){4}/g, "[numero masque]");
+  }
+
+  function normalizedKey(key) {
+    return text(key, 100).toLowerCase().replace(/[^a-z0-9]/g, "");
+  }
+
+  function sensitiveKey(key) {
+    var k = normalizedKey(key);
+    var exact = {
+      "nom": true, "prenom": true, "firstname": true, "lastname": true,
+      "fullname": true, "username": true, "email": true, "mail": true, "telephone": true, "phone": true,
+      "mobile": true, "adresse": true, "address": true, "eleve": true, "student": true,
+      "studentname": true, "elevename": true, "identity": true, "identite": true,
+      "token": true, "key": true, "secret": true, "password": true, "passwd": true,
+      "qfkey": true, "qerrgithubtoken": true, "githubtoken": true, "authorization": true,
+      "cookie": true, "roster": true, "classlist": true, "groupe": true, "class": true
+    };
+    if (exact[k]) { return true; }
+    return /(?:user|student|eleve|teacher|prof)(?:name|email|phone|id)$/.test(k) ||
+      /(?:token|password|secret|authorization)$/.test(k);
+  }
+
+  function sanitize(value, depth, seen) {
+    var d = depth || 0;
+    var visited = seen || [];
+    var out, i, keys, key, nodeType;
+    if (value === null || typeof value === "undefined") { return null; }
+    if (typeof value === "string") { return maskPrivateText(value, MAX_TEXT); }
+    if (typeof value === "number") { return isFinite(value) ? value : String(value); }
+    if (typeof value === "boolean") { return value; }
+    if (typeof value === "function") { return maskPrivateText(value.toString(), 30000); }
+    if (d >= MAX_DEPTH) { return "[profondeur limitee]"; }
+    if (typeof value === "object") {
+      nodeType = value.nodeType;
+      if (nodeType) { return "[element DOM omis, utiliser la capture dediee]"; }
+      for (i = 0; i < visited.length; i += 1) {
+        if (visited[i] === value) { return "[reference cyclique omise]"; }
+      }
+      visited.push(value);
+      if (isArray(value)) {
+        out = [];
+        for (i = 0; i < value.length && i < 120; i += 1) {
+          out.push(sanitize(value[i], d + 1, visited));
+        }
+        if (value.length > 120) { out.push("[tableau tronque]"); }
+        visited.pop();
+        return out;
+      }
+      out = {};
+      try { keys = Object.keys(value); } catch (e) { keys = []; }
+      for (i = 0; i < keys.length && i < 100; i += 1) {
+        key = keys[i];
+        if (sensitiveKey(key)) { continue; }
+        try { out[key] = sanitize(value[key], d + 1, visited); } catch (e2) { out[key] = "[valeur illisible]"; }
+      }
+      visited.pop();
+      return out;
+    }
+    return text(value);
+  }
+
+  function cleanHtml(value) {
+    var html = text(value, MAX_HTML * 2);
+    html = html.replace(/<!--[\s\S]*?-->/g, "");
+    html = html.replace(/<(script|iframe|object|embed|form|input|textarea|select|button)\b[^>]*>[\s\S]*?<\/\1>/gi, "");
+    html = html.replace(/<(script|iframe|object|embed|form|input|textarea|select|button)\b[^>]*\/?>/gi, "");
+    html = html.replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+    html = html.replace(/\s(?:href|src|xlink:href)\s*=\s*(["'])\s*javascript:[\s\S]*?\1/gi, "");
+    html = html.replace(/<(foreignObject|audio|video|link|meta|base)\b[^>]*>[\s\S]*?<\/\1>/gi, "");
+    html = html.replace(/<(foreignObject|audio|video|link|meta|base)\b[^>]*\/?>/gi, "");
+    html = maskPrivateText(html, MAX_HTML * 2);
+    if (html.length > MAX_HTML) { html = html.slice(0, MAX_HTML) + "\n[HTML tronque]"; }
+    return html;
+  }
+
+  function nodeText(node) {
+    if (!node) { return ""; }
+    return compactText(node.innerText || node.textContent || "", MAX_TEXT);
+  }
+
+  function captureTable(table, index) {
+    var rows = [], trs, cells, row, r, c, cell;
+    if (!table) { return null; }
+    trs = table.rows || table.querySelectorAll("tr");
+    for (r = 0; r < trs.length && r < 80; r += 1) {
+      row = [];
+      cells = trs[r].cells || trs[r].querySelectorAll("th,td");
+      for (c = 0; c < cells.length && c < 40; c += 1) {
+        cell = cells[c];
+        row.push({
+          text: nodeText(cell),
+          tag: (cell.tagName || "td").toLowerCase(),
+          colspan: cell.colSpan || 1,
+          rowspan: cell.rowSpan || 1,
+          className: text(cell.className, 300)
+        });
+      }
+      rows.push(row);
+    }
+    return {
+      index: index || 0,
+      id: text(table.id, 200),
+      className: text(table.className, 300),
+      label: text(table.getAttribute ? table.getAttribute("aria-label") : "", 500),
+      text: nodeText(table),
+      rows: rows,
+      html: cleanHtml(table.outerHTML || "")
+    };
+  }
+
+  function captureTables(rootNode) {
+    var nodes, out, i;
+    if (!rootNode) { return []; }
+    nodes = rootNode.querySelectorAll ? rootNode.querySelectorAll("table") : [];
+    out = [];
+    for (i = 0; i < nodes.length && i < 24; i += 1) {
+      out.push(captureTable(nodes[i], i));
+    }
+    return out;
+  }
+
+  function captureSvg(svg, index) {
+    if (!svg) { return null; }
+    return {
+      index: index || 0,
+      id: text(svg.id, 200),
+      label: text(svg.getAttribute ? svg.getAttribute("aria-label") : "", 500),
+      text: nodeText(svg),
+      html: cleanHtml(svg.outerHTML || "")
+    };
+  }
+
+  function captureSvgs(rootNode) {
+    var nodes, out, i;
+    if (!rootNode) { return []; }
+    nodes = rootNode.querySelectorAll ? rootNode.querySelectorAll("svg") : [];
+    out = [];
+    for (i = 0; i < nodes.length && i < 20; i += 1) {
+      out.push(captureSvg(nodes[i], i));
+    }
+    return out;
+  }
+
+  function captureRegion(rootNode) {
+    if (!rootNode) { return { text: "", html: "", tables: [], svgs: [] }; }
+    return {
+      text: nodeText(rootNode),
+      html: cleanHtml(rootNode.innerHTML || rootNode.outerHTML || ""),
+      tables: captureTables(rootNode),
+      svgs: captureSvgs(rootNode)
+    };
+  }
+
+  function safePageUrl(loc) {
+    var href = loc && loc.href ? String(loc.href) : "";
+    href = href.split("#")[0].split("?")[0];
+    return text(href, 1000);
+  }
+
+  function pageName(loc) {
+    var href = safePageUrl(loc);
+    var parts = href.split("/");
+    return text(parts[parts.length - 1] || "page.html", 300);
+  }
+
+  function makeId(dateValue, randomValue) {
+    var d = dateValue ? new Date(dateValue) : new Date();
+    var rand = typeof randomValue === "number" ? randomValue : Math.random();
+    function p(n) { return (n < 10 ? "0" : "") + n; }
+    var stamp = String(d.getUTCFullYear()) + p(d.getUTCMonth() + 1) + p(d.getUTCDate()) + "-" + p(d.getUTCHours()) + p(d.getUTCMinutes()) + p(d.getUTCSeconds());
+    var suffix = Math.floor(rand * 1679616).toString(36);
+    while (suffix.length < 4) { suffix = "0" + suffix; }
+    return "QERR-" + stamp + "-" + suffix.slice(-4).toUpperCase();
+  }
+
+  function buildPayload(context, options) {
+    var opts = options || {};
+    var ctx = context || {};
+    var now = opts.now ? new Date(opts.now) : new Date();
+    var loc = opts.location || (typeof location !== "undefined" ? location : null);
+    var nav = opts.navigator || (typeof navigator !== "undefined" ? navigator : null);
+    var payload = {
+      schema: "qerr.signalement/1.0",
+      id: opts.id || makeId(now, opts.random),
+      createdAt: now.toISOString(),
+      app: sanitize(ctx.app || {}, 0, []),
+      page: {
+        file: pageName(loc),
+        url: safePageUrl(loc),
+        title: maskPrivateText(compactText(opts.title || (typeof document !== "undefined" ? document.title : ""), 500), 500)
+      },
+      question: sanitize(ctx.question || {}, 0, []),
+      flashcard: sanitize(ctx.flashcard || {}, 0, []),
+      representation: sanitize(ctx.representation || {}, 0, []),
+      generator: sanitize(ctx.generator || {}, 0, []),
+      description: maskPrivateText(opts.description || ""),
+      expectedCorrection: maskPrivateText(opts.expectedCorrection || ""),
+      image: sanitize(opts.image || { kind: "none" }, 0, []),
+      technical: {
+        userAgent: maskPrivateText(text(nav && nav.userAgent ? nav.userAgent : "", 500), 500),
+        language: maskPrivateText(text(nav && nav.language ? nav.language : "", 100), 100),
+        screen: opts.screen ? sanitize(opts.screen, 0, []) : null,
+        online: nav ? nav.onLine !== false : null,
+        qerrVersion: VERSION
+      },
+      privacy: "Aucune identite eleve, aucun nom, aucune coordonnee et aucun historique de reponses ne doivent etre ajoutes."
+    };
+    if (!payload.description) { payload.description = "[description a completer]"; }
+    return payload;
+  }
+
+  function md(value) {
+    return compactText(value, 1000).replace(/\|/g, "\\|").replace(/\[/g, "\\[").replace(/\]/g, "\\]");
+  }
+
+  function jsonBlock(value) {
+    var out;
+    try { out = JSON.stringify(value, null, 2); } catch (e) { out = "[JSON illisible]"; }
+    return "~~~json\n" + text(out, 180000) + "\n~~~";
+  }
+
+  function tableMarkdown(table) {
+    var lines = [], r, c, row, line;
+    if (!table || !table.rows || !table.rows.length) { return "[tableau vide]"; }
+    for (r = 0; r < table.rows.length; r += 1) {
+      row = table.rows[r];
+      line = "|";
+      for (c = 0; c < row.length; c += 1) { line += " " + md(row[c].text) + " |"; }
+      lines.push(line);
+    }
+    return lines.join("\n");
+  }
+
+  function buildMarkdown(payload, files) {
+    var p = payload || {};
+    var q = p.question || {};
+    var f = p.flashcard || {};
+    var lines = [];
+    var tables = q.tables || f.tables || (p.representation && p.representation.tables) || [];
+    var i;
+    lines.push("# Signalement " + md(p.id));
+    lines.push("");
+    lines.push("Date UTC : " + md(p.createdAt));
+    lines.push("Application : " + md(p.app && (p.app.name + " " + (p.app.version || ""))));
+    lines.push("Page : " + md(p.page && p.page.file));
+    lines.push("Chapitre : " + md((p.app && p.app.chapter) || (q && q.chapter) || (f && f.chapter)));
+    lines.push("Identifiant de question ou carte : " + md((q && q.id) || (f && f.id)));
+    lines.push("");
+    lines.push("## Defaut decrit");
+    lines.push("");
+    lines.push(text(p.description, 5000));
+    lines.push("");
+    lines.push("## Correction attendue");
+    lines.push("");
+    lines.push(text(p.expectedCorrection, 5000) || "[non precisee]");
+    lines.push("");
+    lines.push("## Resume de la question ou de la flashcard");
+    lines.push("");
+    lines.push(text(q.text || f.questionText || f.question || "[non capture]", 12000));
+    lines.push("");
+    if (q.answers || f.answers || f.answerText) {
+      lines.push("## Reponses et correction");
+      lines.push("");
+      lines.push(jsonBlock(q.answers || f.answers || f.answerText));
+      lines.push("");
+    }
+    if (tables.length) {
+      lines.push("## Tableaux captures");
+      lines.push("");
+      for (i = 0; i < tables.length; i += 1) {
+        lines.push("### Tableau " + (i + 1));
+        lines.push("");
+        lines.push(tableMarkdown(tables[i]));
+        lines.push("");
+      }
+    }
+    lines.push("## Donnees techniques completes");
+    lines.push("");
+    lines.push("Les valeurs numeriques, le generateur, les representations, le HTML nettoye, les tableaux et les SVG sont conserves ci-dessous pour reproduire le defaut.");
+    lines.push("");
+    lines.push(jsonBlock(p));
+    lines.push("");
+    if (files && files.length) {
+      lines.push("## Fichiers du signalement");
+      lines.push("");
+      for (i = 0; i < files.length; i += 1) { lines.push("- " + files[i]); }
+      lines.push("");
+    }
+    lines.push("## Confidentialite");
+    lines.push("");
+    lines.push(text(p.privacy, 1000));
+    lines.push("");
+    return lines.join("\n");
+  }
+
+  function inventoryLine(payload, links, local) {
+    var p = payload || {};
+    var q = p.question || {};
+    var f = p.flashcard || {};
+    var app = p.app || {};
+    var id = text(p.id, 100);
+    var folder = "QIZZ_ERREURS/" + id + "/";
+    var report = folder + "signalement.md";
+    var extraLinks = [], i, link;
+    for (i = 0; links && i < links.length; i += 1) {
+      link = links[i];
+      extraLinks.push(local && /^[A-Za-z0-9_.-]+$/.test(link) ? "[" + link + "](" + link + ")" : link);
+    }
+    var extra = extraLinks.length ? " " + extraLinks.join(" ") : "";
+    var fileLinks = local ? "[JSON](signalement.json) [Rapport](signalement.md)" : "[Dossier](" + folder + ") [Rapport](" + report + ")";
+    return "| " + md(id) + " | " + md(p.createdAt) + " | " + md(app.name) + " | " + md(app.version) + " | " + md(p.page && p.page.file) + " | " + md(app.chapter || q.chapter || f.chapter) + " | " + md(q.id || f.id) + " | " + md(p.description).slice(0, 240) + " | " + fileLinks + extra + " |";
+  }
+
+  function utf8Bytes(value) {
+    var str = String(value), out = [], i, code, next;
+    for (i = 0; i < str.length; i += 1) {
+      code = str.charCodeAt(i);
+      if (code >= 55296 && code <= 56319 && i + 1 < str.length) {
+        next = str.charCodeAt(i + 1);
+        if (next >= 56320 && next <= 57343) {
+          code = 65536 + ((code - 55296) << 10) + (next - 56320);
+          i += 1;
+        }
+      }
+      if (code < 128) { out.push(code); }
+      else if (code < 2048) { out.push(192 | (code >> 6), 128 | (code & 63)); }
+      else if (code < 65536) { out.push(224 | (code >> 12), 128 | ((code >> 6) & 63), 128 | (code & 63)); }
+      else { out.push(240 | (code >> 18), 128 | ((code >> 12) & 63), 128 | ((code >> 6) & 63), 128 | (code & 63)); }
+    }
+    return out;
+  }
+
+  function concatBytes(arrays) {
+    var length = 0, out, offset = 0, i, j;
+    for (i = 0; i < arrays.length; i += 1) { length += arrays[i].length; }
+    out = new Uint8Array(length);
+    for (i = 0; i < arrays.length; i += 1) {
+      for (j = 0; j < arrays[i].length; j += 1) { out[offset + j] = arrays[i][j]; }
+      offset += arrays[i].length;
+    }
+    return out;
+  }
+
+  function u16(n) { return [n & 255, (n >>> 8) & 255]; }
+  function u32(n) { return [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255]; }
+
+  var crcTable = null;
+  function crc32(bytes) {
+    var c, n, k, crc;
+    if (!crcTable) {
+      crcTable = [];
+      for (n = 0; n < 256; n += 1) {
+        c = n;
+        for (k = 0; k < 8; k += 1) { c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1); }
+        crcTable[n] = c >>> 0;
+      }
+    }
+    crc = 0xffffffff;
+    for (n = 0; n < bytes.length; n += 1) { crc = crcTable[(crc ^ bytes[n]) & 255] ^ (crc >>> 8); }
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  function dosDateTime(dateValue) {
+    var d = dateValue ? new Date(dateValue) : new Date();
+    var year = Math.max(1980, d.getFullYear());
+    return {
+      time: (d.getHours() << 11) | (d.getMinutes() << 5) | Math.floor(d.getSeconds() / 2),
+      date: ((year - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()
+    };
+  }
+
+  function createZip(files, dateValue) {
+    var locals = [], centrals = [], offset = 0, i, file, nameBytes, dataBytes, crc, dt, local, central;
+    for (i = 0; i < files.length; i += 1) {
+      file = files[i];
+      nameBytes = utf8Bytes(file.name);
+      dataBytes = typeof file.data === "string" ? utf8Bytes(file.data) : Array.prototype.slice.call(file.data);
+      crc = crc32(dataBytes);
+      dt = dosDateTime(file.date || dateValue);
+      local = concatBytes([
+        u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(dt.time), u16(dt.date),
+        u32(crc), u32(dataBytes.length), u32(dataBytes.length), u16(nameBytes.length), u16(0),
+        nameBytes, dataBytes
+      ]);
+      central = concatBytes([
+        u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0), u16(dt.time), u16(dt.date),
+        u32(crc), u32(dataBytes.length), u32(dataBytes.length), u16(nameBytes.length), u16(0), u16(0),
+        u16(0), u16(0), u32(0), u32(offset), nameBytes
+      ]);
+      locals.push(local);
+      centrals.push(central);
+      offset += local.length;
+    }
+    var centralBytes = concatBytes(centrals);
+    var end = concatBytes([
+      u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length),
+      u32(centralBytes.length), u32(offset), u16(0)
+    ]);
+    return concatBytes(locals.concat([centralBytes, end]));
+  }
+
+  function bytesToBase64(bytes) {
+    var binary = "", i, chunk = 8192;
+    for (i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, Array.prototype.slice.call(bytes, i, i + chunk));
+    }
+    if (typeof btoa !== "undefined") { return btoa(binary); }
+    if (typeof Buffer !== "undefined") { return Buffer.from(bytes).toString("base64"); }
+    throw new Error("Base64 indisponible");
+  }
+
+  function base64ToBytes(base64) {
+    var binary, out, i;
+    if (typeof atob !== "undefined") { binary = atob(base64); }
+    else if (typeof Buffer !== "undefined") { return new Uint8Array(Buffer.from(base64, "base64")); }
+    else { throw new Error("Base64 indisponible"); }
+    out = new Uint8Array(binary.length);
+    for (i = 0; i < binary.length; i += 1) { out[i] = binary.charCodeAt(i); }
+    return out;
+  }
+
+  function dataUrlBytes(dataUrl) {
+    var match = /^data:([^;,]+)?(;base64)?,([\s\S]*)$/.exec(String(dataUrl || ""));
+    if (!match) { throw new Error("Image data URL invalide"); }
+    if (match[2]) { return { mime: match[1] || "application/octet-stream", bytes: base64ToBytes(match[3]) }; }
+    return { mime: match[1] || "text/plain", bytes: utf8Bytes(decodeURIComponent(match[3])) };
+  }
+
+  return {
+    version: VERSION,
+    text: text,
+    compactText: compactText,
+    maskPrivateText: maskPrivateText,
+    sensitiveKey: sensitiveKey,
+    sanitize: sanitize,
+    cleanHtml: cleanHtml,
+    nodeText: nodeText,
+    captureTable: captureTable,
+    captureTables: captureTables,
+    captureSvg: captureSvg,
+    captureSvgs: captureSvgs,
+    captureRegion: captureRegion,
+    safePageUrl: safePageUrl,
+    pageName: pageName,
+    makeId: makeId,
+    buildPayload: buildPayload,
+    buildMarkdown: buildMarkdown,
+    inventoryLine: inventoryLine,
+    tableMarkdown: tableMarkdown,
+    utf8Bytes: utf8Bytes,
+    crc32: crc32,
+    createZip: createZip,
+    bytesToBase64: bytesToBase64,
+    base64ToBytes: base64ToBytes,
+    dataUrlBytes: dataUrlBytes
+  };
+}));
+
+/* QERR interface 1.2. Aperçu, confirmation explicite et envoi unique. */
+(function (root) {
+  "use strict";
+  var core = root.QERRCore;
+  if (!core) { throw new Error("QERRCore est requis"); }
+
+  var config = { endpoint: "", app: { id: "application", name: "Application", version: "" } };
+  var sequence = 0;
+  var activeModal = null;
+
+  function byId(id) { return document.getElementById(id); }
+  function el(tag, className, label) {
+    var node = document.createElement(tag);
+    if (className) { node.className = className; }
+    if (typeof label !== "undefined") { node.textContent = label; }
+    return node;
+  }
+  function on(node, name, fn) {
+    if (node.addEventListener) { node.addEventListener(name, fn, false); }
+    else { node.attachEvent("on" + name, fn); }
+  }
+  function stop(event) {
+    if (event.preventDefault) { event.preventDefault(); }
+    event.returnValue = false;
+  }
+  function mergeApp(app) {
+    var out = {}, key;
+    app = app || {};
+    for (key in config.app) { if (Object.prototype.hasOwnProperty.call(config.app, key)) { out[key] = config.app[key]; } }
+    for (key in app) { if (Object.prototype.hasOwnProperty.call(app, key) && !core.sensitiveKey(key)) { out[key] = app[key]; } }
+    return out;
+  }
+  function providerResult(provider) {
+    var result = typeof provider === "function" ? provider() : provider;
+    if (!result) { throw new Error("Contexte de question indisponible"); }
+    if (!result.context) { result = { context: result, element: result.element || null }; }
+    result.context = result.context || {};
+    result.context.app = mergeApp(result.context.app);
+    return result;
+  }
+  function summaryOf(result) {
+    var c = result.context || {};
+    var q = c.question || {};
+    var f = c.flashcard || {};
+    return result.summary || core.compactText(q.summary || q.text || f.questionText || f.question || "Question ou flashcard active", 1200);
+  }
+
+  function escapeXml(value) {
+    return core.text(value, 200000).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+  }
+  function wrapLine(value, max) {
+    var words = core.compactText(value, 20000).split(/\s+/), lines = [], line = "", i, word;
+    if (!words.length) { return [""]; }
+    for (i = 0; i < words.length; i += 1) {
+      word = words[i];
+      while (word.length > max) {
+        if (line) { lines.push(line); line = ""; }
+        lines.push(word.slice(0, max));
+        word = word.slice(max);
+      }
+      if ((line + " " + word).length > max) { lines.push(line); line = word; }
+      else { line += (line ? " " : "") + word; }
+    }
+    if (line) { lines.push(line); }
+    return lines;
+  }
+  function structuredSvg(payload) {
+    var q = payload.question || {};
+    var f = payload.flashcard || {};
+    var blocks = [];
+    var y = 46;
+    var width = 1200;
+    var maxChars = 105;
+    function addBlock(title, value) {
+      var lines = wrapLine(value, maxChars), i;
+      blocks.push('<text x="34" y="' + y + '" class="title">' + escapeXml(title) + '</text>');
+      y += 28;
+      for (i = 0; i < lines.length && y < 7600; i += 1) {
+        blocks.push('<text x="46" y="' + y + '" class="body">' + escapeXml(lines[i]) + '</text>');
+        y += 22;
+      }
+      y += 18;
+    }
+    var values = q.values || f.values || (payload.representation && payload.representation.values) || null;
+    var answers = q.answers || f.answers || f.answerText || null;
+    var tables = q.tables || f.tables || (payload.representation && payload.representation.tables) || [];
+    var tableText = [], i, r, row, cells, c;
+    addBlock("Signalement " + payload.id, payload.createdAt + " | " + (payload.app.name || "") + " " + (payload.app.version || "") + " | " + (payload.page.file || ""));
+    addBlock("Defaut decrit", payload.description);
+    addBlock("Correction attendue", payload.expectedCorrection || "Non precisee");
+    addBlock("Question ou flashcard", q.text || f.questionText || f.question || "Non capturee");
+    if (answers) { addBlock("Reponses et correction", typeof answers === "string" ? answers : JSON.stringify(answers)); }
+    if (values) { addBlock("Valeurs numeriques", typeof values === "string" ? values : JSON.stringify(values)); }
+    for (i = 0; i < tables.length && i < 12; i += 1) {
+      for (r = 0; r < (tables[i].rows || []).length; r += 1) {
+        row = tables[i].rows[r]; cells = [];
+        for (c = 0; c < row.length; c += 1) { cells.push(row[c].text || ""); }
+        tableText.push("Tableau " + (i + 1) + " ligne " + (r + 1) + " : " + cells.join(" | "));
+      }
+    }
+    if (tableText.length) { addBlock("Tableaux de signes, variations ou valeurs", tableText.join("\n")); }
+    var height = Math.max(240, Math.min(7700, y + 20));
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '">' +
+      '<rect width="100%" height="100%" fill="#ffffff"/>' +
+      '<style>.title{font:700 20px system-ui,sans-serif;fill:#0f172a}.body{font:16px system-ui,sans-serif;fill:#172033}</style>' +
+      blocks.join("") + '</svg>';
+  }
+  function svgDataUrl(svg) {
+    return "data:image/svg+xml;base64," + core.bytesToBase64(core.utf8Bytes(svg));
+  }
+
+  function captureDomPng(element) {
+    return new Promise(function (resolve, reject) {
+      var rect, clone, styles, styleText, i, svg, img, timer, width, height;
+      if (!element || !root.XMLSerializer || !root.Image || !document.createElement("canvas").getContext) {
+        reject(new Error("Capture DOM indisponible")); return;
+      }
+      try {
+        rect = element.getBoundingClientRect();
+        width = Math.max(320, Math.min(1600, Math.ceil(rect.width || element.scrollWidth || 1000)));
+        height = Math.max(180, Math.min(5000, Math.ceil(rect.height || element.scrollHeight || 700)));
+        clone = element.cloneNode(true);
+        clone.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+        var scripts = clone.querySelectorAll("script,iframe,object,embed,input,textarea,select,button,img");
+        for (i = 0; i < scripts.length; i += 1) { scripts[i].parentNode.removeChild(scripts[i]); }
+        styles = document.querySelectorAll("style");
+        styleText = "";
+        for (i = 0; i < styles.length; i += 1) { styleText += styles[i].textContent + "\n"; }
+        styleText += "body{background:#fff;color:#172033;font-family:system-ui,sans-serif}table{border-collapse:collapse}td,th{border:1px solid #94a3b8;padding:4px}svg{max-width:100%}";
+        svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '">' +
+          '<foreignObject x="0" y="0" width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="width:' + width + 'px;min-height:' + height + 'px;background:#fff">' +
+          '<style>' + escapeXml(styleText) + '</style>' + new XMLSerializer().serializeToString(clone) + '</div></foreignObject></svg>';
+        img = new Image();
+        timer = setTimeout(function () { reject(new Error("Capture DOM trop longue")); }, 4500);
+        img.onload = function () {
+          clearTimeout(timer);
+          try {
+            var canvas = document.createElement("canvas");
+            canvas.width = width; canvas.height = height;
+            var ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, width, height);
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve({ dataUrl: canvas.toDataURL("image/png"), width: width, height: height });
+          } catch (e) { reject(e); }
+        };
+        img.onerror = function () { clearTimeout(timer); reject(new Error("Capture DOM refusee")); };
+        img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+      } catch (e2) { reject(e2); }
+    });
+  }
+
+  function imageFiles(capture) {
+    var files = [{ name: "capture.svg", mime: "image/svg+xml", dataUrl: capture.svgDataUrl }];
+    if (capture.pngDataUrl) { files.push({ name: "capture.png", mime: "image/png", dataUrl: capture.pngDataUrl }); }
+    return files;
+  }
+
+
+  function normalizeUserImage(file) {
+    if (!file) { return Promise.resolve(null); }
+    if (!/^image\/(?:png|jpeg|webp|gif)$/i.test(file.type || "")) {
+      return Promise.reject(new Error("Format image refusé. Utilisez PNG, JPEG, WebP ou GIF."));
+    }
+    if (file.size > 12000000) {
+      return Promise.reject(new Error("Image trop volumineuse : 12 Mo maximum avant conversion."));
+    }
+    return new Promise(function (resolve, reject) {
+      if (!root.FileReader || !root.Image) { reject(new Error("Conversion d’image indisponible dans ce navigateur.")); return; }
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error("Lecture de l’image impossible.")); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = function () { reject(new Error("Image illisible ou corrompue.")); };
+        img.onload = function () {
+          try {
+            var sizes = [1600, 1280, 1024, 800, 640], last = null;
+            for (var i = 0; i < sizes.length; i += 1) {
+              var max = sizes[i];
+              var scale = Math.min(1, max / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
+              var w = Math.max(1, Math.round((img.naturalWidth || img.width) * scale));
+              var h = Math.max(1, Math.round((img.naturalHeight || img.height) * scale));
+              var canvas = document.createElement("canvas"); canvas.width = w; canvas.height = h;
+              var ctx = canvas.getContext("2d");
+              if (!ctx) { throw new Error("Canvas indisponible"); }
+              ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+              last = canvas.toDataURL("image/png");
+              if (last.length <= 8600000) {
+                resolve({ dataUrl: last, width: w, height: h, name: core.text(file.name, 300), sourceType: file.type, sourceSize: file.size });
+                return;
+              }
+            }
+            reject(new Error("L’image reste trop volumineuse après conversion. Choisissez une capture plus petite."));
+          } catch (e) { reject(new Error("Conversion PNG impossible : " + (e.message || e))); }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function prepareReport(provider, description, expectedCorrection, userImage) {
+    var result = providerResult(provider);
+    var payload = core.buildPayload(result.context, {
+      description: description,
+      expectedCorrection: expectedCorrection,
+      image: { kind: "svg" },
+      title: document.title,
+      screen: root.screen ? { width: root.screen.width, height: root.screen.height } : null
+    });
+    var svg = structuredSvg(payload);
+    var capture = { svgDataUrl: svgDataUrl(svg), pngDataUrl: "", width: 1200, height: 800, dom: false };
+    var element = result.element || result.captureElement || null;
+    var pngPromise = element ? captureDomPng(element) : Promise.reject(new Error("Pas d element a capturer"));
+    return pngPromise.then(function (png) {
+      capture.pngDataUrl = png.dataUrl; capture.width = png.width; capture.height = png.height; capture.dom = true;
+      return capture;
+    }).catch(function () { return capture; }).then(function (cap) {
+      if (userImage && userImage.dataUrl) {
+        cap.pngDataUrl = userImage.dataUrl;
+        cap.width = userImage.width; cap.height = userImage.height;
+        cap.dom = true; cap.user = true;
+      }
+      payload.image = {
+        kind: cap.dom ? "png+svg" : "svg",
+        domCapture: cap.dom,
+        source: cap.user ? "image_fournie_par_l_utilisateur" : "capture_automatique",
+        width: cap.width,
+        height: cap.height,
+        files: cap.dom ? ["capture.png", "capture.svg"] : ["capture.svg"]
+      };
+      var json = JSON.stringify(payload, null, 2);
+      var md = core.buildMarkdown(payload, payload.image.files);
+      var line = core.inventoryLine(payload, payload.image.files);
+      var localLine = core.inventoryLine(payload, payload.image.files, true);
+      var inventory = "# Inventaire local des erreurs\n\n| ID | Date UTC | Application | Version | Page | Chapitre | Question | Defaut | Fichiers |\n|---|---|---|---|---|---|---|---|---|\n" + localLine + "\n";
+      var localIndex = {
+        schema: "qerr.inventaire.local/1.0",
+        updatedAt: payload.createdAt,
+        reports: [{
+          id: payload.id,
+          createdAt: payload.createdAt,
+          status: "a_corriger",
+          app: payload.app,
+          page: payload.page,
+          questionId: payload.question.id || payload.flashcard.id || "",
+          description: payload.description,
+          expectedCorrection: payload.expectedCorrection,
+          files: ["signalement.json", "signalement.md", "INVENTAIRE.md", "index.json"].concat(payload.image.files)
+        }]
+      };
+      var files = imageFiles(cap);
+      var zipFiles = [
+        { name: "signalement.json", data: json },
+        { name: "signalement.md", data: md },
+        { name: "INVENTAIRE.md", data: inventory },
+        { name: "index.json", data: JSON.stringify(localIndex, null, 2) }
+      ];
+      var relayFiles = [], i, converted;
+      for (i = 0; i < files.length; i += 1) {
+        converted = core.dataUrlBytes(files[i].dataUrl);
+        zipFiles.push({ name: files[i].name, data: converted.bytes });
+        relayFiles.push({ name: files[i].name, mime: files[i].mime, base64: core.bytesToBase64(converted.bytes) });
+      }
+      var zip = core.createZip(zipFiles, payload.createdAt);
+      return {
+        payload: payload,
+        json: json,
+        markdown: md,
+        inventoryLine: line,
+        localInventoryLine: localLine,
+        inventoryMarkdown: inventory,
+        svg: svg,
+        capture: cap,
+        zip: zip,
+        relay: {
+          schema: "qerr.relai/1.0",
+          payload: payload,
+          markdown: md,
+          inventoryLine: line,
+          files: relayFiles
+        }
+      };
+    });
+  }
+
+  function downloadReport(report) {
+    var blob = new Blob([report.zip], { type: "application/zip" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = report.payload.id + ".zip";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+
+  function sendReport(report) {
+    var endpoint = core.compactText(config.endpoint, 1000);
+    if (!endpoint || !/^https:\/\/script\.google\.com\/macros\/s\//.test(endpoint) || !/\/exec$/.test(endpoint)) {
+      return Promise.reject(new Error("Le relais GitHub dedie n est pas encore configure. Utilisez le telechargement local."));
+    }
+    var options = {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(report.relay)
+    };
+    var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer;
+    if (controller) {
+      options.signal = controller.signal;
+      timer = setTimeout(function () { controller.abort(); }, 25000);
+    }
+    return fetch(endpoint, options).then(function (response) {
+      if (timer) { clearTimeout(timer); }
+      return response.text().then(function (body) {
+        var data;
+        try { data = JSON.parse(body); } catch (e) { data = { ok: response.ok, message: body }; }
+        if (!response.ok || data.ok !== true) { throw new Error(data.error || data.message || "Le relais a refuse le signalement"); }
+        return data;
+      });
+    }).catch(function (error) {
+      if (timer) { clearTimeout(timer); }
+      throw error;
+    });
+  }
+
+  function closeModal() {
+    if (!activeModal) { return; }
+    var m = activeModal;
+    activeModal = null;
+    m.overlay.parentNode.removeChild(m.overlay);
+    document.body.classList.remove("qerr-modal-open");
+    if (m.previousFocus && m.previousFocus.focus) { m.previousFocus.focus(); }
+  }
+
+  function openModal(provider, opener, mode) {
+    var complement = mode === "complement";
+    if (activeModal) { closeModal(); }
+    var previousFocus = opener || document.activeElement;
+    var overlay = el("div", "qerr-modal");
+    var dialog = el("section", "qerr-dialog");
+    overlay.setAttribute("role", "presentation");
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    dialog.setAttribute("aria-labelledby", "qerr-title-" + (++sequence));
+    var titleId = dialog.getAttribute("aria-labelledby");
+    var head = el("div", "qerr-head");
+    var title = el("h2", "", complement ? "Demande de complément d’information" : "Signaler une erreur au concepteur");
+    title.id = titleId;
+    var close = el("button", "qerr-close", "Fermer");
+    close.type = "button";
+    head.appendChild(title); head.appendChild(close);
+    var help = el("p", "qerr-help", complement ? "Expliquez la notion, l’étape ou l’exemple qui vous manque. Votre demande sera enregistrée avec les signalements dans la section privée, sans identifiant élève. Les données de la question sont jointes automatiquement." : "Décrivez explicitement ce que vous observez : message, affichage, réponse ou résultat inattendu. Ce commentaire est obligatoire. Vous pouvez aussi joindre la correction attendue et une copie écran. Les données de la question sont jointes automatiquement.");
+    var result;
+    try { result = providerResult(provider); } catch (e) { result = { context: { app: mergeApp({}) }, summary: "Contexte indisponible" }; }
+    var summary = el("div", "qerr-summary", summaryOf(result));
+    var label1 = el("label", "qerr-label", complement ? "Besoin obligatoire : quel complément souhaitez-vous ?" : "Commentaire obligatoire : que observez-vous ?");
+    label1.htmlFor = "qerr-description-" + sequence;
+    var description = el("textarea", "qerr-input");
+    description.id = label1.htmlFor; description.rows = 4; description.maxLength = 4800;
+    description.setAttribute("placeholder", complement ? "Exemple : pouvez-vous ajouter une étape intermédiaire et un exemple résolu sur cette notion ?" : "Exemple : j’observe que la correction affiche 3 alors que le calcul donne 2.");
+    var label2 = el("label", "qerr-label", complement ? "Précision ou exemple souhaité, facultatif" : "Correction attendue, facultative");
+    label2.htmlFor = "qerr-correction-" + sequence;
+    var correction = el("textarea", "qerr-input");
+    correction.id = label2.htmlFor; correction.rows = 3; correction.maxLength = 5000;
+    correction.setAttribute("placeholder", complement ? "Exemple : un exemple avec des valeurs simples et une vérification." : "Exemple : la racine attendue est 2 et non 3.");
+    var privacy = el("div", "qerr-privacy", "Ne saisissez aucun nom, prénom, identifiant, coordonnée ou autre donnée personnelle. Le signalement contient la question, ses valeurs, ses tableaux, son générateur et des informations techniques, mais aucun historique de réponses. Les adresses électroniques et les numéros de téléphone détectés sont masqués.");
+    var preview = el("img", "qerr-preview");
+    preview.alt = "Aperçu de la capture jointe au signalement"; preview.hidden = true;
+    var review = el("div", "qerr-review");
+    review.hidden = true;
+    var confirmLabel = el("label", "qerr-confirm-label");
+    var confirm = el("input", "qerr-confirm");
+    confirm.type = "checkbox";
+    var confirmText = el("span", "", complement ? "J’ai relu ma demande, la question et l’aperçu : ils ne contiennent aucune donnée personnelle ni information confidentielle. Je demande l’envoi dans la section privée dédiée." : "J’ai relu le commentaire, la question et l’aperçu : ils ne contiennent aucune donnée personnelle ni information confidentielle. Je demande l’envoi dans le dépôt GitHub privé dédié.");
+    confirmLabel.appendChild(confirm); confirmLabel.appendChild(confirmText);
+    review.appendChild(confirmLabel);
+    var status = el("div", "qerr-status"); status.setAttribute("aria-live", "polite");
+    var actions = el("div", "qerr-actions");
+    var prepare = el("button", "qerr-action secondary", "Préparer l’aperçu");
+    var send = el("button", "qerr-action", complement ? "Envoyer la demande dans le GitHub privé" : "Envoyer dans le GitHub privé");
+    var local = el("button", "qerr-action secondary", "Télécharger le dossier local ZIP");
+    var cancel = el("button", "qerr-action secondary", "Annuler");
+    prepare.type = "button"; send.type = "button"; local.type = "button"; cancel.type = "button";
+    send.disabled = true;
+    actions.appendChild(prepare); actions.appendChild(send); actions.appendChild(local); actions.appendChild(cancel);
+    var meta = el("div", "qerr-meta", complement ? "La demande rejoint le dépôt GitHub privé des erreurs avec le préfixe [COMPLEMENT], afin d’être traitée avec elles. Aucun jeton n’est présent dans cette page. Le ZIP local reste disponible." : "L’envoi automatique utilise un relais Apps Script et un dépôt GitHub privé dédié. Aucun jeton n’est présent dans cette page. La capture fournie est convertie en PNG dans le navigateur. Le ZIP local reste toujours disponible.");
+    dialog.appendChild(head); dialog.appendChild(help); dialog.appendChild(summary);
+    dialog.appendChild(label1); dialog.appendChild(description);
+    dialog.appendChild(label2); dialog.appendChild(correction);
+    var fileLabel = el("label", "qerr-label", complement ? "Capture d’écran facultative" : "Copie écran facultative (PNG, JPEG, WebP ou GIF)");
+    fileLabel.htmlFor = "qerr-image-" + sequence;
+    var fileInput = el("input", "qerr-file");
+    fileInput.id = fileLabel.htmlFor; fileInput.type = "file";
+    fileInput.accept = "image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif";
+    var fileStatus = el("div", "qerr-file-status"); fileStatus.setAttribute("aria-live", "polite");
+    dialog.appendChild(fileLabel); dialog.appendChild(fileInput); dialog.appendChild(fileStatus);
+    dialog.appendChild(privacy); dialog.appendChild(preview); dialog.appendChild(review); dialog.appendChild(status);
+    dialog.appendChild(actions); dialog.appendChild(meta);
+    overlay.appendChild(dialog); document.body.appendChild(overlay);
+    document.body.classList.add("qerr-modal-open");
+    activeModal = { overlay: overlay, previousFocus: previousFocus };
+    var cached = null, cacheKey = "", busy = false, sent = false, userImage = null, imageBusy = false;
+
+    function endpointReady() {
+      var endpoint = core.compactText(config.endpoint, 1000);
+      return /^https:\/\/script\.google\.com\/macros\/s\//.test(endpoint) && /\/exec$/.test(endpoint);
+    }
+    function setStatus(message, kind) {
+      status.textContent = message;
+      if (kind) { status.setAttribute("data-kind", kind); } else { status.removeAttribute("data-kind"); }
+    }
+    function updateButtons() {
+      prepare.disabled = busy || sent || imageBusy;
+      local.disabled = busy || imageBusy;
+      send.disabled = busy || sent || imageBusy || !cached || !confirm.checked || !endpointReady();
+      if (sent) { send.textContent = complement ? "Demande envoyée" : "Signalement envoyé"; }
+      else { send.textContent = complement ? "Envoyer la demande dans le GitHub privé" : "Envoyer dans le GitHub privé"; }
+      if (!sent && cached && !endpointReady()) {
+        send.title = "Le relais privé n’est pas encore configuré. Utilisez le ZIP local.";
+      } else if (!sent && cached && !confirm.checked) {
+        send.title = "Cochez la confirmation après relecture de l’aperçu.";
+      } else { send.title = ""; }
+    }
+    function resetReview() {
+      cached = null; cacheKey = ""; sent = false;
+      confirm.checked = false; review.hidden = true; preview.hidden = true;
+      if (userImage) { preview.src = userImage.dataUrl; preview.hidden = false; }
+      else { preview.removeAttribute("src"); preview.hidden = true; }
+      updateButtons();
+    }
+    function getReport() {
+      var key = description.value + "\n" + correction.value + "\n" + (userImage ? userImage.dataUrl : "");
+      if (imageBusy) { return Promise.reject(new Error("Conversion de l’image en cours")); }
+      if (!core.compactText(description.value, 4800)) {
+        setStatus(complement ? "Décrivez le complément souhaité avant de continuer." : "Décrivez explicitement ce que vous observez avant de continuer.", "error"); description.focus();
+        return Promise.reject(new Error("Commentaire obligatoire"));
+      }
+      if (cached && cacheKey === key) { return Promise.resolve(cached); }
+      setStatus("Préparation des données, des tableaux et de la capture…", "");
+      cached = null; cacheKey = ""; confirm.checked = false; review.hidden = true;
+      updateButtons();
+      return prepareReport(provider, (complement ? "[COMPLEMENT] " : "") + description.value, correction.value, userImage).then(function (report) {
+        cached = report; cacheKey = key; sent = false;
+        preview.src = report.capture.pngDataUrl || report.capture.svgDataUrl;
+        preview.hidden = false; review.hidden = false; confirm.checked = false;
+        setStatus((complement ? "Demande prête : " : "Dossier prêt : ") + report.payload.id + ". Relisez le commentaire, la question et l’aperçu, puis cochez la confirmation pour autoriser l’envoi.", "ok");
+        updateButtons();
+        return report;
+      }).catch(function (error) { setStatus(error.message || "Préparation impossible", "error"); updateButtons(); throw error; });
+    }
+    function run(action) {
+      if (busy || (action === "send" && sent)) { return; }
+      if (action === "send" && (!cached || !confirm.checked)) {
+        setStatus("Préparez l’aperçu, relisez-le puis cochez la confirmation avant l’envoi.", "error");
+        updateButtons(); return;
+      }
+      if (action === "send" && !endpointReady()) {
+        setStatus("Le relais GitHub privé n’est pas encore configuré. Utilisez le téléchargement local ZIP.", "error");
+        updateButtons(); return;
+      }
+      busy = true; updateButtons();
+      var prepared;
+      try { prepared = action === "send" ? Promise.resolve(cached) : getReport(); }
+      catch (e) { prepared = Promise.reject(e); }
+      prepared.then(function (report) {
+        if (action === "prepare") {
+          if (!endpointReady()) { setStatus("Aperçu prêt. L’envoi automatique n’est pas encore configuré : vous pouvez télécharger le ZIP local.", "ok"); }
+          return null;
+        }
+        if (action === "local") { downloadReport(report); setStatus("Archive ZIP téléchargée : " + report.payload.id + ". Transmettez-la au concepteur si l’envoi automatique est indisponible.", "ok"); return null; }
+        setStatus("Envoi sécurisé au dépôt GitHub privé dédié…", "");
+        return sendReport(report).then(function (answer) {
+          sent = true;
+          var message = (complement ? "Demande " : "Signalement ") + report.payload.id + " enregistré dans le dépôt GitHub privé.";
+          if (answer && answer.url) { message += " " + answer.url; }
+          message += " Vous pouvez aussi télécharger une copie locale.";
+          setStatus(message, "ok");
+        });
+      }).catch(function (error) {
+        if (error && error.message === "Commentaire obligatoire") { return; }
+        setStatus((error && error.message ? error.message : "Envoi impossible") + " Utilisez le téléchargement local ZIP pour ne rien perdre.", "error");
+      }).then(function () {
+        busy = false; updateButtons();
+      });
+    }
+    on(prepare, "click", function () { run("prepare"); });
+    on(send, "click", function () { run("send"); });
+    on(local, "click", function () { run("local"); });
+    on(confirm, "change", function () { if (!sent) { updateButtons(); } });
+    on(cancel, "click", closeModal); on(close, "click", closeModal);
+    on(description, "input", resetReview);
+    on(correction, "input", resetReview);
+    on(fileInput, "change", function () {
+      var file = fileInput.files && fileInput.files[0];
+      userImage = null; imageBusy = !!file; resetReview();
+      if (!file) { fileStatus.textContent = ""; imageBusy = false; updateButtons(); return; }
+      fileStatus.textContent = "Conversion de " + file.name + " en PNG…"; updateButtons();
+      normalizeUserImage(file).then(function (image) {
+        userImage = image; imageBusy = false;
+        fileStatus.textContent = "Image jointe : " + image.name + ", convertie en PNG (" + image.width + " × " + image.height + ").";
+        resetReview(); setStatus("Image prête. Préparez l’aperçu pour vérifier le dossier complet.", "ok");
+      }).catch(function (error) {
+        userImage = null; imageBusy = false; fileInput.value = "";
+        fileStatus.textContent = ""; resetReview(); setStatus(error.message || "Image refusée", "error");
+      });
+    });
+    on(overlay, "mousedown", function (event) { if (event.target === overlay) { closeModal(); } });
+    function keyHandler(event) {
+      if (!activeModal || activeModal.overlay !== overlay) { document.removeEventListener("keydown", keyHandler, true); return; }
+      if (event.key === "Escape") {
+        stop(event);
+        if (event.stopPropagation) { event.stopPropagation(); }
+        closeModal();
+        document.removeEventListener("keydown", keyHandler, true);
+        return;
+      }
+      if (event.key === "Tab") {
+        var focusable = dialog.querySelectorAll("button,textarea,[href],input,select,[tabindex]:not([tabindex='-1'])");
+        if (!focusable.length) { return; }
+        var first = focusable[0], last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) { stop(event); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { stop(event); first.focus(); }
+      }
+    }
+    document.addEventListener("keydown", keyHandler, true);
+    updateButtons();
+    description.focus();
+  }
+
+  function mountOne(slot, provider, mode) {
+    var node = typeof slot === "string" ? byId(slot) : slot;
+    if (!node) { throw new Error("Emplacement QERR introuvable"); }
+    if (node.getAttribute("data-qerr-mounted") === "1") { node._qerrProvider = provider; return node._qerrButton; }
+    node.innerHTML = "";
+    node.classList.add("qerr-slot");
+    var wrap = el("span", "qerr-wrap");
+    var complement = mode === "complement";
+    var button = el("button", "qerr-button" + (complement ? " qerr-complement-button" : ""), complement ? "Demande de complément d’information" : "Erreur");
+    var tipId = "qerr-tip-" + (++sequence);
+    var tip = el("span", "qerr-tip", complement ? "Demande une explication, une étape ou un exemple supplémentaire. Sur écran tactile, touchez une seconde fois pour ouvrir la modale." : "Informe le concepteur que cette question ou cette flashcard est défectueuse. Sur écran tactile, touchez une seconde fois pour ouvrir le signalement.");
+    button.type = "button"; button.id = tipId + "-button";
+    button.setAttribute("aria-haspopup", "dialog"); button.setAttribute("aria-describedby", tipId);
+    tip.id = tipId; tip.setAttribute("role", "tooltip");
+    wrap.appendChild(button); wrap.appendChild(tip); node.appendChild(wrap);
+    node.setAttribute("data-qerr-mounted", "1"); node._qerrProvider = provider; node._qerrButton = button;
+    var touchTimer = null, touchArmed = false, lastPointerType = "mouse";
+    function clearTouchLater() {
+      if (touchTimer) { clearTimeout(touchTimer); }
+      touchTimer = setTimeout(function () { wrap.classList.remove("qerr-touch"); touchArmed = false; }, 5000);
+    }
+    on(button, "pointerdown", function (event) {
+      lastPointerType = event.pointerType || "mouse";
+      if (lastPointerType === "touch" || lastPointerType === "pen") {
+        if (!wrap.classList.contains("qerr-touch")) { touchArmed = false; }
+        wrap.classList.add("qerr-touch"); clearTouchLater();
+      }
+    });
+    on(button, "pointerup", function () { if (lastPointerType !== "touch" && lastPointerType !== "pen") { wrap.classList.remove("qerr-touch"); } else { clearTouchLater(); } });
+    on(button, "pointercancel", function () { wrap.classList.remove("qerr-touch"); touchArmed = false; });
+    on(button, "click", function (event) {
+      if ((lastPointerType === "touch" || lastPointerType === "pen") && wrap.classList.contains("qerr-touch") && !touchArmed) {
+        touchArmed = true; stop(event); clearTouchLater(); return;
+      }
+      touchArmed = false; wrap.classList.remove("qerr-touch");
+      var currentProvider = node._qerrProvider || provider;
+      openModal(currentProvider, button, mode);
+    });
+    return button;
+  }
+
+  function mount(slot, provider) {
+    var node = typeof slot === "string" ? byId(slot) : slot;
+    if (!node) { throw new Error("Emplacement QERR introuvable"); }
+    if (node.getAttribute("data-qerr-mounted") === "1") {
+      node._qerrProvider = provider;
+      (node._qerrSlots || []).forEach(function (sub) { sub._qerrProvider = provider; });
+      return node._qerrButton;
+    }
+    node.innerHTML = ""; node.classList.add("qerr-slot");
+    var errorSlot = el("span", "qerr-subslot"), complementSlot = el("span", "qerr-subslot");
+    node.appendChild(errorSlot); node.appendChild(complementSlot);
+    var errorButton = mountOne(errorSlot, provider, "error");
+    mountOne(complementSlot, provider, "complement");
+    node._qerrSlots = [errorSlot, complementSlot];
+    node.setAttribute("data-qerr-mounted", "1"); node._qerrProvider = provider; node._qerrButton = errorButton;
+    return errorButton;
+  }
+
+  function renderSlot(slot, provider) {
+    var node = typeof slot === "string" ? byId(slot) : slot;
+    if (!node) { return null; }
+    node.removeAttribute("data-qerr-mounted");
+    node._qerrProvider = provider;
+    return mount(node, provider);
+  }
+
+  function configure(options) {
+    options = options || {};
+    if (typeof options.endpoint !== "undefined") { config.endpoint = core.text(options.endpoint, 1000); }
+    if (options.app) { config.app = mergeApp(options.app); }
+  }
+
+  root.QERR = {
+    version: "1.2",
+    configure: configure,
+    mount: mount,
+    renderSlot: renderSlot,
+    open: openModal,
+    close: closeModal,
+    prepareReport: prepareReport,
+    structuredSvg: structuredSvg,
+    sendReport: sendReport,
+    downloadReport: downloadReport,
+    getEndpoint: function () { return config.endpoint; },
+    _core: core
+  };
+}(typeof self !== "undefined" ? self : this));
+
+
+/* Adaptateurs QERR 1.2. Collecte pedagogique explicite, sans donnees eleve. */
+(function (root) {
+  "use strict";
+  var core = root.QERRCore;
+  function byId(id) { return root.document.getElementById(id); }
+  function region(id) { return core.captureRegion(byId(id)); }
+  function numericTree(value, depth) {
+    var d = depth || 0, out, keys, i, key, item;
+    if (value === null || typeof value === "undefined") { return null; }
+    if (typeof value === "number") { return isFinite(value) ? value : String(value); }
+    if (typeof value !== "object" || d > 5 || value.nodeType) { return null; }
+    if (Object.prototype.toString.call(value) === "[object Array]") {
+      out = [];
+      for (i = 0; i < value.length && i < 100; i += 1) {
+        item = numericTree(value[i], d + 1);
+        if (item !== null) { out.push(item); }
+      }
+      return out;
+    }
+    out = {}; keys = Object.keys(value);
+    for (i = 0; i < keys.length && i < 100; i += 1) {
+      key = keys[i];
+      if (core.sensitiveKey(key) || /^(?:q|html|text|ex|ans|chap|ch|tpl|genFn|pool|counted|score|state|sess|roster|items|current)$/i.test(key)) { continue; }
+      item = numericTree(value[key], d + 1);
+      if (item !== null) { out[key] = item; }
+    }
+    return out;
+  }
+  function chapterOf(chap) {
+    chap = chap || {};
+    return { id: core.text(chap.id, 200), name: core.text(chap.name || chap.n, 500), icon: core.text(chap.ic, 100) };
+  }
+  function answersOf(m) {
+    var out = [], i;
+    if (Object.prototype.toString.call(m.ch) === "[object Array]") {
+      for (i = 0; i < m.ch.length && i < 100; i += 1) {
+        out.push({ index: i, text: core.compactText(String(m.ch[i]).replace(/<[^>]*>/g, " "), 5000), html: core.cleanHtml(m.ch[i]), correct: i === m.ok });
+      }
+      return out;
+    }
+    return null;
+  }
+  function correctOf(m) {
+    if ((m.kind === "open" || m.kind === "self") && m.ans) { return core.text(m.ans, 8000); }
+    return m.ch && typeof m.ok === "number" ? core.text(m.ch[m.ok], 8000) : null;
+  }
+  function qizz(m, index, options) {
+    var opts = options || {};
+    var qbody = byId("qbody"), choices = byId("choices"), corr = byId("corr");
+    var chap = chapterOf(m && m.chap);
+    var showCorrection = !!opts.revealed && corr && corr.classList.contains("show");
+    var debug = m && m.qzfDebug ? m.qzfDebug : null;
+    var context = {
+      app: { chapter: chap.name, chapterId: chap.id, level: opts.level || null },
+      question: {
+        id: core.text(m && m.nid ? m.nid : "question-" + (index + 1), 300),
+        index: index + 1,
+        type: core.text(m && m.t, 100),
+        kind: core.text(m && m.kind, 100),
+        text: core.nodeText(qbody),
+        raw: core.text(m && m.q, 20000),
+        template: core.text(m && m.tpl, 20000),
+        web: core.text(m && m.webQ, 20000),
+        phone: core.text(m && m.phoneQ, 20000),
+        answers: m ? answersOf(m) : null,
+        correctAnswer: m ? correctOf(m) : null,
+        correctIndex: m && typeof m.ok === "number" ? m.ok : null,
+        explanation: core.text(m && m.ex, 20000),
+        values: m ? numericTree(m) : null,
+        tables: core.captureTables(qbody).concat(core.captureTables(choices)),
+        svgs: core.captureSvgs(qbody).concat(core.captureSvgs(choices))
+      },
+      generator: {
+        notionId: core.text(m && m.nid, 300),
+        notionLabel: core.text(m && m.nlab, 500),
+        level: m && typeof m.lvl === "number" ? m.lvl : null,
+        source: m && m.genFn ? core.text(m.genFn.toString(), 30000) : null,
+        debug: debug
+      },
+      representation: {
+        name: core.text(m && (m.repr || m.lvlLab), 300),
+        tabMode: m && m.tabMode,
+        question: core.captureRegion(qbody),
+        choices: core.captureRegion(choices),
+        correction: showCorrection ? core.captureRegion(corr) : null,
+        qtable: m && m.qtable ? m.qtable : null,
+        qgraph: m && m.qgraph ? m.qgraph : null
+      }
+    };
+    return { context: context, element: qbody, summary: core.nodeText(qbody) || core.text(m && m.q, 1000) };
+  }
+
+  function flashPwa() {
+    var s = root.SEL && root.SEL[root.IDX];
+    var card = byId("card"), fq = byId("fq"), ba = byId("ba");
+    if (!s) { return { context: { app: {}, flashcard: { id: "aucune-carte", questionText: "Aucune flashcard active" } }, element: card, summary: "Aucune flashcard active" }; }
+    var st = root.QERR_FLASH_STATE && root.QERR_FLASH_STATE.key === s.key ? root.QERR_FLASH_STATE : {};
+    var genFn = s.c.genMap && s.c.genMap[s.c.n + "_" + s.i];
+    var levels = typeof root.lvOf === "function" ? root.lvOf(s.c, s.card) : [];
+    var context = {
+      app: { chapter: core.text(s.c.n, 500), level: levels, source: core.text(s.c.src, 300), sourceFile: core.text(s.c.file, 500) },
+      flashcard: {
+        id: core.text(s.key, 500), index: root.IDX + 1, cardIndex: s.i,
+        questionRaw: core.text(s.card[0], 20000), answerRaw: core.text(s.card[1], 20000),
+        questionText: core.nodeText(fq), answerText: core.nodeText(ba),
+        questionHtml: core.cleanHtml(fq ? fq.innerHTML : ""), answerHtml: core.cleanHtml(ba ? ba.innerHTML : ""),
+        values: st.values || null, tables: core.captureTables(card), svgs: core.captureSvgs(card)
+      },
+      generator: { id: core.text(s.c.n + "_" + s.i, 500), source: genFn ? core.text(genFn.toString(), 30000) : null },
+      representation: { question: core.captureRegion(fq), answer: core.captureRegion(ba) }
+    };
+    return { context: context, element: card, summary: core.nodeText(fq) };
+  }
+
+  function flashStandalone() {
+    var st = root.QERR_FLASH_STATE || null;
+    var card = byId("card"), fq = byId("fq"), ba = byId("ba");
+    if (!st || !st.cardId) { return { context: { app: {}, flashcard: { id: "aucune-carte", questionText: "Aucune flashcard active" } }, element: card, summary: "Aucune flashcard active" }; }
+    var context = {
+      app: { chapter: core.text(st.chapter, 500), level: st.levels, track: core.text(st.track, 100) },
+      flashcard: {
+        id: core.text(st.cardId, 500), index: st.index, cardIndex: st.cardIndex, chapterIndex: st.chapterIndex,
+        questionRaw: core.text(st.questionRaw, 20000), answerRaw: core.text(st.answerRaw, 20000),
+        questionText: core.nodeText(fq), answerText: core.nodeText(ba),
+        questionHtml: core.cleanHtml(fq ? fq.innerHTML : ""), answerHtml: core.cleanHtml(ba ? ba.innerHTML : ""),
+        values: st.values || null, tables: core.captureTables(card), svgs: core.captureSvgs(card)
+      },
+      generator: { id: core.text(st.cardId, 500), source: core.text(st.generatorSource, 30000) },
+      representation: { question: core.captureRegion(fq), answer: core.captureRegion(ba) }
+    };
+    return { context: context, element: card, summary: core.nodeText(fq) };
+  }
+
+  function qzf() {
+    var app = root.QZF_LAB_APP;
+    var questionEl = byId("qzfLabQuestion"), choicesEl = byId("qzfLabChoices"), feedbackEl = byId("qzfLabFeedback");
+    if (!app || !app.state) {
+      return { context: { app: {}, question: { id: "qzf-indisponible", text: "Le quiz QZF n est pas encore initialise" } }, element: questionEl, summary: "Quiz QZF non initialise" };
+    }
+    var state = app.state, q = state.questions[state.index];
+    if (!q) {
+      return { context: { app: { chapter: app.config && app.config.title }, question: { id: "qzf-serie-terminee", text: core.nodeText(questionEl), values: { score: state.score, count: state.questions.length } } }, element: questionEl, summary: core.nodeText(questionEl) };
+    }
+    var answers = [], i;
+    for (i = 0; i < (q.ch || []).length; i += 1) { answers.push({ index: i, text: core.text(q.ch[i], 5000), correct: i === q.ok }); }
+    var context = {
+      app: { id: "qzf-lab", name: "QZF Lab", version: app.config && app.config.version, chapter: app.config && app.config.title, level: null },
+      question: {
+        id: "QZF-" + (state.index + 1), index: state.index + 1, type: "QZF Lab",
+        text: core.nodeText(questionEl), raw: core.text(q.q, 30000),
+        answers: answers, correctAnswer: core.text(q.ch && q.ch[q.ok], 8000), correctIndex: q.ok,
+        explanation: core.text(q.ex, 20000), values: numericTree(q.qzfDebug || q),
+        tables: core.captureTables(questionEl).concat(core.captureTables(choicesEl)),
+        svgs: core.captureSvgs(questionEl).concat(core.captureSvgs(choicesEl))
+      },
+      generator: { debug: q.qzfDebug || null, config: app.config || null },
+      representation: {
+        name: core.text(q.repr, 300), tabMode: q.tabMode,
+        question: core.captureRegion(questionEl), choices: core.captureRegion(choicesEl),
+        correction: state.locked ? core.captureRegion(feedbackEl) : null,
+        qtable: q.qtable || null, qgraph: q.qgraph || null
+      }
+    };
+    return { context: context, element: questionEl, summary: core.nodeText(questionEl) };
+  }
+
+  root.QERRAdapters = {
+    numericTree: numericTree,
+    qizz: qizz,
+    flashPwa: flashPwa,
+    flashStandalone: flashStandalone,
+    qzf: qzf
+  };
+}(typeof self !== "undefined" ? self : this));
+
+(function (root) {
+  "use strict";
+  var config = root.QZF_LAB_CONFIG || {};
+  root.QERR.configure({ endpoint: "https://script.google.com/macros/s/AKfycbxGF_dFGSV9VIzFesmTxTj5wkKkk-S4xK8ED1_5og6TqL0G9PiV51FMzk0Ez3K0Q9Ly_Q/exec", app: { id: "qzf-lab", name: "QZF Lab", version: config.version || "1.0" } });
+  root.QERR.mount("qerrQzfSlot", root.QERRAdapters.qzf);
+}(typeof self !== "undefined" ? self : this));
+
+</script>
+<!-- QERR_END -->
 </body>
 </html>

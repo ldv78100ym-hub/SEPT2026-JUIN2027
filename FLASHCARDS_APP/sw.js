@@ -1,5 +1,5 @@
 /* Service worker Flashcards Maths App : coquille et dossier public uniquement */
-var CACHE = "flashcards-app-v13";
+var CACHE = "flashcards-app-v14";
 var SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "../DOSSIER_PEDAGOGIQUE.html"];
 self.addEventListener("install", function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){ return c.addAll(SHELL); }).then(function(){ return self.skipWaiting(); }));

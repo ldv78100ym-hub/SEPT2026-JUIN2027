@@ -1,4 +1,4 @@
-/* QIZZ Fusion 3.36 : réseau seul, aucun cache applicatif. */
+/* QIZZ Fusion 3.37 : réseau seul, aucun cache applicatif. */
 var PREFIX="qizz-fusion-app-";
 self.addEventListener("install",function(e){e.waitUntil(self.skipWaiting());});
 self.addEventListener("activate",function(e){

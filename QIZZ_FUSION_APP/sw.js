@@ -1,12 +1,8 @@
-/* QIZZ Fusion 3.42 : réseau seul, aucun cache applicatif. */
+/* Fermeture temporaire pour confidentialite : reseau seul et suppression des anciens caches. */
 var PREFIX="qizz-fusion-app-";
 self.addEventListener("install",function(e){e.waitUntil(self.skipWaiting());});
 self.addEventListener("activate",function(e){
  e.waitUntil(caches.keys().then(function(keys){
   return Promise.all(keys.map(function(k){return k.indexOf(PREFIX)===0?caches.delete(k):null;}));
- }).then(function(){return self.clients.claim();}));
-});
-self.addEventListener("fetch",function(e){
- var url=new URL(e.request.url);
- if(url.origin===self.location.origin){e.respondWith(fetch(e.request));}
+ }).then(function(){return self.registration.unregister();}).then(function(){return self.clients.claim();}));
 });

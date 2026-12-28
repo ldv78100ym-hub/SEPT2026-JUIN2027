@@ -1,14 +1,23 @@
-/* Côte & Ciel - service worker v1.2 (28/12/2026)
-   Coquille en cache-first. v1.1 : les API ne sont PLUS interceptées (auparavant, toute
-   défaillance réseau/CORS était transformée en 503 synthétique, ce qui masquait la vraie
-   erreur et bloquait les replis de l'application). v1.2 : ajout du dossier pédagogique. */
-var CACHE = "cote-et-ciel-v3";
+/* Côte & Ciel - service worker v1.3 (28/12/2026)
+   Coquille en cache-first ; les API ne sont pas interceptées (v1.1).
+   v1.2 : ajout du dossier pédagogique.
+   v1.3 : cache v4, installation en cache:'reload' (contourne le cache HTTP de
+   GitHub Pages) et rechargement automatique des fenêtres à l'activation :
+   récupère les appareils qui avaient mis en cache l'index.html tronqué de la v1.9. */
+var CACHE = "cote-et-ciel-v4";
 var SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./DOSSIER_PEDAGOGIQUE.html"];
 var API_HOSTS = ["api.open-meteo.com", "geocoding-api.open-meteo.com", "api-maree.fr", "api.bigdatacloud.net", "api.github.com"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(
-    caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); })
+    caches.open(CACHE).then(function (c) {
+      return Promise.all(SHELL.map(function (u) {
+        return fetch(u, { cache: "reload" }).then(function (r) {
+          if (!r.ok) { throw new Error("HTTP " + r.status + " sur " + u); }
+          return c.put(u, r);
+        });
+      }));
+    }).then(function () { return self.skipWaiting(); })
   );
 });
 
@@ -17,6 +26,11 @@ self.addEventListener("activate", function (e) {
     caches.keys().then(function (keys) {
       return Promise.all(keys.map(function (k) { if (k !== CACHE) { return caches.delete(k); } }));
     }).then(function () { return self.clients.claim(); })
+    .then(function () {
+      return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (cls) {
+        cls.forEach(function (cl) { try { cl.navigate(cl.url); } catch (err) {} });
+      });
+    })
   );
 });
 
@@ -31,8 +45,8 @@ function isApi(url) {
 self.addEventListener("fetch", function (e) {
   var req = e.request;
   if (req.method !== "GET") { return; }
-  /* v1.1 : on ne répond plus aux requêtes API — elles partent directement au réseau
-     pour que l'application reçoive les vrais statuts HTTP et les vraies erreurs. */
+  /* les API partent directement au réseau : l'application reçoit les vrais statuts
+     HTTP et les vraies erreurs (v1.1). */
   if (isApi(req.url)) { return; }
   e.respondWith(
     caches.match(req).then(function (hit) {

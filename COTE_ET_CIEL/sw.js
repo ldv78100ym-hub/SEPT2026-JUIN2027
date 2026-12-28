@@ -1,9 +1,9 @@
-/* Côte & Ciel - service worker v1.1 (28/12/2026)
+/* Côte & Ciel - service worker v1.2 (28/12/2026)
    Coquille en cache-first. v1.1 : les API ne sont PLUS interceptées (auparavant, toute
    défaillance réseau/CORS était transformée en 503 synthétique, ce qui masquait la vraie
-   erreur et bloquait les replis de l'application). */
-var CACHE = "cote-et-ciel-v2";
-var SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
+   erreur et bloquait les replis de l'application). v1.2 : ajout du dossier pédagogique. */
+var CACHE = "cote-et-ciel-v3";
+var SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./DOSSIER_PEDAGOGIQUE.html"];
 var API_HOSTS = ["api.open-meteo.com", "geocoding-api.open-meteo.com", "api-maree.fr", "api.bigdatacloud.net", "api.github.com"];
 
 self.addEventListener("install", function (e) {

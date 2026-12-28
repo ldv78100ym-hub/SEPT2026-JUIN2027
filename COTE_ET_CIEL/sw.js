@@ -1,6 +1,8 @@
-/* Côte & Ciel - service worker v1.0 (23/12/2026)
-   Coquille en cache-first ; les API (Open-Meteo, api-maree.fr, BigDataCloud, GitHub) restent en network-first. */
-var CACHE = "cote-et-ciel-v1";
+/* Côte & Ciel - service worker v1.1 (28/12/2026)
+   Coquille en cache-first. v1.1 : les API ne sont PLUS interceptées (auparavant, toute
+   défaillance réseau/CORS était transformée en 503 synthétique, ce qui masquait la vraie
+   erreur et bloquait les replis de l'application). */
+var CACHE = "cote-et-ciel-v2";
 var SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 var API_HOSTS = ["api.open-meteo.com", "geocoding-api.open-meteo.com", "api-maree.fr", "api.bigdatacloud.net", "api.github.com"];
 
@@ -29,14 +31,9 @@ function isApi(url) {
 self.addEventListener("fetch", function (e) {
   var req = e.request;
   if (req.method !== "GET") { return; }
-  if (isApi(req.url)) {
-    e.respondWith(
-      fetch(req, { cache: "no-store" }).catch(function () {
-        return new Response(JSON.stringify({ offline: true }), { status: 503, headers: { "Content-Type": "application/json" } });
-      })
-    );
-    return;
-  }
+  /* v1.1 : on ne répond plus aux requêtes API — elles partent directement au réseau
+     pour que l'application reçoive les vrais statuts HTTP et les vraies erreurs. */
+  if (isApi(req.url)) { return; }
   e.respondWith(
     caches.match(req).then(function (hit) {
       if (hit) { return hit; }

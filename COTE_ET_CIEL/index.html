@@ -197,7 +197,7 @@ th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.
         <button type="button" class="btn ghost" id="btnH">Heures d'atteinte</button>
       </div>
       <div class="extlist" id="hList"></div>
-      <p class="srcnote">Sans clé personnelle enregistrée, seuls les ports ★ répondent (clé de démonstration) ; avec votre clé, tous les ports du littoral français sont accessibles. Hauteurs arrondies à 0,01 m. Données fournies sans garantie, à utiliser sous votre responsabilité (valeurs non officielles, impropres à la navigation). <button type="button" class="linkbtn" data-mentions>Mentions complètes (licence CC BY 4.0)</button></p>
+      <p class="srcnote">Sans clé personnelle enregistrée, seuls les ports ★ répondent (clé de démonstration) ; avec votre clé, les ports sans ★ du littoral français sont accessibles (les ports ★ basculent sur la clé de démonstration). Hauteurs arrondies à 0,01 m. Données fournies sans garantie, à utiliser sous votre responsabilité (valeurs non officielles, impropres à la navigation). <button type="button" class="linkbtn" data-mentions>Mentions complètes (licence CC BY 4.0)</button></p>
     </div>
     <div class="card">
       <h2>Coefficients de marée sur un an</h2>
@@ -292,9 +292,9 @@ th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.
   </div>
 </div>
 
-<p class="vers">Côte &amp; Ciel · Version <span id="daVer">1.7</span> · Dernière mise à jour : <span id="daUpd">23/12/2026</span> · <button type="button" class="linkbtn" data-mentions>Mentions légales &amp; crédits des données</button></p>
+<p class="vers">Côte &amp; Ciel · Version <span id="daVer">1.8</span> · Dernière mise à jour : <span id="daUpd">28/12/2026</span> · <button type="button" class="linkbtn" data-mentions>Mentions légales &amp; crédits des données</button></p>
 <script>
-(function(){"use strict";var v=document.getElementById("daVer");if(v){v.textContent=APP_VERSION;}var u=document.getElementById("daUpd");if(u){u.textContent=APP_UPDATED;}})();
+(function(){"use strict";function syncVer(){var v=document.getElementById("daVer");if(v&&typeof APP_VERSION!=="undefined"){v.textContent=APP_VERSION;}var u=document.getElementById("daUpd");if(u&&typeof APP_UPDATED!=="undefined"){u.textContent=APP_UPDATED;}}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",syncVer);}else{syncVer();}setTimeout(syncVer,0);})();
 </script>
 <!-- DROITS_AUTEUR v1.3 : bandeau de droits d'auteur - ne pas supprimer (insertion automatique idempotente) -->
 <style id="daStyle">
@@ -421,7 +421,7 @@ th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.
 <!-- /DROITS_AUTEUR -->
 <script>
 "use strict";
-var APP_VERSION="1.7", APP_UPDATED="23/12/2026";
+var APP_VERSION="1.8", APP_UPDATED="28/12/2026";
 (function(){
 /* ================= constantes et état ================= */
 var DEMO_KEY="00000000000000000000000000000000";
@@ -431,7 +431,7 @@ var API_REV="https://api.bigdatacloud.net/data/reverse-geocode-client";
 var API_MAREE="https://api-maree.fr";
 var API_TREE="https://api.github.com/repos/ldv78100ym-hub/SEPT2026-JUIN2027/git/trees/main?recursive=1";
 var SYNODIC=29.530588853;
-var pos=null, sites=null, weather=null, portId=null, extrema=null, levels=null;
+var pos=null, sites=null, weather=null, portId=null, extrema=null, levels=null, demoFallback=false;
 var skyTimer=null, lastSource=null, lastSunPx=null, courseRAF=null, skyRAF=null;
 
 function $(id){return document.getElementById(id);}
@@ -470,15 +470,30 @@ function fetchMaree(url,ms){
       return r.json();
     });
   }
+  function withQueryKey(k){
+    return go(url+(url.indexOf("?")>=0?"&":"?")+"key="+k,{});
+  }
+  function withKey(k){
+    /* v1.8 : en-tête Bearer puis, sur TOUT échec (401/403, 503/429, 5xx, erreur réseau),
+       repli sur le paramètre ?key= : le repli ne doit jamais être bloqué par un statut. */
+    return go(url,{"Authorization":"Bearer "+k}).catch(function(){
+      return withQueryKey(k);
+    });
+  }
   if(key){
-    return wrap(go(url,{"Authorization":"Bearer "+key}).catch(function(e){
-      if(e.status===401||e.status===403||e instanceof TypeError){
-        return go(url+(url.indexOf("?")>=0?"&":"?")+"key="+key,{});
-      }
-      throw e;
+    /* v1.8 : si la clé personnelle échoue sur les deux méthodes, repli sur la clé de
+       démonstration (elle sert les ports ★) pour garder les données disponibles ;
+       si le repli échoue aussi, on remonte l'erreur d'origine, plus parlante. */
+    return wrap(withKey(key).catch(function(ePersonal){
+      return withQueryKey(DEMO_KEY).then(function(d){
+        if(url.indexOf("tide-extrema")>=0||url.indexOf("water-levels")>=0||url.indexOf("sun-times")>=0||url.indexOf("tide-coefficients")>=0||url.indexOf("height-search")>=0){demoFallback=true;}
+        return d;
+      }).catch(function(){
+        throw ePersonal;
+      });
     }));
   }
-  return wrap(go(url+(url.indexOf("?")>=0?"&":"?")+"key="+DEMO_KEY,{}));
+  return wrap(withQueryKey(DEMO_KEY));
 }
 function pad2(n){return ("0"+n).slice(-2);}
 function hhmm(t){var d=new Date(t);return pad2(d.getHours())+"h"+pad2(d.getMinutes());}
@@ -665,12 +680,15 @@ function buildPortSelect(){
     sel.appendChild(o);
   });
   var pick=null,hasKey=!!mareeKey();
-  for(var i=0;i<list.length;i++){if(hasKey||list[i].demo){pick=list[i].site_id;break;}}
+  /* v1.8 : avec une clé personnelle, présélectionner le port SANS ★ le plus proche
+     (les ports ★ sont servis par la clé de démonstration) ; sans clé, le port ★ le plus proche. */
+  for(var i=0;i<list.length;i++){if(hasKey?!list[i].demo:list[i].demo){pick=list[i].site_id;break;}}
+  if(!pick&&list.length){pick=list[0].site_id;}
   var saved=lsGet("cec_port_v1");
   if(saved&&list.some(function(s){return s.site_id===saved;})){pick=saved;}
   if(pick){sel.value=pick;portId=pick;loadTides();}
   $("portInfo").textContent=list.length+" ports du littoral français, triés par distance de « "+pos.label+" ». "
-    +(hasKey?"Le port le plus proche est présélectionné (votre clé personnelle sert tous les ports).":"Le port ★ le plus proche est présélectionné (clé de démonstration).");
+    +(hasKey?"Le port sans ★ le plus proche est présélectionné (votre clé personnelle) ; un port ★ bascule automatiquement sur la clé de démonstration.":"Le port ★ le plus proche est présélectionné (clé de démonstration).");
   updatePortLink();
 }
 function loadTides(){
@@ -679,10 +697,12 @@ function loadTides(){
   var u1=API_MAREE+"/tide-extrema?site="+portId+"&from="+from+"&to="+to+"&tz=Europe/Paris";
   var u2=API_MAREE+"/water-levels?site="+portId+"&from="+from+"T00:00&to="+to+"T00:00&step=15&tz=Europe/Paris";
   lsSet("cec_port_v1",portId);
-  fetchMaree(u1,15000).then(function(d){extrema=d;renderExtrema();renderToday();}).catch(function(e){
+  demoFallback=false;
+  fetchMaree(u1,15000).then(function(d){extrema=d;renderExtrema();renderToday();
+    if(demoFallback){$("syncState").textContent="Port ★ : bascule automatique sur la clé de démonstration (votre clé personnelle n'y est pas acceptée). Pour utiliser votre clé, choisissez un port sans ★.";}}).catch(function(e){
     var msg=(e.status===503||e.status===429||(e.status||0)>=500)
-      ?"Service api-maree.fr temporairement indisponible ("+esc(e.message)+") : réessayez dans quelques minutes."
-      :"Marées indisponibles pour ce port ("+esc(e.message)+"). Sans clé personnelle, seuls les ports ★ répondent (clé de démonstration) ; avec votre clé api-maree.fr, tous les ports sont servis.";
+      ?"Service api-maree.fr indisponible ou quota atteint ("+esc(e.message)+") : réessayez dans quelques minutes. Avec une clé personnelle, essayez un port sans ★ et vérifiez votre quota (360 requêtes/heure) sur api-maree.fr."
+      :"Marées indisponibles pour ce port ("+esc(e.message)+"). Sans clé personnelle, seuls les ports ★ répondent (clé de démonstration) ; avec votre clé api-maree.fr, les ports sans ★ sont servis.";
     $("extList").innerHTML="<p class='err'>"+msg+"</p>";
   });
   fetchMaree(u2,15000).then(function(d){levels=d;drawTideCurve();}).catch(function(){levels=null;});

@@ -191,6 +191,7 @@
 
 <div class="id-card">
   <div class="id-title" id="id-title">👤 Élève — saisis ton identification initiale (elle figurera sur le bilan PDF)</div>
+  <div id="parcours-num" style="font-size:.86rem;color:#2c3550;font-weight:600;margin:2px 0 8px"></div>
   <div class="id-row">
     <label>Nom<input type="text" id="id-nom" placeholder="Nom" autocomplete="off"></label>
     <label>Prénoms<input type="text" id="id-prenoms" placeholder="Prénoms" autocomplete="off"></label>
@@ -1654,7 +1655,7 @@ LEVELS.forEach(id=>{
 ============================================================ */
 const solved={};
 const sessions={};
-const state={validated:0,surprise:{active:false,count:0},stats:{},identity:{},history:[],vis:{spires:0},flash:{cards:{},log:[],days:[],chk:{ok:0,err:0,hist:[]}}};
+const state={validated:0,surprise:{active:false,count:0},stats:{},identity:{},history:[],vis:{spires:0},num:1,pdf:false,flash:{cards:{},log:[],days:[],chk:{ok:0,err:0,hist:[]}}};
 try{
   const save=localStorage.getItem("factlit1");
   if(save){
@@ -1662,6 +1663,8 @@ try{
     if(data.solved)Object.keys(data.solved).forEach(k=>{if(k.indexOf(SUR+"-")!==0)solved[k]=true;});
     if(data.sessionsSaved)Object.keys(data.sessionsSaved).forEach(z=>{sessions[z]=data.sessionsSaved[z];});
     state.validated=Math.max(0,Math.min(LEVELS.length,data.validated||0));
+    state.num=Math.max(1,Math.floor(data.num)||1);
+    state.pdf=!!data.pdf;
     if(data.stats&&typeof data.stats==="object")state.stats=data.stats;
     if(data.vis&&typeof data.vis==="object")state.vis={spires:Math.max(0,Math.floor(data.vis.spires)||0)};
     if(data.flash&&typeof data.flash==="object")state.flash=data.flash;
@@ -1679,7 +1682,7 @@ function persist(){
     LEVELS.forEach(id=>{if(sessions[id])s[id]=sessions[id];});
     if(sessions[SUR])s[SUR]=sessions[SUR];
     if(sessions[VIS])s[VIS]=sessions[VIS];
-    localStorage.setItem("factlit1",JSON.stringify({solved:solved,sessionsSaved:s,validated:state.validated,surprise:state.surprise,stats:state.stats,identity:state.identity,history:state.history,vis:state.vis,flash:state.flash}));
+    localStorage.setItem("factlit1",JSON.stringify({solved:solved,sessionsSaved:s,validated:state.validated,surprise:state.surprise,stats:state.stats,num:state.num,pdf:state.pdf,identity:state.identity,history:state.history,vis:state.vis,flash:state.flash}));
   }catch(e){}
 }
 function solvedCount(zid){return (sessions[zid]||[]).filter((_,i)=>solved[zid+"-"+i]).length;}
@@ -2224,6 +2227,7 @@ function buildMenu(validated,sur){
   }
   grp("🎯 Finalité");
   item("📄 Bilan de progression (PDF)",true,()=>bilanPDF(),' <span class="st">paliers traités</span>');
+  item("🔁 Recommencer un nouveau parcours",!!state.pdf,()=>proposerRecommencer(),' <span class="st">parcours n°'+((state.num||1)+1)+'</span>');
   item("🏆 Certificat de maîtrise",validated===LEVELS.length&&!sur,()=>scrollToEl("cert"));
   grp("🎴 Mémorisation et notation");
   item("🎴 Flashcards",true,()=>openFlash(),' <span class="st">'+(typeof flashBadge==="function"?flashBadge():"prêtes")+'</span>');
@@ -2322,9 +2326,9 @@ function pdfFileName(){
   function clean(s){return String(s||"").trim().replace(/\s+/g,"_").replace(/[\\\/:*?"<>|]/g,"");}
   if(identityConfirmed()){
     const parts=[clean(fmtNom(state.identity.nom)),clean(fmtPrenoms(state.identity.prenoms)),clean(fmtClasse(state.identity.classe))].filter(Boolean);
-    return parts.join("-")+"_"+date+"Factorisation_Expression_Litterale.pdf";
+    return parts.join("-")+"_"+date+"_Parcours_no"+(state.num||1)+"_Factorisation_Expression_Litterale.pdf";
   }
-  return date+"Factorisation_Expression_Litterale.pdf";
+  return date+"_Parcours_no"+(state.num||1)+"_Factorisation_Expression_Litterale.pdf";
 }
 /* formats date, horaire et durée pour le tableau des sessions */
 function fmtDateFR(ts){const d=new Date(ts);return ("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+"/"+d.getFullYear();}
@@ -2357,6 +2361,45 @@ function buildPDFdoc(pages){
   out+="trailer\n<< /Size "+(objs.length+1)+" /Root 1 0 R >>\nstartxref\n"+xr+"\n%%EOF";
   return out;
 }
+function proposerRecommencer(){
+  const num=state.num||1;
+  let m=document.getElementById("recommencer-modal");
+  if(m){m.style.display="flex";return;}
+  m=document.createElement("div");
+  m.id="recommencer-modal";
+  m.style.cssText="position:fixed;inset:0;z-index:2147483000;background:rgba(10,14,26,.6);display:flex;align-items:center;justify-content:center;padding:1em";
+  const card=document.createElement("div");
+  card.setAttribute("role","dialog");
+  card.setAttribute("aria-modal","true");
+  card.style.cssText="background:#fbfbf8;color:#181d31;max-width:580px;width:100%;border-radius:12px;padding:1.3em 1.5em;font:14px/1.6 system-ui,'Segoe UI',Arial,sans-serif;box-shadow:0 14px 44px rgba(0,0,0,.4)";
+  card.innerHTML="<h2 style=\"margin:0 0 .4em;font-size:1.15em\">📋 Bilan PDF du parcours n° "+num+" généré</h2>"
+    +"<p style=\"margin:.35em 0\">Le téléchargement de ton <b>bilan du parcours n° "+num+"</b> est lancé.</p>"
+    +"<p style=\"margin:.35em 0\">Tu peux maintenant <b>recommencer un nouveau parcours</b> : ta progression (paliers, statistiques, historique, flashcards, vis sans fin) sera <b>remise à zéro</b>, ton identification est conservée, et ton prochain parcours portera le <b>n° "+(num+1)+"</b>, visible dans le nom du fichier et sur le prochain bilan PDF.</p>"
+    +"<div style=\"display:flex;gap:.6em;flex-wrap:wrap;margin-top:1em\">"
+    +"<button id=\"rc-go\" type=\"button\" style=\"cursor:pointer;font:inherit;font-weight:600;background:#1a9e5c;color:#fff;border:none;border-radius:8px;padding:.55em 1em\">🔁 Recommencer un nouveau parcours</button>"
+    +"<button id=\"rc-stay\" type=\"button\" style=\"cursor:pointer;font:inherit;background:#e7e9f2;color:#181d31;border:none;border-radius:8px;padding:.55em 1em\">Rester sur ce parcours</button>"
+    +"</div>";
+  m.appendChild(card);
+  document.body.appendChild(m);
+  document.getElementById("rc-go").addEventListener("click",recommencerParcours);
+  document.getElementById("rc-stay").addEventListener("click",function(){m.style.display="none";});
+  m.addEventListener("click",function(e){if(e.target===m)m.style.display="none";});
+}
+function recommencerParcours(){
+  Object.keys(solved).forEach(function(k){delete solved[k];});
+  Object.keys(sessions).forEach(function(k){delete sessions[k];});
+  state.validated=0;
+  state.stats={};
+  state.history=[];
+  state.surprise={active:false,count:0};
+  state.vis={spires:0};
+  state.flash={cards:{},log:[],days:[],chk:{ok:0,err:0,hist:[]}};
+  state.num=(state.num||1)+1;
+  state.pdf=false;
+  persist();
+  try{window.scrollTo(0,0);}catch(e){}
+  location.reload();
+}
 function bilanPDF(){
   const idn0=state.identity||{};
   if(!String(idn0.nom||"").trim()&&!String(idn0.prenoms||"").trim()&&!String(idn0.classe||"").trim())
@@ -2385,6 +2428,7 @@ function bilanPDF(){
   newPage();
   center("BILAN DE PROGRESSION",20,true,"0.15 0.18 0.45");
   center("Factorisation d'expressions littérales - Niveau Première",11.5,false,"0.2 0.2 0.25");
+  center("PARCOURS N° "+(state.num||1),13,true,"0.15 0.18 0.45");
   const idn=state.identity||{};
   const Lnom=fmtNom(idn.nom),Lpre=fmtPrenoms(idn.prenoms),Lcls=fmtClasse(idn.classe);
   line1("Nom : "+(Lnom||"(non renseigné)")+"      Prénoms : "+(Lpre||"(non renseigné)")+"      Classe : "+(Lcls||"(non renseignée)"),11,true,"0.15 0.18 0.45");
@@ -2524,7 +2568,7 @@ function bilanPDF(){
     });
   }
   pages.forEach((ops,k)=>{
-    ops.push("0.45 0.45 0.5 rg BT /F1 8 Tf "+((PW/2)-22)+" "+(MG-24)+" Td (Page "+(k+1)+" / "+pages.length+") Tj ET");
+    ops.push("0.45 0.45 0.5 rg BT /F1 8 Tf "+((PW/2)-54)+" "+(MG-24)+" Td (Parcours n° "+(state.num||1)+" - Page "+(k+1)+" / "+pages.length+") Tj ET");
   });
   const pdfstr=buildPDFdoc(pages);
   window.__BILANPDF__={pages:pages.length,bytes:pdfstr.length,text:summary.join("\n"),pdf:pdfstr};
@@ -2543,6 +2587,9 @@ function bilanPDF(){
   }catch(e){
     toast("Bilan PDF généré (téléchargement indisponible dans ce contexte).");
   }
+  state.pdf=true;
+  persist();
+  proposerRecommencer();
 }
 
 /* ============================================================
@@ -2552,6 +2599,8 @@ function bilanPDF(){
   const nom=document.getElementById("id-nom"),pre=document.getElementById("id-prenoms"),
         cls=document.getElementById("id-classe"),btn=document.getElementById("id-save"),
         note=document.getElementById("id-note"),title=document.getElementById("id-title");
+  const pn=document.getElementById("parcours-num");
+  if(pn)pn.innerHTML="📚 Parcours n° <b>"+(state.num||1)+"</b>"+(state.pdf?" — bilan PDF de ce parcours déjà généré : le bouton 🔁 du sommaire permet de recommencer":" — ce numéro figurera sur ton bilan PDF");
   if(!nom||!pre||!cls)return;
   function lock(){
     [nom,pre,cls].forEach(i=>{i.disabled=true;});

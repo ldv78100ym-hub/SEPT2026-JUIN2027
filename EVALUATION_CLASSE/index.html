@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>Évaluation en classe · Espace élève</title>
-  <script>window.APP_VERSION='1.1';window.APP_UPDATED='2027-01-01';</script>
+  <script>window.APP_VERSION='1.2';window.APP_UPDATED='2027-01-01';</script>
   <style>:root {
   --bg: #f4f7fb;
   --surface: #ffffff;
@@ -330,7 +330,7 @@ dialog::backdrop { background: rgba(20, 38, 61, 0.55); }
     <div class="brand-mark" aria-hidden="true">É</div>
     <div><h1>Évaluation en classe</h1><p>Espace élève · les questions restent sur ton appareil</p></div>
   </div>
-  <div class="header-badges"><span class="badge demo" id="modeBadge">DÉMONSTRATION LOCALE</span><span class="badge">v<span id="versionLabel">1.0</span></span></div>
+  <div class="header-badges"><span class="badge demo" id="modeBadge">DÉMONSTRATION LOCALE</span><span class="badge">v<span id="versionLabel">1.2</span></span></div>
 </header>
 <div class="app-shell">
   <nav class="main-nav" id="mainNav" aria-label="Étapes élève">
@@ -364,7 +364,7 @@ dialog::backdrop { background: rgba(20, 38, 61, 0.55); }
             <p class="small muted">Votre identité est déchiffrée sur cet appareil après vérification des deux codes. Les réponses sont chiffrées pour l’enseignant avant leur envoi.</p>
             <div class="notice warning"><strong>Code personnel :</strong> il s’agit d’un identifiant pratique de classe, pas d’une authentification forte. Ne le photographiez pas et ne le partagez pas.</div>
           </div>
-          <div class="card"><h3>Confidentialité</h3><ul class="small muted"><li>Aucun corrigé n’est incorporé à cette page.</li><li>Votre nom et votre classe apparaissent uniquement après authentification.</li><li>Le code personnel n’est pas enregistré dans le stockage du navigateur.</li><li>Le rapport devient disponible seulement après clôture et publication par l’enseignant.</li></ul></div>
+          <div class="card"><h3>Confidentialité</h3><ul class="small muted"><li>Aucun corrigé n’est incorporé à cette page.</li><li>Votre nom et votre classe apparaissent uniquement après authentification.</li><li>Le code personnel et le jeton d’accès ne sont pas enregistrés dans le stockage du navigateur.</li><li>Vos réponses et votre état de remise sont chiffrés dans le stockage temporaire de ce navigateur.</li><li>Le rapport devient disponible seulement après clôture et publication par l’enseignant.</li></ul></div>
         </div>
       </div>
     </section>
@@ -416,7 +416,7 @@ dialog::backdrop { background: rgba(20, 38, 61, 0.55); }
 </div>
 <footer class="rights-footer" id="droits-auteur">
   <span>© 2027 Yann Merdy · Tous droits réservés · <button id="btnRights" type="button">DROITS_AUTEUR v1</button></span>
-  <span class="footer-version">Version <span id="footerVersion">1.0</span> · 01/01/2027</span>
+  <span class="footer-version">Version <span id="footerVersion">1.2</span> · 01/01/2027</span>
 </footer>
 <dialog id="rightsDialog" aria-labelledby="rightsTitle">
   <h2 id="rightsTitle">DROITS_AUTEUR v1</h2>
@@ -752,24 +752,64 @@ dialog::backdrop { background: rgba(20, 38, 61, 0.55); }
   }
   function authStorageKey() { return 'eval_classe_auth_' + state.sessionId; }
   function answersStorageKey() { return 'eval_classe_answers_' + state.sessionId + '_' + state.studentId; }
+  var storageQueue = Promise.resolve();
+  var storageWarningShown = false;
+  function queueStorage(task) {
+    storageQueue = storageQueue.then(task).catch(function () {
+      if (!storageWarningShown) {
+        storageWarningShown = true;
+        toast('La sauvegarde locale chiffrée a échoué. Vos réponses restent uniquement en mémoire.', 'error');
+      }
+    });
+    return storageQueue;
+  }
   function saveAuth() {
-    try {
-      sessionStorage.setItem(authStorageKey(), JSON.stringify({studentId: state.studentId, accessToken: state.accessToken, submitted: state.submitted}));
-    } catch (ignore) {}
+    if (!state.studentId) { return Promise.resolve(); }
+    var mode = state.mode, key = authStorageKey(), studentKey = state.studentKey;
+    var value = {studentId: state.studentId, submitted: state.submitted};
+    if (mode === 'relay') {
+      if (!studentKey) { return Promise.resolve(); }
+      return queueStorage(async function () {
+        var packet = await C.encryptJson(studentKey, value);
+        sessionStorage.setItem(key, JSON.stringify(packet));
+      });
+    }
+    value.accessToken = state.accessToken;
+    try { sessionStorage.setItem(key, JSON.stringify(value)); } catch (ignore) {}
+    return Promise.resolve();
   }
   function saveAnswers() {
-    if (!state.studentId) { return; }
-    try { sessionStorage.setItem(answersStorageKey(), JSON.stringify(state.answers)); } catch (ignore) {}
+    if (!state.studentId) { return Promise.resolve(); }
+    var mode = state.mode, key = answersStorageKey(), studentKey = state.studentKey;
+    var snapshot = JSON.parse(JSON.stringify(state.answers));
+    if (mode === 'relay') {
+      if (!studentKey) { return Promise.resolve(); }
+      return queueStorage(async function () {
+        var packet = await C.encryptJson(studentKey, snapshot);
+        sessionStorage.setItem(key, JSON.stringify(packet));
+      });
+    }
+    try { sessionStorage.setItem(key, JSON.stringify(snapshot)); } catch (ignore) {}
+    return Promise.resolve();
   }
-  function restoreAnswers() {
-    try {
-      var value = JSON.parse(sessionStorage.getItem(answersStorageKey()) || '{}');
-      if (value && typeof value === 'object' && !Array.isArray(value)) { state.answers = value; }
-    } catch (ignore) {}
-    try {
-      var auth = JSON.parse(sessionStorage.getItem(authStorageKey()) || 'null');
-      if (auth && auth.studentId === state.studentId) { state.submitted = auth.submitted === true; }
-    } catch (ignore) {}
+  async function readStored(key) {
+    var raw = sessionStorage.getItem(key);
+    if (!raw) { return null; }
+    var value = JSON.parse(raw);
+    if (state.mode === 'relay') {
+      if (!state.studentKey || !value || value.alg !== 'A256GCM') { throw new Error('Sauvegarde locale chiffrée invalide.'); }
+      return await C.decryptJson(state.studentKey, value);
+    }
+    return value;
+  }
+  async function restoreAnswers() {
+    state.answers = {};
+    state.submitted = false;
+    if (!state.studentId) { return; }
+    var value = await readStored(answersStorageKey());
+    if (value && typeof value === 'object' && !Array.isArray(value)) { state.answers = value; }
+    var auth = await readStored(authStorageKey());
+    if (auth && auth.studentId === state.studentId) { state.submitted = auth.submitted === true; }
   }
   function answeredCount() {
     return state.questions.filter(function (question) {
@@ -889,7 +929,8 @@ dialog::backdrop { background: rgba(20, 38, 61, 0.55); }
     state.evaluationCode = $('loginEvaluationCode').value.trim().toUpperCase();
     state.currentIndex = 0;
     state.report = null;
-    restoreAnswers(); saveAuth();
+    await restoreAnswers();
+    await saveAuth();
     $('loginPersonalCode').value = '';
     renderIdentity(); renderEvaluation(); renderReportState();
     switchTab(state.status === 'closed' ? 'rapport' : 'evaluation');

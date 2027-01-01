@@ -1,4 +1,4 @@
-/* Flashcards Fusion 1.23-reconstruction.1 : réseau seul, aucun cache applicatif. */
+/* Flashcards Fusion 1.24 : réseau seul, aucun cache applicatif. */
 var PREFIX="flashcards-fusion-app-";
 self.addEventListener("install",function(e){e.waitUntil(self.skipWaiting());});
 self.addEventListener("activate",function(e){
